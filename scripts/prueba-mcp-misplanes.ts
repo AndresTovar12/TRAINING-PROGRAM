@@ -295,7 +295,7 @@ const idsDeFases = (plan: any) => plan.data.phases.map((f: any) => f.id)
 {
   const m = mundo()
   // Quien no tiene plan: se crea.
-  const nuevo = sc(await m.tools.asignar_de_mis_planes({ item: 'Fuerza 8 semanas', atletas: ['zz_tres'] }))
+  const nuevo = sc(await m.tools.asignar_de_mis_planes({ confirmado: true, item: 'Fuerza 8 semanas', atletas: ['zz_tres'] }))
   igual([nuevo.listo, nuevo.asignado, nuevo.resultados[0].estado], [true, '1 de 1', 'ok'], 'un programa a quien no tiene plan')
   const p3 = planDeAtleta(m, 3)
   igual([p3.title, p3.status, p3.profesional_id, p3.created_by, p3.data.kind, p3.data.foto, p3.data.ciencia.length], ['Fuerza 8 semanas', 'active', null, 'master-1', 'periodized', '/fotos/plan.jpg', 1], 'queda como plan activo, con el nombre, su foto y su ciencia')
@@ -304,27 +304,27 @@ const idsDeFases = (plan: any) => plan.data.phases.map((f: any) => f.id)
 
   // Quien ya tiene plan: no se asigna a NADIE sin permiso de reemplazar.
   const antes = JSON.stringify(m.datos.plans)
-  const sinPermiso = sc(await m.tools.asignar_de_mis_planes({ item: 'Fuerza 8 semanas', atletas: ['zz_atleta', 'zz_cuatro'] }))
+  const sinPermiso = sc(await m.tools.asignar_de_mis_planes({ confirmado: true, item: 'Fuerza 8 semanas', atletas: ['zz_atleta', 'zz_cuatro'] }))
   igual([sinPermiso.asignado, sinPermiso.motivo, sinPermiso.ya_tienen_plan], [false, 'ya_tienen_plan', ['Atleta Prueba: "Plan de 1"']], 'si alguien ya tiene plan: no asigna a nadie y dice quién')
   igual(sinPermiso.sin_plan, ['Cuatro Prueba'], 'una rutina vacía cuenta como «sin plan»')
   igual(JSON.stringify(m.datos.plans), antes, 'y no escribió nada')
-  const con = sc(await m.tools.asignar_de_mis_planes({ item: 'Fuerza 8 semanas', atletas: ['zz_atleta', 'zz_cuatro'], reemplazar: true, titulo: 'Fuerza de octubre' }))
+  const con = sc(await m.tools.asignar_de_mis_planes({ confirmado: true, item: 'Fuerza 8 semanas', atletas: ['zz_atleta', 'zz_cuatro'], reemplazar: true, titulo: 'Fuerza de octubre' }))
   igual([con.listo, con.asignado, con.resultados.map((r: any) => r.estado)], [true, '2 de 2', ['ok', 'ok']], 'con «reemplazar» sí')
   igual([planDeAtleta(m, 1).title, planDeAtleta(m, 1).data.phases.length, planDeAtleta(m, 4).data.kind], ['Fuerza de octubre', 2, 'periodized'], 'reemplaza lo que había, con el título que se dio (también la rutina vacía)')
   cierto(/historial/.test(con.resultados[0].reemplazo) && con.resultados[1].reemplazo === undefined, 'avisa que el anterior quedó en el historial, menos de la rutina vacía')
   igual(m.datos.plans.filter((p: any) => p.user_id === 'atleta-1').length, 1, 'sigue habiendo UN plan activo por atleta')
 
   // Una rutina.
-  const r = sc(await mundo().tools.asignar_de_mis_planes({ item: 'Semana base', atletas: ['zz_tres'] }))
+  const r = sc(await mundo().tools.asignar_de_mis_planes({ confirmado: true, item: 'Semana base', atletas: ['zz_tres'] }))
   igual(r.resultados[0].estado, 'ok', 'una rutina semanal también')
   const m2 = mundo()
-  await m2.tools.asignar_de_mis_planes({ item: 'Semana base', atletas: ['zz_tres'] })
+  await m2.tools.asignar_de_mis_planes({ confirmado: true, item: 'Semana base', atletas: ['zz_tres'] })
   igual([planDeAtleta(m2, 3).data.kind, planDeAtleta(m2, 3).data.estructura, planDeAtleta(m2, 3).data.phases[0].weekData[0].days.length], ['weekly', 'rutina', 2], 'queda como rutina que se repite')
 
   // Hay que encontrar a TODOS antes de tocar a alguien.
   const m3 = mundo()
   const a3 = JSON.stringify(m3.datos.plans)
-  cierto(/No encontré a/.test(await falla(m3.tools.asignar_de_mis_planes({ item: 'Fuerza 8 semanas', atletas: ['zz_tres', 'zz_nadie'], reemplazar: true }))), 'si uno de los nombres no existe, avisa')
+  cierto(/No encontré a/.test(await falla(m3.tools.asignar_de_mis_planes({ confirmado: true, item: 'Fuerza 8 semanas', atletas: ['zz_tres', 'zz_nadie'], reemplazar: true }))), 'si uno de los nombres no existe, avisa')
   igual(JSON.stringify(m3.datos.plans), a3, 'y no se asignó a ninguno de los otros')
   ok('asignar_de_mis_planes: programa y rutina (a uno o varios, sin reemplazar sin permiso, ids nuevos, historial)')
 }
@@ -332,7 +332,7 @@ const idsDeFases = (plan: any) => plan.data.phases.map((f: any) => f.id)
 {
   const m = mundo()
   // Un workout: en la semana en que va HOY cada quien.
-  const r = sc(await m.tools.asignar_de_mis_planes({ item: 'Piernas A', atletas: ['zz_atleta', 'zz_dos', 'zz_tres'], dia: 'miércoles' }))
+  const r = sc(await m.tools.asignar_de_mis_planes({ confirmado: true, item: 'Piernas A', atletas: ['zz_atleta', 'zz_dos', 'zz_tres'], dia: 'miércoles' }))
   igual(r.resultados.map((x: any) => x.estado), ['ok', 'ok', 'sin_plan'], 'quien no tiene plan se salta y los demás siguen')
   igual([r.resultados[0].en, r.resultados[1].en], ['Fuerza · semana 1 · Miércoles', 'Potencia · semana 1 · Miércoles'], 'cada quien en la semana en que va')
   const diasDe = (n: number, f: number, w: number) => planDeAtleta(m, n).data.phases[f].weekData[w].days
@@ -343,25 +343,25 @@ const idsDeFases = (plan: any) => plan.data.phases.map((f: any) => f.id)
   igual(diasDe(2, 0, 0).length, 4, 'y su fase 1 no se tocó')
 
   // Si el día ya tiene sesión: agregar (por defecto) o reemplazar la primera.
-  const lunes = sc(await m.tools.asignar_de_mis_planes({ item: 'Piernas A', atletas: ['zz_atleta'], dia: 'lunes' }))
+  const lunes = sc(await m.tools.asignar_de_mis_planes({ confirmado: true, item: 'Piernas A', atletas: ['zz_atleta'], dia: 'lunes' }))
   cierto(/ya tenía sesión/.test(lunes.resultados[0].nota), 'avisa que ese día ya tenía sesión')
   igual(diasDe(1, 0, 0).filter((d: any) => d.day === 'Lun').length, 2, 'por defecto se AGREGA como otra')
   const m2 = mundo()
-  const un = sc(await m2.tools.asignar_de_mis_planes({ item: 'Piernas A', atletas: ['zz_atleta'], dia: 'lunes', si_hay_sesion: 'reemplazar' }))
+  const un = sc(await m2.tools.asignar_de_mis_planes({ confirmado: true, item: 'Piernas A', atletas: ['zz_atleta'], dia: 'lunes', si_hay_sesion: 'reemplazar' }))
   const lun = planDeAtleta(m2, 1).data.phases[0].weekData[0].days.filter((d: any) => d.day === 'Lun')
   igual([un.resultados[0].estado, lun.length, lun[0].exercises[0].name], ['ok', 1, 'Back Squat'], 'con «reemplazar» ocupa el lugar de la primera, sin dejar dos')
 
   // Fase y semana elegidas.
   const m3 = mundo()
-  const dos = sc(await m3.tools.asignar_de_mis_planes({ item: 'Piernas A', atletas: ['zz_atleta'], dia: 'sábado', fase: 'Fuerza', semana: 2 }))
+  const dos = sc(await m3.tools.asignar_de_mis_planes({ confirmado: true, item: 'Piernas A', atletas: ['zz_atleta'], dia: 'sábado', fase: 'Fuerza', semana: 2 }))
   igual([dos.resultados[0].en, planDeAtleta(m3, 1).data.phases[0].weekData[1].days.at(-1).day], ['Fuerza · semana 2 · Sábado', 'Sáb'], 'con fase y semana, en esa')
 
   // Una clase viaja con su video.
   const m4 = mundo()
-  await m4.tools.asignar_de_mis_planes({ item: 'Vinyasa 45', atletas: ['zz_atleta'], dia: 'viernes' })
+  await m4.tools.asignar_de_mis_planes({ confirmado: true, item: 'Vinyasa 45', atletas: ['zz_atleta'], dia: 'viernes' })
   igual(planDeAtleta(m4, 1).data.phases[0].weekData[0].days.at(-1).clase, CLASE, 'una clase llega con su video')
 
-  cierto(/En qué día/i.test(await falla(m.tools.asignar_de_mis_planes({ item: 'Piernas A', atletas: ['zz_atleta'] }))), 'un workout sin día: pregunta')
+  cierto(/En qué día/i.test(await falla(m.tools.asignar_de_mis_planes({ confirmado: true, item: 'Piernas A', atletas: ['zz_atleta'] }))), 'un workout sin día: pregunta')
   igual(planDeAtleta(m, 3), undefined, 'quien no tiene plan sigue sin plan (un workout no le crea uno)')
   ok('asignar_de_mis_planes: workout y clase en la semana de cada quien, agregar o reemplazar, fase y semana, sin plan')
 }
@@ -369,7 +369,7 @@ const idsDeFases = (plan: any) => plan.data.phases.map((f: any) => f.id)
 /* ======================= copiar_plan_a_atleta ======================= */
 {
   const m = mundo()
-  const r = sc(await m.tools.copiar_plan_a_atleta({ atleta: 'zz_tres', titulo: 'Fuerza Emiliano', desde_atleta: 'zz_atleta', fases_elegidas: ['Fuerza'], solo_tipos: ['gym'] }))
+  const r = sc(await m.tools.copiar_plan_a_atleta({ confirmado: true, atleta: 'zz_tres', titulo: 'Fuerza Emiliano', desde_atleta: 'zz_atleta', fases_elegidas: ['Fuerza'], solo_tipos: ['gym'] }))
   igual([r.listo, r.plan, r.copiado_de, r.tamano], [true, 'Fuerza Emiliano', 'Del plan de Atleta Prueba', '1 fase(s), 2 semana(s)'], 'copia UNA fase del plan de otro atleta')
   const p3 = planDeAtleta(m, 3)
   igual([p3.title, p3.user_id, p3.status], ['Fuerza Emiliano', 'atleta-3', 'active'], 'queda como plan del destino')
@@ -381,27 +381,27 @@ const idsDeFases = (plan: any) => plan.data.phases.map((f: any) => f.id)
 
   // Ya tiene plan.
   const antes = JSON.stringify(m.datos.plans)
-  const ya = sc(await m.tools.copiar_plan_a_atleta({ atleta: 'zz_dos', titulo: 'X', desde_atleta: 'zz_atleta' }))
+  const ya = sc(await m.tools.copiar_plan_a_atleta({ confirmado: true, atleta: 'zz_dos', titulo: 'X', desde_atleta: 'zz_atleta' }))
   igual([ya.asignado, ya.motivo], [false, 'ya_tiene_plan'], 'si el destino ya tiene plan: no copia')
   igual(JSON.stringify(m.datos.plans), antes, 'y no escribió nada')
-  const rem = sc(await m.tools.copiar_plan_a_atleta({ atleta: 'zz_dos', titulo: 'Para Dos', desde_atleta: 'zz_atleta', fases_elegidas: ['Potencia'], reemplazar: true }))
+  const rem = sc(await m.tools.copiar_plan_a_atleta({ confirmado: true, atleta: 'zz_dos', titulo: 'Para Dos', desde_atleta: 'zz_atleta', fases_elegidas: ['Potencia'], reemplazar: true }))
   igual([rem.listo, planDeAtleta(m, 2).title, planDeAtleta(m, 2).data.phases.length], [true, 'Para Dos', 1], 'con «reemplazar» sí')
   cierto(/historial/.test(rem.reemplazo), 'y avisa del historial')
 
   // De Mis planes.
   const m2 = mundo()
-  const mp = sc(await m2.tools.copiar_plan_a_atleta({ atleta: 'zz_tres', titulo: 'De mi catálogo', desde_mis_planes: 'Fuerza 8 semanas', sin_tipos: ['correr', 'neural'] }))
+  const mp = sc(await m2.tools.copiar_plan_a_atleta({ confirmado: true, atleta: 'zz_tres', titulo: 'De mi catálogo', desde_mis_planes: 'Fuerza 8 semanas', sin_tipos: ['correr', 'neural'] }))
   igual([mp.listo, mp.copiado_de, mp.tamano], [true, 'De Mis planes: Fuerza 8 semanas', '2 fase(s), 3 semana(s)'], 'copia un programa guardado')
   igual(mp.sesiones_quitadas, '3 sesión(es) no entraron a la copia por el filtro de tipos.', 'con el filtro')
   igual(JSON.stringify(m2.datos.programas_guardados[0].data).includes('correr'), true, 'y lo guardado en Mis planes no se tocó')
-  const rt = sc(await mundo().tools.copiar_plan_a_atleta({ atleta: 'zz_tres', titulo: 'Rutina copiada', desde_mis_planes: 'Semana base' }))
+  const rt = sc(await mundo().tools.copiar_plan_a_atleta({ confirmado: true, atleta: 'zz_tres', titulo: 'Rutina copiada', desde_mis_planes: 'Semana base' }))
   igual(rt.tamano, 'rutina que se repite', 'una rutina guardada')
-  cierto(/asignar_de_mis_planes/.test(await falla(mundo().tools.copiar_plan_a_atleta({ atleta: 'zz_tres', titulo: 'X', desde_mis_planes: 'Piernas A' }))), 'un workout no se copia como plan: manda a asignar_de_mis_planes')
+  cierto(/asignar_de_mis_planes/.test(await falla(mundo().tools.copiar_plan_a_atleta({ confirmado: true, atleta: 'zz_tres', titulo: 'X', desde_mis_planes: 'Piernas A' }))), 'un workout no se copia como plan: manda a asignar_de_mis_planes')
 
-  cierto(/UNO/.test(await falla(m.tools.copiar_plan_a_atleta({ atleta: 'zz_tres', titulo: 'X' }))), 'sin fuente: avisa')
-  cierto(/UNO/.test(await falla(m.tools.copiar_plan_a_atleta({ atleta: 'zz_tres', titulo: 'X', desde_atleta: 'zz_atleta', desde_mis_planes: 'Semana base' }))), 'con dos fuentes: avisa')
-  cierto(/misma persona/.test(await falla(m.tools.copiar_plan_a_atleta({ atleta: 'zz_atleta', titulo: 'X', desde_atleta: 'zz_atleta', reemplazar: true }))), 'de uno a sí mismo: avisa')
-  cierto(/Falta el título/.test(await falla(m.tools.copiar_plan_a_atleta({ atleta: 'zz_tres', titulo: ' ', desde_atleta: 'zz_atleta' }))), 'sin título: avisa')
+  cierto(/UNO/.test(await falla(m.tools.copiar_plan_a_atleta({ confirmado: true, atleta: 'zz_tres', titulo: 'X' }))), 'sin fuente: avisa')
+  cierto(/UNO/.test(await falla(m.tools.copiar_plan_a_atleta({ confirmado: true, atleta: 'zz_tres', titulo: 'X', desde_atleta: 'zz_atleta', desde_mis_planes: 'Semana base' }))), 'con dos fuentes: avisa')
+  cierto(/misma persona/.test(await falla(m.tools.copiar_plan_a_atleta({ confirmado: true, atleta: 'zz_atleta', titulo: 'X', desde_atleta: 'zz_atleta', reemplazar: true }))), 'de uno a sí mismo: avisa')
+  cierto(/Falta el título/.test(await falla(m.tools.copiar_plan_a_atleta({ confirmado: true, atleta: 'zz_tres', titulo: ' ', desde_atleta: 'zz_atleta' }))), 'sin título: avisa')
   ok('copiar_plan_a_atleta: de otro atleta o de Mis planes, fases elegidas, filtro de tipos, reemplazo con permiso')
 }
 
@@ -423,6 +423,62 @@ const idsDeFases = (plan: any) => plan.data.phases.map((f: any) => f.id)
   // Solo el dueño: para un coach la herramienta ni existe.
   igual(typeof armar(SEMBRADO(), { rol: 'coach' }).tools.marcar_demo_workout, 'undefined', 'a un coach que no es el dueño no se le da la herramienta')
   ok('marcar_demo_workout: solo el dueño, nada sin confirmado, marca y desmarca, solo workouts')
+}
+
+/* ======================= 1 dic 2026: lo que pidió Andrés tras dos conversaciones con ChatGPT ======================= */
+
+/* Vista previa antes de darle un plan a un atleta (punto 5). */
+{
+  const m = mundo()
+  const vista = sc(await m.tools.asignar_de_mis_planes({ item: 'Fuerza 8 semanas', atletas: ['zz_tres'] }))
+  igual([vista.asignado, vista.motivo, planDeAtleta(m, 3)], [false, 'falta_confirmacion', undefined], 'sin confirmado: no asigna nada')
+  cierto(vista.semana_por_semana.length === 3 && /Semana 1: lun: Piernas/.test(vista.semana_por_semana[0]), `trae la semana por semana (${JSON.stringify(vista.semana_por_semana)})`)
+  cierto(/Atleta Tres|zz_tres|Tres/.test(JSON.stringify(vista.a_quienes)), 'dice a quién se lo da')
+  const copia = sc(await m.tools.copiar_plan_a_atleta({ atleta: 'zz_tres', titulo: 'X', desde_atleta: 'zz_atleta' }))
+  igual([copia.asignado, copia.motivo, planDeAtleta(m, 3)], [false, 'falta_confirmacion', undefined], 'copiar: sin confirmado no copia')
+  cierto(Array.isArray(copia.semana_por_semana) && copia.semana_por_semana.length, 'copiar: trae la vista previa')
+  // Un workout a un día no pide vista previa (agrega una sesión, no cambia el plan entero).
+  const w = sc(await m.tools.asignar_de_mis_planes({ item: 'Piernas A', atletas: ['zz_atleta'], dia: 'miércoles' }))
+  igual(w.asignado, '1 de 1', 'un workout a un día se pone directo')
+  ok('vista previa: asignar y copiar un plan entero esperan el sí; un workout a un día, no')
+}
+
+/* Una rutina dentro de UNA semana del plan (antes aplicar_plantilla; punto 11). */
+{
+  const m = mundo()
+  const r = sc(await m.tools.asignar_de_mis_planes({ confirmado: true, item: 'Semana base', atletas: ['zz_atleta'], fase: 'Fuerza', semana: 2 }))
+  igual(r.asignado, '1 de 1', 'se pone')
+  const p1 = planDeAtleta(m, 1)
+  const dias = p1.data.phases[0].weekData[1].days.map((d: any) => `${d.day} ${d.name}`)
+  igual(JSON.stringify(dias), JSON.stringify(['Lun Fuerza', 'Mié Torso']), 'la semana 2 quedó con los días de la rutina')
+  igual(p1.data.phases[0].weekData[0].days.length, 4, 'las demás semanas no cambian')
+  igual(p1.title, 'Plan de 1', 'el plan sigue siendo el mismo (no se reemplazó)')
+  const t = armar(SEMBRADO()).tools
+  igual(['guardar_plantilla', 'aplicar_plantilla', 'borrar_plantilla'].map((x) => typeof t[x]).join(','), 'undefined,undefined,undefined', 'ya no hay herramientas de «plantillas»')
+  ok('rutina dentro de una semana del plan, y sin «plantillas»')
+}
+
+/* Reemplazar el contenido de algo guardado en vez de guardar otra copia (punto 13). */
+{
+  const m = mundo()
+  const antes = m.datos.programas_guardados.length
+  const sin = sc(await m.tools.guardar_en_mis_planes({ nombre: 'Fuerza 8 semanas', desde_atleta: 'zz_atleta', reemplazar_a: 'Fuerza 8 semanas' }))
+  igual([sin.guardado, sin.motivo, m.datos.programas_guardados.length], [false, 'falta_confirmacion', antes], 'sin confirmado: no cambia nada')
+  cierto(/Se reemplazará el contenido de programa «Fuerza 8 semanas»/.test(sin.va_a_pasar), `dice qué se reemplaza (${sin.va_a_pasar})`)
+  const con = sc(await m.tools.guardar_en_mis_planes({ nombre: 'Fuerza 8 semanas', desde_atleta: 'zz_atleta', reemplazar_a: 'Fuerza 8 semanas', confirmado: true }))
+  igual([con.listo, m.datos.programas_guardados.length], [true, antes], 'reemplaza sin crear otro')
+  const guardado = m.datos.programas_guardados.find((x: any) => x.id === 'p-1')
+  igual([guardado.carpeta_id, guardado.data.phases.length], ['car-fz', 2], 'se queda en su carpeta, con el contenido nuevo')
+  cierto(/rutina/.test(await falla(m.tools.guardar_en_mis_planes({ nombre: 'X', desde_atleta: 'zz_atleta', reemplazar_a: 'Semana base', confirmado: true }))), 'otro tipo: avisa y no reemplaza')
+  ok('guardar_en_mis_planes con reemplazar_a: confirma, reemplaza el contenido y no crea copias')
+}
+
+/* El filtro de tipos de sesión entiende el nombre de la app («Neural» es la clave «neural»/«speed»). */
+{
+  const m = mundo()
+  const r = sc(await m.tools.copiar_plan_a_atleta({ confirmado: true, atleta: 'zz_tres', titulo: 'Sin velocidad', desde_atleta: 'zz_atleta', sin_tipos: ['Correr', 'Neural'] }))
+  cierto(/sesi/.test(r.sesiones_quitadas ?? ''), `quita por el nombre de la app (${JSON.stringify(r)})`)
+  ok('tipos de sesión: el filtro entiende el nombre de la app')
 }
 
 console.log(`\nTodo bien: ${n} grupos de pruebas de Mis planes`)

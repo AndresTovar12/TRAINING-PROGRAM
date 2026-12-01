@@ -109,7 +109,33 @@ guarda EXACTAMENTE la forma de los editores de la app. Spec: `docs/superpowers/s
   no se guarda y se dice qué falta; si sale bien, la respuesta trae `asi_lo_vera_el_atleta` (3 a 6 líneas, y si llega al Apple Watch).
 - **Al leer** (`ver_dia_de_atleta`, `ver_plan_de_atleta`, `abrir_de_mis_planes`) el día trae lo de su editor en las mismas palabras: se puede
   mandar de vuelta tal cual. `editar_dia` conserva lo que la IA no mandó (como la clase), salvo si manda ejercicios de Gym.
-- La ficha: `crear_ejercicio` y `editar_ejercicio` aceptan `disciplinas`, `unidad`, `carga`, `guiado` y `duracion_s` (migraciones 07 y 08).
+- La ficha: `crear_ejercicio`, `crear_ejercicios` y `editar_ejercicio` aceptan `disciplinas` (por su nombre de la app), `unidad`, `carga`, `guiado` y `duracion_s` (migraciones 07 y 08).
+
+## Lo que pidió Andrés tras dos conversaciones con ChatGPT (1 dic 2026)
+
+Fuente: `docs/conector-conversaciones-nov-2026.md` (cargar los PDF de Gallos Negros). Todo es del conector; la app no cambia.
+
+| # | Problema | Arreglo |
+|---|---|---|
+| 1 | No podía leer la Disciplina de una ficha | `fichaCorta` (ver y buscar ejercicios) trae `disciplinas` («sin disciplina» si no tiene), `unidad`, `peso_o_intensidad` y `video` («sin video»). |
+| 2 | No sabía qué fichas creó (releía el chat) | `buscar_ejercicios` acepta `creados_por_mi`, `desde`, `sin_video`, `sin_disciplina`. |
+| 3 | Buscaba parecidos solo por palabras (dio «RDL» por inexistente) | `ver_nombres_del_repertorio`: la lista completa de nombres en una llamada; la IA compara. |
+| 4 | Creó 34 fichas sin enseñarlas | `crear_ejercicios` (hasta 60): sin `confirmado` devuelve la tabla (nombre, Disciplina, categoría, equipo del ejercicio, video); con el sí, las crea. |
+| 5 | Guardó y asignó el plan de un jalón | `crear_plan`, `asignar_de_mis_planes` (programa o rutina) y `copiar_plan_a_atleta` van en dos pasos: sin `confirmado` devuelven la vista previa (`vistaPreviaDelPlan`: semana por semana, supuestos, así lo verá el atleta). Un workout a un día sigue directo. |
+| 6 | Preguntaba en muchas rondas | Las instrucciones dicen cómo cargar un plan desde un documento: nombres de una vez → `crear_ejercicios` → `crear_plan` con todo (las dudas vuelven juntas) → vista previa → confirmar. |
+| 7 | Avisaba «se pierden sus videos» sin tener | `borrar_ejercicio` dice si tiene video y en qué planes y Mis planes se usa (`dondeSeUsa`). |
+| 8 | «pesas» y «Gym» | Las Disciplinas siempre con el nombre de la app (`nombreDeDisciplina`, `disciplinaDesdeTexto`; también al leer una sesión, `palabrasDeSesion`). El nombre interno se sigue entendiendo. |
+| 9 | Confundía Disciplina y tipo de sesión; no sabía qué arma cada una | `ver_catalogos` trae `disciplinas` (qué arma cada una, `QUE_ARMA`) y `que_es_cada_cosa`; las descripciones de `tipo` y `disciplina` dicen cuál es cuál. |
+| 10 | «Un set cada uno» lo leyó como «una serie» | La descripción de `grupo` y las instrucciones definen Set (bloque) y series (vueltas); al separar, cada ejercicio va en su propio Set. |
+| 11 | «Plantilla» no existe en la app | Se quitaron `guardar_plantilla`, `aplicar_plantilla` y `borrar_plantilla`. Un día guardado es un workout y una semana, una rutina (Mis planes). `asignar_de_mis_planes` con una rutina y `fase`/`semana` la pone dentro de esa semana. |
+| 12 | «Equipo», «clase» y «tipo» con varios sentidos | Nunca a secas: `equipo_del_ejercicio`, `equipo_de_profesionales`, «tipo de sesión», «qué es en Mis planes». |
+| 13 | «Gallos Negros» guardado cuatro veces | `guardar_en_mis_planes` con `reemplazar_a` (y `confirmado`) cambia el contenido de uno ya guardado; se queda en su carpeta. |
+| — | «Esa consulta devolvió un error» con un atleta sin plan | `ver_plan_de_atleta` contesta normal: `tiene_plan: false`. |
+
+Pruebas nuevas al final de `scripts/prueba-mcp-preguntas.ts` y `scripts/prueba-mcp-misplanes.ts`.
+
+**Visto en los registros, sin arreglo todavía:** algunos clientes piden el protocolo MCP `2026-07-28`; la librería (`@modelcontextprotocol/sdk` 1.30.1, y hasta la
+1.32.2) solo conoce hasta `2025-11-25` y contesta «Unsupported protocol version» (3 o 4 veces al día). Cuando salga una versión que lo soporte, actualizarla.
 
 ## Agentes con archivos (23 nov 2026)
 

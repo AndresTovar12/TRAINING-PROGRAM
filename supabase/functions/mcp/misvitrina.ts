@@ -155,7 +155,7 @@ export function herramientasDeMiVitrina(server: McpServer, quien: Quien) {
       deportes: z.array(z.string()).optional().describe('Deporte o disciplina (ej.: "fuerza", "running", "pilates"). Mira las opciones en el aviso si te equivocas.'),
       edades: z.array(z.string()).optional().describe('Rangos de edad: "15-18", "18-30", "60+"… Sin esto, todas las edades.'),
       sexo: z.enum(['todos', 'mujeres', 'hombres']).optional(),
-      equipo: z.array(z.string()).optional().describe('El equipo que necesita (ej.: "gym", "casa", "sin_equipo", "reformer", "bici", "cancha").'),
+      equipo: z.array(z.string()).optional().describe('El equipo (aparatos o lugar) que necesita el plan (ej.: "gym", "casa", "sin_equipo", "reformer", "bici", "cancha").'),
       cobro: z.enum(['membresia', 'pago_unico']).optional().describe('Solo programa y rutina; lo demás se acomoda solo. "membresia" si no se dice.'),
       precio_mxn: z.coerce.number().optional().describe('El precio en pesos (entero). Mínimo $500 en programas y rutinas, $100 en workouts, clases y biblioteca.'),
       ventana_semanas: z.coerce.number().optional().describe('Cuántas semanas hacia adelante ve el comprador, de 1 a 4 (4 = un mes, el máximo).'),

@@ -15,6 +15,7 @@ import { limpiaFormato, resumenDeFormato, textoDeResultado } from './app/formato
 import { CAT_COLORS, tipoDeSesion } from './app/theme.js'
 import { claseDe, duracionTexto } from './app/clases.js'
 import { sesionDesdePalabras, palabrasDeSesion } from './app/sesionEnPalabras.js'
+import { FAMILIAS, familiaDelDia } from './app/fichaDelEjercicio.js'
 import { pasosDeLaSesion } from './app/entreno.js'
 import { pasosParaElReloj } from './app/relojSinTelefono.js'
 import { adaptadorDeRegistros, esFilaDePegadas, fasesConPegadas, reglasDe } from './app/pegadas.js'
@@ -476,6 +477,35 @@ export function describirDia(fase: any, semana: any, diaIdx: number, registro?: 
       ...(registro.completedAt ? { hecha_el: registro.completedAt } : {}),
       ...(registro.notes ? { notas_del_atleta: registro.notes } : {}),
     } : { hecha: false }),
+  }
+}
+
+/* LA VISTA PREVIA DE UN PLAN ANTES DE DÁRSELO A UN ATLETA (1 dic 2026). ChatGPT guardó y asignó «Gallos Negros» en un solo paso; Andrés supo después lo que
+   había supuesto. Ahora crear_plan, asignar_de_mis_planes y copiar_plan_a_atleta enseñan esto primero y esperan el sí (`confirmado: true`). Una línea por
+   semana: así se ve de un vistazo si una semana quedó distinta (por ejemplo, sin las sesiones de velocidad). */
+const DIA_CORTO: Record<string, string> = { Lun: 'lun', Mar: 'mar', 'Mié': 'mié', Jue: 'jue', Vie: 'vie', 'Sáb': 'sáb', Dom: 'dom' }
+export function vistaPreviaDelPlan(plan: { kind?: string; phases?: any[] }) {
+  const fases = (plan.phases ?? []) as any[]
+  const semanas = fases.reduce((n, f) => n + (f.weekData?.length ?? 0), 0)
+  const sesionDe = (d: any) => {
+    if (esDescanso(d)) return null
+    const disciplina = d.disciplina ? (FAMILIAS as any)[familiaDelDia(d)]?.nombre : null
+    const n = (d.exercises ?? []).filter((e: any) => !e?.isNote).length
+    return `${nombreDelDia(d)}${disciplina ? ` [${disciplina}]` : ''}${n ? ` (${n} ejercicios)` : ''}`
+  }
+  const lineaDeSemana = (w: any) => {
+    const porDia = new Map<string, string[]>()
+    for (const d of w.days ?? []) {
+      const t = sesionDe(d)
+      if (!t) continue
+      porDia.set(d.day, [...(porDia.get(d.day) ?? []), t])
+    }
+    const dias = [...porDia.entries()].map(([dia, ss]) => `${DIA_CORTO[dia] ?? dia}: ${ss.join(' + ')}`)
+    return dias.length ? dias.join(' · ') : 'sin sesiones'
+  }
+  return {
+    tamano: plan.kind === 'weekly' ? 'rutina que se repite cada semana' : `${fases.length} fase(s), ${semanas} semana(s)`,
+    semana_por_semana: fases.flatMap((f) => (f.weekData ?? []).map((w: any) => `${fases.length > 1 ? `${f.name} · ` : ''}Semana ${w.num}: ${lineaDeSemana(w)}`)),
   }
 }
 

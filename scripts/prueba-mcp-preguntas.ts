@@ -10,6 +10,7 @@ import { Pregunta, fechaDelAtleta, llaveDeNombre, mismoNombre, palabrasClave, se
 import { herramientasComunes } from '../supabase/functions/mcp/comunes.ts'
 import { herramientasDelCoach } from '../supabase/functions/mcp/coach.ts'
 import { herramientasDelAtleta } from '../supabase/functions/mcp/atleta.ts'
+import { herramientasDeMisPlanes } from '../supabase/functions/mcp/misplanes.ts'
 import { z } from 'npm:zod@^4.1.13'
 import { sesionDesdePalabras, palabrasDeSesion } from '../supabase/functions/mcp/app/sesionEnPalabras.js'
 import { pasosDeLaSesion } from '../supabase/functions/mcp/app/entreno.js'
@@ -296,7 +297,7 @@ const buscados = (r: any) => r.structuredContent.ejercicios.map((e: any) => e.no
   const video = async (texto: string) => (await tools.buscar_ejercicios({ texto })).structuredContent.ejercicios.find((e: any) => e.nombre.toLowerCase().includes(texto)).video
   igual(await video('hamstring'), 'https://videos/explicacion-curl.mp4', 'solo con «Explicación»: sale con video')
   igual(await video('bicep'), 'https://videos/ejemplo-bicep.mp4', 'con columnas: gana la columna, como antes')
-  igual(await video('pull ups'), undefined, 'un video para OTRO atleta no cuenta para este')
+  igual(await video('pull ups'), 'sin video', 'un video para OTRO atleta no cuenta para este')
   pedidas.length = 0
   await tools.buscar_ejercicios({})
   igual(pedidas.filter((t) => t === 'exercise_media').length, 1, 'los medios se piden en UNA consulta')
@@ -336,7 +337,7 @@ const buscados = (r: any) => r.structuredContent.ejercicios.map((e: any) => e.no
   const c: any = (await tools.ver_catalogos({})).structuredContent
   cierto(c.grupos_musculares.includes('Piernas') && c.grupos_musculares.includes('Rotadores'), 'ver_catalogos trae los grupos de siempre y los propios')
   igual(c.categorias.map((x: any) => x.nombre), ['Fuerza', 'Hipertrofia', 'Potencia'], 'y las categorías')
-  cierto(c.equipos_mas_usados.includes('Polea'), 'y el equipo que más se usa')
+  cierto(c.equipo_del_ejercicio_mas_usado.includes('Polea'), 'y el equipo que más se usa')
   ok('ver_catalogos enseña grupos musculares y equipo')
 }
 
@@ -371,25 +372,25 @@ const buscados = (r: any) => r.structuredContent.ejercicios.map((e: any) => e.no
 {
   const { tools, insertados } = herramientas(herramientasDelCoach, { profiles: [ATLETA_FALSO], plans: [] })
   const sesiones = (nombre: string) => [{ dia: 'lunes', nombre: 'Día 1', ejercicios: [{ nombre: 'Back Squat', series: 4, cantidad: 8 }, { nombre, series: 3, cantidad: 8 }] }]
-  const pregunta1 = await tools.crear_plan({ atleta: 'zz_atleta', titulo: 'Nuevo', tipo: 'rutina', sesiones: sesiones('Rumanian Deadlift') })
+  const pregunta1 = await tools.crear_plan({ confirmado: true, atleta: 'zz_atleta', titulo: 'Nuevo', tipo: 'rutina', sesiones: sesiones('Rumanian Deadlift') })
   igual([pregunta1.structuredContent.guardado, insertados.length], [false, 0], 'crear un plan con un nombre que no está: pregunta y no escribe')
   igual(pregunta1.structuredContent.pendientes.catalogo[0].escrito, 'Rumanian Deadlift', 'dice cuál')
-  const bien = await tools.crear_plan({ atleta: 'zz_atleta', titulo: 'Nuevo', tipo: 'rutina', sesiones: sesiones('Rumanian Deadlift'), sin_ficha_ok: ['Rumanian Deadlift'] })
+  const bien = await tools.crear_plan({ confirmado: true, atleta: 'zz_atleta', titulo: 'Nuevo', tipo: 'rutina', sesiones: sesiones('Rumanian Deadlift'), sin_ficha_ok: ['Rumanian Deadlift'] })
   igual([bien.structuredContent.listo, insertados.length], [true, 1], 'con la confirmación se crea')
   igual(bien.structuredContent.sin_ficha, ['Rumanian Deadlift'], 'y avisa que quedó sin ficha')
-  const directo = await tools.crear_plan({ atleta: 'zz_atleta', titulo: 'Otro', tipo: 'rutina', sesiones: sesiones('Hamstring Curl') })
+  const directo = await tools.crear_plan({ confirmado: true, atleta: 'zz_atleta', titulo: 'Otro', tipo: 'rutina', sesiones: sesiones('Hamstring Curl') })
   igual([directo.structuredContent.listo, directo.structuredContent.sin_ficha], [true, undefined], 'con todo en el catálogo se crea directo')
   ok('crear_plan: pregunta por lo que no está en el catálogo y con la confirmación crea')
 }
 {
   // Reemplazar un plan: lo que el plan anterior ya tenía no se vuelve a discutir.
   const { tools, actualizados } = herramientas(herramientasDelCoach, { profiles: [ATLETA_FALSO], plans: [PLAN_FALSO()] })
-  const r = await tools.crear_plan({
+  const r = await tools.crear_plan({ confirmado: true,
     atleta: 'zz_atleta', titulo: 'Rutina', tipo: 'rutina', reemplazar: true,
     sesiones: [{ dia: 'lunes', ejercicios: [{ nombre: 'Back Squat', cantidad: 5 }, { nombre: 'Movilidad 90/90', cantidad: 10 }] }],
   })
   igual([r.structuredContent.listo, actualizados.length], [true, 1], 'reemplazar con lo que ya tenía no se frena')
-  const sin = await tools.crear_plan({ atleta: 'zz_atleta', titulo: 'Rutina', tipo: 'rutina', sesiones: [{ dia: 'lunes', ejercicios: [{ nombre: 'Back Squat', cantidad: 5 }] }] })
+  const sin = await tools.crear_plan({ confirmado: true, atleta: 'zz_atleta', titulo: 'Rutina', tipo: 'rutina', sesiones: [{ dia: 'lunes', ejercicios: [{ nombre: 'Back Squat', cantidad: 5 }] }] })
   cierto(sin.isError && String(sin.content[0].text).includes('reemplazar: true'), 'sin «reemplazar» sigue el aviso de siempre (antes de preguntar nada)')
   ok('crear_plan con reemplazo: no vuelve a discutir lo que el plan anterior ya tenía')
 }
@@ -597,10 +598,10 @@ const revisaDia = (ejercicios: any[], titulo = 'Sábado') => armaYRevisa(ejercic
 {
   const { tools, insertados } = herramientas(herramientasDelCoach, { profiles: [ATLETA_FALSO], plans: [] })
   const sesiones = [{ dia: 'lunes', nombre: 'Día 1', ejercicios: [{ nombre: 'Back Squat', series: 4, cantidad: 8 }, { nombre: 'Lat Pull Down', series: 3 }] }]
-  const p = await tools.crear_plan({ atleta: 'zz_atleta', titulo: 'Nuevo', tipo: 'rutina', sesiones })
+  const p = await tools.crear_plan({ confirmado: true, atleta: 'zz_atleta', titulo: 'Nuevo', tipo: 'rutina', sesiones })
   igual([p.structuredContent.listo, insertados.length], [true, 1], 'crear_plan guarda sin preguntar la cantidad')
   cierto((p.structuredContent.supuestos as string[]).includes('Cantidad: Lat Pull Down 3 × 10 (no venía)'), 'y la dice como supuesto')
-  const b = await tools.crear_plan({ atleta: 'zz_atleta', titulo: 'Nuevo', tipo: 'rutina', sesiones, sin_cantidad_ok: ['Lat Pull Down'], reemplazar: true })
+  const b = await tools.crear_plan({ confirmado: true, atleta: 'zz_atleta', titulo: 'Nuevo', tipo: 'rutina', sesiones, sin_cantidad_ok: ['Lat Pull Down'], reemplazar: true })
   igual(b.structuredContent.sin_cantidad, ['Lat Pull Down'], 'con «así lo mando» se crea sin cantidad y se avisa')
   ok('crear_plan: supone la cantidad que falta y acepta «así lo mando»')
 }
@@ -642,13 +643,13 @@ const revisaDia = (ejercicios: any[], titulo = 'Sábado') => armaYRevisa(ejercic
   await tools.editar_dia({ atleta: 'zz_atleta', dia: 'lunes', sesiones: [{ nombre: 'Fuerza', ejercicios: [{ nombre: 'Back Squat', series: 3, cantidad: 5 }] }] })
   igual(diaGuardado(actualizados, 3, 'Lun').clase, undefined, 'un día sin clase no gana una')
 
-  // Guardar el día como plantilla: va con su clase y Mis planes la lista como «Clase».
-  const pl = herramientas(herramientasDelCoach, { profiles: [ATLETA_FALSO], plans: [conClase()] })
-  const g: any = await pl.tools.guardar_plantilla({ atleta: 'zz_atleta', nombre: 'Vinyasa 45', tipo: 'dia', dia: 'martes', semana: 1 })
-  cierto(!g.isError, `guardar_plantilla funciona (${JSON.stringify(g.structuredContent ?? g.content)})`)
+  // Guardar el día en Mis planes (antes, «plantilla»; 1 dic 2026 se quitó esa palabra): va con su clase y Mis planes la lista como «Clase».
+  const pl = herramientas(herramientasDeMisPlanes, { profiles: [ATLETA_FALSO], plans: [conClase()], carpetas_planes: [], programas_guardados: [], routine_templates: [] })
+  const g: any = await pl.tools.guardar_en_mis_planes({ desde_atleta: 'zz_atleta', nombre: 'Vinyasa 45', dia: 'martes', semana: 1 })
+  cierto(!g.isError, `guardar_en_mis_planes con un día funciona (${JSON.stringify(g.structuredContent ?? g.content)})`)
   const fila = pl.insertados.find((x: any) => x.tabla === 'routine_templates')?.fila
-  igual([fila?.data?.clase, fila?.resumen?.clase, fila?.resumen?.duracion], [CLASE, true, 2700], 'la plantilla lleva la clase y su resumen la marca como Clase')
-  ok('clases en video: se ven, se conservan al editar, se quitan solo si lo piden y viajan en las plantillas')
+  igual([fila?.data?.clase, fila?.resumen?.clase, fila?.resumen?.duracion], [CLASE, true, 2700], 'el día guardado lleva la clase y su resumen la marca como Clase')
+  ok('clases en video: se ven, se conservan al editar, se quitan solo si lo piden y viajan al guardarlas en Mis planes')
 }
 
 /* ==================================================================
@@ -661,14 +662,14 @@ const diaGuardado = (insertados: any[], dia = 'Lun') => insertados.at(-1).fila.d
   // «Rutina rápida con 3 ejercicios, uno nuevo»: UNA pregunta (¿lo creo?); con la respuesta, guarda y trae sus supuestos.
   const { tools, insertados } = herramientas(herramientasDelCoach, { profiles: [ATLETA_FALSO], plans: [] })
   const rapida = [{ dia: 'lunes', nombre: 'Rápida', ejercicios: [{ nombre: 'Back Squat', series: 4, cantidad: 6 }, { nombre: 'Lat Pull Down' }, { nombre: 'Copenhague con banda' }] }]
-  const p = sc0(await tools.crear_plan({ atleta: 'zz_atleta', titulo: 'Rápida', tipo: 'rutina', sesiones: rapida }))
+  const p = sc0(await tools.crear_plan({ confirmado: true, atleta: 'zz_atleta', titulo: 'Rápida', tipo: 'rutina', sesiones: rapida }))
   igual([p.guardado, insertados.length, (p.preguntas as string[]).length], [false, 0, 1], 'una sola pregunta')
   cierto(p.preguntas[0].includes('Copenhague con banda') && p.preguntas[0].includes('¿lo creo?'), 'la que bloquea: el ejercicio que no existe')
   // La persona dijo «sí, créalo»: la IA lo crea (basta el nombre) y vuelve a llamar.
   const creado = sc0(await tools.crear_ejercicio({ nombre: 'Copenhague con banda' }))
   igual(creado.listo, true, 'crear_ejercicio con solo el nombre no pregunta')
   const { tools: t2, insertados: i2 } = herramientas(herramientasDelCoach, { profiles: [ATLETA_FALSO], plans: [], exercises: [...EJERCICIOS, fila('Copenhague con banda', null, 'Fuerza', ['Aductores'])] })
-  const listo = sc0(await t2.crear_plan({ atleta: 'zz_atleta', titulo: 'Rápida', tipo: 'rutina', sesiones: rapida }))
+  const listo = sc0(await t2.crear_plan({ confirmado: true, atleta: 'zz_atleta', titulo: 'Rápida', tipo: 'rutina', sesiones: rapida }))
   igual([listo.listo, i2.length], [true, 1], 'con la respuesta, guarda')
   cierto((listo.supuestos as string[]).some((x) => x.startsWith('Cantidad:')) && listo.asi_lo_vera_el_atleta.length === 1, 'y trae sus supuestos y cómo lo verá el atleta')
   ok('rutina rápida con uno nuevo: 1 pregunta, guarda y dice lo que supuso')
@@ -681,7 +682,7 @@ const diaGuardado = (insertados: any[], dia = 'Lun') => insertados.at(-1).fila.d
     { pieza: 'int', tramos: [{ cuanto: '1 km', intensidad: '4:20-4:30' }, { cuanto: '400 m', intensidad: '6:00-6:30' }], veces: 8 },
     { pieza: 'calma', cuanto: '10 min', intensidad: 'zona 1' },
   ] }
-  const r = sc0(await tools.crear_plan({ atleta: 'zz_atleta', titulo: 'Running', tipo: 'rutina', sesiones: [sesion] }))
+  const r = sc0(await tools.crear_plan({ confirmado: true, atleta: 'zz_atleta', titulo: 'Running', tipo: 'rutina', sesiones: [sesion] }))
   igual([r.listo, r.preguntas, insertados.length], [true, undefined, 1], 'cero preguntas')
   const dia = diaGuardado(insertados, 'Mar')
   igual(sinIds(dia.tramos), sinIds(sesionDesdePalabras(sesion).dia.tramos), 'guardó EXACTAMENTE la forma del editor (`day.tramos`)')
@@ -696,9 +697,9 @@ const diaGuardado = (insertados: any[], dia = 'Lun') => insertados.at(-1).fila.d
   igual(parecidosA(escrito, EJERCICIOS as any).map((e) => e.name), ['Hamstring Curl'], 'un solo parecido (precondición)')
   const sesiones = [{ dia: 'lunes', nombre: 'Isquios', ejercicios: [{ nombre: escrito, series: 3, cantidad: 12 }] }]
   const { tools: sinEstilo } = herramientas(herramientasDelCoach, { profiles: [ATLETA_FALSO], plans: [] })
-  igual(sc0(await sinEstilo.crear_plan({ atleta: 'zz_atleta', titulo: 'X', tipo: 'rutina', sesiones })).guardado, false, 'sin decide_tu, la IA resuelve el parecido (vuelve con el nombre exacto)')
+  igual(sc0(await sinEstilo.crear_plan({ confirmado: true, atleta: 'zz_atleta', titulo: 'X', tipo: 'rutina', sesiones })).guardado, false, 'sin decide_tu, la IA resuelve el parecido (vuelve con el nombre exacto)')
   const { tools, insertados } = herramientas(herramientasDelCoach, { profiles: [ATLETA_FALSO], plans: [] })
-  const r = sc0(await tools.crear_plan({ atleta: 'zz_atleta', titulo: 'X', tipo: 'rutina', sesiones, decide_tu: true }))
+  const r = sc0(await tools.crear_plan({ confirmado: true, atleta: 'zz_atleta', titulo: 'X', tipo: 'rutina', sesiones, decide_tu: true }))
   igual([r.listo, r.preguntas], [true, undefined], 'con «decide tú»: 0 preguntas')
   igual(diaGuardado(insertados).exercises[0].name, 'Hamstring Curl', 'lo tomó como su parecido')
   cierto((r.supuestos as string[]).includes('«Hamstring Curl acostado» es «Hamstring Curl» del repertorio'), 'y lo dice')
@@ -710,7 +711,7 @@ const diaGuardado = (insertados: any[], dia = 'Lun') => insertados.at(-1).fila.d
   const b = sc0(await tools.borrar_ejercicio({ ejercicio: 'Bicep Curl' }))
   igual([b.borrado, b.motivo], [false, 'falta_confirmacion'], 'borrar sin confirmado no borra')
   const { tools: t2 } = herramientas(herramientasDelCoach, { profiles: [ATLETA_FALSO], plans: [PLAN_FALSO()] })
-  const otra = sc0(await t2.crear_plan({ atleta: 'zz_atleta', titulo: 'Otro', tipo: 'rutina', sesiones: [{ dia: 'lunes', ejercicios: [{ nombre: 'Back Squat', cantidad: 5 }] }] }))
+  const otra = sc0(await t2.crear_plan({ confirmado: true, atleta: 'zz_atleta', titulo: 'Otro', tipo: 'rutina', sesiones: [{ dia: 'lunes', ejercicios: [{ nombre: 'Back Squat', cantidad: 5 }] }] }))
   cierto(otra === undefined || otra.listo !== true, 'reemplazar un plan sin reemplazar: true no lo hace')
   ok('borrar y reemplazar siguen pidiendo confirmación')
 }
@@ -726,7 +727,7 @@ const diaGuardado = (insertados: any[], dia = 'Lun') => insertados.at(-1).fila.d
   ]
   for (const [nombre, s] of tipos) {
     const { tools, insertados } = herramientas(herramientasDelCoach, { profiles: [ATLETA_FALSO], plans: [] })
-    const r = sc0(await tools.crear_plan({ atleta: 'zz_atleta', titulo: nombre, tipo: 'rutina', sesiones: [{ dia: 'lunes', nombre, ...s }] }))
+    const r = sc0(await tools.crear_plan({ confirmado: true, atleta: 'zz_atleta', titulo: nombre, tipo: 'rutina', sesiones: [{ dia: 'lunes', nombre, ...s }] }))
     igual([r.listo, r.preguntas], [true, undefined], `${nombre}: se guarda sin preguntar`)
     const dia = diaGuardado(insertados)
     const esperado = sesionDesdePalabras(s, { busca: (n: string) => EJERCICIOS.find((e) => e.name === n) ?? null }).dia
@@ -750,6 +751,115 @@ const diaGuardado = (insertados: any[], dia = 'Lun') => insertados.at(-1).fila.d
     if (!dia.exercises?.length) for (const k of ['tramos', 'hibrido', 'deporte'].filter((k) => dia[k])) igual(sinIds(renombrada[k]), sinIds(dia[k]), `${nombre}: cambiar solo el nombre conserva «${k}»`)
   }
   ok('cada tipo de sesión: forma del editor, atleta, reloj, ida y vuelta, y se conserva al renombrar')
+}
+
+/* ==================================================================
+   1 DIC 2026: lo que pidió Andrés tras dos conversaciones con ChatGPT.
+   ================================================================== */
+const conComunes = (tablas: Record<string, any[]> = {}) => {
+  const { db, insertados } = baseFalsa({ exercises: EJERCICIOS, exercise_categories: CATEGORIAS, exercise_overrides: [], exercise_media: [], ...tablas })
+  const quien: any = { id: 'master-1', usuario: 'andres', nombre: 'Andrés', rol: 'coach', salud: false, unidad: 'kg', db }
+  const tools: Record<string, (a: any) => Promise<any>> = {}
+  const server: any = { registerTool: (nombre: string, _d: unknown, fn: any) => { tools[nombre] = fn } }
+  herramientasComunes(server, quien)
+  herramientasDelCoach(server, quien)
+  return { tools, insertados }
+}
+const MIOS = [
+  fila('PVT Cross Snatch', null, 'Potencia', ['Piernas'], { id: 'id-pvt', disciplinas: ['pesas'], medida: 'reps', carga_tipo: 'kg', created_at: '2026-11-26T12:40:00Z', video_link: 'https://youtu.be/x' }),
+  fila('A Skips', null, 'Atlético', ['Piernas'], { id: 'id-askips', disciplinas: ['correr'], created_at: '2026-11-26T12:41:00Z' }),
+  fila('Depth Jump', null, 'Pliometría', ['Piernas'], { id: 'id-depth', created_at: '2026-11-26T12:42:00Z' }),
+  fila('Viejo mío', null, 'Fuerza', ['Piernas'], { id: 'id-viejo', disciplinas: ['pesas'], created_at: '2026-10-01T10:00:00Z' }),
+].map((e) => ({ ...e, created_by: 'master-1' }))
+const DE_LA_APP = EJERCICIOS.map((e) => ({ ...e, created_by: 'otro-dueno' }))
+
+/* Puntos 1 y 8: la ficha enseña su Disciplina, unidad y carga, con los nombres de la app. */
+{
+  const { tools } = conComunes({ exercises: [...DE_LA_APP, ...MIOS] })
+  const v = sc0(await tools.ver_ejercicio({ ejercicio: 'PVT Cross Snatch' }))
+  igual(JSON.stringify([v.disciplinas, v.unidad, v.peso_o_intensidad, v.video]), JSON.stringify([['Gym'], 'Repeticiones', 'Kilos', 'https://youtu.be/x']), 'la ficha trae Disciplina (Gym, no «pesas»), unidad y carga')
+  igual(sc0(await tools.ver_ejercicio({ ejercicio: 'A Skips' })).disciplinas.join(), 'Running', '«correr» se dice Running')
+  const d = sc0(await tools.ver_ejercicio({ ejercicio: 'Depth Jump' }))
+  igual([d.disciplinas, d.video], ['sin disciplina', 'sin video'], 'sin Disciplina y sin video se dice')
+  cierto(!('equipo' in d) && sc0(await tools.ver_ejercicio({ ejercicio: 'Back Squat' })).equipo_del_ejercicio === 'Barra', '«equipo» va como equipo_del_ejercicio')
+  ok('ficha: Disciplina, unidad y carga con los nombres de la app')
+}
+
+/* Punto 2: preguntarle a la app qué se creó, sin releer la conversación. */
+{
+  const { tools } = conComunes({ exercises: [...DE_LA_APP, ...MIOS] })
+  const nombres = async (a: any) => buscados(await tools.buscar_ejercicios(a)).sort().join(', ')
+  igual(await nombres({ creados_por_mi: true }), 'A Skips, Depth Jump, PVT Cross Snatch, Viejo mío', 'creados_por_mi: solo los míos')
+  igual(await nombres({ creados_por_mi: true, desde: '2026-11-26' }), 'A Skips, Depth Jump, PVT Cross Snatch', 'desde: los de ese día en adelante')
+  igual(await nombres({ creados_por_mi: true, sin_disciplina: true }), 'Depth Jump', 'sin_disciplina')
+  igual(await nombres({ creados_por_mi: true, sin_video: true }), 'A Skips, Depth Jump, Viejo mío', 'sin_video')
+  cierto((await tools.buscar_ejercicios({ desde: 'ayer' })).isError, 'una fecha que no se entiende: avisa')
+  ok('buscar_ejercicios: creados por mí, desde, sin video y sin Disciplina')
+}
+
+/* Punto 3: todos los nombres de una vez, para que la IA compare (RDL = Romanian Deadlift). */
+{
+  const { tools } = conComunes({ exercises: [...DE_LA_APP, ...MIOS] })
+  const r = sc0(await tools.ver_nombres_del_repertorio({}))
+  igual([r.total, r.tuyos.length, r.de_la_app.length], [DE_LA_APP.length + MIOS.length, MIOS.length, DE_LA_APP.length], 'todos, separados en tuyos y de la app')
+  cierto(r.de_la_app.includes('Hamstring Curl') && r.tuyos.includes('Depth Jump'), 'con sus nombres exactos')
+  ok('ver_nombres_del_repertorio: la lista completa de una vez')
+}
+
+/* Punto 4: varios ejercicios enseñando la tabla antes; Disciplinas con nombres de la app. */
+{
+  const { tools, insertados } = conComunes({ exercises: [...DE_LA_APP] })
+  const lote = [
+    { nombre: 'Reactive Rainbow', disciplinas: ['Gym'] },
+    { nombre: 'B Skips', disciplinas: ['Running'], video: 'https://youtu.be/b' },
+    { nombre: 'Power Lateral Chop' },
+    { nombre: 'Back Squat', disciplinas: ['Gym'] },
+  ]
+  const vista = sc0(await tools.crear_ejercicios({ ejercicios: lote }))
+  igual([vista.creado, insertados.length], [false, 0], 'sin confirmado no crea nada')
+  igual(vista.se_van_a_crear.map((t: any) => `${t.nombre}:${Array.isArray(t.disciplinas) ? t.disciplinas.join('+') : t.disciplinas}:${t.video}`).join(' | '),
+    'Reactive Rainbow:Gym:no | B Skips:Running:sí | Power Lateral Chop:SIN DISCIPLINA:no', 'la tabla: nombre, Disciplina y video de cada uno')
+  cierto(/Back Squat/.test(vista.ya_existen_no_se_crean.join()) && /Power Lateral Chop/.test(vista.ojo), 'dice cuál ya existe y cuál va sin Disciplina')
+  const hecho = sc0(await tools.crear_ejercicios({ ejercicios: lote, confirmado: true }))
+  const filas = insertados.filter((x) => x.tabla === 'exercises').flatMap((x) => x.fila)
+  igual([hecho.listo, filas.length, JSON.stringify(filas.map((f: any) => f.disciplinas ?? null))], [true, 3, JSON.stringify([['pesas'], ['correr'], null])], 'con el sí: crea los 3 nuevos, con la Disciplina guardada por su id')
+  const vieja = sc0(await tools.crear_ejercicios({ ejercicios: [{ nombre: 'Flying Sprint', disciplinas: ['Velocidad'] }] }))
+  igual(JSON.stringify(vieja?.se_van_a_crear?.[0]?.disciplinas), JSON.stringify(['Running']), 'una Disciplina vieja se acepta (Velocidad → Running)')
+  cierto((await tools.crear_ejercicio({ nombre: 'Y', disciplinas: ['Futbolito'] })).isError, 'una Disciplina que no existe: avisa con las opciones')
+  ok('crear_ejercicios: tabla antes, con el sí crea; Disciplinas por su nombre de la app')
+}
+
+/* Punto 7: el aviso de borrar dice la verdad (video y dónde se usa). */
+{
+  const plan = { ...PLAN_FALSO(), data: { kind: 'weekly', phases: [{ id: 'p-1', num: 1, name: 'R', weekData: [{ num: 1, days: [{ day: 'Lun', name: 'F', cat: 'gym', exercises: [{ name: 'Depth Jump', exercise_id: 'id-depth' }] }] }] }] } }
+  const { tools } = conComunes({ exercises: [...DE_LA_APP, ...MIOS], plans: [plan], profiles: [ATLETA_FALSO], programas_guardados: [], routine_templates: [] })
+  const r = sc0(await tools.borrar_ejercicio({ ejercicio: 'Depth Jump' }))
+  cierto(/No tiene video/.test(r.va_a_pasar) && /el plan «Rutina» de Atleta Prueba/.test(r.va_a_pasar), `dice que no tiene video y dónde se usa (${r.va_a_pasar})`)
+  const c = sc0(await tools.borrar_ejercicio({ ejercicio: 'PVT Cross Snatch' }))
+  cierto(/Tiene video/.test(c.va_a_pasar) && /No se usa en ningún plan/.test(c.va_a_pasar), `con video y sin usar (${c.va_a_pasar})`)
+  ok('borrar_ejercicio: el aviso dice si tiene video y dónde se usa')
+}
+
+/* Punto 5: crear_plan enseña la vista previa antes de guardar. Y un atleta sin plan no es un error. */
+{
+  const { tools, insertados } = herramientas(herramientasDelCoach, { profiles: [ATLETA_FALSO], plans: [] })
+  const sesiones = [{ dia: 'lunes', nombre: 'Piernas', ejercicios: [{ nombre: 'Back Squat', series: 3, cantidad: 5 }] }, { dia: 'jueves', nombre: 'Sprints', disciplina: 'Running', piezas: [{ pieza: 'sprint', sprints: [{ cuanto: '30 m', veces: 6, descanso: '90 seg' }] }] }]
+  const r0 = await tools.crear_plan({ atleta: 'zz_atleta', titulo: 'Velocidad', tipo: 'rutina', sesiones })
+  cierto(sc0(r0), `crear_plan contesta (${JSON.stringify(r0.content)})`)
+  const v = sc0(r0)
+  igual([v.guardado, v.motivo, insertados.length], [false, 'falta_confirmacion', 0], 'sin confirmado no guarda')
+  cierto(/lun: Piernas.*jue: Sprints \[Running\]/.test(v.semana_por_semana[0]), `semana por semana, con la Disciplina por su nombre (${JSON.stringify(v.semana_por_semana)})`)
+  const sinPlan = await tools.ver_plan_de_atleta({ atleta: 'zz_atleta' })
+  igual([!!sinPlan.isError, sc0(sinPlan)?.tiene_plan], [false, false], 'un atleta sin plan: respuesta normal, no un error')
+  ok('crear_plan: vista previa antes de guardar; sin plan no es un error')
+}
+
+/* Punto 8: al leer, la sesión dice su Disciplina como en la app. */
+{
+  const dia = { day: 'Lun', name: 'S', cat: 'speed', disciplina: 'correr', tramos: [] }
+  igual((palabrasDeSesion(dia) as any).disciplina, 'Running', 'la sesión dice Running, no «correr»')
+  igual((palabrasDeSesion({ ...dia, disciplina: 'velocidad' }) as any).disciplina, 'Running', 'la vieja «velocidad» también')
+  ok('sesión en palabras: la Disciplina con su nombre de la app')
 }
 
 console.log(`\nTodo bien: ${n} grupos de pruebas`)
