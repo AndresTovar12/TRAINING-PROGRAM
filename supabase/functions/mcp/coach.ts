@@ -12,12 +12,12 @@ import {
   buscarFase, buscarSemana, conEquipo, describirDia, describirSemana, diaDesdeEntrada,
   elegirPrograma, equipoDe, faseNueva,
   fasesDe, firmasDeGrupos, guardarFases, idDeSesion, miProgramaCon, nombreDelDia, nombresDeEjercicios, planesActivos, programaQueEdito, planQueEdito,
-  repertorioVisible, resumenDelPlan, semanaNueva, siguienteNumFase, siguienteNumSemana, tipoDePlan, normalizar, claveDeRegistro,
+  repertorioVisible, resumenDelPlan, semanaNueva, siguienteNumFase, siguienteNumSemana, tipoDePlan, normalizar, claveDeRegistro, vistaPreviaDelPlan,
   type Miembro, type Plan, type Programa, type SesionEntrada, asiLoVera, traeEditorNuevo, CAMPOS_DE_EDITOR,
 } from './plan.ts'
 import { anotarDia, equiposMasUsados, exigirRespuestas, lineasDeRevision, nuevaRevision, parecidosA, type Revision } from './preguntas.ts'
 import { cursorDe, estadoDe, registrosDe, ubicarDia, ubicarEnTodos } from './atleta.ts'
-import { repertorioConFicha } from './comunes.ts'
+import { disciplinaDesdeTexto, nombreDeDisciplina, primerMedioDe, repertorioConFicha, tieneVideo } from './comunes.ts'
 import { cursorAlDia, dondeVa, estaEnPausa, historialDePeso, moverPlanA, reparaCursor, pausarPlan, reanudarPlan } from './app/training-utils.js'
 import { gruposConPropios } from './app/muscles.js'
 import { desdeKilos } from './app/unidades.js'
@@ -67,7 +67,7 @@ const FORMATO = z.object({
 const EJERCICIO = z.object({
   nombre: z.string().optional().describe('Nombre del ejercicio. Si es del repertorio, escríbelo EXACTO para que se ligue a su ficha y su video.'),
   nota: z.string().optional().describe('En vez de un ejercicio, una nota o separador (ej.: "Calentamiento"). Sin nombre.'),
-  series: z.union([z.number(), z.string()]).optional().describe('Series; si va en grupo, las vueltas del grupo. 3 si no se dice.'),
+  series: z.union([z.number(), z.string()]).optional().describe('Series = cuántas VUELTAS se repite su Set (no es un Set). Si va en grupo, las vueltas del grupo. 3 si no se dice.'),
   cantidad: z.union([z.number(), z.string()]).optional().describe('Cuánto por serie: "8-10", 12, 30… La unidad va aparte. Si la persona no la dijo, NO la inventes ni la dejes vacía en silencio: pregúntala (la herramienta te la pide y no guarda sin ella).'),
   unidad: z.enum(['reps', 'seg', 'min', 'm', 'km', 'yd', 'cal', 'cluster']).optional().describe('reps si no se dice. "cluster" es para reps en bloques con una pausa corta entre ellos: la cantidad se escribe "2+2+2" y la pausa va en "entre_bloques".'),
   entre_bloques: z.string().optional().describe('Solo con unidad "cluster": los segundos de pausa entre los bloques, "15" o un rango "15-30". La pausa entre las series sigue siendo "descanso".'),
@@ -77,7 +77,7 @@ const EJERCICIO = z.object({
   notas: z.string().optional(),
   indicaciones: z.string().optional().describe('Claves técnicas para el atleta.'),
   lleva_peso: z.boolean().optional().describe('Si el atleta anota peso aquí. Si no se dice, la app lo deduce del nombre.'),
-  grupo: z.coerce.number().optional().describe('Ejercicios SEGUIDOS con el mismo número van en superserie o circuito. Si la persona separó la lista en bloques (línea en blanco, viñetas, A1/A2, «+»), cada bloque de 2 o más ejercicios es una biserie, triserie o circuito: mismo número para todos los del bloque (1, 2, 3…); los que van solos, sin grupo. No lo preguntes: así lo escribió; la primera vez la herramienta te devuelve la rutina armada para que se la enseñes.'),
+  grupo: z.coerce.number().optional().describe('El SET del ejercicio. En la app un «Set» es un BLOQUE: un ejercicio solo (sin grupo), una biserie (2 con el mismo número), una triserie (3) o un circuito (4 o más); las «series» son cuántas vueltas se repite ese Set. Así que «un set cada uno» = cada ejercicio en su propio Set (sin grupo), NO «una serie». Ejercicios SEGUIDOS con el mismo número van juntos en un Set. Si la persona separó la lista en bloques (línea en blanco, viñetas, A1/A2, «+»), cada bloque de 2 o más es una biserie, triserie o circuito (1, 2, 3…); los que van solos, sin grupo. Al SEPARAR ejercicios que iban juntos, cada uno queda en su propio Set salvo que la persona diga que van juntos (ej.: separar «A + B» en una biserie = los dos con el mismo número, y NO meterlos al grupo de otros). No lo preguntes: así lo escribió; la primera vez la herramienta te devuelve la rutina armada para que se la enseñes.'),
   por_lado: z.boolean().optional().describe('true si la cantidad es por cada lado (cada pierna, cada brazo): la app lo enseña como "10 reps por lado". false si es en total. En un ejercicio a una pierna o un brazo (pistol squat, step ups, búlgara, zancadas, remo a una mano) la persona tiene que decirlo: si no lo dijo, la herramienta te lo pide y no guarda.'),
   por_vuelta: z.array(z.object({
     cantidad: z.union([z.number(), z.string()]).optional().describe('Cuánto en ESA vuelta: 10, "8-10"… En la misma unidad del ejercicio.'),
@@ -95,6 +95,23 @@ const EJERCICIO = z.object({
 /* LOS EDITORES NUEVOS (conector v2, 23 nov 2026). Las opciones salen de los catálogos de los editores (`guiaDeEscritura`), no de una lista
    escrita aquí: si el editor gana una pieza, aparece sola. Los valores van en palabras («1 km», «4:20-4:30», «zona 2», «2 min»). */
 const GUIA = guiaDeEscritura()
+
+/* QUÉ ARMA CADA DISCIPLINA (1 dic 2026). ChatGPT propuso «Deporte» para una sesión de sprints sin saber qué ofrece cada editor, y luego leyó el código en
+   GitHub para cambiar a Running. Aquí va lo que hace falta para elegir: sale de la ficha de la app (`FAMILIAS`) y de qué editor usa cada una. */
+const QUE_ARMA: Record<string, string> = {
+  libre: 'editor de ejercicios con todo a la vista y nada sugerido: para lo que no encaja en otra',
+  pesas: 'editor de ejercicios: Sets (un ejercicio solo, biserie, triserie o circuito) con series, reps y kilos (o %1RM, RPE, RIR); formatos con reloj como EMOM, AMRAP o Tabata',
+  hyrox: 'cadena de Sets de fuerza y cardio (Hyrox, CrossFit, entrenamiento mixto): por tiempo, AMRAP o EMOM',
+  correr: 'editor de carrera por piezas: carrera continua, intervalos, SPRINTS (distancia, intensidad y descanso de cada repetición) y TÉCNICA DE CARRERA con ejercicios del repertorio (skips, saltos); calentamiento y enfriamiento propios',
+  bici: 'editor de bici por piezas: intervalos de cardio en minutos y vatios; ruta o estática',
+  nadar: 'editor de natación por piezas: intervalos de cardio en metros y ritmo de nado',
+  triatlon: 'correr, bici y nadar en la misma sesión; cada pieza trae lo suyo',
+  movilidad: 'editor de ejercicios para movilidad y rehab: por lado y sin series, en segundos y RPE',
+  clase: 'pilates, yoga, spinning: la clase en video primero',
+  deporte: 'lista de drills de cancha y juego del repertorio (con su Ejemplo y Explicación), en minutos y esfuerzo, con distancia, tiempo y descanso; calentamiento y enfriamiento propios. No tiene las herramientas de sprints de Running',
+}
+const GUIA_DE_DISCIPLINAS = ORDEN_DE_FAMILIAS.map((d: string) => `${(FAMILIAS as any)[d].nombre}: ${QUE_ARMA[d] ?? (FAMILIAS as any)[d].detalle}`)
+const DISCIPLINA_VS_TIPO = 'DISCIPLINA y TIPO DE SESIÓN son dos cosas distintas, aunque compartan palabras (Gym, Movilidad y Clase están en las dos listas; Correr y Running, Bici y Cycling se parecen). La DISCIPLINA decide el editor y cómo ve el atleta el entreno (qué anota, si va al reloj); también la lleva cada ficha de ejercicio. El TIPO DE SESIÓN es solo la etiqueta de color del calendario (Gym, Neural, Cancha, Correr…). Di siempre cuál de las dos es. Ejemplo: sprints y técnica de carrera = Disciplina Running (tipo de sesión, el que quiera el coach, ej. Neural).'
 const TEXTO = z.union([z.string(), z.number()]).transform(String)
 const EJ_DE_SET = z.object({
   nombre: z.string(), cuanto: z.string().optional().describe('«30 m», «10 reps», «20 seg».'), descanso: z.string().optional().describe('«regreso caminando», «30 seg», «sin descanso».'),
@@ -145,8 +162,8 @@ const CALENTAMIENTO = z.object({ forma: z.string().optional().describe('guiado o
 
 export const SESION = {
   nombre: z.string().optional().describe('Nombre de la sesión, ej.: "Tren inferior — fuerza".'),
-  tipo: z.string().optional().describe('gym, neural, recovery, cancha, tests, equipo, correr, bici, natación, yoga, movilidad, terapia, clase, off (descanso), o uno propio. Sin él, sale de la Disciplina.'),
-  disciplina: z.string().optional().describe(`Decide el editor: ${GUIA.disciplinas}. Running, Cycling, Swimming y Triatlón van en "piezas"; Híbrido en "sets"; Deporte en "deporte"; Gym, Libre, Movilidad y Clase en "ejercicios".`),
+  tipo: z.string().optional().describe('El TIPO DE SESIÓN: solo la etiqueta de color del calendario, NO decide el editor (eso es la Disciplina). Los de la app: Gym, Neural, Recovery, Cancha, Tests, Equipo (sesión con el equipo deportivo), Correr, Bici, Natación, Yoga, Movilidad, Terapia, Clase, OFF (descanso), o uno propio. Sin él, sale de la Disciplina.'),
+  disciplina: z.string().optional().describe(`La DISCIPLINA: decide el editor y cómo ve el atleta el entreno (no es el tipo de sesión). Una de: ${GUIA.disciplinas}. Qué arma cada una: ver_catalogos. Running, Cycling, Swimming y Triatlón van en "piezas"; Híbrido en "sets"; Deporte en "deporte"; Gym, Libre, Movilidad y Clase en "ejercicios".`),
   lugar: z.string().optional().describe('Solo Cycling: "ruta" o "estatica" (por defecto estática).'),
   piezas: z.array(PIEZA).optional(),
   sets: z.array(SET_HIBRIDO).optional().describe('Híbrido: la cadena de Sets.'),
@@ -264,7 +281,7 @@ export const avisosDeRespuestas = (r: { sinFicha: string[]; sinCantidad: string[
 
 /** Para LEER: solo el programa de un profesional del equipo del atleta. */
 const DE_LEER = z.string().optional()
-  .describe('Si el atleta tiene un equipo (su coach y otros profesionales, como un fisio), cada uno con su programa: de cuál, con su nombre, "coach" o "fisio". Sin esto, todos juntos.')
+  .describe('Si el atleta tiene un equipo de profesionales (su coach y otros, como un fisio), cada uno con su programa: de cuál, con su nombre, "coach" o "fisio". Sin esto, todos juntos.')
 
 /**
  * Arma las fases que manda la IA: "rutina" (una semana que se repite) o "fases" (cada una con sus semanas). Lo que falta preguntar queda anotado en `rev`.
@@ -405,7 +422,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('ver_atleta', {
     title: 'Ver un atleta',
-    description: 'Todo de un atleta: su plan y en qué va, la sesión de HOY completa (ejercicio por ejercicio, con lo que ya anotó), sus últimas sesiones hechas con lo que anotó, su bienestar de los últimos días, sus 1RM, si aún no activa su cuenta, su link de invitación y, solo para el administrador, el último diagnóstico de conectar Apple Salud. Si el atleta tiene un equipo (su coach y otros profesionales, como un fisio), da los programas de todos juntos, cada uno con de quién es, y quién está en su equipo; con "de", solo el de uno. Nunca trae notas de consulta.',
+    description: 'Todo de un atleta: su plan y en qué va, la sesión de HOY completa (ejercicio por ejercicio, con lo que ya anotó), sus últimas sesiones hechas con lo que anotó, su bienestar de los últimos días, sus 1RM, si aún no activa su cuenta, su link de invitación y, solo para el administrador, el último diagnóstico de conectar Apple Salud. Si el atleta tiene un equipo de profesionales (su coach y otros, como un fisio), da los programas de todos juntos, cada uno con de quién es, y quién está en su equipo; con "de", solo el de uno. Nunca trae notas de consulta.',
     inputSchema: { atleta: ATLETA, de: DE_LEER },
     annotations: SOLO_LEER,
   }, seguro(async ({ atleta, de }: any) => {
@@ -457,7 +474,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     }
     return respuesta({
       ...base,
-      equipo: miembros.map((m: Miembro) => ({
+      equipo_de_profesionales: miembros.map((m: Miembro) => ({
         nombre: m.nombre,
         rol: m.rol,
         ...(m.esPrincipal ? { es: 'coach principal' } : {}),
@@ -477,7 +494,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('ver_plan_de_atleta', {
     title: 'Ver el plan de un atleta',
-    description: 'El plan de un atleta. Sin fase: el resumen (fases, semanas, qué sesión hay cada día y dónde va). Con fase y semana: el detalle completo de esa semana, ejercicio por ejercicio, listo para editarlo. Úsala SIEMPRE antes de cambiar un plan. Si el atleta tiene un equipo (su coach y otros profesionales, como un fisio), el resumen trae el programa de cada uno, con de quién es; el detalle es de UN programa: el tuyo, o el que pidas con "de".',
+    description: 'El plan de un atleta. Sin fase: el resumen (fases, semanas, qué sesión hay cada día y dónde va). Con fase y semana: el detalle completo de esa semana, ejercicio por ejercicio, listo para editarlo. Úsala SIEMPRE antes de cambiar un plan. Si el atleta tiene un equipo de profesionales (su coach y otros, como un fisio), el resumen trae el programa de cada uno, con de quién es; el detalle es de UN programa: el tuyo, o el que pidas con "de".',
     inputSchema: {
       atleta: ATLETA,
       fase: FASE,
@@ -488,7 +505,9 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
   }, seguro(async ({ atleta, fase, semana, de }: any) => {
     const persona = await buscarPersona(quien, atleta)
     const { programas, elegidos, estado, rotular } = await programasDeAtleta(quien, persona, de)
-    if (!programas.length) throw new Aviso(`${nombreDe(persona)} ${p('todavía no tiene plan')}. Puedes crearle uno con crear_plan.`)
+    /* Sin plan no es un error (1 dic 2026): ChatGPT leyó el aviso de «todavía no tiene plan» como «esa consulta devolvió un error» cuando Andrés acababa de
+       vaciar su plan a propósito. Ahora es una respuesta normal. */
+    if (!programas.length) return respuesta({ atleta: nombreDe(persona), tiene_plan: false, mensaje: `${nombreDe(persona)} ${p('todavía no tiene plan')}. Puedes crearle uno con crear_plan, o darle uno de Mis planes con asignar_de_mis_planes.` })
     const hoy = fechaDelAtleta()
     const resumenCompleto = (pr: Programa) => ({
       ...(rotular ? { de: pr.de } : {}),
@@ -527,7 +546,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('ver_dia_de_atleta', {
     title: 'Ver el día de un atleta',
-    description: 'La sesión de un atleta en un día, con lo que anotó (pesos y lo que hizo) y si la marcó como hecha. Sin fecha ni día, la de HOY con la misma cuenta que su app. Si el atleta tiene un equipo (su coach y otros profesionales, como un fisio), trae las sesiones de todos, cada una con de quién es; con "de", solo las de uno.',
+    description: 'La sesión de un atleta en un día, con lo que anotó (pesos y lo que hizo) y si la marcó como hecha. Sin fecha ni día, la de HOY con la misma cuenta que su app. Si el atleta tiene un equipo de profesionales (su coach y otros, como un fisio), trae las sesiones de todos, cada una con de quién es; con "de", solo las de uno.',
     inputSchema: {
       atleta: ATLETA,
       fecha: z.string().optional().describe('AAAA-MM-DD'),
@@ -559,7 +578,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('ver_registros_de_atleta', {
     title: 'Ver los registros de un atleta',
-    description: 'Lo que un atleta ha anotado. Con "ejercicio": todos sus pesos en ese ejercicio, en orden, para ver su progreso. Sin "ejercicio": sus últimas sesiones hechas con lo anotado en cada ejercicio. Si el atleta tiene un equipo (su coach y otros profesionales, como un fisio), junta lo de todos los programas, con de quién es cada cosa; con "de", solo un programa.',
+    description: 'Lo que un atleta ha anotado. Con "ejercicio": todos sus pesos en ese ejercicio, en orden, para ver su progreso. Sin "ejercicio": sus últimas sesiones hechas con lo anotado en cada ejercicio. Si el atleta tiene un equipo de profesionales (su coach y otros, como un fisio), junta lo de todos los programas, con de quién es cada cosa; con "de", solo un programa.',
     inputSchema: {
       atleta: ATLETA,
       ejercicio: z.string().optional().describe('Nombre del ejercicio tal como está en su plan.'),
@@ -624,16 +643,15 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
   }))
 
   server.registerTool('ver_catalogos', {
-    title: 'Ver categorías, tipos de sesión y plantillas',
-    description: 'Tus catálogos: las categorías de ejercicio, los grupos musculares, el equipo que más se usa, tus tipos de sesión propios y tus plantillas de día y de semana.',
+    title: 'Ver categorías, Disciplinas y tipos de sesión',
+    description: 'Tus catálogos: las categorías de ejercicio, los grupos musculares, el equipo del ejercicio que más se usa, las DISCIPLINAS (qué arma cada una: léelo antes de elegir la de una sesión o de un ejercicio) y los TIPOS DE SESIÓN (la etiqueta de color del calendario). Lo guardado (programas, rutinas, workouts, clases) está en ver_mis_planes.',
     inputSchema: {},
     annotations: SOLO_LEER,
   }, seguro(async () => {
     const { data: masterId } = await quien.db.rpc('master_id')
-    const [cats, tipos, plantillas, grupos, repertorio, estadoCoach] = await Promise.all([
+    const [cats, tipos, grupos, repertorio, estadoCoach] = await Promise.all([
       quien.db.from('exercise_categories').select('id, name, created_by').order('sort_order'),
       quien.db.from('session_types').select('nombre, color').eq('coach_id', quien.id).order('nombre'),
-      quien.db.from('routine_templates').select('id, name, kind, updated_at').eq('created_by', quien.id).order('updated_at', { ascending: false }),
       gruposMusculares(),
       repertorioVisible(quien),
       estadoDe(quien, quien.id),
@@ -650,13 +668,14 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
         .filter((c: any) => esMaster || !c.created_by || c.created_by === masterId || c.created_by === quien.id)
         .map((c: any) => ({ nombre: c.name, propia: c.created_by === quien.id, ...(esMaster && nombresDe.has(c.created_by) ? { de: nombresDe.get(c.created_by) } : {}) })),
       grupos_musculares: grupos,
-      equipos_mas_usados: equiposMasUsados(repertorio),
+      equipo_del_ejercicio_mas_usado: equiposMasUsados(repertorio),
+      disciplinas: GUIA_DE_DISCIPLINAS,
+      que_es_cada_cosa: DISCIPLINA_VS_TIPO,
       tipos_de_sesion_propios: tipos.data ?? [],
       // Los que el coach quitó en la app (`ui:tipos-quitados`) ya no se ofrecen; «OFF» no se quita nunca (p81).
       tipos_de_sesion_de_la_app: Object.entries(CAT_COLORS as Record<string, { label: string }>)
         .filter(([slug]) => slug === 'off' || !(Array.isArray(estadoCoach['ui:tipos-quitados']) ? estadoCoach['ui:tipos-quitados'] : []).includes(slug))
         .map(([, v]) => v.label),
-      plantillas: (plantillas.data ?? []).map((p: any) => ({ id: p.id, nombre: p.name, tipo: p.kind === 'week' ? 'semana' : 'dia' })),
     })
   }))
 
@@ -681,7 +700,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('ver_historial_del_plan', {
     title: 'Ver el historial de cambios de un plan',
-    description: 'Las versiones anteriores del plan de un atleta (el tuyo, si tiene un equipo con más profesionales): cuándo cambió, quién lo cambió y si fue desde una IA. Cada una se puede recuperar con deshacer_cambio_del_plan.',
+    description: 'Las versiones anteriores del plan de un atleta (el tuyo, si tiene un equipo de profesionales): cuándo cambió, quién lo cambió y si fue desde una IA. Cada una se puede recuperar con deshacer_cambio_del_plan.',
     inputSchema: { atleta: ATLETA, ...PARAM_DE },
     annotations: SOLO_LEER,
   }, seguro(async ({ atleta, de }: any) => {
@@ -715,7 +734,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('crear_plan', {
     title: 'Crear el plan de un atleta',
-    description: 'Crea el plan de un atleta. Dos tipos: "rutina" (una semana que se repite siempre; manda "sesiones") o "fases" (manda "fases", cada una con sus semanas y cada semana con sus sesiones). Cada sesión lleva su día. Para no repetir semanas iguales: crea la primera y luego usa agregar_semanas con copiar_de. Si el atleta ya tiene plan, falla, salvo con reemplazar: true (el plan anterior queda en el historial y se puede recuperar). Cada ejercicio va con su nombre EXACTO del catálogo (búscalo antes con buscar_ejercicios). Solo frena por un ejercicio que no está en el catálogo (te dice qué preguntar, todo en un mensaje). La cantidad que falte (3 × 10), «por lado» y las biseries se suponen y vuelven en "supuestos": díselos a la persona en UNA línea que termine en «¿Cambio algo?». Running, Cycling, Swimming, Triatlón, Híbrido y Deporte van con "disciplina" y "piezas" / "sets" / "deporte" en palabras; la respuesta trae "asi_lo_vera_el_atleta": enséñaselo.',
+    description: 'Crea el plan de un atleta. Dos tipos: "rutina" (una semana que se repite siempre; manda "sesiones") o "fases" (manda "fases", cada una con sus semanas y cada semana con sus sesiones). Cada sesión lleva su día. Para no repetir semanas iguales: crea la primera y luego usa agregar_semanas con copiar_de. Si el atleta ya tiene plan, falla, salvo con reemplazar: true (el plan anterior queda en el historial y se puede recuperar). EN DOS PASOS: la primera llamada NO guarda: te devuelve, TODO JUNTO, las dudas que bloquean (ejercicios que no están en el catálogo) o, si no hay, la VISTA PREVIA (semana por semana, supuestos y así lo verá el atleta). Enséñasela a la persona y, con su sí, vuelve a llamar con lo mismo y confirmado: true. Si el plan sale de un documento (un PDF), NO revises ejercicio por ejercicio en varias rondas: compara una vez con ver_nombres_del_repertorio, arma el plan completo y llama aquí; las dudas que queden vuelven todas en un solo mensaje. Cada ejercicio va con su nombre EXACTO del catálogo. La cantidad que falte (3 × 10), «por lado» y las biseries se suponen y vuelven en "supuestos": díselos a la persona en UNA línea que termine en «¿Cambio algo?». Running, Cycling, Swimming, Triatlón, Híbrido y Deporte van con "disciplina" y "piezas" / "sets" / "deporte" en palabras; la respuesta trae "asi_lo_vera_el_atleta": enséñaselo.',
     inputSchema: {
       atleta: ATLETA,
       titulo: z.string().describe('Título del plan.'),
@@ -723,6 +742,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
       sesiones: z.array(SESION_CON_DIA).optional().describe('Solo para "rutina": las sesiones de la semana que se repite.'),
       fases: FASES,
       reemplazar: z.boolean().optional().describe('true para reemplazar el plan que ya tiene.'),
+      confirmado: z.boolean().optional().describe('true SOLO después de enseñarle a la persona la vista previa (la primera respuesta) y que diga que sí. Sin esto no se guarda nada.'),
       sin_ficha_ok: SIN_FICHA_OK,
       sin_cantidad_ok: SIN_CANTIDAD_OK,
       estructura_ok: ESTRUCTURA_OK,
@@ -730,7 +750,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
       ...PARAM_DE,
     },
     annotations: { ...ESCRIBE, destructiveHint: true },
-  }, seguro(async ({ atleta, titulo, tipo, sesiones, fases, reemplazar, sin_ficha_ok, sin_cantidad_ok, estructura_ok, decide_tu, de }: any) => {
+  }, seguro(async ({ atleta, titulo, tipo, sesiones, fases, reemplazar, confirmado, sin_ficha_ok, sin_cantidad_ok, estructura_ok, decide_tu, de }: any) => {
     const persona = await buscarPersona(quien, atleta)
     const repertorio = await repertorioVisible(quien)
     const rev = nuevaRevision()
@@ -748,6 +768,20 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
       plan: existente ? { nombres: nombresDeEjercicios(existente), firmas: firmasDeGrupos(existente) } : null,
       respuestas: { sin_ficha_ok, sin_cantidad_ok, estructura_ok },
     })
+    // Sin dudas que bloqueen: antes de guardar, la vista previa y el sí de la persona (1 dic 2026).
+    if (confirmado !== true) {
+      return respuesta({
+        guardado: false,
+        motivo: 'falta_confirmacion',
+        atleta: nombreDe(persona),
+        plan: titulo,
+        ...vistaPreviaDelPlan({ kind, phases: normalizar(nuevas) }),
+        ...(existente ? { reemplazaria: `Su plan actual "${existente.title}" (quedaría en el historial).` } : {}),
+        ...avisosDeRespuestas(aceptado),
+        ...lineasDeRevision(rev),
+        pista: 'No se guardó nada. Enséñale a la persona la semana por semana, los supuestos (en una línea) y cómo lo verá el atleta. Si dice que sí, vuelve a llamar con lo mismo y confirmado: true.',
+      })
+    }
     if (existente) {
       const { data, error } = await quien.db.from('plans')
         .update({
@@ -1088,102 +1122,9 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     return respuesta({ listo: true, atleta: nombreDe(persona), ...programa, plan_borrado: plan.title, recuperar: 'deshacer_cambio_del_plan lo recupera.' })
   }))
 
-  /* ================================================================ */
-  /* PLANTILLAS                                                         */
-  /* ================================================================ */
-
-  server.registerTool('guardar_plantilla', {
-    title: 'Guardar un día o una semana como plantilla',
-    description: 'Atajo para guardar como plantilla la sesión de un día (tipo "dia") o una semana entera (tipo "semana") del plan de un atleta. Para guardar un programa por fases, elegir carpeta o armar algo sin atleta, usa guardar_en_mis_planes (Mis planes).',
-    inputSchema: {
-      nombre: z.string().describe('Nombre de la plantilla.'),
-      tipo: z.enum(['dia', 'semana']),
-      atleta: ATLETA,
-      fase: FASE,
-      semana: z.coerce.number().optional(),
-      dia: z.string().optional().describe('Para tipo "dia": lunes … domingo. Si ese día tiene dos sesiones, se guarda la primera.'),
-      ...PARAM_DE,
-    },
-    annotations: ESCRIBE,
-  }, seguro(async ({ nombre, tipo, atleta, fase, semana, dia, de }: any) => {
-    const { plan } = await planDe(quien, atleta, de)
-    const fases = fasesDe(plan)
-    const f = fases[buscarFase(plan, fase)]
-    const w = f.weekData[buscarSemana(f, semana ?? (f.weekData.length === 1 ? f.weekData[0].num : undefined))]
-    let data: any
-    if (tipo === 'semana') {
-      data = { days: structuredClone(w.days) }
-    } else {
-      if (!dia) throw new Aviso('Para guardar un día, di cuál.')
-      const d = w.days.find((x: any) => x.day === diaDesdeTexto(dia))
-      if (!d) throw new Aviso(`Ese día no tiene sesión en la semana ${w.num}.`)
-      data = {
-        name: d.name, cat: d.cat, catNombre: d.catNombre ?? null, catColor: d.catColor ?? null, catIcono: d.catIcono ?? null, exercises: structuredClone(d.exercises ?? []),
-        ...(claseDe(d) ? { clase: structuredClone(d.clase) } : {}),
-      }
-    }
-    // Un día con clase en video se guarda como «Clase» en Mis planes: la lista lo sabe por el resumen, igual que cuando la guarda la app (`resumenDe` en src/lib/misPlanesDatos.js).
-    const clase = tipo === 'semana' ? null : claseDe(data)
-    const resumen = clase
-      ? { sesiones: 1, ejercicios: (data.exercises ?? []).filter((e: any) => !e?.isNote).length, clase: true, ...(clase.duracion ? { duracion: clase.duracion } : {}) }
-      : undefined
-    const { error } = await quien.db.from('routine_templates').insert({ name: nombre, kind: tipo === 'semana' ? 'week' : 'day', data, created_by: quien.id, ...(resumen ? { resumen } : {}) })
-    if (error) throw new Error(error.message)
-    return respuesta({ listo: true, plantilla: nombre, tipo })
-  }))
-
-  server.registerTool('aplicar_plantilla', {
-    title: 'Aplicar una plantilla',
-    description: 'Pone una plantilla en el plan de un atleta. Una de semana reemplaza todas las sesiones de esa semana. Una de día reemplaza las sesiones de ese día (o se agrega, con agregar: true).',
-    inputSchema: {
-      plantilla: z.string().describe('Nombre o id de la plantilla (ver_catalogos).'),
-      atleta: ATLETA,
-      fase: FASE,
-      semana: z.coerce.number().optional(),
-      dia: z.string().optional().describe('Para plantillas de día.'),
-      agregar: z.boolean().optional().describe('Para plantillas de día: agregar como otra sesión en vez de reemplazar.'),
-      ...PARAM_DE,
-    },
-    annotations: ESCRIBE,
-  }, seguro(async ({ plantilla, atleta, fase, semana, dia, agregar, de }: any) => {
-    const { data: todas } = await quien.db.from('routine_templates').select('id, name, kind, data').eq('created_by', quien.id)
-    const t = (todas ?? []).find((x: any) => x.id === plantilla) ?? (todas ?? []).find((x: any) => mismoTexto(x.name, plantilla))
-    if (!t) throw new Aviso(`No encontré la plantilla "${plantilla}". Mira tus plantillas con ver_catalogos.`)
-    const { persona, plan, programa } = await planDe(quien, atleta, de)
-    const fases = structuredClone(fasesDe(plan))
-    const f = fases[buscarFase(plan, fase)]
-    const w = f.weekData[buscarSemana(f, semana ?? (f.weekData.length === 1 ? f.weekData[0].num : undefined))]
-    if (t.kind === 'week') {
-      w.days = structuredClone(t.data?.days ?? [])
-    } else {
-      if (!dia) throw new Aviso('Es una plantilla de día: di en qué día va.')
-      const clave = diaDesdeTexto(dia)
-      const nuevo = {
-        day: clave, name: t.data?.name || t.name, cat: t.data?.cat || 'gym', catNombre: t.data?.catNombre ?? null, catColor: t.data?.catColor ?? null, catIcono: t.data?.catIcono ?? null,
-        exercises: structuredClone(t.data?.exercises ?? []),
-        ...(claseDe(t.data) ? { clase: structuredClone(t.data.clase) } : {}),
-      }
-      w.days = agregar ? [...w.days, nuevo] : [...w.days.filter((d: any) => d.day !== clave), nuevo]
-    }
-    await guardarFases(quien, plan, fases)
-    return respuesta({ listo: true, atleta: nombreDe(persona), ...programa, plantilla: t.name, en: `${f.name} · semana ${w.num}${dia ? ` · ${dia}` : ''}` })
-  }))
-
-  server.registerTool('borrar_plantilla', {
-    title: 'Borrar una plantilla',
-    description: 'Borra una de tus plantillas. Los planes donde ya se usó no cambian.',
-    inputSchema: { plantilla: z.string().describe('Nombre o id.'), confirmado: z.boolean().optional().describe(TEXTO_CONFIRMADO_BORRAR), },
-    annotations: BORRA,
-  }, seguro(async ({ plantilla, confirmado }: any) => {
-    const { data: todas } = await quien.db.from('routine_templates').select('id, name').eq('created_by', quien.id)
-    const t = (todas ?? []).find((x: any) => x.id === plantilla) ?? (todas ?? []).find((x: any) => mismoTexto(x.name, plantilla))
-    if (!t) throw new Aviso(`No encontré la plantilla "${plantilla}".`)
-    const antes = sinConfirmarBorrado(confirmado, `Se borrará la plantilla "${t.name}". Los planes donde ya se usó no cambian.`)
-    if (antes) return antes
-    const { error } = await quien.db.from('routine_templates').delete().eq('id', t.id)
-    if (error) throw new Error(error.message)
-    return respuesta({ listo: true, plantilla_borrada: t.name })
-  }))
+  /* LAS «PLANTILLAS» SE QUITARON (1 dic 2026). En la app esa palabra no existe: un día guardado es un WORKOUT y una semana, una RUTINA, en Mis planes. Había
+     tres herramientas aparte para lo mismo (guardar_plantilla, aplicar_plantilla, borrar_plantilla); ahora hay un solo camino: guardar_en_mis_planes,
+     asignar_de_mis_planes (una rutina con fase/semana va dentro de esa semana) y borrar_de_mis_planes. */
 
   /* ================================================================ */
   /* ATLETAS                                                            */
@@ -1411,13 +1352,14 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     descripcion: z.string().optional().describe('La nota o descripción del ejercicio.'),
     categoria: z.string().optional().describe('Nombre de la categoría (ver_catalogos).'),
     categorias_secundarias: z.array(z.string()).optional().describe('Otras categorías a las que también pertenece (por nombre). En editar, [] las quita.'),
-    equipo: z.string().optional().describe('Ej.: barra, mancuernas, banda, peso corporal.'),
+    equipo: z.string().optional().describe('El equipo del ejercicio, es decir, el aparato: barra, mancuernas, banda, peso corporal.'),
     musculos_principales: z.array(z.string()).optional().describe('Grupos o músculos que trabaja (ver_catalogos: grupos_musculares), ej.: Piernas, Glúteo.'),
     musculos_secundarios: z.array(z.string()).optional(),
     video: z.string().url().optional().describe('Liga de YouTube, TikTok, Instagram o Vimeo. Un archivo se sube con pedir_subida y se pone con poner_medio_a_ejercicio.'),
     // La ficha de los editores nuevos (migraciones 07 y 08). Las opciones salen de la ficha de la app (`fichaDelEjercicio.js`).
-    disciplinas: z.array(z.enum(ORDEN_DE_FAMILIAS as [string, ...string[]])).optional()
-      .describe(`Dónde se usa: ${ORDEN_DE_FAMILIAS.map((d: string) => `${d} (${(FAMILIAS as any)[d].nombre})`).join(', ')}. [] = ninguna a propósito.`),
+    // Con los nombres de la app (1 dic 2026); el nombre interno («pesas», «correr») también se entiende, pero nunca se enseña.
+    disciplinas: z.array(z.string()).optional()
+      .describe(`La Disciplina del ejercicio: decide cómo lo ve el atleta al entrenar (qué se anota: reps y kilos, km y ritmo, minutos y vatios…). MUY importante: si dudas cuál, pregunta. Opciones: ${ORDEN_DE_FAMILIAS.map((d: string) => `${(FAMILIAS as any)[d].nombre} (${(FAMILIAS as any)[d].detalle})`).join('; ')}. [] = ninguna a propósito.`),
     unidad: z.enum(MEDIDAS_DE_FICHA.map((m: any) => m.valor) as [string, ...string[]]).optional()
       .describe(`Cómo se mide: ${MEDIDAS_DE_FICHA.map((m: any) => `${m.valor} (${m.etiqueta})`).join(', ')}.`),
     carga: z.enum(Object.keys(CARGAS_DE_FICHA) as [string, ...string[]]).optional()
@@ -1425,16 +1367,64 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     guiado: z.boolean().optional().describe('true si es un calentamiento en video que se sigue completo.'),
     duracion_s: z.number().positive().optional().describe('Cuánto dura ese video guiado, en segundos.'),
   }
+  /** Las Disciplinas que escribió la IA (nombre de la app o interno) → los ids que se guardan. Una que no existe frena, con las opciones. */
+  const idsDeDisciplinas = (lista: string[]) => lista.map((t) => {
+    const id = disciplinaDesdeTexto(t)
+    if (!id) throw new Aviso(`«${t}» no es una Disciplina. Puede ser: ${ORDEN_DE_FAMILIAS.map((d: string) => nombreDeDisciplina(d)).join(', ')}.`)
+    return id
+  })
   /** Los campos nuevos de la ficha, como columnas de `exercises`. */
   const fichaNueva = (a: any) => ({
-    ...(a.disciplinas !== undefined ? { disciplinas: a.disciplinas } : {}), ...(a.unidad !== undefined ? { medida: a.unidad } : {}),
+    ...(a.disciplinas !== undefined ? { disciplinas: [...new Set(idsDeDisciplinas(a.disciplinas))] } : {}), ...(a.unidad !== undefined ? { medida: a.unidad } : {}),
     ...(a.carga !== undefined ? { carga_tipo: a.carga } : {}), ...(a.guiado !== undefined ? { guiado: a.guiado } : {}),
     ...(a.duracion_s !== undefined ? { duracion_s: Math.round(a.duracion_s) } : {}),
   })
 
+  /* Lo que se va a guardar de un ejercicio nuevo, sin guardarlo: la fila, los supuestos y si ya existe. Lo usan crear_ejercicio y crear_ejercicios. */
+  async function preparaEjercicio(a: any, repertorio: any[]) {
+    const ya = repertorio.find((r) => mismoNombre(r.name, a.nombre))
+    if (ya) return { ya: ya.name as string }
+    /* «Se supone y se dice» (Andrés, 23 nov 2026): sin categoría ni grupo muscular, se toman del ejercicio más parecido del catálogo y se
+       dice; no se pregunta. Video, foto y nota nunca se preguntan al crear. */
+    const supuestos: string[] = []
+    const b = { ...a }
+    if (!b.sin_datos && !b.categoria && !b.musculos_principales?.length) {
+      const parecido = parecidosA(b.nombre, repertorio).find((r: any) => r.category?.name || r.muscle_primary?.length)
+      if (parecido) {
+        if ((parecido as any).category?.name) { b.categoria = (parecido as any).category.name }
+        if ((parecido as any).muscle_primary?.length) { b.musculos_principales = (parecido as any).muscle_primary }
+        supuestos.push(`Categoría ${b.categoria ?? '—'}${b.musculos_principales ? ` y grupo ${[].concat(b.musculos_principales).join(', ')}` : ''}, como «${parecido.name}»`)
+      } else supuestos.push('Sin categoría ni grupo muscular (no se parece a ninguno del catálogo)')
+    }
+    const categoriaId = await categoriaPorNombre(b.categoria)
+    const fila = {
+      name: String(b.nombre).trim(),
+      category_id: categoriaId,
+      categorias_secundarias: await categoriasPorNombres(b.categorias_secundarias ?? [], categoriaId),
+      description: b.descripcion ?? null,
+      equipment: b.equipo ?? null,
+      muscle_primary: b.musculos_principales ?? null,
+      muscle_secondary: b.musculos_secundarios ?? null,
+      video_link: b.video ?? null,
+      ...fichaNueva(b),
+      created_by: quien.id,
+    }
+    return { fila, supuestos, categoria: b.categoria as string | undefined }
+  }
+  /** Cómo quedará la ficha, en las palabras de la app (para enseñarla antes de crear). */
+  const comoQueda = (f: any, categoria?: string) => ({
+    nombre: f.name,
+    disciplinas: Array.isArray(f.disciplinas) ? (f.disciplinas.length ? f.disciplinas.map(nombreDeDisciplina) : 'ninguna, a propósito') : 'SIN DISCIPLINA',
+    ...(categoria ? { categoria } : {}),
+    ...(f.equipment ? { equipo_del_ejercicio: f.equipment } : {}),
+    ...(f.muscle_primary?.length ? { musculos: f.muscle_primary } : {}),
+    ...(f.medida ? { unidad: (MEDIDAS_DE_FICHA as any[]).find((m) => m.valor === f.medida)?.etiqueta ?? f.medida } : {}),
+    video: f.video_link ? 'sí' : 'no',
+  })
+
   server.registerTool('crear_ejercicio', {
     title: 'Crear un ejercicio',
-    description: 'Agrega un ejercicio a tu repertorio. Basta el nombre: sin categoría ni grupo muscular, se toman del ejercicio más parecido y vuelven en "supuestos" (díselo en una línea). NO preguntes por video, foto ni nota: si falta el video, dilo en una línea al final. Opcional: equipo, nota, liga de video, disciplinas, unidad, carga, guiado.',
+    description: 'Agrega UN ejercicio a tu repertorio. Para varios a la vez (los de un PDF o un plan), usa crear_ejercicios: enseña la tabla antes de crear. Basta el nombre: sin categoría ni grupo muscular, se toman del ejercicio más parecido y vuelven en "supuestos" (díselo en una línea). La Disciplina sí importa (decide cómo lo ve el atleta al entrenar): mándala siempre. NO preguntes por video, foto ni nota: si falta el video, dilo en una línea al final. Opcional: equipo del ejercicio, nota, liga de video, disciplinas, unidad, carga, guiado.',
     inputSchema: {
       nombre: z.string(),
       ...CAMPOS_EJERCICIO,
@@ -1443,37 +1433,64 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     annotations: ESCRIBE,
   }, seguro(async (a: any) => {
     const repertorio = await repertorioVisible(quien)
-    const ya = repertorio.find((r) => mismoNombre(r.name, a.nombre))
-    if (ya) throw new Aviso(`Ya existe "${ya.name}" en el repertorio. Úsalo, o ponle otro nombre al nuevo.`)
-    /* «Se supone y se dice» (Andrés, 23 nov 2026): sin categoría ni grupo muscular, se toman del ejercicio más parecido del catálogo y se
-       dice; no se pregunta. Video, foto y nota nunca se preguntan al crear. */
-    const supuestos: string[] = []
-    if (!a.sin_datos && !a.categoria && !a.musculos_principales?.length) {
-      const parecido = parecidosA(a.nombre, repertorio).find((r: any) => r.category?.name || r.muscle_primary?.length)
-      if (parecido) {
-        if ((parecido as any).category?.name) { a.categoria = (parecido as any).category.name }
-        if ((parecido as any).muscle_primary?.length) { a.musculos_principales = (parecido as any).muscle_primary }
-        supuestos.push(`Categoría ${a.categoria ?? '—'}${a.musculos_principales ? ` y grupo ${[].concat(a.musculos_principales).join(', ')}` : ''}, como «${parecido.name}»`)
-      } else supuestos.push('Sin categoría ni grupo muscular (no se parece a ninguno del catálogo)')
-    }
-    const categoriaId = await categoriaPorNombre(a.categoria)
-    const { data, error } = await quien.db.from('exercises').insert({
-      name: a.nombre.trim(),
-      category_id: categoriaId,
-      categorias_secundarias: await categoriasPorNombres(a.categorias_secundarias ?? [], categoriaId),
-      description: a.descripcion ?? null,
-      equipment: a.equipo ?? null,
-      muscle_primary: a.musculos_principales ?? null,
-      muscle_secondary: a.musculos_secundarios ?? null,
-      video_link: a.video ?? null,
-      ...fichaNueva(a),
-      created_by: quien.id,
-    }).select('id, name').single()
+    const r = await preparaEjercicio(a, repertorio)
+    if ('ya' in r) throw new Aviso(`Ya existe "${r.ya}" en el repertorio. Úsalo, o ponle otro nombre al nuevo.`)
+    const { data, error } = await quien.db.from('exercises').insert(r.fila).select('id, name').single()
     if (error) throw new Error(error.message)
     return respuesta({
       listo: true, ejercicio: data.name, id: data.id,
-      ...(supuestos.length ? { supuestos } : {}),
+      quedo_asi: comoQueda(r.fila, r.categoria),
+      ...(r.supuestos.length ? { supuestos: r.supuestos } : {}),
       ...(!a.video ? { nota: 'Sin video: se agrega cuando quieras (liga, o un archivo con pedir_subida).' } : {}),
+    })
+  }))
+
+  /* VARIOS EJERCICIOS DE UNA VEZ, ENSEÑANDO ANTES (1 dic 2026). Andrés dijo «ojo con lo que pones en la ficha» y ChatGPT creó 34 en 3 minutos sin que
+     viera nada. Ahora la primera llamada NO crea: devuelve la tabla de cómo quedará cada ficha; con el sí de la persona, se manda confirmado: true. */
+  server.registerTool('crear_ejercicios', {
+    title: 'Crear varios ejercicios (enseñando antes)',
+    description: 'Crea VARIOS ejercicios del repertorio de una vez (hasta 60), por ejemplo los que faltan de un PDF. Sin confirmado: true NO crea nada: devuelve la tabla de cómo quedará cada ficha (nombre, Disciplina, categoría, equipo del ejercicio, video). Enséñasela a la persona TAL CUAL y espera su sí; luego vuelve a llamar con lo mismo y confirmado: true. Mándale a cada uno su Disciplina (decide cómo lo ve el atleta al entrenar). Los que ya existen se saltan y se dicen.',
+    inputSchema: {
+      ejercicios: z.array(z.object({ nombre: z.string(), ...CAMPOS_EJERCICIO, sin_datos: z.boolean().optional() })).min(1).max(60),
+      confirmado: z.boolean().optional().describe('true SOLO después de enseñar la tabla y que la persona diga que sí.'),
+    },
+    annotations: ESCRIBE,
+  }, seguro(async ({ ejercicios, confirmado }: any) => {
+    const repertorio = await repertorioVisible(quien)
+    const nuevos: any[] = []
+    const yaExisten: string[] = []
+    const vistos = new Set<string>()
+    for (const a of ejercicios) {
+      const llave = sinAcentos(String(a.nombre ?? '').trim()).toLowerCase()
+      if (!llave || vistos.has(llave)) continue
+      vistos.add(llave)
+      const r = await preparaEjercicio(a, repertorio)
+      if ('ya' in r) yaExisten.push(`${a.nombre} → ya existe como «${r.ya}»`)
+      else nuevos.push({ ...r, video: !!a.video })
+    }
+    const tabla = nuevos.map((n) => comoQueda(n.fila, n.categoria))
+    const sinDisciplina = tabla.filter((t) => t.disciplinas === 'SIN DISCIPLINA').map((t) => t.nombre)
+    if (confirmado !== true) {
+      return respuesta({
+        creado: false,
+        motivo: 'falta_confirmacion',
+        se_van_a_crear: tabla,
+        ...(yaExisten.length ? { ya_existen_no_se_crean: yaExisten } : {}),
+        ...(sinDisciplina.length ? { ojo: `Sin Disciplina: ${sinDisciplina.join(', ')}. Pregúntale cuál lleva cada uno antes de crear.` } : {}),
+        supuestos: nuevos.flatMap((n) => n.supuestos.map((x: string) => `${n.fila.name}: ${x}`)),
+        pista: 'No se creó nada. Enséñale esta tabla a la persona tal cual (una fila por ejercicio). Si dice que sí, vuelve a llamar con lo mismo y confirmado: true.',
+      })
+    }
+    if (!nuevos.length) return respuesta({ creado: false, motivo: 'todos_existen', ya_existen_no_se_crean: yaExisten })
+    const { data, error } = await quien.db.from('exercises').insert(nuevos.map((n) => n.fila)).select('id, name')
+    if (error) throw new Error(error.message)
+    return respuesta({
+      listo: true,
+      creados: (data ?? []).length,
+      ejercicios: tabla,
+      ...(yaExisten.length ? { ya_existian: yaExisten } : {}),
+      ...(nuevos.some((n) => !n.video) ? { nota: `${nuevos.filter((n) => !n.video).length} sin video: se agrega cuando quieras.` } : {}),
+      para_revisar: 'Para comprobarlo contra la app: buscar_ejercicios con creados_por_mi: true y desde (la fecha de hoy).',
     })
   }))
 
@@ -1521,6 +1538,28 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     return respuesta({ listo: true, ejercicio: ficha.name, nota: 'Es un ejercicio de la app: se guardó tu versión. El original no cambia.' })
   }))
 
+  /** Dónde se usa una ficha: los planes de atletas y lo guardado en Mis planes que esta persona puede ver (cada ejercicio lleva su `exercise_id`). */
+  async function dondeSeUsa(id: string) {
+    const aguja = `"${id}"`
+    const [planes, programas, rutinas] = await Promise.all([
+      // Solo los planes vigentes (el historial no cuenta) y lo guardado por esta persona: el dueño ve todos los planes de la app y bajarlos todos pesaría.
+      quien.db.from('plans').select('title, user_id, data').eq('status', 'active'),
+      quien.db.from('programas_guardados').select('name, data').eq('created_by', quien.id),
+      quien.db.from('routine_templates').select('name, kind, data').eq('created_by', quien.id),
+    ])
+    const usos: string[] = []
+    const conEl = (filas: any[] | null) => (filas ?? []).filter((f) => JSON.stringify(f.data ?? {}).includes(aguja))
+    const deAtletas = conEl(planes.data)
+    if (deAtletas.length) {
+      const { data: perfiles } = await quien.db.from('profiles').select('id, full_name, username').in('id', [...new Set(deAtletas.map((f) => f.user_id))])
+      const nombre = new Map((perfiles ?? []).map((x: any) => [x.id, x.full_name || x.username]))
+      deAtletas.forEach((f) => usos.push(`el plan «${f.title}» de ${nombre.get(f.user_id) ?? 'un atleta'}`))
+    }
+    conEl(programas.data).forEach((f) => usos.push(`el programa «${f.name}» de Mis planes`))
+    conEl(rutinas.data).forEach((f) => usos.push(`${f.kind === 'week' ? 'la rutina' : 'el workout'} «${f.name}» de Mis planes`))
+    return usos
+  }
+
   server.registerTool('borrar_ejercicio', {
     title: 'Borrar un ejercicio',
     description: esMaster ? 'Borra un ejercicio del repertorio.' : 'Borra un ejercicio tuyo. Los de la app no se pueden borrar.',
@@ -1531,8 +1570,18 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     const e = filas.find((f) => f.id === ejercicio) ?? filas.find((f) => mismoTexto(f.name, ejercicio))
     if (!e) throw new Aviso(`No encontré "${ejercicio}".`)
     if (e.created_by !== quien.id && !esMaster) throw new Aviso(`"${e.name}" es de la app: no se puede borrar.`)
-    const antes = sinConfirmarBorrado(confirmado, `Se borrará el ejercicio "${e.name}" (y sus videos). No se puede deshacer.`)
-    if (antes) return antes
+    /* EL AVISO DICE LA VERDAD (1 dic 2026). Antes decía siempre «(y sus videos)»: ChatGPT advirtió que se perderían videos de tres fichas que no tenían
+       ninguno. Ahora se mira si tiene video y en qué planes se usa (planes de atletas y Mis planes que la persona puede ver). */
+    if (confirmado !== true) {
+      const medios = await primerMedioDe(quien, [e.id])
+      const usos = await dondeSeUsa(e.id)
+      const video = tieneVideo(e, medios) ? 'Tiene video: se borra con la ficha.' : 'No tiene video.'
+      const enPlanes = usos.length
+        ? `Se usa en: ${usos.slice(0, 10).join('; ')}${usos.length > 10 ? ` y ${usos.length - 10} más` : ''}. Ahí se queda el nombre, pero sin su ficha ni su video.`
+        : 'No se usa en ningún plan ni en Mis planes.'
+      const antes = sinConfirmarBorrado(confirmado, `Se borrará el ejercicio "${e.name}". ${video} ${enPlanes} No se puede deshacer.`)
+      if (antes) return antes
+    }
     const { data, error } = await quien.db.from('exercises').delete().eq('id', e.id).select('id')
     if (error) throw new Error(error.message)
     if (!data?.length) throw new Aviso('No tienes permiso para borrar ese ejercicio.')

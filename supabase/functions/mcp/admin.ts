@@ -67,7 +67,7 @@ export function herramientasDelAdmin(server: McpServer, quien: Quien) {
 
   server.registerTool('ver_coach', {
     title: 'Ver un coach',
-    description: 'Un coach: sus atletas y lo que tiene creado (ejercicios, categorías, tipos de sesión, plantillas).',
+    description: 'Un coach: sus atletas y lo que tiene creado (ejercicios, categorías, tipos de sesión, rutinas y workouts de Mis planes).',
     inputSchema: { coach: z.string().describe('Usuario, nombre o id del coach.') },
     annotations: SOLO_LEER,
   }, seguro(async ({ coach }: any) => {
@@ -97,7 +97,7 @@ export function herramientasDelAdmin(server: McpServer, quien: Quien) {
       activo: c.is_active,
       atletas: (atletas ?? []).map((a: any) => ({ nombre: a.full_name || a.username, usuario: a.username, activo: a.is_active })),
       ...(gente?.length ? { tambien_atiende_por_equipo_o_compra: gente.map((a: any) => ({ nombre: a.full_name || a.username, usuario: a.username, activo: a.is_active })) } : {}),
-      creado: { ejercicios, categorias, tipos_de_sesion: tipos, plantillas },
+      creado: { ejercicios, categorias, tipos_de_sesion: tipos, rutinas_y_workouts_de_mis_planes: plantillas },
     })
   }))
 

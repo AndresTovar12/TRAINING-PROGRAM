@@ -18,7 +18,7 @@
 import { DEPORTES, FORMAS_CAL, FORMAS_CAL_TRI, MATERIAL as MATERIAL_LISTA, NOMBRE_MODO, filaSprint, filaInt, itemTec, setTec, generaTramos, num, dosDigitos } from './catalogoDeLaLista.js';
 import { FORMATOS, UN_TRAMO, MATERIAL as MATERIAL_HIBRIDO, INT, PESOS, UNIDADES as UNIDADES_HIBRIDO, setNuevo, renglonNuevo, filaSprint as filaSprintHibrido, nuevoId as nuevoIdHibrido } from './hibrido.js';
 import { CAMPOS_DE_DEPORTE, UNIDADES_DE_DEPORTE, itemDeDeporte } from './catalogoDeDeporte.js';
-import { FAMILIAS, ORDEN_DE_FAMILIAS } from './fichaDelEjercicio.js';
+import { FAMILIAS, ORDEN_DE_FAMILIAS, familiaDelDia } from './fichaDelEjercicio.js';
 import { editorDeFamilia, DEPORTE_DEL_EDITOR } from './editorDeLaSesion.js';
 import { metaDeIntensidad } from './pasosDeLaLista.js';
 import { claseNueva } from './clases.js';
@@ -562,7 +562,7 @@ const calentamientoEnPalabras = (c) => (c ? { forma: c.forma ?? 'video', ...(c.f
  */
 export function sesionDesdePalabras(s, { busca = () => null } = {}) {
   const disciplina = s.disciplina ? (DISCIPLINAS.find((d) => d.id === s.disciplina || limpia(d.nombre) === limpia(s.disciplina))?.id) : null;
-  if (s.disciplina && !disciplina) throw new Error(`«${s.disciplina}» no es una Disciplina. Puede ser: ${DISCIPLINAS.map((d) => `${d.id} (${d.nombre})`).join(', ')}.`);
+  if (s.disciplina && !disciplina) throw new Error(`«${s.disciplina}» no es una Disciplina. Puede ser: ${DISCIPLINAS.map((d) => d.nombre).join(', ')}.`);
   const editor = editorDeFamilia(disciplina);
   const supuestos = [];
   const ctx = { busca, supuestos };
@@ -592,7 +592,8 @@ export function sesionDesdePalabras(s, { busca = () => null } = {}) {
 /** Un día guardado → la sesión en palabras (lo de su editor). Lo que no es de los editores nuevos (ejercicios de Gym) lo lee el conector como siempre. */
 export function palabrasDeSesion(day = {}) {
   const out = {};
-  if (day.disciplina) out.disciplina = day.disciplina;
+  // Con el nombre que se ve en la app (Gym, Running…), no el interno («pesas», «correr»): «Correr» también es un TIPO de sesión (1 dic 2026).
+  if (day.disciplina) out.disciplina = FAMILIAS[familiaDelDia(day)]?.nombre ?? day.disciplina;
   const cat = catalogoDe(day.disciplina) ?? (Array.isArray(day.tramos) && day.tramos.length ? DEPORTES.correr : null);
   if (Array.isArray(day.tramos) && day.tramos.length && cat) {
     if (day.lugar) out.lugar = day.lugar;
@@ -614,7 +615,7 @@ export function guiaDeEscritura() {
   const lista = ['correr', 'bici', 'nadar', 'triatlon'].map((d) => `${FAMILIAS[d].nombre}: ${piezasDe(d).map((p) => `${p.id} (${p.titulo})`).join(', ')}`).join('. ');
   const modos = [...new Set(Object.values(DEPORTES).flatMap((d) => d.todos))].map((m) => NOMBRE_MODO[m]).join(', ');
   return {
-    disciplinas: DISCIPLINAS.map((d) => `${d.id} (${d.nombre})`).join(', '),
+    disciplinas: DISCIPLINAS.map((d) => d.nombre).join(', '),
     piezas: lista,
     intensidades: modos,
     formatos_hibrido: FORMATOS.map(([k, l]) => `${k} (${l})`).join(', '),
