@@ -10,6 +10,7 @@ import { PalabrasProvider, usePalabras } from '@/contexts/PalabrasContext';
 import { AVISO_ABRE_PERFIL } from '@/lib/abrePerfil';
 import { useRecorridoAbierto } from '@/lib/recorridoDelHome';
 import SincronizaReloj from '@/features/profile/SincronizaReloj';
+import AvisosDelTelefono from '@/features/profile/AvisosDelTelefono';
 import ConectaRelojGlobal from '@/features/reloj/ConectaRelojGlobal';
 import { RecibeDelReloj, SinPlanAlReloj } from '@/features/reloj/RelojSinTelefono';
 import { PlanProvider } from '@/contexts/PlanContext';
@@ -614,6 +615,8 @@ export default function App() {
           <AvisoSinConexion />
           <TrainingApp />
           <SincronizaReloj />
+          {/* Avisos del servidor (1 dic 2026): el plan nuevo o cambiado por su entrenador. Pide el permiso y guarda este iPhone. */}
+          <AvisosDelTelefono />
           {/* Lo que se entrenó en el Apple Watch sin el iPhone (1 nov 2026, parte 3): a la cola del teléfono al abrir la app. */}
           <RecibeDelReloj />
           <ConectaRelojGlobal />

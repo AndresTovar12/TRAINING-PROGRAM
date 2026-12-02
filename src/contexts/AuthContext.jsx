@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { updateProfile as apiUpdateProfile } from '@/lib/api';
 import { COLUMNAS_PERFIL } from '@/lib/perfilColumnas';
 import { olvidaLugar } from '@/lib/lugar';
+import { olvidaDispositivo } from '@/lib/avisosPush';
 import { pideCodigoDeCorreo } from '@/lib/correoDeLaCuentaApi';
 import { guardaCorreoPorConfirmar } from '@/lib/correos';
 import { conCopiaEnElTelefono, guardaEnElTelefono, leeDelTelefono } from '@/lib/almacenDelTelefono';
@@ -354,6 +355,8 @@ export function AuthProvider({ children }) {
   const signOut = useCallback(async () => {
     // Quien entre después no hereda el lugar donde estaba esta persona.
     olvidaLugar();
+    // Ni sus avisos: este iPhone deja de recibir los de esta cuenta (con la sesión todavía puesta, para poder decírselo al servidor).
+    await olvidaDispositivo();
     // De quién es la sesión: la que se ve (no se le pregunta a Supabase: sin señal tardaría hasta 30 s en contestar).
     const uid = sesionVista.current?.user?.id ?? sesionGuardada()?.user?.id ?? null;
     // Lo último que se anotó queda en el teléfono antes de salir (y se sube cuando esta cuenta vuelva a entrar).
