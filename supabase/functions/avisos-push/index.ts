@@ -16,8 +16,9 @@ import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { firmaParaApple, mandaAUnTelefono } from './apns.ts'
 
 const EQUIPO = 'UQ99Q69ULQ' // Team ID de Apple Developer (no es secreto)
-const LLAVE_PEM = Deno.env.get('APNS_KEY_P8') ?? ''
-const LLAVE_ID = Deno.env.get('APNS_KEY_ID') ?? ''
+const LLAVE_PEM = (Deno.env.get('APNS_KEY_P8') ?? '').trim()
+// Sin espacios ni saltos de línea de más (al pegar en Supabase se cuelan; un Key ID con un espacio da «InvalidProviderToken»).
+const LLAVE_ID = (Deno.env.get('APNS_KEY_ID') ?? '').trim()
 const LOTE = 50
 const HORA_MS = 3600 * 1000
 
