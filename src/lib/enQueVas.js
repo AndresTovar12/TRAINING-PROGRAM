@@ -28,15 +28,11 @@ export function cuentaDelPaso(p) {
 // «Sprint» y «Tramo» son masculinos: «2 hechos», «Último sprint». «Serie» y «Vuelta», femeninos.
 const esMasculino = (rotulo) => /^(sprint|tramo)/i.test(String(rotulo ?? ''));
 
-/** La línea chica bajo los círculos: «Faltan 3», «1 hecha · faltan 2», «Última serie», «12 hechos · faltan 18». Cuenta la que va entre las que faltan. */
+/** La línea chica bajo los círculos: «Faltan 3» (cuenta la de ahora) o «Última serie». Lo hecho ya lo enseñan los círculos (2 dic 2026: se quitó «1 hecha ·»). */
 export function textoDeAvance(rotulo, n, de) {
   if (!(de > 1) || !(n >= 1)) return '';
-  const m = esMasculino(rotulo);
-  if (n >= de) return `${m ? 'Último' : 'Última'} ${String(rotulo).toLowerCase()}`;
-  const hechas = n - 1;
-  const faltan = de - hechas;
-  if (hechas === 0) return `Faltan ${faltan}`;
-  return `${hechas} ${m ? (hechas === 1 ? 'hecho' : 'hechos') : (hechas === 1 ? 'hecha' : 'hechas')} · faltan ${faltan}`;
+  if (n >= de) return `${esMasculino(rotulo) ? 'Último' : 'Última'} ${String(rotulo).toLowerCase()}`;
+  return `Faltan ${de - n + 1}`;
 }
 
 /** El aviso chico al terminar una: «Serie 1 hecha», «Sprint 2 hecho» (la palomita verde la pone el aviso). */
