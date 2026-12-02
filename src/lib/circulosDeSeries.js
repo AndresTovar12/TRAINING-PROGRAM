@@ -23,7 +23,7 @@ export const TAMANO_BIEN = 22;
  *   s       el lado de cada círculo;
  *   p       lo que sobresale el anillo de cada lado (4 pt; 3 en los chicos);
  *   gap     el espacio entre círculos (hasta 40 pt, nunca menos que 2·p + 2 para que el anillo no toque al vecino);
- *   lineas  si van líneas entre círculos (solo con 16 pt o más de espacio);
+ *   lineas  si van líneas entre círculos (siempre: el mismo estilo en todas las tarjetas);
  *   check   si la hecha lleva ✓ (de 14 pt para arriba);
  *   borde   el grueso del anillo (3 pt; 2 en los chicos).
  */
@@ -36,7 +36,9 @@ export function medidasDeCirculos(W, de, k = 1) {
     const total = de * s + (de - 1) * gmin + 2 * p;
     if (total <= W + 0.01) {
       const gap = Math.min(40 * k, (W - 2 * p - de * s) / (de - 1));
-      return { s, p, gap, lineas: gap >= 16 * k, check: base >= 14, borde: (base >= 18 ? 3 : 2) * k, base };
+      // Línea SIEMPRE entre círculos (2 dic 2026, Andrés: «es el estilo»: sueltos en la tarjeta angosta y unidos en la ancha se veían como dos piezas
+      // distintas). En poco espacio la línea es corta, pero está.
+      return { s, p, gap, lineas: true, check: base >= 14, borde: (base >= 18 ? 3 : 2) * k, base };
     }
   }
   return null;

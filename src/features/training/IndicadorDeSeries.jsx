@@ -197,7 +197,7 @@ function Fila({ n, de, m, c, t, parte, animar, vez, anillo, k, sinActual = false
             {i > 0 && (
               <span style={{ width: gap, flex: 'none', display: 'flex', alignItems: 'center' }}>
                 {lineas && (
-                  <span style={{ flex: 1, height: 3 * k, borderRadius: 2, margin: `0 ${4 * k}px`, background: t.pista, overflow: 'hidden' }}>
+                  <span style={{ flex: 1, height: 3 * k, borderRadius: 2, margin: `0 ${Math.min(4 * k, Math.max(0, (gap - 8 * k) / 2))}px`, background: t.pista, overflow: 'hidden' }}>
                     {i <= n - 1 && <span key={`l${vez}`} className={animar && i === n - 1 ? 'eqv-linea-anim' : undefined} style={{ display: 'block', height: '100%', background: c, transformOrigin: 'left center' }} />}
                   </span>
                 )}
