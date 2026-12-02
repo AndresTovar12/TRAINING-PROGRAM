@@ -25,6 +25,13 @@ compartido = nil
   compartido = ref if n == 'EntrenoLiveActivity.swift'
 end
 
+# --- El sonido del aviso de 3 segundos (1 dic 2026): 3 pitidos cortos y uno largo. iOS solo suena un aviso con un sonido que venga DENTRO de la app.
+%w[cuenta-regresiva.caf].each do |n|
+  next if grupo_app.files.any? { |f| f.path == n }
+  ref = grupo_app.new_file(n)
+  app.resources_build_phase.add_file_reference(ref, true)
+end
+
 # --- La extensión de pantalla bloqueada --------------------------------------------------------
 unless proj.targets.any? { |t| t.name == 'EntrenoWidget' }
   ext = proj.new_target(:app_extension, 'EntrenoWidget', :ios, '16.2', proj.products_group, :swift)

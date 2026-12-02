@@ -8,8 +8,13 @@ import { cuentaDelPaso } from '@/lib/enQueVas';
 import { LT, FONT } from '@/lib/theme';
 import { useCuerpoQuieto } from '@/lib/useCuerpoQuieto';
 import { usePantallaEncendida } from '@/lib/pantallaEncendida';
-import { avisaCuandoTermine, quitaAviso, vibra, AVISO_DE_DESCANSO, AVISO_DE_CRONOMETRO } from '@/lib/avisosNativos';
-import { muestraEnPantallaBloqueada, quitaDePantallaBloqueada } from '@/lib/pantallaBloqueada';
+import {
+  abreAjustes, avisaCuandoTermine, permisoDeAvisos, pidePermisoDeAvisos, quitaAviso, vibra, AVISO_DE_DESCANSO, AVISO_DE_CRONOMETRO,
+} from '@/lib/avisosNativos';
+import { escuchaPantallaBloqueada, leePendientes, muestraEnPantallaBloqueada, quitaDePantallaBloqueada, terminaConResumen } from '@/lib/pantallaBloqueada';
+import {
+  aplicaAcciones, avisoDelDescanso, avisoDelPasoPorTiempo, colaDeLaTarjeta, tarjetaDeDescanso, tarjetaDeSerie, tarjetaDeTerminado,
+} from '@/lib/tarjetaEnVivo';
 import { enviaAlReloj, escuchaReloj, terminaEnReloj } from '@/lib/relojApple';
 import { preparaAudio, pitido } from '@/lib/pitidos';
 import { isLoadedExercise, sinDuracion } from '@/lib/training-utils';
@@ -40,7 +45,7 @@ import { cantidadEnUnidad, esPasoConGps, METROS_PARA_GPS, metrosDelPaso, pedidoE
 import { fuenteDeUbicacion } from '@/lib/ubicacion';
 import { claseDe } from '@/lib/clases';
 import {
-  BarraDelEntreno, CronometroDelPaso, HojaDeCambiar, HojaDeLista, HojaDelRecorrido, HojaDeQueEs, HojaDeTecnica, PantallaAntesDeEmpezar, PantallaDeDescanso, PantallaDePaso,
+  AvisoDeAvisosApagados, BarraDelEntreno, CronometroDelPaso, HojaDeAvisos, HojaDeCambiar, HojaDeLista, HojaDelRecorrido, HojaDeQueEs, HojaDeTecnica, PantallaAntesDeEmpezar, PantallaDeDescanso, PantallaDePaso,
   PantallaDeReloj,
 } from '@/features/training/PantallasDelEntreno';
 
@@ -201,72 +206,28 @@ export default function EntrenoDelDia({
   }, [necesitaTic]);
 
   // El aviso al llegar a cero (un descanso o un cronómetro): suena UNA vez, y solo si se vio llegar; al volver con el tiempo ya vencido, no.
-  const previo = useRef({ clave: null, vencido: false });
+  /* LA CUENTA REGRESIVA (1 dic 2026, «pitidos al final del descanso»): en los últimos 3 segundos, un pitido corto y una vibración por segundo (3, 2, 1) y el largo
+     de siempre en el cero, para notarlo sin ver el teléfono. Solo si se vio bajar (al volver con el tiempo casi vencido no suena de golpe) y respeta el interruptor
+     de sonido; la vibración va siempre. Con el teléfono bloqueado lo hace el aviso de 3 segundos (ver abajo). */
+  const previo = useRef({ clave: null, vencido: false, restan: null });
   useEffect(() => {
     const ahoraMismo = enDescanso && vista.descanso
-      ? { clave: vista.descanso.paso.clave, vencido: vista.descanso.vencido }
-      : (cuenta ? { clave: `c.${paso.clave}`, vencido: cuenta.vencido } : null);
+      ? { clave: vista.descanso.paso.clave, vencido: vista.descanso.vencido, restan: vista.descanso.fin ? vista.descanso.restan : null }
+      : (cuenta ? { clave: `c.${paso.clave}`, vencido: cuenta.vencido, restan: cuenta.fin ? cuenta.restan : null } : null);
     const p = previo.current;
     if (ahoraMismo && ahoraMismo.clave === p.clave && ahoraMismo.vencido && !p.vencido) {
       if (sonido) pitido('fin');
       vibra('fin');
+    } else if (ahoraMismo && ahoraMismo.clave === p.clave && !ahoraMismo.vencido && ahoraMismo.restan >= 1 && ahoraMismo.restan <= 3
+      && p.restan !== null && ahoraMismo.restan < p.restan) {
+      if (sonido) pitido('cuenta');
+      vibra('toque');
     }
-    previo.current = ahoraMismo ?? { clave: null, vencido: false };
+    previo.current = ahoraMismo ?? { clave: null, vencido: false, restan: null };
   });
 
   /* Con el teléfono bloqueado el JavaScript se congela y nada de lo de arriba suena: se deja un AVISO del teléfono para la hora exacta en que termina el descanso (o el
      cronómetro del paso), y se quita si el atleta avanza antes. En la web no hace nada. */
-  const finDelDescanso = enDescanso && vista.descanso && !vista.descanso.vencido ? vista.descanso.fin : null;
-  const siguienteNombre = vista.siguiente?.nombre ?? '';
-  useEffect(() => {
-    if (!finDelDescanso) { quitaAviso(AVISO_DE_DESCANSO); return undefined; }
-    avisaCuandoTermine({ id: AVISO_DE_DESCANSO, fin: finDelDescanso, cuerpo: siguienteNombre ? `Terminó el descanso. Sigue: ${siguienteNombre}` : 'Terminó el descanso.' });
-    return () => { quitaAviso(AVISO_DE_DESCANSO); };
-  }, [finDelDescanso, siguienteNombre]);
-  const finDeLaCuenta = cuenta && !cuenta.vencido ? cuenta.fin : null;
-  const nombreDelPaso = paso?.nombre ?? '';
-  useEffect(() => {
-    if (!finDeLaCuenta) { quitaAviso(AVISO_DE_CRONOMETRO); return undefined; }
-    avisaCuandoTermine({ id: AVISO_DE_CRONOMETRO, fin: finDeLaCuenta, cuerpo: nombreDelPaso ? `Se acabó el tiempo de ${nombreDelPaso}.` : 'Se acabó el tiempo.' });
-    return () => { quitaAviso(AVISO_DE_CRONOMETRO); };
-  }, [finDeLaCuenta, nombreDelPaso]);
-  /* La pantalla bloqueada y la isla dinámica (Live Activity): lo que toca ahora y cuánto falta. Se actualiza solo al cambiar de paso o de descanso; los tiempos son horas y el
-     teléfono los cuenta. Al cerrar el entreno o terminarlo, se quita. */
-  const hayEntreno = !!entreno?.inicio && !vista.completo;
-  const nombreDePaso = paso?.nombre ?? '';
-  const claveDePaso = paso?.clave ?? '';
-  const serieTexto = paso?.vueltas > 1 ? `Serie ${paso.vuelta} de ${paso.vueltas}` : '';
-  useEffect(() => {
-    if (!hayEntreno || !paso) return;
-    const nombre = plan?.nombre || dia?.name || 'Entreno';
-    let datos = null;
-    if (enDescanso) {
-      datos = {
-        nombre, tipo: 'descanso', titulo: 'Descanso', detalle: siguienteNombre ? `Sigue: ${siguienteNombre}` : '',
-        ...(finDelDescanso ? { finMs: finDelDescanso } : { inicioMs: entreno.inicio }),
-      };
-    } else if (paso.tipo === 'ejercicio' && paso.deLaLista) {
-      // La lista (Running, Cycling…): en qué tramo va y qué pide («Tramo 3 de 8» · «1 km · 4:20–4:30 min/km»).
-      const titulo = paso.tramos > 1 ? `Tramo ${paso.tramo} de ${paso.tramos}` : paso.sprints > 1 ? `${paso.pieza === 'int:series' ? 'Serie' : 'Sprint'} ${paso.sprint} de ${paso.sprints}` : (paso.nombreDeLaPieza ?? nombreDePaso);
-      datos = {
-        nombre, tipo: esPasoConGps(paso) ? 'cardio' : 'trabajo', titulo, detalle: [paso.texto?.split(' · ')[0], paso.meta?.texto].filter(Boolean).join(' · '),
-        ...(finDeLaCuenta ? { finMs: finDeLaCuenta } : { inicioMs: entreno.inicio }),
-      };
-    } else if (paso.tipo === 'ejercicio') {
-      datos = {
-        nombre, tipo: 'trabajo', titulo: nombreDePaso, detalle: serieTexto,
-        ...(finDeLaCuenta ? { finMs: finDeLaCuenta } : { inicioMs: entreno.inicio }),
-      };
-    }
-    if (!datos) return;
-    muestraEnPantallaBloqueada(datos);
-    // El reloj recibe lo mismo, más el deporte (para medir el pulso con el tipo de entreno correcto).
-    enviaAlReloj({ ...datos, deporte: plan?.deporte ?? 'otro' });
-    // Solo cuando cambia algo de lo que se ve; el resto (el entreno entero, el plan) cambia en cada tic y no debe mandar una actualización por segundo.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hayEntreno, enDescanso, claveDePaso, nombreDePaso, serieTexto, siguienteNombre, finDelDescanso, finDeLaCuenta]);
-  useEffect(() => { if (!hayEntreno) { quitaDePantallaBloqueada(); terminaEnReloj(); } }, [hayEntreno]);
-  useEffect(() => () => { quitaDePantallaBloqueada(); terminaEnReloj(); }, []);
 
 
   /* ---------- Lo que se sabe de un paso ---------- */
@@ -290,6 +251,131 @@ export default function EntrenoDelDia({
   }, [exDe, oneRMs, salud, unidadDePeso]);
 
   const conPeso = (p) => !!exDe(p) && isLoadedExercise(exDe(p));
+  // Los kilos de un paso como los quiere la tarjeta y el aviso (`{ valor, unidad, aprox, kg }`), o `null`. Un paso de la lista no lleva kilos.
+  const kilosParaAviso = (p) => (p && p.tipo === 'ejercicio' && !p.deLaLista ? kilosDe(p) : null);
+  // Un solo aviso, un solo globo, 3 s antes del fin con sus 3 pitidos y el largo: «Descanso: 3 segundos» · «Sigue: Sentadilla · serie 3 de 4 · 8 × 80 kg».
+  const finDelDescanso = enDescanso && vista.descanso && !vista.descanso.vencido ? vista.descanso.fin : null;
+  const siguienteNombre = vista.siguiente?.nombre ?? '';
+  const avisoDescanso = finDelDescanso ? avisoDelDescanso(vista.siguiente, kilosParaAviso(vista.siguiente)) : null;
+  const tituloDescanso = avisoDescanso?.titulo ?? '';
+  const cuerpoDescanso = avisoDescanso?.cuerpo ?? '';
+  useEffect(() => {
+    if (!finDelDescanso) { quitaAviso(AVISO_DE_DESCANSO); return undefined; }
+    avisaCuandoTermine({ id: AVISO_DE_DESCANSO, fin: finDelDescanso, titulo: tituloDescanso, cuerpo: cuerpoDescanso });
+    return () => { quitaAviso(AVISO_DE_DESCANSO); };
+  }, [finDelDescanso, tituloDescanso, cuerpoDescanso]);
+  const finDeLaCuenta = cuenta && !cuenta.vencido ? cuenta.fin : null;
+  const avisoCuenta = finDeLaCuenta ? avisoDelPasoPorTiempo(paso) : null;
+  const tituloCuenta = avisoCuenta?.titulo ?? '';
+  const cuerpoCuenta = avisoCuenta?.cuerpo ?? '';
+  useEffect(() => {
+    if (!finDeLaCuenta) { quitaAviso(AVISO_DE_CRONOMETRO); return undefined; }
+    avisaCuandoTermine({ id: AVISO_DE_CRONOMETRO, fin: finDeLaCuenta, titulo: tituloCuenta, cuerpo: cuerpoCuenta });
+    return () => { quitaAviso(AVISO_DE_CRONOMETRO); };
+  }, [finDeLaCuenta, tituloCuenta, cuerpoCuenta]);
+  /* La pantalla bloqueada y la isla dinámica (Live Activity). TARJETA EN VIVO (1 dic 2026): la tarjeta de color de `lib/tarjetaEnVivo.js` (azul serie, verde
+     descanso, naranja vencido, gris al final) y, junto, la COLA de los próximos pasos para que «✓», «+15» y «›» funcionen con el teléfono bloqueado sin despertar la
+     página (ver `TarjetaNativa` en EntrenoLiveActivity.swift). Se actualiza solo al cambiar de paso o de descanso; los tiempos son horas y el teléfono los cuenta.
+     Al cerrar el entreno se quita; al terminarlo, se queda unos minutos la del final (ver `terminarSesion`). El reloj recibe lo de siempre. */
+  const hayEntreno = !!entreno?.inicio && !vista.completo;
+  const nombreDePaso = paso?.nombre ?? '';
+  const claveDePaso = paso?.clave ?? '';
+  const serieTexto = paso?.vueltas > 1 ? `Serie ${paso.vuelta} de ${paso.vueltas}` : '';
+  const ultimoAhora = !!paso && paso.tipo !== 'descanso' && esElUltimoPaso(plan, entreno, paso);
+  const nombreDelEntreno = plan?.nombre || dia?.name || 'Entreno';
+  useEffect(() => {
+    if (!hayEntreno || !paso) return;
+    const nombre = nombreDelEntreno;
+    let datos = null;
+    let tarjeta = null;
+    if (enDescanso) {
+      datos = {
+        nombre, tipo: 'descanso', titulo: 'Descanso', detalle: siguienteNombre ? `Sigue: ${siguienteNombre}` : '',
+        ...(finDelDescanso ? { finMs: finDelDescanso } : { inicioMs: entreno.inicio }),
+      };
+      const d = vista.descanso;
+      const anterior = plan.pasos.slice(0, d.paso.i).reverse().find((p) => p.tipo === 'ejercicio' || p.tipo === 'reloj') ?? null;
+      tarjeta = tarjetaDeDescanso(plan, d.paso, {
+        anterior, siguiente: vista.siguiente, kilosSiguiente: kilosParaAviso(vista.siguiente),
+        descanso: finDelDescanso ? { fin: finDelDescanso, desde: d.desde } : { desde: d.desde },
+      });
+      if (finDelDescanso) tarjeta.aviso = { titulo: tituloDescanso, cuerpo: cuerpoDescanso };
+    } else if (paso.tipo === 'ejercicio' && paso.deLaLista) {
+      // La lista (Running, Cycling…): en qué tramo va y qué pide («Tramo 3 de 8» · «1 km · 4:20–4:30 min/km»).
+      const titulo = paso.tramos > 1 ? `Tramo ${paso.tramo} de ${paso.tramos}` : paso.sprints > 1 ? `${paso.pieza === 'int:series' ? 'Serie' : 'Sprint'} ${paso.sprint} de ${paso.sprints}` : (paso.nombreDeLaPieza ?? nombreDePaso);
+      datos = {
+        nombre, tipo: esPasoConGps(paso) ? 'cardio' : 'trabajo', titulo, detalle: [paso.texto?.split(' · ')[0], paso.meta?.texto].filter(Boolean).join(' · '),
+        ...(finDeLaCuenta ? { finMs: finDeLaCuenta } : { inicioMs: entreno.inicio }),
+      };
+      tarjeta = tarjetaDeSerie(plan, paso, { kilos: null, conPeso: true, ultimo: ultimoAhora, cuenta: finDeLaCuenta ? { desde: cuenta.desde, fin: finDeLaCuenta } : null });
+      if (paso.tramos > 1 || paso.sprints > 1) {
+        const total = paso.tramos > 1 ? paso.tramos : paso.sprints;
+        const k = paso.tramos > 1 ? paso.tramo : paso.sprint;
+        tarjeta.pie = titulo;
+        tarjeta.barritas = finDeLaCuenta ? { total, hechas: k - 1, llena: true } : { total, hechas: k, llena: false };
+      }
+    } else if (paso.tipo === 'ejercicio') {
+      datos = {
+        nombre, tipo: 'trabajo', titulo: nombreDePaso, detalle: serieTexto,
+        ...(finDeLaCuenta ? { finMs: finDeLaCuenta } : { inicioMs: entreno.inicio }),
+      };
+      tarjeta = tarjetaDeSerie(plan, paso, {
+        kilos: kilosDe(paso), conPeso: conPeso(paso), ultimo: ultimoAhora, cuenta: finDeLaCuenta ? { desde: cuenta.desde, fin: finDeLaCuenta } : null,
+      });
+    }
+    if (!datos) return;
+    // El reloj recibe lo de siempre, más el deporte (para medir el pulso con el tipo de entreno correcto).
+    enviaAlReloj({ ...datos, deporte: plan?.deporte ?? 'otro' });
+    if (tarjeta && tarjeta.estado === 'serie' && !tarjeta.finMs) tarjeta.inicioMs = entreno.inicio; // la isla chica cuenta el tiempo del entreno
+    const iActual = enDescanso ? vista.descanso.paso.i : paso.i;
+    const hechas = plan.pasos.filter((p) => p.tipo === 'ejercicio' && vista.estados[p.i] === 'hecho').length;
+    const cola = tarjeta && Number.isInteger(iActual)
+      ? colaDeLaTarjeta(plan, iActual, { kilosDe: kilosParaAviso, conPesoDe: conPeso, nombre, hechas })
+        .map((t) => (t.estado === 'serie' && !t.finMs ? { ...t, inicioMs: entreno.inicio } : t))
+      : null;
+    muestraEnPantallaBloqueada(tarjeta ? { ...datos, ...tarjeta, cola, inicioEntrenoMs: entreno.inicio, sesion: String(sesionId ?? '') } : datos);
+    // Solo cuando cambia algo de lo que se ve; el resto (el entreno entero, el plan) cambia en cada tic y no debe mandar una actualización por segundo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hayEntreno, enDescanso, claveDePaso, nombreDePaso, serieTexto, siguienteNombre, finDelDescanso, finDeLaCuenta, ultimoAhora, cuerpoDescanso]);
+  // Al terminar, la del final la deja `terminarSesion`; aquí solo se quita al cerrar sin terminar.
+  useEffect(() => { if (!hayEntreno && !vista.completo) { quitaDePantallaBloqueada(); terminaEnReloj(); } }, [hayEntreno, vista.completo]);
+  useEffect(() => () => { quitaDePantallaBloqueada(); terminaEnReloj(); }, []);
+
+  /* LO QUE SE TOCÓ CON EL TELÉFONO BLOQUEADO (1 dic 2026). La parte nativa anota cada «✓», «+15» y «›» con su hora; aquí se aplican al volver (al abrir, al
+     regresar a la app o en cuanto avisa, si la página está despierta). Cada serie queda hecha a la hora en que se tocó. Solo las de ESTA sesión. */
+  const aplicaLoDeLaTarjeta = useRef(null);
+  useEffect(() => {
+    aplicaLoDeLaTarjeta.current = async () => {
+      const acciones = (await leePendientes()).filter((a) => !a?.sesion || a.sesion === String(sesionId ?? ''));
+      if (!acciones.length) return;
+      onRegistro((prev) => aplicaAcciones(plan, prev, acciones, { kilosDe: kilosParaAviso, conPesoDe: conPeso }));
+      setEnfoque(null);
+      setAhora(Date.now());
+    };
+  });
+  useEffect(() => {
+    aplicaLoDeLaTarjeta.current?.();
+    const alVolver = () => { if (document.visibilityState === 'visible') aplicaLoDeLaTarjeta.current?.(); };
+    document.addEventListener('visibilitychange', alVolver);
+    const deja = escuchaPantallaBloqueada((accion) => { if (accion === 'cola') aplicaLoDeLaTarjeta.current?.(); });
+    return () => { document.removeEventListener('visibilitychange', alVolver); deja(); };
+  }, []);
+
+  /* EL PERMISO DE AVISOS (1 dic 2026): se pide AL EMPEZAR el entreno, con una hoja que dice para qué (antes se pedía a media rutina y, si se negaba, nunca más).
+     Si está negado, un aviso arriba lleva a Ajustes. Solo en sesiones con algo que cuenta tiempo (descansos o pasos por tiempo). Al volver de Ajustes se revisa otra vez. */
+  const conTiempos = useMemo(() => plan.pasos.some((p) => (p.tipo === 'descanso' && p.seg) || (p.tipo === 'ejercicio' && p.termina?.por === 'tiempo')), [plan]);
+  const [permisoAvisos, setPermisoAvisos] = useState(null);
+  const [avisosContestado, setAvisosContestado] = useState(false);
+  useEffect(() => {
+    if (!conTiempos) return undefined;
+    let vivo = true;
+    const revisa = () => { permisoDeAvisos().then((r) => { if (vivo) setPermisoAvisos(r); }); };
+    revisa();
+    const alVolver = () => { if (document.visibilityState === 'visible') revisa(); };
+    document.addEventListener('visibilitychange', alVolver);
+    return () => { vivo = false; document.removeEventListener('visibilitychange', alVolver); };
+  }, [conTiempos]);
+  const activaAvisos = async () => { setAvisosContestado(true); setPermisoAvisos(await pidePermisoDeAvisos()); };
 
   // Lo que ya quedó anotado hoy de este ejercicio (en esta vuelta): «6 reps · 107.5 kg».
   const anotadoDe = (p) => {
@@ -455,10 +541,15 @@ export default function EntrenoDelDia({
   /* TERMINAR ES UN SOLO PASO (botones de la sesión, 29 oct 2026): ya no hay pantalla de «Entrenamiento terminado» con su «Terminar sesión». En el último paso, «Listo» es «Mantén para
      terminar» (`terminarManteniendo`), y desde «Ver todo» está «Terminar ahora». Guarda, cierra y abre la página del workout, que pone su celebración (`PaginaDeSesionGlobal`). */
   const terminando = useRef(false);
-  const terminarSesion = () => {
+  const terminarSesion = ({ conElActual = false } = {}) => {
     if (terminando.current) return;
     terminando.current = true;
     const t = Date.now();
+    // La tarjeta del final en la pantalla bloqueada (situación 14): «52 min · 18 series», unos minutos, y se quita sola.
+    const series = plan.pasos.filter((p) => p.tipo === 'ejercicio' && vista.estados[p.i] === 'hecho').length
+      + (conElActual && paso?.tipo === 'ejercicio' && vista.estados[paso.i] !== 'hecho' ? 1 : 0);
+    const inicio = entreno?.inicio ?? t;
+    terminaConResumen({ nombre: nombreDelEntreno, tipo: 'trabajo', titulo: nombreDelEntreno, detalle: '', ...tarjetaDeTerminado(nombreDelEntreno, { minutos: Math.round((t - inicio) / 60000), series }) });
     const ruta = recorrido.ruta();
     recorrido.limpia();
     escribe((prev) => ({
@@ -477,7 +568,7 @@ export default function EntrenoDelDia({
   const yaCompleto = vista.completo && !registro?.completed;
   useEffect(() => { if (yaCompleto) terminarSesion(); });  // `terminarSesion` se cuida sola de correr una vez
   // El último paso: marca «Listo» (con lo real que haya) y termina.
-  const terminarManteniendo = (real) => { listo(real); terminarSesion(); };
+  const terminarManteniendo = (real) => { listo(real); terminarSesion({ conElActual: true }); };
   // Salir sin terminar: la línea del recorrido también se pasa a la sesión (así no depende solo de este teléfono).
   const cerrar = () => {
     const ruta = recorrido.ruta();
@@ -841,6 +932,13 @@ export default function EntrenoDelDia({
       ) : pantalla}
       {/* «¿Guardamos tu recorrido?»: una sola vez por teléfono, al abrir el primer entreno guiado. */}
       {recorrido.disponible && recorrido.permiso === null && <HojaDelRecorrido onSi={() => recorrido.decide('si')} onNo={() => recorrido.decide('no')} />}
+      {/* Los avisos del descanso: después de las otras preguntas del inicio. */}
+      {conTiempos && permisoAvisos === 'preguntar' && !avisosContestado && !(recorrido.disponible && recorrido.permiso === null) && !preguntaInicial && (
+        <HojaDeAvisos onSi={activaAvisos} onNo={() => setAvisosContestado(true)} />
+      )}
+      {conTiempos && permisoAvisos === 'no' && !avisosContestado && (
+        <AvisoDeAvisosApagados oscuro={oscuro} onAjustes={() => abreAjustes()} onCerrar={() => setAvisosContestado(true)} />
+      )}
       {preguntaInicial && (
         <PreguntaOscura clara={!oscuro} icono titulo="¿Llevas el teléfono contigo?" texto="Si lo dejas apoyado, no puede medir tus metros. Tú marcas cada tramo al terminarlo."
           si="Lo llevo conmigo" no="Lo dejo apoyado" onSi={() => setApoyado(false)} onNo={() => setApoyado(true)} />
@@ -855,7 +953,7 @@ export default function EntrenoDelDia({
           color={colorDelTipo}
           tarjetas={tarjetasDeLaLista(plan, vista.estados, queToca?.clave ?? null, { kilosDe, resultadoDe })} miniaturaDe={miniaturaDeFila} palabras={palabras}
           onElegir={(clave) => { setLlegando(false); setEnfoque(clave); setHoja(null); }}
-          onTerminar={terminarSesion}
+          onTerminar={() => terminarSesion()}
           onSalir={cerrar}
           onCerrar={() => setHoja(null)}
         />

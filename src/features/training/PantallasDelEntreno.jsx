@@ -1130,6 +1130,41 @@ export function HojaDelRecorrido({ onSi, onNo }) {
   );
 }
 
+/**
+ * LOS AVISOS DEL DESCANSO (1 dic 2026; Andrés: «nunca me ha salido "Terminó el descanso"»). El permiso se pide AL EMPEZAR el entreno, con esta hoja que dice
+ * para qué; antes se pedía a media rutina, la primera vez que empezaba un descanso. «Activar avisos» hace salir la pregunta del iPhone.
+ */
+export function HojaDeAvisos({ onSi, onNo }) {
+  return (
+    <Hoja etiqueta="Avisos del descanso" titulo="¿Te avisamos al acabar el descanso?" subtitulo="Con el teléfono bloqueado, Training Lab suena 3 pitidos cuando faltan 3 segundos para que acabe tu descanso o el tiempo de un ejercicio. El iPhone te va a preguntar si permites los avisos." icono={<Bell size={25} />} onCerrar={onNo}>
+      <BotonGrande onClick={onSi}>Activar avisos</BotonGrande>
+      <div style={{ textAlign: 'center', marginTop: 2 }}><BotonDeTexto onClick={onNo}>Ahora no</BotonDeTexto></div>
+    </Hoja>
+  );
+}
+
+/** Los avisos están apagados en Ajustes (se negaron): solo desde ahí se prenden. Va arriba del entreno, con «Abrir Ajustes» y «Entendido». */
+export function AvisoDeAvisosApagados({ onAjustes, onCerrar, oscuro = false }) {
+  return (
+    <div role="status" style={{
+      position: 'fixed', left: 12, right: 12, top: 'calc(env(safe-area-inset-top) + 64px)', zIndex: 3050, maxWidth: 496, margin: '0 auto', boxSizing: 'border-box',
+      background: oscuro ? '#1C1E25' : '#fff', color: oscuro ? '#fff' : LT.text, borderRadius: 18, padding: '12px 14px', fontFamily: FONT,
+      boxShadow: '0 10px 30px rgba(17,19,24,0.18)', display: 'flex', gap: 12, alignItems: 'flex-start',
+    }}>
+      <div aria-hidden="true" style={{ width: 36, height: 36, borderRadius: 12, background: oscuro ? 'rgba(255,255,255,0.08)' : LT.blueSoft, color: oscuro ? '#fff' : LT.blue, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+        <BellOff size={19} />
+      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.4 }}>Activa los avisos en Ajustes para oír el fin del descanso con el teléfono bloqueado</div>
+        <div style={{ display: 'flex', gap: 16, marginTop: 8 }}>
+          <button type="button" onClick={onAjustes} style={{ border: 'none', background: 'none', padding: 0, fontFamily: FONT, fontSize: 14, fontWeight: 800, color: oscuro ? '#7C93FF' : LT.blue, cursor: 'pointer' }}>Abrir Ajustes</button>
+          <button type="button" onClick={onCerrar} style={{ border: 'none', background: 'none', padding: 0, fontFamily: FONT, fontSize: 14, fontWeight: 700, color: oscuro ? 'rgba(255,255,255,0.6)' : LT.text2, cursor: 'pointer' }}>Entendido</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** «Grabar técnica para tu coach»: mientras no se prenda (`lib/funciones.js`), dice que viene y por dónde llegará. */
 export function HojaDeTecnica({ palabras, onCerrar }) {
   return (
