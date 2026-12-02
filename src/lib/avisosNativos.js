@@ -63,9 +63,11 @@ export const SONIDO_DE_CUENTA = 'cuenta-regresiva.caf';
 /** El aviso sale 3 segundos ANTES del fin: sus 3 pitidos son el 3, 2, 1 y el largo cae en el cero. */
 export const ADELANTO_MS = 3000;
 
-/** Deja un aviso para la hora `fin` (milisegundos): sale 3 s antes, con la cuenta regresiva. Si ya había uno con ese `id`, lo cambia. Silencioso si algo falla.
-    `silent`: con la app abierta y a la vista no se muestra (ya suenan los pitidos de la página); solo con el teléfono bloqueado o la app atrás. */
-export async function avisaCuandoTermine({ id, fin, titulo = 'Training Lab', cuerpo }) {
+/** Deja un aviso para la hora `fin` (milisegundos): suena 3 s antes, con la cuenta regresiva. Si ya había uno con ese `id`, lo cambia. Silencioso si algo falla.
+    SOLO SUENA (Andrés, 2 dic 2026: «las notificaciones de que quedan 3 segundos no sirven, ya hay un cuadro de seguimiento… lo que sirve es el sonido»): sin título
+    ni texto, iOS no enseña globo; solo los pitidos. Lo que pasa se ve en la tarjeta en vivo.
+    `silent`: con la app abierta y a la vista no suena (ya suenan los pitidos de la página); solo con el teléfono bloqueado o la app atrás. */
+export async function avisaCuandoTermine({ id, fin, titulo = '', cuerpo = '' }) {
   if (!enLaApp() || !(fin - ADELANTO_MS > Date.now() + 1000)) return;
   try {
     const listo = await conPermiso();
