@@ -4,7 +4,7 @@ import { AnotaTiempo, DescansoOscuro, NEGRO, PantallaDeCardio, PreguntaOscura, T
 import { PasoDeLejos } from '@/features/training/PasoDeLejos';
 import { caraDelPaso, esDeNumeros, pantallaDelPaso } from '@/lib/caraDelPaso';
 import { conHibrido } from '@/lib/hibridoAlAtleta';
-import { avisoDeHecha, cuentaDelPaso, descansoDelPaso } from '@/lib/enQueVas';
+import { cuentaDelPaso, descansoDelPaso } from '@/lib/enQueVas';
 import { LT, FONT } from '@/lib/theme';
 import { useCuerpoQuieto } from '@/lib/useCuerpoQuieto';
 import { usePantallaEncendida } from '@/lib/pantallaEncendida';
@@ -420,10 +420,7 @@ export default function EntrenoDelDia({
     preparaAudio();
     const objetivo = paso;
     if (!objetivo) return;
-    /* QUE SE NOTE EL CAMBIO DE SERIE (1 dic 2026): «✓ Serie 1 hecha» arriba 1.5 s, junto con la vibración y los círculos (ver `IndicadorDeSeries`). En una
-       bi-serie, solo al terminar la vuelta (el último ejercicio del grupo). */
-    const hecha = objetivo.tipo === 'ejercicio' && (objetivo.ejercicioEnSerie ?? 1) >= (objetivo.ejerciciosEnSerie ?? 1) ? cuentaDelPaso(objetivo) : null;
-    if (hecha) avisa(avisoDeHecha(hecha), { ms: 1500, arriba: true });
+    // QUE SE NOTE EL CAMBIO DE SERIE: la vibración va arriba; «✓ Serie 1 hecha» lo dice la tarjeta de la serie (2 dic 2026: el aviso flotante tapaba el nombre).
     // Si de este paso se mandó una técnica, su id queda ligado a esta vuelta (`hechos[clave].tecnica`).
     const tecnica = tecnicasMandadas[objetivo.clave];
     if (tecnica) real = { ...(real ?? {}), tecnica };
@@ -641,6 +638,8 @@ export default function EntrenoDelDia({
     // Otro sprint u otra serie de la misma pieza: «Sprint 2 de 4».
     if (s.sprints > 1) return { nombre: `${s.pieza === 'int:series' ? 'Serie' : 'Sprint'} ${s.sprint} de ${s.sprints}`, detalle: [s.texto?.split(' · ')[0], s.meta?.texto].filter(Boolean).join(' · ') || null, deporteDeLaParte: s.deporteDeLaParte };
     if (s.tramos > 1 && s.pieza === paso?.pieza && s.serie === paso?.serie) return { nombre: s.texto?.split(' · ')[0] || s.nombre, detalle: s.meta?.texto ?? null, deporteDeLaParte: s.deporteDeLaParte };
+    // Lo que se repite dice QUÉ serie viene (2 dic 2026): «Sigue · A Skips · serie 3» (en una bi-serie, «vuelta 2»).
+    if (s.vueltas > 1 && !(s.tramos > 1)) return { nombre: s.nombre, detalle: `${s.ejerciciosEnSerie > 1 ? 'vuelta' : 'serie'} ${s.vuelta}`, deporteDeLaParte: s.deporteDeLaParte };
     return { nombre: s.tramos > 1 || s.sprints > 1 ? s.nombreDeLaPieza : s.nombre, detalle: [s.texto?.split(' · ')[0], s.meta?.texto].filter(Boolean).join(' · ') || null, deporteDeLaParte: s.deporteDeLaParte };
   };
   // El paso de antes de un descanso: para anotar el tiempo de un sprint corto (regla 9) o decir cuánto tardó una serie de nado (regla 7).
@@ -824,7 +823,7 @@ export default function EntrenoDelDia({
     pantalla = (
       <PasoDeLejos
         key={paso.clave} paso={paso} nota={paso.nota ?? null} descanso={descansoDelPaso(plan, paso)} tecnica={tecnicaDelPaso} color={colorDelTipo}
-        video={videoDe(ejercicioDe(paso), mediosDelPaso, { altoMaximo: '34vh', solo: true })}
+        video={videoDe(ejercicioDe(paso), mediosDelPaso, { altoMaximo: 'var(--vh, 34vh)', solo: true })}
         sigue={sigueDelPaso ? [sigueDelPaso.nombre, sigueDelPaso.detalle].filter(Boolean).join(' · ') : null}
         puedeAnterior={vista.puedeAnterior || mirandoOtro} onAnterior={anterior} onAnotar={cambiar ? () => setHoja('cambiar') : null} onListo={() => listo()} onSaltar={saltar}
         esUltimo={esUltimo} onTerminar={() => terminarManteniendo()}
@@ -833,7 +832,9 @@ export default function EntrenoDelDia({
       />
     );
   } else {
-    const siguiente = vista.siguiente && vista.siguiente !== paso ? (vista.siguiente.tipo === 'reloj' ? vista.siguiente.resumen : vista.siguiente.nombre) : '';
+    const siguiente = vista.siguiente && vista.siguiente !== paso
+      ? (vista.siguiente.tipo === 'reloj' ? vista.siguiente.resumen : [sigueDe(vista.siguiente)?.nombre ?? vista.siguiente.nombre, vista.siguiente.vueltas > 1 ? sigueDe(vista.siguiente)?.detalle : null].filter(Boolean).join(' · '))
+      : '';
     pantalla = (
       <PantallaDePaso
         // El video toma el alto y el ancho que le da el acomodo del paso (ver `lib/acomodoDelPaso.js`).

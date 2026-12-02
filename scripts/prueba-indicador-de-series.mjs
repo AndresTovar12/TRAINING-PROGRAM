@@ -4,22 +4,60 @@ import assert from 'node:assert/strict';
 import { avisoDeHecha, cuentaDelPaso, descansoDelPaso, textoDeAvance, tiempoDeDescanso } from '../src/lib/enQueVas.js';
 import { pasosDeLaLista } from '../src/lib/pasosDeLaLista.js';
 import { pasosDeLaSesion } from '../src/lib/entreno.js';
+import { anchoDeCirculos, cabenBien, formaDeLaFila, medidasDeCirculos } from '../src/lib/circulosDeSeries.js';
 
 let n = 0;
 const ok = (t) => { n += 1; console.log(`OK  ${t}`); };
 
-/* La línea chica bajo los círculos */
+/* La línea chica bajo los círculos (2 dic: sin «1 hecha ·», los círculos ya lo enseñan) */
 {
   assert.equal(textoDeAvance('Serie', 1, 3), 'Faltan 3');
-  assert.equal(textoDeAvance('Serie', 2, 3), '1 hecha · faltan 2');
-  assert.equal(textoDeAvance('Serie', 3, 5), '2 hechas · faltan 3');
+  assert.equal(textoDeAvance('Serie', 2, 3), 'Faltan 2');
   assert.equal(textoDeAvance('Serie', 3, 3), 'Última serie');
-  assert.equal(textoDeAvance('Vuelta', 2, 3), '1 hecha · faltan 2');
-  assert.equal(textoDeAvance('Tramo', 13, 30), '12 hechos · faltan 18');
-  assert.equal(textoDeAvance('Sprint', 2, 4), '1 hecho · faltan 3');
+  assert.equal(textoDeAvance('Tramo', 13, 30), 'Faltan 18');
   assert.equal(textoDeAvance('Sprint', 4, 4), 'Último sprint');
   assert.equal(textoDeAvance('Serie', 1, 1), '', 'una sola: nada');
-  ok('«Faltan 3», «1 hecha · faltan 2», «Última serie», «12 hechos · faltan 18»');
+  ok('«Faltan 3», «Faltan 2», «Última serie»');
+}
+
+/* Los círculos: el orden de la sección C */
+{
+  // 1. Caben de 26 pt: se quedan igual.
+  assert.equal(medidasDeCirculos(200, 3).base, 26);
+  // 2. Hasta 15 % más chicos (22 pt): se achican y se quedan.
+  const justo26 = 3 * 26 + 2 * 10 + 8; // 106
+  assert.equal(medidasDeCirculos(justo26, 3).base, 26);
+  assert.equal(medidasDeCirculos(justo26 - 1, 3).base, 22);
+  assert.equal(cabenBien(justo26 - 1, 3), true, '22 pt todavía es «bien»');
+  // 3 y 4. Más chicos que 22 ya no es «bien» (la pantalla prueba otro acomodo) y bajan hasta 10 pt; luego la barra.
+  const m18 = medidasDeCirculos(85, 3);
+  assert.equal(m18.base, 18);
+  assert.equal(cabenBien(85, 3), false);
+  assert.equal(formaDeLaFila(85, 3), 'chicos');
+  assert.equal(formaDeLaFila(40, 6), 'barra', 'ni de 10 pt: barra');
+  assert.equal(formaDeLaFila(400, 15), 'barra', 'más de 12: barra');
+  assert.equal(cabenBien(50, 15), true, 'la barra siempre cabe');
+  // Con la letra más grande (`--k`), todo se mide más grande.
+  assert.equal(medidasDeCirculos(200, 4, 1.4).s, 26 * 1.4);
+  ok('26 → 22 (se queda) → otro acomodo → puntos → barra; todo por k');
+}
+
+/* Nunca se salen de su tarjeta, y el anillo nunca toca al vecino */
+{
+  let revisadas = 0;
+  for (const k of [0.74, 1, 1.4, 1.8]) {
+    for (let W = 20; W <= 420; W += 3) {
+      for (let de = 2; de <= 12; de += 1) {
+        const m = medidasDeCirculos(W, de, k);
+        if (!m) continue;
+        revisadas += 1;
+        assert.ok(anchoDeCirculos(m, de) <= W + 0.01, `se salen: W=${W} de=${de} k=${k}`);
+        assert.ok(m.gap >= 2 * m.p + 2 * k - 0.01, `el anillo toca al vecino: W=${W} de=${de} k=${k}`);
+        assert.ok(!m.lineas || m.gap >= 16 * k, 'líneas solo con 16 pt o más');
+      }
+    }
+  }
+  ok(`nunca se salen (${revisadas} combinaciones de ancho, series y letra)`);
 }
 
 /* El aviso chico y los tiempos del descanso */

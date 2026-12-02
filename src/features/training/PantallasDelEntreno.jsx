@@ -164,12 +164,14 @@ export function SerieDelSet({ puntos, rotulo = 'Serie', cuenta = null, color = n
   // `cuenta` (ver `lib/enQueVas.js`): el mismo «en qué vas» que su pantalla («Sprint 2 de 4»). Sin ella, se cuenta con los puntos de las vueltas.
   if (!cuenta && (!puntos || puntos.length < 2)) return null;
   const queVa = cuenta ? -1 : puntos.findIndex((p) => p.estado === 'actual');
-  const numero = cuenta ? cuenta.n : queVa >= 0 ? queVa + 1 : Math.min(puntos.length, puntos.filter((p) => p.estado === 'hecha').length + 1);
+  const hechas = cuenta ? 0 : puntos.filter((p) => p.estado === 'hecha').length;
+  // En «Tu entreno», un Set terminado enseña todos sus círculos llenos (n = total + 1: ninguno es el de ahora).
+  const numero = cuenta ? cuenta.n : queVa >= 0 ? queVa + 1 : (compacto ? hechas + 1 : Math.min(puntos.length, hechas + 1));
   const total = cuenta ? cuenta.de : puntos.length;
   // Desde el 1 dic 2026, con círculos (ver `IndicadorDeSeries`): la misma pieza que la pantalla del paso, así el cambio de serie se ve igual aquí.
   return (
     <div style={{ flexBasis: bloque ? '100%' : undefined, minWidth: compacto ? 0 : undefined, marginTop: bloque ? 10 : 0, textAlign: 'left' }}>
-      <IndicadorDeSeries rotulo={cuenta ? cuenta.rotulo : rotulo} n={numero} de={total} extra={cuenta?.extra ?? ''} color={color} compacto={compacto} />
+      <IndicadorDeSeries rotulo={cuenta ? cuenta.rotulo : rotulo} n={numero} de={total} extra={cuenta?.extra ?? ''} color={color} compacto={compacto} sinActual={compacto && !cuenta && queVa < 0} />
     </div>
   );
 }

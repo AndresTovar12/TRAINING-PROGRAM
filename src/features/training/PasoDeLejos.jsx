@@ -1,4 +1,6 @@
+import { useLayoutEffect, useRef } from 'react';
 import { Camera, Check, ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
+import { acomodaPantalla } from '@/lib/acomodoDelPaso';
 import { FONT, LT, NUM_STYLE } from '@/lib/theme';
 import { BotonDeMantener } from '@/features/training/PantallasDelEntreno';
 import { EnQueVas } from '@/features/training/EnQueVas';
@@ -24,6 +26,23 @@ export function PasoDeLejos({ paso, video, sigue, nota, descanso = null, tecnica
   // Lo que acompaña a la cifra («por lado», «regreso caminando», «con trineo 20 kg»), la intensidad («Al máximo», «1:45 /100 m») y el límite.
   // El regreso (caminando o trotando) ya no va aquí: es el descanso y tiene su pastilla (`descanso`, 1 dic 2026).
   const extras = [paso.meta?.texto, ...String(paso.texto ?? '').split(' · ').filter((t) => t && t !== cuanto && !/^regreso (caminando|trotando)$/.test(t)), limite].filter(Boolean);
+  /* EL REACOMODO (2 dic 2026, igual que en Gym): el video tan grande como quepa y luego todo crece junto (`--k`) hasta llenar el alto: nunca queda hueco
+     abajo ni se corta nada. Se vuelve a medir al cambiar el tamaño de la pantalla. */
+  const desplaza = useRef(null);
+  const raiz = useRef(null);
+  const conVideo = !!video;
+  const llave = [paso.clave, conVideo, !!nota, !!descanso, !!sigue].join('§');
+  useLayoutEffect(() => {
+    const el = desplaza.current;
+    if (!el) return undefined;
+    const corre = () => acomodaPantalla(el, raiz.current, conVideo ? { vmin: 150, vmax: el.clientHeight * 0.5 } : {});
+    corre();
+    const ro = new ResizeObserver(corre);
+    ro.observe(el);
+    if (document.fonts?.ready) document.fonts.ready.then(corre).catch(() => {});
+    return () => ro.disconnect();
+  }, [llave, conVideo]);
+  const px = (v) => `calc(${v}px * var(--k, 1))`;
   const redondo = (etiqueta, onClick, hijo, disabled = false) => (
     <button type="button" onClick={onClick} disabled={disabled} aria-label={etiqueta} className="kp-press"
       style={{ width: 52, height: 52, borderRadius: 26, border: 'none', background: LT.surface, color: disabled ? LT.text3 : LT.text, display: 'grid', placeItems: 'center', cursor: disabled ? 'default' : 'pointer', boxShadow: '0 1px 3px rgba(17,19,24,.08)', opacity: disabled ? 0.55 : 1 }}>
@@ -32,24 +51,27 @@ export function PasoDeLejos({ paso, video, sigue, nota, descanso = null, tecnica
   );
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', color: LT.text, fontFamily: FONT }}>
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 18px 10px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div ref={desplaza} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 18px 10px' }}>
+      {/* Lo que sobra cuando la letra ya llegó a su tope se reparte entre los bloques: nunca queda hueco abajo. */}
+      <div ref={raiz} style={{ '--k': 1, '--vh': '34vh', display: 'flex', flexDirection: 'column', gap: px(12), minHeight: '100%', justifyContent: 'space-between' }}>
         <div>
-          {paso.encabezado && paso.encabezado !== paso.nombre && <div style={{ fontSize: 14, fontWeight: 700, color: LT.text2 }}>{paso.encabezado}</div>}
-          <h1 style={{ margin: 0, fontSize: 36, fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.05, overflowWrap: 'anywhere' }}>{paso.nombre}</h1>
+          {paso.encabezado && paso.encabezado !== paso.nombre && <div style={{ fontSize: px(14), fontWeight: 700, color: LT.text2 }}>{paso.encabezado}</div>}
+          <h1 style={{ margin: 0, fontSize: px(36), fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.05, overflowWrap: 'anywhere' }}>{paso.nombre}</h1>
         </div>
         {video && <div data-de-lejos-video="">{video}</div>}
         {cuanto && (
           <div style={{ textAlign: 'center', padding: '4px 0' }}>
-            <div data-cifra-de-lejos="" style={{ fontSize: cuanto.length > 9 ? 54 : 68, fontWeight: 800, letterSpacing: '-0.04em', lineHeight: 1, ...NUM_STYLE }}>{cuanto}</div>
+            <div data-cifra-de-lejos="" className="pa-nocorta" style={{ overflow: 'hidden', whiteSpace: 'nowrap', fontSize: px(cuanto.length > 9 ? 54 : 68), fontWeight: 800, letterSpacing: '-0.04em', lineHeight: 1, ...NUM_STYLE }}>{cuanto}</div>
             {/* En qué va: la misma pieza que todas las pantallas del entreno (`EnQueVas`, 23 nov 2026), en grande para leerla de lejos. */}
             {cuenta && <div style={{ marginTop: 12 }}><EnQueVas {...cuenta} color={c} grande centrada /></div>}
-            {extras.length > 0 && <div style={{ fontSize: 16, fontWeight: 700, color: LT.text2, marginTop: 8 }}>{extras.join(' · ')}</div>}
+            {extras.length > 0 && <div style={{ fontSize: px(16), fontWeight: 700, color: LT.text2, marginTop: 8 }}>{extras.join(' · ')}</div>}
             {/* El descanso con su propia forma (1 dic 2026): una pastilla con ícono bajo los círculos. En la última serie no sale: «Sigue» ya dice qué viene. */}
             {descanso && <div style={{ marginTop: 12, display: 'flex', justifyContent: 'center' }}><PastillaDeDescanso descanso={descanso} color={c} /></div>}
           </div>
         )}
         {/* La nota del coach, como mensaje: tarjeta a la izquierda (antes, texto gris centrado igual al regreso). */}
-        {nota && <NotaDelCoach color={c}><p style={{ margin: 0, fontSize: 15, lineHeight: 1.45 }}>{nota}</p></NotaDelCoach>}
+        {nota && <NotaDelCoach color={c}><p style={{ margin: 0, fontSize: px(15), lineHeight: 1.45 }}>{nota}</p></NotaDelCoach>}
+      </div>
       </div>
       <div style={{ flexShrink: 0, padding: '8px 18px calc(12px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 10 }}>
         {/* «Sigue» en tarjeta, como en el video guiado y el descanso (revisión de estilo, 23 nov 2026: antes era una línea suelta). */}
