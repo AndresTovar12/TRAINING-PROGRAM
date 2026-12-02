@@ -1,6 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
-import type { McpServer } from 'npm:@modelcontextprotocol/sdk@1.30.1/server/mcp.js'
-import { z } from 'npm:zod@^4.1.13'
+import type { McpServer } from './tipos.ts'
+import { z } from 'npm:zod@^4.2.0'
 import type { Quien } from './sesion.ts'
 import { Aviso, fechaDelAtleta, fechaLarga, NOMBRE_DIA, palabrasClave, respuesta, seguro, sinAcentos } from './util.ts'
 import { equipoDe } from './plan.ts'
