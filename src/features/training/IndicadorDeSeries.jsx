@@ -14,7 +14,7 @@ import { medidasDeCirculos } from '@/lib/circulosDeSeries';
  *     más chicos hasta puntos; al final la barra con marcador. Nunca se sale de su tarjeta. El reacomodo de la pantalla (`acomodoDelPaso.js`) usa la misma
  *     cuenta para mover la tarjeta antes de achicar de más, y avisa con el evento `pa-acomodado` para que se vuelva a medir.
  *   · Al avanzar (✓): el anillo VIAJA al siguiente (se estira un poco a medio camino), la que se deja se llena, la línea se pinta y el número rueda; todo a la
- *     vez en ~0.3 s, sin rebote, solo transform y opacity. Abajo, «✓ Serie 1 hecha» 1.5 s (en la tarjeta angosta, «✓ Hecha») y vuelve a «Faltan 2». Se puede
+ *     vez en ~0.3 s, sin rebote, solo transform y opacity. Sin líneas entre círculos (2 dic 2026, Andrés: «ni cuando hay espacio»). Abajo, «✓ Serie 1 hecha» 1.5 s (en la tarjeta angosta, «✓ Hecha») y vuelve a «Faltan 2». Se puede
  *     interrumpir: el anillo sale desde donde va. Con «reducir movimiento», un fundido de 200 ms.
  * Como cada paso es otra pantalla (se monta de nuevo), lo último que se vio se recuerda un instante (`memoria`) para saber si se acaba de avanzar.
  */
@@ -181,7 +181,7 @@ function NumeroQueRueda({ n, animar, vez, tam, color }) {
   );
 }
 
-/** La fila: círculos iguales, líneas (si hay 16 pt o más entre ellos) o solo espacio, y el anillo aparte sobre la de ahora. */
+/** La fila: círculos iguales separados por espacio (sin líneas: Andrés no las quiere) y el anillo aparte sobre la de ahora. */
 function Fila({ n, de, m, c, t, parte, animar, vez, anillo, k, sinActual = false }) {
   const { s, p, gap, lineas, check, borde } = m;
   const lado = s + 2 * p;
