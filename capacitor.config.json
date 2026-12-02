@@ -21,6 +21,13 @@
         "apple": true,
         "twitter": false
       }
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "banner",
+        "sound",
+        "list"
+      ]
     }
   }
 }
