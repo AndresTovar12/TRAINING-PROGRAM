@@ -196,7 +196,7 @@ export function puntosDeVueltas(plan, estados, serie, claveActual) {
 
 /**
  * La serie a la vista, en un Set de dos ejercicios o más (bi-serie, tri-serie, circuito): cuál es cada uno y cuál toca.
- * `{ nombre: 'Bi-serie', letras: [{ letra: 'A', nombre: 'Lunges', estado: 'hecho' | 'actual' | 'pendiente' }] }`, o `null` si no aplica.
+ * `{ nombre: 'Bi-serie', letras: [{ letra: 'A', nombre: 'Lunges', estado: 'hecho' | 'actual' | 'pendiente', clave, idx }] }`, o `null` si no aplica.
  */
 export function serieALaVista(plan, estados, paso) {
   if (!paso || paso.tipo !== 'ejercicio' || !(paso.ejerciciosEnSerie > 1)) return null;
@@ -215,6 +215,9 @@ export function serieALaVista(plan, estados, paso) {
         letra: String.fromCharCode(65 + letras.length),
         nombre: q.sprints > 1 ? `${q.nombre} × ${q.sprints}` : q.nombre,
         estado,
+        // A qué paso lleva el renglón al tocarlo (para VER su video sin marcar nada; 2 dic 2026) y de qué ejercicio del día es (su miniatura).
+        clave: q.clave,
+        idx: q.idx,
         ...(q.sprints > 1 ? { sprints: q.sprints, base: q.nombre } : null),
       });
     }

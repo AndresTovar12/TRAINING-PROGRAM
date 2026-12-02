@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bi-serie: los dos a la vista</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: la app de verdad, sin adornos: lo que Andrés verá en su iPhone.
+   IDEA: la bi-serie como UNA sola pieza: los dos ejercicios a la vista, uno abierto y el otro en un renglón.
+   PICTURE: el teléfono con Back Squat + Bench Press funcionando; al tocar ✓, A se encoge y B crece en su lugar.
+   COLOUR and TYPE: los de la app: fondo lila #ECEAF8, morado de la sesión #7A5FC0, Inter.
+   LAYOUT: el teléfono a la izquierda; a la derecha, por qué desorientaba y qué probar. */
+:root{color-scheme:light dark;--bg:light-dark(#F6F5FB,#121118);--ink:light-dark(#15131F,#ECEAF5);--tx2:light-dark(#5B5672,#A9A4BF);
+--c:#7A5FC0;--tel:#ECEAF8;--t:#15131F;--t2:#6B6585;--ease:cubic-bezier(.22,1,.36,1);--ease-out:cubic-bezier(.23,1,.32,1);--ease-ios:cubic-bezier(.32,.72,0,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,-apple-system,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1180px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.08;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+.lead{color:var(--tx2);margin:0 0 28px;max-width:62ch}
+.duo{display:grid;grid-template-columns:390px minmax(0,1fr);gap:40px;align-items:start}
+@media(max-width:860px){.duo{grid-template-columns:minmax(0,1fr)}.tel{margin:0 auto}}
+.tel{width:min(390px,100%);height:800px;border-radius:44px;background:var(--tel);box-shadow:0 0 0 8px #16151c,0 18px 50px rgba(30,20,80,.22);
+  position:relative;overflow:hidden;color:var(--t);padding:52px 16px 0;display:flex;flex-direction:column}
+.isla{position:absolute;top:12px;left:50%;width:110px;height:30px;margin-left:-55px;border-radius:20px;background:#000}
+.barra{display:flex;align-items:center;gap:10px}
+.workout{background:var(--c);color:#fff;font-weight:700;font-size:14.5px;border-radius:13px;padding:9px 13px;box-shadow:0 6px 14px rgba(17,19,24,.14)}
+.prog{flex:1;display:flex;gap:4px}.prog i{flex:1;height:4px;border-radius:2px;background:rgba(17,19,24,.1);transition:background .3s}.prog i.on{background:var(--c)}
+.reloj{font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}
+/* arriba: qué es y en qué vuelta va */
+.cabeza{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+.etq{font-size:11px;font-weight:800;letter-spacing:.05em;color:var(--c)}
+.vta{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;color:var(--t2);font-variant-numeric:tabular-nums}
+.vta b{font-size:22px;font-weight:900;color:var(--t);line-height:1}
+.circs{position:relative;display:flex;gap:10px;align-items:center;height:26px;padding:0 3px}
+.ci{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(17,19,24,.16);display:grid;place-items:center}
+.ci.h{box-shadow:none;background:var(--c)}.ci.a{box-shadow:none;background:color-mix(in srgb,var(--c) 14%,#fff)}
+.ci svg{opacity:0}.ci.h svg{opacity:1}
+.anillo{position:absolute;left:0;top:50%;width:24px;height:24px;margin-top:-12px;border-radius:50%;border:2.5px solid var(--c)}
+/* los dos ejercicios */
+.pila{display:flex;flex-direction:column;gap:10px;margin-top:12px;flex:1;min-height:0}
+.ej{background:#fff;border-radius:20px;box-shadow:0 2px 10px rgba(17,19,24,.06);overflow:hidden;position:relative;
+  transition:flex-grow .28s var(--ease-ios),box-shadow .2s ease,transform .12s ease-out;display:flex;flex-direction:column;flex:0 0 auto}
+.ej:not(.abierto):has(.ren:active){transform:scale(.98)}
+.ej.abierto{flex:1 1 auto;box-shadow:0 0 0 2px var(--c),0 8px 22px rgba(17,19,24,.10)}
+.ren{display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:64px;border:0;background:none;font:inherit;text-align:left;width:100%;cursor:pointer;color:inherit}
+.letra{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:13px;font-weight:800;flex:none;position:relative;
+  background:rgba(17,19,24,.08);color:#6B6585;transition:background .25s,color .25s}
+.letra svg{position:absolute;inset:0;margin:auto;opacity:0;transform:scale(.6);transition:opacity .2s var(--ease-out),transform .2s var(--ease-out)}
+.ej.hecho .letra{background:var(--c);color:transparent}.ej.hecho .letra svg{opacity:1;transform:none}
+.ej.abierto .letra{background:color-mix(in srgb,var(--c) 16%,#fff);color:var(--c)}
+.mini{width:52px;height:44px;border-radius:10px;overflow:hidden;flex:none;position:relative;transition:opacity .15s ease-out,transform .2s var(--ease-out),width .28s var(--ease-ios)}
+.ej.abierto .mini{opacity:0;transform:scale(.9);width:0}
+/* varios videos: tarjetitas apiladas detrás + cuántos */
+.mini.varios{overflow:visible}.mini.varios>svg{border-radius:10px}
+.mini.varios::before,.mini.varios::after{content:'';position:absolute;inset:0;border-radius:10px;background:#cfcbe0;transform:translate(3px,-3px);z-index:-1}
+.mini.varios::after{background:#e4e1ee;transform:translate(6px,-6px);z-index:-2}
+.mini .cuenta{position:absolute;right:3px;bottom:3px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:rgba(8,10,14,.62);color:#fff;font-size:10.5px;font-weight:800;display:grid;place-items:center}
+.ren{isolation:isolate}
+.txt{flex:1;min-width:0}
+.txt b{display:block;font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ej.abierto .txt b{font-size:26px;letter-spacing:-.5px}
+.txt span{font-size:13px;font-weight:700;color:var(--t2)}
+.marca{font-size:11.5px;font-weight:800;border-radius:7px;padding:2px 7px;flex:none;white-space:nowrap}
+.marca.sig{background:rgba(17,19,24,.06);color:var(--t2)}.marca.ya{background:color-mix(in srgb,var(--c) 12%,transparent);color:var(--c)}.marca.ahora{background:var(--c);color:#fff}
+.cuerpo{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s var(--ease-ios)}
+.ej.abierto .cuerpo{grid-template-rows:1fr;flex:1}
+.cuerpo>div{overflow:hidden;min-height:0}
+.dentro{display:flex;gap:10px;padding:0 12px 12px;height:100%}
+/* lo de adentro: se va rápido, entra un poco después y sin brincar */
+.ej .dentro,.ej .extra{opacity:0;transform:translateY(6px);filter:blur(2px);transition:opacity .12s ease-out,transform .12s ease-out,filter .12s ease-out}
+.ej.abierto .dentro,.ej.abierto .extra{opacity:1;transform:none;filter:none;transition:opacity .2s var(--ease-out) .06s,transform .2s var(--ease-out) .06s,filter .2s var(--ease-out) .06s}
+.vid{position:relative;flex:1;border-radius:14px;overflow:hidden;min-height:200px;background:#1f1b24}
+.vid svg{position:absolute;inset:0;width:100%;height:100%}
+/* varios videos: se desliza de lado, puntos como en la app */
+.carr{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.carr::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;position:relative;scroll-snap-align:center;scroll-snap-stop:always}
+.pts{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;align-items:center;padding:0 4px;border-radius:999px;background:rgba(8,10,14,.42);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.pts>*{width:26px;height:24px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer}
+.pts i{width:7px;height:7px;border-radius:999px;background:rgba(255,255,255,.45);transition:width .2s var(--ease-out),background .2s ease}
+.pts .on i{width:18px;background:#fff}
+.pts .exp i{width:9px;height:9px;background:transparent;box-shadow:inset 0 0 0 2px #fff}.pts .exp.on i{width:18px;background:#fff}
+.etv{position:absolute;top:10px;right:10px;display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:800;background:rgba(8,10,14,.55);color:#fff;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);pointer-events:none;opacity:0;transform:translateY(-4px);transition:opacity .2s var(--ease-out),transform .2s var(--ease-out)}
+.etv.exp{background:#fff;color:#2440E0;box-shadow:0 2px 8px rgba(8,10,14,.22)}
+.etv.ve{opacity:1;transform:none}
+.pista{position:absolute;top:10px;left:10px;padding:5px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:#fff;color:#111318;pointer-events:none;transition:opacity .2s ease-out}
+.pista.no{opacity:0}
+.tabs{display:flex;gap:6px;padding:0 12px 8px}.tabs span{border-radius:999px;padding:7px 13px;font-size:13.5px;font-weight:800;background:rgba(17,19,24,.07);display:inline-flex;align-items:center;gap:5px}.tabs .on{background:#111318;color:#fff}
+.play{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.reps{flex:0 0 30%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#F4F3F9;border-radius:14px}
+.reps b{font-size:34px;font-weight:900;letter-spacing:-.03em;line-height:1}.reps span{font-size:13px;font-weight:700;color:var(--t2)}
+/* abajo: qué hace ✓, y los botones */
+.sabe{text-align:center;font-size:13.5px;font-weight:700;color:var(--t2);margin-top:12px;min-height:21px;transition:opacity .2s}
+.sabe b{color:var(--t)}
+.botones{padding:8px 0 28px;display:flex;align-items:center;justify-content:space-between}
+.red{width:52px;height:52px;border-radius:50%;background:#fff;display:grid;place-items:center;color:#444;box-shadow:0 1px 3px rgba(17,19,24,.08);font-weight:700}
+.listo{width:76px;height:76px;border-radius:50%;border:0;background:var(--c);display:grid;place-items:center;cursor:pointer;box-shadow:0 0 0 8px color-mix(in srgb,var(--c) 18%,transparent);transition:transform .16s var(--ease-out),opacity .18s var(--ease-out),filter .18s var(--ease-out)}
+.listo:active,.volver:active{transform:scale(.97)}
+@starting-style{.listo,.volver{opacity:0;transform:scale(.96);filter:blur(2px)}}
+.volver{height:58px;white-space:nowrap;border:0;border-radius:29px;background:#fff;color:var(--c);font:inherit;font-weight:800;font-size:15px;padding:0 18px;cursor:pointer;box-shadow:0 0 0 2px var(--c),0 6px 16px rgba(17,19,24,.12);display:none;align-items:center;gap:6px;transition:transform .16s var(--ease-out),opacity .18s var(--ease-out),filter .18s var(--ease-out)}
+.tel.mirando .listo{display:none}.tel.mirando .volver{display:inline-flex}
+.ren:focus-visible,.listo:focus-visible,.volver:focus-visible,.pts button:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+/* a la derecha */
+.pasos{display:grid;gap:14px}
+.paso{background:light-dark(#fff,#1D1B26);border-radius:16px;padding:16px 18px;box-shadow:0 1px 3px rgba(17,19,24,.06)}
+.paso b{display:block;font-size:16.5px;margin-bottom:2px}.paso p{margin:0;color:var(--tx2);font-size:15px}
+.n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--c);color:#fff;font-size:13.5px;font-weight:800;margin-right:8px;vertical-align:2px}
+h2{font-size:19px;margin:26px 0 10px}
+ul{margin:0;padding-left:20px;color:var(--tx2)}li{margin:6px 0}li b{color:var(--ink)}
+.ctl{margin-top:16px}.ctl button{min-height:44px;border:0;border-radius:12px;padding:0 14px;font:inherit;font-weight:700;font-size:14.5px;background:light-dark(#fff,#262433);color:var(--ink);cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+
+/* la galería: los mismos componentes en otros casos */
+.gal{display:flex;gap:28px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 4px 24px}
+.gal>figure{scroll-snap-align:start;flex:none;margin:0;width:min(390px,86vw)}
+.gal figcaption{font-size:14.5px;color:var(--tx2);margin:12px 4px 0;max-width:390px}.gal figcaption b{color:var(--ink);display:block;font-size:16px}
+.gal .tel{height:780px;width:100%}
+.chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 8px}.chips span{font-size:12.5px;font-weight:700;background:#F1EFF8;border-radius:8px;padding:3px 8px;color:#3d3854}
+.notac{display:flex;gap:8px;align-items:flex-start;margin:0 12px 12px;background:#F7F6FB;border-radius:12px;padding:8px 10px}
+.notac i{width:22px;height:22px;border-radius:50%;background:var(--c);flex:none;display:grid;place-items:center;color:#fff;font-style:normal;font-size:11px}
+.notac div{font-size:13px;line-height:1.35;color:#3D3833}.notac small{display:block;font-size:10px;font-weight:800;letter-spacing:.05em;color:#8A7F76}
+.cifras{flex:0 0 32%;display:flex;flex-direction:column;gap:6px}.cifras .reps{flex:1}
+.cifras .reps b{font-size:28px}.reps.kg b{color:#2440E0}
+.grande{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#F4F3F9;border-radius:14px;padding:16px 8px}
+.grande b{font-size:54px;font-weight:900;letter-spacing:-.04em;line-height:1}.grande span{font-size:14px;font-weight:700;color:var(--t2)}
+.pastilla{display:inline-flex;align-items:center;gap:6px;background:#fff;border-radius:12px;padding:4px 10px 4px 4px;box-shadow:0 1px 3px rgba(0,0,0,.08);font-size:12.5px;font-weight:800;color:#3D3833;margin-top:10px}
+.pastilla i{width:22px;height:22px;border-radius:7px;background:color-mix(in srgb,var(--c) 12%,transparent);display:grid;place-items:center;color:var(--c);font-style:normal}
+.listogrande{margin:10px 0 26px;height:80px;border-radius:24px;background:var(--c);color:#fff;font-size:24px;font-weight:800;display:grid;place-items:center}
+.gal .ren{min-height:54px;padding:8px 12px}.gal .mini{width:44px;height:38px}
+.tel.cafe{--c:#A8672F;--tel:#F4EDE7}
+.tel.naranja{--c:#D9572B;--tel:#F7ECE6}
+/* menos movimiento = sin desplazamientos, pero los fundidos se quedan (cortos): ayudan a notar el cambio */
+@media(prefers-reduced-motion:reduce){.ej,.cuerpo,.mini,.pts i{transition-duration:0s!important}.ej:not(.abierto):has(.ren:active),.listo:active,.volver:active{transform:none}
+  .ej .dentro,.ej .extra,.ej.abierto .dentro,.ej.abierto .extra,.etv{transform:none!important;filter:none!important;transition-duration:.15s!important}
+  @starting-style{.listo,.volver{transform:none;filter:none}}}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>Bi-serie: los dos ejercicios a la vista</h1>
+<p class="lead">Ejemplo para aprobar antes de construir. La bi-serie es una sola pieza: el ejercicio que haces va abierto y el otro en un renglón. Al tocar ✓ nada desaparece: A se encoge y B crece en su lugar. Un ejercicio puede traer varios videos: se deslizan dentro de su tarjeta.</p>
+<div class="duo">
+  <div class="tel" id="tel">
+    <div class="isla"></div>
+    <div class="barra"><span class="workout">☰ Workout</span><div class="prog" id="prog"></div><span class="reloj">0:14</span></div>
+    <div class="cabeza"><span class="etq">BI-SERIE</span>
+      <span class="vta">Vuelta <b id="num">1</b> de 3 <span class="circs" id="circs"></span></span></div>
+    <div class="pila" id="pila"></div>
+    <div class="sabe" id="sabe"></div>
+    <div class="botones">
+      <span class="red">‹</span><span class="red">✎</span>
+      <button class="listo" id="listo" aria-label="Listo"><svg width="32" height="32" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="volver" id="volver">‹ <span id="volverA">Volver a A</span></button>
+      <span class="red">◉</span><span class="red">›</span>
+    </div>
+  </div>
+  <div>
+    <div class="pasos">
+      <div class="paso"><b><span class="n">1</span>Prepárate: toca el renglón de B</b><p>Se abre Bench Press con su video. A queda en su renglón con «Ahora» y el botón dice «Volver a A»: no marcas nada por accidente.</p></div>
+      <div class="paso"><b><span class="n">2</span>Termina A: toca ✓</b><p>Arriba del botón ya decía qué iba a pasar. A se encoge con su ✓ y B, que ya veías abajo, crece en su lugar.</p></div>
+      <div class="paso"><b><span class="n">3</span>Termina B: toca ✓</b><p>Se cierra la vuelta: el anillo pasa a la 2 y A se vuelve a abrir. Los dos renglones dicen qué toca.</p></div>
+      <div class="paso"><b><span class="n">4</span>Varios videos: desliza el video de A</b><p>O toca los puntos. Arriba sale unos segundos cuál es (Explicación, Frente, Lateral). En el renglón, las tarjetitas apiladas y el número dicen cuántos tiene. Cada ejercicio recuerda en qué video ibas.</p></div>
+    </div>
+    <h2>Por qué antes desorientaba</h2>
+    <ul>
+      <li><b>La pantalla era de un ejercicio y la bi-serie son dos.</b> Al tocar ✓ todo se reemplazaba; las pestañas eran muy chicas para servir de ancla.</li>
+      <li><b>El ✓ no avisaba qué iba a pasar.</b> El mismo botón a veces da descanso y a veces te manda a otro ejercicio. Ahora lo dice antes.</li>
+      <li><b>Nada se movía, todo aparecía.</b> Ahora lo que sigue ya estaba a la vista y solo crece.</li>
+    </ul>
+    <h2>Pulido de movimiento (Emil Kowalski)</h2>
+    <ul>
+      <li><b>Abrir y cerrar en 0.28 s</b> con la curva de iOS (antes 0.38 s): se siente al instante.</li>
+      <li><b>Lo de adentro se va rápido y entra un poco después</b>, con un desenfoque leve: no se ve el video aplastándose.</li>
+      <li><b>Todo lo que se toca se hunde un poco</b> (renglón, ✓, «Volver a A»).</li>
+      <li><b>El anillo viaja igual que en la app</b> y dos toques rápidos al ✓ ya no cierran dos vueltas.</li>
+    </ul>
+    <div class="ctl"><button id="reinicia">Empezar de nuevo</button></div>
+  </div>
+</div>
+</div>
+
+<div class="band">
+<h2 style="font-size:26px;margin:0 0 4px">Con más información y en otras disciplinas</h2>
+<p class="lead" style="margin-bottom:8px">La misma pieza en cinco casos (dibujos fijos; desliza de lado). Hoy las bi-series salen en <b>Gym, Libre, Movilidad y la fuerza del Híbrido</b>. En técnica de carrera, un circuito por vuelta (A Skips → B Skips → Carioca) hoy va como pasos sueltos, sin letras: el último caso enseña cómo quedaría si se junta igual.</p>
+<div class="gal" id="gal"></div>
+</div>
+<script>
+{
+const VOZ = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg>';
+// La EXPLICACIÓN va primero, como en la app (`videosParaAtleta`).
+const EJ = [
+  { l: 'A', nombre: 'Back Squat', reps: '8–10', fig: 'sq', videos: [
+    { et: 'Explicación', exp: true, fondo: ['#2b3a4c', '#1a2431'] },
+    { et: 'Frente', fondo: ['#3a3340', '#1f1b24'] },
+    { et: 'Lateral', lado: true, fondo: ['#43383c', '#261d21'] }] },
+  { l: 'B', nombre: 'Bench Press', reps: '6–8', fig: 'bp', videos: [
+    { et: 'Frente', fondo: ['#4a4d55', '#2a2c31'] },
+    { et: 'Lateral', lado: true, fondo: ['#3d4a48', '#212b29'] }] },
+];
+const CHECK = '<svg width="14" height="14" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const PLAY = '<span class="play"><svg width="20" height="22" viewBox="0 0 22 24"><path d="M3 2l17 10L3 22z" fill="#2440E0"/></svg></span>';
+const QUIETO = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const st = { vuelta: 1, toca: 0, abierto: 0, hechos: [false, false], angulo: [0, 0] };
+let ocupado = false; // dos toques rápidos al ✓ no deben cerrar dos vueltas
+let pistaVista = false;
+const $ = (id) => document.getElementById(id);
+
+const dibujo = (fig, v) => `<svg viewBox="0 0 300 240" preserveAspectRatio="xMidYMid slice"><rect width="300" height="240" fill="${v.fondo[1]}"/><rect width="300" height="120" fill="${v.fondo[0]}" opacity=".55"/><rect y="190" width="300" height="50" fill="rgba(0,0,0,.25)"/>
+<g ${v.lado ? 'transform="translate(300 0) scale(-1 1) translate(40 0) scale(.86)"' : ''}>${fig === 'sq'
+  ? '<g fill="none" stroke="#d9d4e6" stroke-width="9" stroke-linecap="round"><line x1="88" y1="72" x2="212" y2="72"/><circle cx="76" cy="72" r="22" stroke-width="7"/><circle cx="224" cy="72" r="22" stroke-width="7"/><circle cx="150" cy="52" r="12" fill="#d9d4e6" stroke="none"/><path d="M150 68v44l-26 34v44M150 112l26 34v44"/></g>'
+  : '<g fill="none" stroke="#d9d4e6" stroke-width="9" stroke-linecap="round"><rect x="70" y="140" width="160" height="14" rx="5" fill="#8d8a96" stroke="none"/><line x1="80" y1="88" x2="220" y2="88"/><circle cx="68" cy="88" r="20" stroke-width="7"/><circle cx="232" cy="88" r="20" stroke-width="7"/><circle cx="100" cy="130" r="11" fill="#d9d4e6" stroke="none"/><path d="M113 134h80l18 46M135 134v-42M175 134v-42"/></g>'}</g>
+${v.exp ? '<g transform="translate(232 150)"><circle r="26" fill="rgba(255,255,255,.12)"/><path d="M-9 -6h6l8-7v26l-8-7h-6z" fill="#fff"/></g>' : ''}</svg>`;
+
+// El renglón: la miniatura del primer video que no es explicación; con varios, tarjetitas detrás y cuántos son.
+const miniatura = (e) => {
+  const v = e.videos.find((x) => !x.exp) ?? e.videos[0];
+  const n = e.videos.length;
+  return `<span class="mini${n > 1 ? ' varios' : ''}">${dibujo(e.fig, v)}${n > 1 ? `<span class="cuenta">${n}</span>` : ''}</span>`;
+};
+const puntos = (videos, activo, tocables) => videos.length < 2 ? '' : `<span class="pts">${videos.map((v, k) =>
+  `<${tocables ? 'button type="button"' : 'span'} class="${v.exp ? 'exp' : ''}${k === activo ? ' on' : ''}" data-k="${k}" aria-label="Ver ${v.et}"><i></i></${tocables ? 'button' : 'span'}>`).join('')}</span>`;
+const etiqueta = (v, ve) => `<span class="etv${v.exp ? ' exp' : ''}${ve ? ' ve' : ''}">${v.exp ? VOZ : ''}${v.et}</span>`;
+
+function arma() {
+  $('pila').innerHTML = EJ.map((e, i) => `
+    <div class="ej" id="ej${i}">
+      <button class="ren" data-i="${i}" aria-expanded="false">
+        <span class="letra">${e.l}${CHECK}</span>
+        ${miniatura(e)}
+        <span class="txt"><b>${e.nombre}</b><span>${e.reps} reps</span></span>
+        <span class="marca" id="marca${i}"></span>
+      </button>
+      <div class="cuerpo"><div><div class="dentro">
+        <div class="vid"><div class="carr">${e.videos.map((v) => `<div class="slide">${dibujo(e.fig, v)}${PLAY}</div>`).join('')}</div>
+          ${e.videos.length > 1 ? `${etiqueta(e.videos[0], false)}${puntos(e.videos, 0, true)}${i === 0 ? '<span class="pista">Desliza ›</span>' : ''}` : ''}</div>
+        <div class="reps"><b>${e.reps}</b><span>reps</span></div></div></div></div>
+    </div>`).join('');
+  document.querySelectorAll('.ren').forEach((b) => b.addEventListener('click', () => abre(Number(b.dataset.i))));
+  EJ.forEach((e, i) => { if (e.videos.length > 1) carrusel(i); });
+}
+
+// Deslizar de lado o tocar un punto. Cada ejercicio recuerda en qué video ibas.
+const temporizador = [];
+function carrusel(i) {
+  const vid = $(`ej${i}`).querySelector('.vid');
+  const c = vid.querySelector('.carr');
+  let t;
+  c.addEventListener('scroll', () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      const k = Math.round(c.scrollLeft / c.clientWidth);
+      if (k !== st.angulo[i]) { st.angulo[i] = k; pistaVista = true; marcaAngulo(i); }
+    }, 80);
+  }, { passive: true });
+  vid.querySelectorAll('.pts button').forEach((b) => b.addEventListener('click', () => {
+    c.scrollTo({ left: Number(b.dataset.k) * c.clientWidth, behavior: QUIETO ? 'auto' : 'smooth' });
+  }));
+}
+function marcaAngulo(i) {
+  const vid = $(`ej${i}`).querySelector('.vid');
+  const v = EJ[i].videos[st.angulo[i]];
+  vid.querySelectorAll('.pts button').forEach((b) => b.classList.toggle('on', Number(b.dataset.k) === st.angulo[i]));
+  const et = vid.querySelector('.etv');
+  et.className = `etv${v.exp ? ' exp' : ''}`; et.innerHTML = `${v.exp ? VOZ : ''}${v.et}`;
+  requestAnimationFrame(() => et.classList.add('ve'));
+  clearTimeout(temporizador[i]); temporizador[i] = setTimeout(() => et.classList.remove('ve'), 2200);
+  document.querySelectorAll('.pista').forEach((p) => p.classList.toggle('no', pistaVista));
+}
+
+const funde = (el) => { if (el.animate) el.animate(QUIETO
+  ? [{ opacity: 0.4 }, { opacity: 1 }]
+  : [{ opacity: 0.35, filter: 'blur(2px)', transform: 'translateY(3px)' }, { opacity: 1, filter: 'blur(0)', transform: 'none' }],
+  { duration: 180, easing: 'cubic-bezier(.23,1,.32,1)' }); };
+
+function circulos() {
+  $('circs').innerHTML = [1, 2, 3].map((v) => `<span class="ci ${v < st.vuelta ? 'h' : v === st.vuelta ? 'a' : ''}">${CHECK.replace('14', '11').replace('14', '11')}</span>`).join('') + '<span class="anillo" id="anillo"></span>';
+  $('anillo').style.transform = `translateX(${(st.vuelta - 1) * 28}px)`;
+}
+function pinta() {
+  EJ.forEach((e, i) => {
+    const el = $(`ej${i}`);
+    const antes = el.classList.contains('abierto');
+    el.classList.toggle('abierto', i === st.abierto);
+    el.classList.toggle('hecho', st.hechos[i]);
+    el.querySelector('.ren').setAttribute('aria-expanded', i === st.abierto ? 'true' : 'false');
+    // El título cambia de tamaño sin animar el tamaño: un fundido corto con desenfoque tapa el salto.
+    if (antes !== (i === st.abierto)) funde(el.querySelector('.txt b'));
+    const m = $(`marca${i}`);
+    if (st.hechos[i]) { m.className = 'marca ya'; m.textContent = 'Hecho'; }
+    else if (i === st.toca && st.abierto !== st.toca) { m.className = 'marca ahora'; m.textContent = 'Ahora'; }
+    else if (i === st.abierto && i !== st.toca) { m.className = 'marca sig'; m.textContent = 'Solo viendo'; }
+    else if (i !== st.toca) { m.className = 'marca sig'; m.textContent = 'Sigue'; }
+    else { m.className = 'marca'; m.textContent = ''; }
+  });
+  const mirando = st.abierto !== st.toca;
+  $('tel').classList.toggle('mirando', mirando);
+  $('volverA').textContent = `Volver a ${EJ[st.toca].l}`;
+  let html;
+  if (mirando) html = `Viendo <b>${EJ[st.abierto].nombre}</b>. Tu serie sigue en <b>${EJ[st.toca].nombre}</b>.`;
+  else if (st.toca === 0) html = `✓ = <b>${EJ[0].nombre} hecho</b> · sigue ${EJ[1].nombre}`;
+  else html = st.vuelta < 3 ? `✓ = <b>cierra la vuelta ${st.vuelta}</b> · luego descanso` : '✓ = <b>termina la bi-serie</b>';
+  const sabe = $('sabe');
+  if (sabe.innerHTML !== html) { sabe.innerHTML = html; funde(sabe); }
+  $('prog').innerHTML = [0, 1, 2, 3, 4, 5].map((i) => `<i class="${i < (st.vuelta - 1) * 2 + st.hechos.filter(Boolean).length ? 'on' : ''}"></i>`).join('');
+}
+function abre(i) { if (i === st.abierto || ocupado) return; st.abierto = i; pinta(); }
+// El anillo viaja como en la app: 0.32 s, se estira un poco a la mitad. Es el mismo objeto en las dos pantallas.
+function viajaAnillo(de, a) {
+  const an = $('anillo'); const x = (v) => (v - 1) * 28;
+  if (QUIETO || !an.animate) return;
+  an.animate([{ transform: `translateX(${x(de)}px)` }, { transform: `translateX(${(x(de) + x(a)) / 2}px) scaleX(1.12)` }, { transform: `translateX(${x(a)}px)` }],
+    { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' });
+}
+function listo() {
+  if (ocupado) return;
+  st.hechos[st.toca] = true;
+  if (st.toca === 0) { st.toca = 1; st.abierto = 1; pinta(); return; }
+  ocupado = true; pinta();
+  const hecha = st.vuelta;
+  setTimeout(() => {
+    st.vuelta = Math.min(3, st.vuelta + 1);
+    $('num').textContent = st.vuelta; funde($('num'));
+    circulos(); viajaAnillo(hecha, st.vuelta);
+    st.hechos = [false, false]; st.toca = 0; st.abierto = 0; pinta();
+    if (hecha === 3) setTimeout(() => { reinicia(); ocupado = false; }, 1600); else ocupado = false;
+  }, 450);
+}
+function reinicia() { st.vuelta = 1; st.toca = 0; st.abierto = 0; st.hechos = [false, false]; $('num').textContent = 1; circulos(); pinta(); }
+$('listo').addEventListener('click', listo);
+$('volver').addEventListener('click', () => { st.abierto = st.toca; pinta(); });
+$('reinicia').addEventListener('click', () => { if (!ocupado) reinicia(); });
+arma(); circulos(); pinta();
+
+// ---------- La galería ----------
+const V1 = [{ et: 'Frente', fondo: ['#3a3340', '#1f1b24'] }];
+const vids = (n, exp) => [...(exp ? [{ et: 'Explicación', exp: true, fondo: ['#2b3a4c', '#1a2431'] }] : []), { et: 'Frente', fondo: ['#3a3340', '#1f1b24'] }, { et: 'Lateral', lado: true, fondo: ['#43383c', '#261d21'] }, { et: 'Atrás', fondo: ['#38403a', '#1e2420'] }].slice(0, n);
+const ren = (e) => `<div class="ej${e.hecho ? ' hecho' : ''}"><div class="ren"><span class="letra">${e.l}${CHECK}</span>${e.video === false ? '' : miniatura({ fig: e.fig, videos: e.videos ?? V1 })}
+  <span class="txt"><b>${e.nombre}</b><span>${e.resumen}</span></span><span class="marca ${e.hecho ? 'ya' : 'sig'}">${e.hecho ? 'Hecho' : 'Sigue'}</span></div></div>`;
+const abiertoHtml = (e) => {
+  const vs = e.videos ?? V1; const k = e.activo ?? 0;
+  return `<div class="ej abierto"><div class="ren"><span class="letra">${e.l}${CHECK}</span><span class="txt"><b>${e.nombre}</b><span>${e.resumen}</span></span></div>
+  <div class="cuerpo" style="flex:1"><div style="display:flex;flex-direction:column">
+    ${e.pestanas ? `<div class="tabs extra"><span class="on">Ejemplo</span><span>${VOZ}Explicación</span></div>` : ''}
+    <div class="dentro" style="flex:1">${e.video === false ? '' : `<div class="vid">${dibujo(e.fig, vs[k])}${PLAY}${!e.pestanas && vs.length > 1 ? etiqueta(vs[k], true) + puntos(vs, k, false) : ''}</div>`}
+      ${e.grande ? `<div class="grande"><b>${e.grande}</b><span>${e.grandeU ?? ''}</span>${e.pastilla ? `<span class="pastilla"><i>↻</i>${e.pastilla}</span>` : ''}</div>`
+        : `<div class="cifras" style="${e.video === false ? 'flex:1;flex-direction:row' : ''}">${e.cifras.map((c) => `<div class="reps${c.kg ? ' kg' : ''}"><b>${c.v}</b><span>${c.u}</span></div>`).join('')}</div>`}
+    </div>
+    ${e.chips ? `<div class="chips extra">${e.chips.map((c) => `<span>${c}</span>`).join('')}</div>` : ''}
+    ${e.nota ? `<div class="notac extra"><i>✎</i><div><small>NOTA DEL COACH</small>${e.nota}</div></div>` : ''}
+  </div></div></div>`;
+};
+const telefono = ({ clase = '', etiqueta: et = 'BI-SERIE', vuelta = 1, de = 3, ejercicios, abierto, sabe, lejos = false }) => `<div class="tel ${clase}"><div class="isla"></div>
+  <div class="barra"><span class="workout">☰ Workout</span><div class="prog"><i class="on"></i><i></i><i></i><i></i></div><span class="reloj">12:40</span></div>
+  <div class="cabeza"><span class="etq">${et}</span><span class="vta">Vuelta <b>${vuelta}</b> de ${de} <span class="circs">${Array.from({ length: de }, (_, i) => `<span class="ci ${i < vuelta - 1 ? 'h' : i === vuelta - 1 ? 'a' : ''}">${CHECK.replace('14', '11').replace('14', '11')}</span>`).join('')}<span class="anillo" style="transform:translateX(${(vuelta - 1) * 28}px)"></span></span></span></div>
+  <div class="pila">${ejercicios.map((e, i) => (i === abierto ? abiertoHtml(e) : ren(e))).join('')}</div>
+  <div class="sabe">${sabe}</div>
+  ${lejos ? '<div class="listogrande">✓ Listo</div>' : `<div class="botones"><span class="red">‹</span><span class="red">✎</span><span class="listo"><svg width="32" height="32" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="red">◉</span><span class="red">›</span></div>`}
+</div>`;
+const CASOS = [
+  { t: 'Gym con mucha información y 4 videos', d: 'A tiene explicación + 3 ángulos: se desliza y los puntos dicen en cuál vas (el anillo es la explicación). B, con 2 videos, enseña sus tarjetitas apiladas y el «2».',
+    tel: { abierto: 0, sabe: '✓ = <b>Back Squat hecho</b> · sigue Pull-ups', ejercicios: [
+      { l: 'A', nombre: 'Back Squat', resumen: '5 reps · ≈105 kg', fig: 'sq', videos: vids(4, true), activo: 2, cifras: [{ v: '5', u: 'reps' }, { v: '≈105', u: 'kg', kg: true }], chips: ['78 % de tu máximo', 'RIR 2'], nota: 'Baja en 3 segundos y sube explosivo, sin rebotar.' },
+      { l: 'B', nombre: 'Pull-ups', resumen: '8 reps · peso corporal', fig: 'bp', videos: vids(2) }] } },
+  { t: 'Circuito de 4', d: 'Los que ya hiciste quedan en renglones con ✓ arriba; los que faltan, abajo. El abierto toma el espacio que sobra.',
+    tel: { etiqueta: 'CIRCUITO', vuelta: 2, abierto: 1, sabe: '✓ = <b>Pull-ups hecho</b> · sigue Box jump', ejercicios: [
+      { l: 'A', nombre: 'Thruster', resumen: '10 reps · 40 kg', hecho: true, fig: 'sq', videos: vids(2) },
+      { l: 'B', nombre: 'Pull-ups', resumen: '10 reps', fig: 'bp', cifras: [{ v: '10', u: 'reps' }] },
+      { l: 'C', nombre: 'Box jump', resumen: '12 reps · 60 cm', fig: 'sq', videos: vids(3) },
+      { l: 'D', nombre: 'Wall ball', resumen: '15 reps · 9 kg', fig: 'bp' }] } },
+  { t: 'Sin video y nombre largo', d: 'Sin video, las cifras ocupan la tarjeta. El nombre largo se achica en el renglón y nunca empuja a la otra.',
+    tel: { abierto: 0, sabe: '✓ = <b>Dumbbell Shoulder Press hecho</b> · sigue French Press', ejercicios: [
+      { l: 'A', nombre: 'Dumbbell Shoulder Press', resumen: '8–10 reps · 16 kg', video: false, cifras: [{ v: '8–10', u: 'reps' }, { v: '16', u: 'kg', kg: true }], chips: ['RPE 8'] },
+      { l: 'B', nombre: 'Dumbbell French Press', resumen: '10 reps · 12 kg', video: false }] } },
+  { t: 'Híbrido: fuerza y carrera', d: 'Un circuito del Híbrido con trineo y carrera. La cifra grande es la distancia; los kilos del trineo van al lado.',
+    tel: { clase: 'naranja', etiqueta: 'CIRCUITO · HÍBRIDO', vuelta: 1, de: 4, abierto: 0, sabe: '✓ = <b>Sled push hecho</b> · sigue Run 400 m', ejercicios: [
+      { l: 'A', nombre: 'Sled push', resumen: '20 m · 80 kg', fig: 'sq', cifras: [{ v: '20', u: 'metros' }, { v: '80', u: 'kg', kg: true }] },
+      { l: 'B', nombre: 'Run', resumen: '400 m · 1:45', fig: 'bp' },
+      { l: 'C', nombre: 'Burpee broad jump', resumen: '10 reps', fig: 'sq' }] } },
+  { t: 'Técnica de carrera (teléfono en el piso)', d: 'Con ejemplo y explicación, arriba van los dos botones como hoy en la app: el ejemplo corre solo y la explicación se oye al tocarla. Hoy estos pasos van sueltos.',
+    tel: { clase: 'cafe', etiqueta: 'TÉCNICA DE CARRERA', vuelta: 2, abierto: 1, lejos: true, sabe: 'Listo = <b>B Skips hecho</b> · sigue Carioca', ejercicios: [
+      { l: 'A', nombre: 'A Skips', resumen: '20 m', hecho: true, fig: 'sq' },
+      { l: 'B', nombre: 'B Skips', resumen: '20 m', fig: 'bp', pestanas: true, videos: vids(2, true), activo: 1, grande: '20 m', pastilla: 'Regreso trotando' },
+      { l: 'C', nombre: 'Carioca', resumen: '20 m', fig: 'sq', videos: vids(2, true) }] } },
+];
+$('gal').innerHTML = CASOS.map((c) => `<figure>${telefono(c.tel)}<figcaption><b>${c.t}</b>${c.d}</figcaption></figure>`).join('');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bi-serie: la lista de antes, mejorada</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* Opción 3: el «sesgo» de la versión anterior (la lista A/B dentro de la tarjeta de la serie) con lo nuevo (círculos, tarjetas blancas)
+   y tres arreglos: los renglones se tocan para ver el otro ejercicio, un solo marcador viaja de A a B, y lo de arriba se mueve en la
+   misma dirección que el marcador. Movimiento con las reglas de Emil Kowalski. */
+:root{color-scheme:light dark;--bg:light-dark(#F6F5FB,#121118);--ink:light-dark(#15131F,#ECEAF5);--tx2:light-dark(#5B5672,#A9A4BF);
+--c:#7A5FC0;--tel:#ECEAF8;--t:#15131F;--t2:#6B6585;--ease:cubic-bezier(.22,1,.36,1);--ease-out:cubic-bezier(.23,1,.32,1)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,-apple-system,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1180px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.08;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+.lead{color:var(--tx2);margin:0 0 28px;max-width:62ch}
+.duo{display:grid;grid-template-columns:390px minmax(0,1fr);gap:40px;align-items:start}
+@media(max-width:860px){.duo{grid-template-columns:minmax(0,1fr)}.tel{margin:0 auto}}
+/* el teléfono */
+.tel{width:min(390px,100%);height:800px;border-radius:44px;background:var(--tel);box-shadow:0 0 0 8px #16151c,0 18px 50px rgba(30,20,80,.22);
+  position:relative;overflow:hidden;color:var(--t);padding:52px 16px 0;display:flex;flex-direction:column}
+.isla{position:absolute;top:12px;left:50%;width:110px;height:30px;margin-left:-55px;border-radius:20px;background:#000}
+.barra{display:flex;align-items:center;gap:10px}
+.workout{background:var(--c);color:#fff;font-weight:700;font-size:14.5px;border-radius:13px;padding:9px 13px;box-shadow:0 6px 14px rgba(17,19,24,.14)}
+.prog{flex:1;display:flex;gap:4px}.prog i{flex:1;height:4px;border-radius:2px;background:rgba(17,19,24,.1);transition:background .2s ease}.prog i.on{background:var(--c)}
+.reloj{font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}
+/* lo de arriba: nombre + video (+ reps). Se mueve en bloque. */
+.escena{display:flex;flex-direction:column;flex:1;min-height:0;margin-top:12px;gap:10px}
+.arriba{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+.nom{display:flex;align-items:center;gap:8px;min-height:34px}
+.nom b{font-size:26px;font-weight:800;letter-spacing:-.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+.viendo{flex:none;font-size:11.5px;font-weight:800;border-radius:7px;padding:3px 8px;background:rgba(17,19,24,.07);color:var(--t2);display:none}
+.tel.mirando .viendo{display:inline-block}
+.vid{position:relative;flex:1;min-height:160px;border-radius:18px;overflow:hidden;background:#1f1b24}
+.vid svg{position:absolute;inset:0;width:100%;height:100%}
+.vid .cont svg,.vid .etv svg{position:static;width:13px;height:13px;flex:none}
+.play{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.carr{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.carr::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;position:relative;scroll-snap-align:center;scroll-snap-stop:always}
+.pts{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;align-items:center;padding:0 4px;border-radius:999px;background:rgba(8,10,14,.42);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.pts>*{width:26px;height:24px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer}
+.pts i{width:7px;height:7px;border-radius:999px;background:rgba(255,255,255,.45);transition:width .2s var(--ease-out),background .2s ease}
+.pts .on i{width:18px;background:#fff}
+.pts .exp i{width:9px;height:9px;background:transparent;box-shadow:inset 0 0 0 2px #fff}.pts .exp.on i{width:18px;background:#fff}
+.etv{position:absolute;top:10px;right:10px;display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:800;background:rgba(8,10,14,.55);color:#fff;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);pointer-events:none;opacity:0;transform:translateY(-4px);transition:opacity .2s var(--ease-out),transform .2s var(--ease-out)}
+.etv.exp{background:#fff;color:#2440E0}.etv.ve{opacity:1;transform:none}
+.pista{position:absolute;top:10px;left:10px;padding:5px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:#fff;color:#111318;pointer-events:none;transition:opacity .2s ease-out}
+.pista.no{opacity:0}
+/* sin puntos: tres formas de cambiar de video */
+.vtabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:none}.vtabs::-webkit-scrollbar{display:none}
+.vtabs button,.vtabs span{flex:none;border:0;border-radius:999px;padding:7px 13px;font:inherit;font-size:13.5px;font-weight:800;background:rgba(17,19,24,.07);color:var(--t);display:inline-flex;align-items:center;gap:5px;cursor:pointer;transition:background .2s ease,color .2s ease,transform .12s ease-out}
+.vtabs .on{background:#111318;color:#fff}
+.vminis{display:flex;gap:8px;flex:none}
+.vminis>*{flex:none;border:0;padding:0;background:none;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;transition:transform .12s ease-out}
+.vminis .cuad{position:relative;width:56px;height:40px;border-radius:10px;overflow:hidden;opacity:.55;box-shadow:0 0 0 2.5px transparent;transition:opacity .2s ease,box-shadow .2s ease}
+.vminis .cuad svg{position:absolute;inset:0;width:100%;height:100%}
+.vminis .on .cuad{opacity:1;box-shadow:0 0 0 2.5px var(--c)}
+.vminis small{font-size:10.5px;font-weight:800;color:var(--t2);line-height:1.2}.vminis .on small{color:var(--t)}
+.cont{position:absolute;top:10px;right:10px;display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(8,10,14,.55);color:#fff;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);pointer-events:none;font-variant-numeric:tabular-nums}
+.flecha{position:absolute;top:50%;margin-top:-18px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(8,10,14,.42);color:#fff;font:800 20px/1 Inter,system-ui;display:grid;place-items:center;cursor:pointer;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);transition:opacity .2s ease,transform .12s ease-out}
+.flecha.izq{left:8px}.flecha.der{right:8px}.flecha[disabled]{opacity:0;pointer-events:none}
+.vtabs button:active,.vminis button:active,.flecha:active{transform:scale(.97)}
+/* D · rayitas arriba, como las historias; tocar los lados cambia de video */
+.hist{position:absolute;top:9px;left:10px;right:10px;display:flex;gap:4px;pointer-events:none;z-index:2}
+.hist i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.35);transition:background .2s ease}.hist i.on{background:#fff}
+.hnom{position:absolute;top:18px;left:12px;display:inline-flex;align-items:center;gap:5px;color:#fff;font-size:12.5px;font-weight:800;text-shadow:0 1px 6px rgba(0,0,0,.55);pointer-events:none;z-index:2}
+.zona{position:absolute;top:0;bottom:0;width:28%;border:0;background:none;cursor:pointer;z-index:1;padding:0}.zona.izq{left:0}.zona.der{right:0}
+.zona:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+/* E · el siguiente video se asoma por la derecha; cada uno lleva su nombre */
+.vid.asoma{background:transparent;border-radius:0;overflow:visible}
+.carr.asoma{gap:8px}.carr.asoma .slide{flex:0 0 84%;border-radius:18px;overflow:hidden;background:#1f1b24;scroll-snap-align:start}
+.nomv{position:absolute;top:10px;left:10px;display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:rgba(8,10,14,.55);color:#fff;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.nomv.exp{background:#fff;color:#2440E0}
+.vid .nomv svg,.vid .hnom svg,.vid .seg svg{position:static;width:13px;height:13px;flex:none}
+/* F · una barra de vidrio dentro del video, con un resaltado blanco que se desliza */
+.seg{position:absolute;left:8px;right:8px;bottom:8px;display:flex;padding:3px;border-radius:13px;background:rgba(8,10,14,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);z-index:2}
+.seg .luz{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / var(--n));border-radius:10px;background:#fff;transform:translateX(calc(var(--k) * 100%));transition:transform .25s var(--ease)}
+.seg button{position:relative;flex:1;min-width:0;height:32px;border:0;background:none;font:inherit;font-size:12.5px;font-weight:800;color:rgba(255,255,255,.85);display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;white-space:nowrap;transition:color .2s ease}
+.seg button.on{color:#111318}.seg button.on svg{color:#2440E0}
+@media(prefers-reduced-motion:reduce){.seg .luz{transition-duration:0s}}
+/* los puntos escogidos: blancos con sombra, sin cápsula */
+.pz{position:absolute;left:0;right:0;bottom:4px;display:flex;justify-content:center;z-index:2;pointer-events:none}
+.pz button{pointer-events:auto;min-width:22px;height:32px;padding:0 3px;border:0;background:none;display:grid;place-items:center;cursor:pointer;transition:transform .12s ease-out}
+.pz button:active{transform:scale(.95)}
+.pz i{width:8px;height:8px;border-radius:999px;background:rgba(255,255,255,.6);box-shadow:0 1px 5px rgba(0,0,0,.45);transition:width .22s var(--ease-out),background .2s ease}
+.pz .on i{width:20px;background:#fff}
+.pz .exp i{width:9px;height:9px;background:transparent;box-shadow:inset 0 0 0 2px #fff,0 1px 5px rgba(0,0,0,.45)}.pz .exp.on i{width:20px;height:8px;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.45)}
+@media(hover:hover) and (pointer:fine){.carr{cursor:grab}.carr.jala{cursor:grabbing}}
+@media(prefers-reduced-motion:reduce){.pz i{transition-duration:0s!important}}
+/* G · el punto de ahora se abre y dice su nombre */
+.pn{position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:center;align-items:center;gap:0;z-index:2;pointer-events:none}
+.pn button{pointer-events:auto;height:34px;min-width:20px;border:0;background:none;padding:0 1px;display:grid;place-items:center;cursor:pointer;transition:transform .12s ease-out}
+.pn button:active{transform:scale(.95)}
+.pn .p{display:inline-flex;align-items:center;height:8px;min-width:8px;border-radius:999px;background:rgba(255,255,255,.62);box-shadow:0 1px 5px rgba(0,0,0,.4);overflow:hidden;color:#111318;white-space:nowrap;transition:height .26s var(--ease),padding .26s var(--ease),background .2s ease}
+.pn .p>span{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;max-width:0;opacity:0;transition:max-width .26s var(--ease),opacity .12s ease-out}
+.pn .on .p{height:24px;padding:0 10px;background:#fff}
+.pn .on .p>span{max-width:120px;opacity:1;transition:max-width .26s var(--ease),opacity .2s var(--ease-out) .08s}
+.pn .exp .p{background:transparent;box-shadow:inset 0 0 0 2px #fff,0 1px 5px rgba(0,0,0,.4)}.pn .exp.on .p{background:#fff;color:#2440E0;box-shadow:0 1px 5px rgba(0,0,0,.4)}
+.vid .pn svg{position:static;width:12px;height:12px;flex:none}
+/* H · debajo del video, del color de la sesión */
+.dbajo{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none;height:22px;padding:0 2px 0 4px}
+.dbajo b{display:inline-flex;align-items:center;gap:5px;font-size:13.5px;font-weight:800}
+.dbajo b svg{width:13px;height:13px;color:#2440E0}
+.dbajo .pd{display:flex;align-items:center}
+.dbajo .pd button{width:22px;height:22px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer;transition:transform .12s ease-out}
+.dbajo .pd button:active{transform:scale(.95)}
+.dbajo .pd i{width:7px;height:7px;border-radius:999px;background:color-mix(in srgb,var(--c) 30%,transparent);transition:width .2s var(--ease-out),background .2s ease}
+.dbajo .pd .on i{width:18px;background:var(--c)}
+.dbajo .pd .exp i{width:9px;height:9px;background:transparent;box-shadow:inset 0 0 0 2px var(--c)}.dbajo .pd .exp.on i{width:18px;background:var(--c);box-shadow:none}
+@media(prefers-reduced-motion:reduce){.pn .p,.pn .p>span,.dbajo .pd i{transition-duration:0s!important}}
+.modos{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}.modos button{min-height:44px;border:0;border-radius:12px;padding:0 14px;font:inherit;font-weight:800;font-size:14.5px;background:light-dark(#fff,#262433);color:var(--ink);cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.08);transition:transform .12s ease-out}
+.modos button:active{transform:scale(.97)}.modos button[aria-pressed=true]{background:var(--c);color:#fff}
+.modos-t{font-size:14px;font-weight:800;color:var(--tx2);margin:0 0 8px}
+/* abajo: la tarjeta de la serie con la lista (lo de la versión anterior) + las reps */
+.fila{display:flex;gap:10px;flex:none}
+.serie{flex:2.1;background:#fff;border-radius:20px;padding:12px 10px 8px;box-shadow:0 2px 10px rgba(17,19,24,.06)}
+.cab{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px}
+.cab .t{font-size:14px;font-weight:700;color:var(--t2);font-variant-numeric:tabular-nums;white-space:nowrap}.cab .t b{font-size:22px;font-weight:900;color:var(--t)}
+.etq{font-size:10.5px;font-weight:800;letter-spacing:.05em;color:var(--c);padding:0 4px;margin-bottom:2px}
+.circs{position:relative;display:flex;gap:10px;align-items:center;height:26px;padding:0 3px}
+.ci{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(17,19,24,.16);display:grid;place-items:center}
+.ci.h{box-shadow:none;background:var(--c)}.ci.a{box-shadow:none;background:color-mix(in srgb,var(--c) 14%,#fff)}
+.ci svg{opacity:0}.ci.h svg{opacity:1}
+.anillo{position:absolute;left:0;top:50%;width:24px;height:24px;margin-top:-12px;border-radius:50%;border:2.5px solid var(--c)}
+.lista{position:relative;margin-top:8px;display:flex;flex-direction:column;gap:2px}
+/* UN solo marcador: «tu serie va aquí». Viaja de renglón en renglón. */
+.marcador{position:absolute;left:0;right:0;top:0;height:48px;border-radius:13px;background:color-mix(in srgb,var(--c) 9%,#fff);box-shadow:inset 0 0 0 2px var(--c);
+  transition:transform .32s var(--ease);pointer-events:none}
+.ren{position:relative;display:flex;align-items:center;gap:8px;height:48px;padding:0 8px 0 7px;border:0;border-radius:13px;background:none;font:inherit;color:inherit;text-align:left;width:100%;cursor:pointer;
+  transition:transform .12s ease-out,background .2s ease}
+.ren:active{transform:scale(.98)}
+.ren.mira{background:rgba(17,19,24,.05)}
+.letra{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:12.5px;font-weight:800;flex:none;position:relative;background:rgba(17,19,24,.08);color:#6B6585;transition:background .2s ease,color .2s ease}
+.letra svg{position:absolute;inset:0;margin:auto;opacity:0;transform:scale(.6);transition:opacity .2s var(--ease-out),transform .2s var(--ease-out)}
+.ren.toca .letra{background:var(--c);color:#fff}
+.ren.hecho .letra{background:color-mix(in srgb,var(--c) 14%,#fff);color:transparent}.ren.hecho .letra svg{opacity:1;transform:none;color:var(--c)}
+.mini{width:34px;height:30px;border-radius:8px;flex:none;position:relative;isolation:isolate}
+.mini>svg{position:absolute;inset:0;width:100%;height:100%;border-radius:8px}
+.mini.varios::before,.mini.varios::after{content:'';position:absolute;inset:0;border-radius:8px;background:#cfcbe0;transform:translate(2.5px,-2.5px);z-index:-1}
+.mini.varios::after{background:#e4e1ee;transform:translate(5px,-5px);z-index:-2}
+.cuenta{position:absolute;right:2px;bottom:2px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:rgba(8,10,14,.62);color:#fff;font-size:9.5px;font-weight:800;display:grid;place-items:center}
+.ren .nm{flex:1;min-width:0;font-size:14.5px;font-weight:600;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .2s ease}
+.ren.toca .nm{font-weight:800;color:var(--t)}
+.ojo{flex:none;color:var(--t2);display:none}.ren.mira .ojo{display:block}
+.reps{flex:1;background:#fff;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 2px 10px rgba(17,19,24,.06);padding:10px 6px}
+.reps b{font-size:34px;font-weight:900;letter-spacing:-.03em;line-height:1}.reps span{font-size:13px;font-weight:700;color:var(--t2)}
+.reps .kg{color:#2440E0;font-size:24px}
+.sabe{text-align:center;font-size:13.5px;font-weight:700;color:var(--t2);margin-top:12px;min-height:21px}
+.sabe b{color:var(--t)}
+.botones{padding:8px 0 28px;display:flex;align-items:center;justify-content:space-between}
+.red{width:52px;height:52px;border-radius:50%;background:#fff;display:grid;place-items:center;color:#444;box-shadow:0 1px 3px rgba(17,19,24,.08);font-weight:700}
+.listo{width:76px;height:76px;border-radius:50%;border:0;background:var(--c);display:grid;place-items:center;cursor:pointer;box-shadow:0 0 0 8px color-mix(in srgb,var(--c) 18%,transparent);transition:transform .16s var(--ease-out),opacity .18s var(--ease-out),filter .18s var(--ease-out)}
+.volver{height:58px;white-space:nowrap;border:0;border-radius:29px;background:#fff;color:var(--c);font:inherit;font-weight:800;font-size:15px;padding:0 18px;cursor:pointer;box-shadow:0 0 0 2px var(--c),0 6px 16px rgba(17,19,24,.12);display:none;align-items:center;gap:6px;transition:transform .16s var(--ease-out),opacity .18s var(--ease-out),filter .18s var(--ease-out)}
+.listo:active,.volver:active{transform:scale(.97)}
+@starting-style{.listo,.volver{opacity:0;transform:scale(.96);filter:blur(2px)}}
+.tel.mirando .listo{display:none}.tel.mirando .volver{display:inline-flex}
+.ren:focus-visible,.listo:focus-visible,.volver:focus-visible,.pts button:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+/* a la derecha */
+.pasos{display:grid;gap:14px}
+.paso{background:light-dark(#fff,#1D1B26);border-radius:16px;padding:16px 18px;box-shadow:0 1px 3px rgba(17,19,24,.06)}
+.paso b{display:block;font-size:16.5px;margin-bottom:2px}.paso p{margin:0;color:var(--tx2);font-size:15px}
+.n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--c);color:#fff;font-size:13.5px;font-weight:800;margin-right:8px;vertical-align:2px}
+h2{font-size:19px;margin:26px 0 10px}
+.cmp{width:100%;border-collapse:collapse;font-size:14.5px}.cmp th,.cmp td{text-align:left;padding:8px 10px;border-bottom:1px solid light-dark(#E6E3EF,#2A2836);vertical-align:top}
+.cmp th{font-size:12.5px;color:var(--tx2);font-weight:700}.cmp td:first-child{font-weight:700}
+.ctl{margin-top:16px}.ctl button{min-height:44px;border:0;border-radius:12px;padding:0 14px;font:inherit;font-weight:700;font-size:14.5px;background:light-dark(#fff,#262433);color:var(--ink);cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+/* galería */
+.gal{display:flex;gap:28px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 4px 24px}
+.gal>figure{scroll-snap-align:start;flex:none;margin:0;width:min(390px,86vw)}
+.gal figcaption{font-size:14.5px;color:var(--tx2);margin:12px 4px 0;max-width:390px}.gal figcaption b{color:var(--ink);display:block;font-size:16px}
+.gal .tel{height:800px;width:100%}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chips span{font-size:12.5px;font-weight:700;background:#fff;border-radius:8px;padding:3px 8px;color:#3d3854}
+.notac{display:flex;gap:8px;align-items:flex-start;background:#fff;border-radius:14px;padding:8px 10px;flex:none}
+.notac i{width:22px;height:22px;border-radius:50%;background:var(--c);flex:none;display:grid;place-items:center;color:#fff;font-style:normal;font-size:11px}
+.notac div{font-size:13px;line-height:1.35;color:#3D3833}.notac small{display:block;font-size:10px;font-weight:800;letter-spacing:.05em;color:#8A7F76}
+.ren .cif{flex:none;font-size:13px;font-weight:700;color:var(--t2);font-variant-numeric:tabular-nums}.ren.toca .cif{font-size:17px;font-weight:900;color:var(--t)}
+.grande{flex:1;background:#fff;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(17,19,24,.06)}
+.grande b{font-size:42px;font-weight:900;letter-spacing:-.04em;line-height:1;white-space:nowrap}.grande span{font-size:13px;font-weight:700;color:var(--t2)}
+.listogrande{margin:10px 0 26px;height:80px;border-radius:24px;background:var(--c);color:#fff;font-size:24px;font-weight:800;display:grid;place-items:center}
+.tabs{display:flex;gap:6px}.tabs span{border-radius:999px;padding:7px 13px;font-size:13.5px;font-weight:800;background:rgba(17,19,24,.07);display:inline-flex;align-items:center;gap:5px}.tabs .on{background:#111318;color:#fff}
+.tel.cafe{--c:#A8672F;--tel:#F4EDE7}
+/* menos movimiento: sin desplazamientos; los fundidos se quedan, cortos */
+@media(prefers-reduced-motion:reduce){.marcador,.ren,.pts i{transition-duration:0s!important}.ren:active,.listo:active,.volver:active{transform:none}
+  .etv{transform:none!important}@starting-style{.listo,.volver{transform:none;filter:none}}}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>Bi-serie: la lista de antes, mejorada</h1>
+<p class="lead">Opción 3. Regresa la lista A/B de la versión anterior, dentro de la tarjeta de la serie. Se queda todo lo nuevo: círculos, tarjetas blancas, nota. Lo que cambia: la lista se toca, un solo marcador viaja de A a B, y el video se mueve hacia el mismo lado.</p>
+<div class="duo">
+  <div class="tel" id="tel">
+    <div class="isla"></div>
+    <div class="barra"><span class="workout">☰ Workout</span><div class="prog" id="prog"></div><span class="reloj">0:14</span></div>
+    <div class="escena">
+      <div class="arriba" id="arriba"></div>
+      <div class="fila">
+        <div class="serie">
+          <div class="etq">BI-SERIE</div>
+          <div class="cab"><span class="t">Vuelta <b id="num">1</b> de 3</span><span class="circs" id="circs"></span></div>
+          <div class="lista" id="lista"><span class="marcador" id="marcador"></span></div>
+        </div>
+        <div class="reps" id="reps"></div>
+      </div>
+    </div>
+    <div class="sabe" id="sabe"></div>
+    <div class="botones">
+      <span class="red">‹</span><span class="red">✎</span>
+      <button class="listo" id="listo" aria-label="Listo"><svg width="32" height="32" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="volver" id="volver">‹ <span id="volverA">Volver a A</span></button>
+      <span class="red">◉</span><span class="red">›</span>
+    </div>
+  </div>
+  <div>
+    <div class="pasos">
+      <div class="paso"><b><span class="n">1</span>Prepárate: toca el renglón de Bench Press</b><p>Arriba sale su video, desde abajo (B está abajo en la lista). El marcador se queda en A: ahí sigue tu serie. El botón dice «Volver a A».</p></div>
+      <div class="paso"><b><span class="n">2</span>Termina A: toca ✓</b><p>A se marca con ✓ y el marcador baja a B. El video de B entra desde abajo, por el mismo lado al que bajó el marcador.</p></div>
+      <div class="paso"><b><span class="n">3</span>Termina B: toca ✓</b><p>El anillo pasa a la vuelta 2 y el marcador sube a A. El video de A entra desde arriba.</p></div>
+      <div class="paso"><b><span class="n">4</span>Varios videos: desliza el video de lado</b><p>Con el dedo (en la compu, arrastra con el ratón), o toca los puntos. En la lista, las tarjetitas apiladas y el número dicen cuántos videos tiene cada ejercicio.</p></div>
+    </div>
+    <h2>Antes, la opción 2 y esta</h2>
+    <table class="cmp">
+      <tr><th></th><th>Ver el otro video</th><th>Al tocar ✓</th></tr>
+      <tr><td>Versión anterior</td><td>No: la lista era solo texto</td><td>Todo cambiaba de golpe</td></tr>
+      <tr><td>Opción 2 (tarjetas que se abren)</td><td>Sí, abriendo su tarjeta</td><td>A se encoge, B crece</td></tr>
+      <tr><td><b>Opción 3 (esta)</b></td><td>Sí, tocando su renglón</td><td>El marcador baja y el video entra desde abajo</td></tr>
+    </table>
+    <p style="color:var(--tx2);font-size:15px;margin-top:12px">Diferencia de fondo: aquí el video siempre está en el mismo lugar y del mismo tamaño. En la opción 2, el video cambia de tarjeta.</p>
+    <div class="ctl"><button id="reinicia">Empezar de nuevo</button></div>
+  </div>
+</div>
+</div>
+
+<div class="band">
+<h2 style="font-size:26px;margin:0 0 4px">Con más información y en otras disciplinas</h2>
+<p class="lead" style="margin-bottom:8px">La misma lista en tres casos (dibujos fijos; desliza de lado).</p>
+<div class="gal" id="gal"></div>
+</div>
+<script>
+{
+const VOZ = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg>';
+const OJO = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const CHECK = '<svg width="13" height="13" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CHECKB = CHECK.replace('currentColor', '#fff').replace(/13/g, '11');
+const PLAY = '<span class="play"><svg width="20" height="22" viewBox="0 0 22 24"><path d="M3 2l17 10L3 22z" fill="#2440E0"/></svg></span>';
+const QUIETO = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ALTO = 50; // alto del renglón (48) + espacio (2)
+const EJ = [
+  { l: 'A', nombre: 'Back Squat', reps: '8–10', fig: 'sq', videos: [
+    { et: 'Explicación', exp: true, fondo: ['#2b3a4c', '#1a2431'] },
+    { et: 'Frente', fondo: ['#3a3340', '#1f1b24'] },
+    { et: 'Lateral', lado: true, fondo: ['#43383c', '#261d21'] }] },
+  { l: 'B', nombre: 'Bench Press', reps: '6–8', fig: 'bp', videos: [
+    { et: 'Frente', fondo: ['#4a4d55', '#2a2c31'] },
+    { et: 'Lateral', lado: true, fondo: ['#3d4a48', '#212b29'] }] },
+];
+const st = { vuelta: 1, toca: 0, viendo: 0, hechos: [false, false], angulo: [0, 0] };
+let ocupado = false; let pistaVista = false;
+const $ = (id) => document.getElementById(id);
+
+const dibujo = (fig, v) => `<svg viewBox="0 0 300 240" preserveAspectRatio="xMidYMid slice"><rect width="300" height="240" fill="${v.fondo[1]}"/><rect width="300" height="120" fill="${v.fondo[0]}" opacity=".55"/><rect y="190" width="300" height="50" fill="rgba(0,0,0,.25)"/>
+<g ${v.lado ? 'transform="translate(300 0) scale(-1 1) translate(40 0) scale(.86)"' : ''}>${fig === 'sq'
+  ? '<g fill="none" stroke="#d9d4e6" stroke-width="9" stroke-linecap="round"><line x1="88" y1="72" x2="212" y2="72"/><circle cx="76" cy="72" r="22" stroke-width="7"/><circle cx="224" cy="72" r="22" stroke-width="7"/><circle cx="150" cy="52" r="12" fill="#d9d4e6" stroke="none"/><path d="M150 68v44l-26 34v44M150 112l26 34v44"/></g>'
+  : '<g fill="none" stroke="#d9d4e6" stroke-width="9" stroke-linecap="round"><rect x="70" y="140" width="160" height="14" rx="5" fill="#8d8a96" stroke="none"/><line x1="80" y1="88" x2="220" y2="88"/><circle cx="68" cy="88" r="20" stroke-width="7"/><circle cx="232" cy="88" r="20" stroke-width="7"/><circle cx="100" cy="130" r="11" fill="#d9d4e6" stroke="none"/><path d="M113 134h80l18 46M135 134v-42M175 134v-42"/></g>'}</g>
+${v.exp ? '<g transform="translate(232 150)"><circle r="26" fill="rgba(255,255,255,.12)"/><path d="M-9 -6h6l8-7v26l-8-7h-6z" fill="#fff"/></g>' : ''}</svg>`;
+const miniatura = (e) => {
+  const vs = e.videos; const v = vs.find((x) => !x.exp) ?? vs[0];
+  return `<span class="mini${vs.length > 1 ? ' varios' : ''}">${dibujo(e.fig, v)}${vs.length > 1 ? `<span class="cuenta">${vs.length}</span>` : ''}</span>`;
+};
+const puntos = (vs, k, tocables) => vs.length < 2 ? '' : `<span class="pts">${vs.map((v, j) =>
+  `<${tocables ? 'button type="button"' : 'span'} class="${v.exp ? 'exp' : ''}${j === k ? ' on' : ''}" data-k="${j}" aria-label="Ver ${v.et}"><i></i></${tocables ? 'button' : 'span'}>`).join('')}</span>`;
+const etiqueta = (v, ve) => `<span class="etv${v.exp ? ' exp' : ''}${ve ? ' ve' : ''}">${v.exp ? VOZ : ''}${v.et}</span>`;
+const circulosHtml = (vuelta, de) => Array.from({ length: de }, (_, i) => `<span class="ci ${i < vuelta - 1 ? 'h' : i === vuelta - 1 ? 'a' : ''}">${CHECKB}</span>`).join('') + `<span class="anillo" style="transform:translateX(${(vuelta - 1) * 28}px)"></span>`;
+
+// ---- El teléfono que se toca ----
+function pintaArriba() {
+  const i = st.viendo; const e = EJ[i]; const k = st.angulo[i];
+  const ctl = controles(e, k);
+  $('arriba').innerHTML = `<div class="nom"><b>${e.nombre}</b><span class="viendo">Solo viendo</span></div>
+    <div class="vid ${ctl.clase}"><div class="carr ${ctl.clase}">${e.videos.map((v) => slideHtml(e, v)).join('')}</div>${ctl.sobre}</div>${ctl.debajo}`;
+  $('reps').innerHTML = `<b>${e.reps}</b><span>reps</span>`;
+  const c = document.querySelector('#arriba .carr');
+  c.scrollLeft = destino(c, k);
+  if (e.videos.length > 1) carrusel(i, c);
+}
+/* SIN PUNTOS, SEGUNDA VUELTA. Tres formas que no agregan nada debajo del video. Deslizar con el dedo sigue sirviendo en las tres. */
+let modoVid = 'puntos';
+// En «se asoma» cada video lleva su nombre encima; en las otras, el nombre va en el control.
+const slideHtml = (e, v) => `<div class="slide">${dibujo(e.fig, v)}${PLAY}${modoVid === 'asoma' && e.videos.length > 1 ? `<span class="nomv${v.exp ? ' exp' : ''}">${v.exp ? VOZ : ''}${v.et}</span>` : ''}</div>`;
+function controles(e, k) {
+  const vs = e.videos;
+  if (vs.length < 2) return { sobre: '', debajo: '', clase: '' };
+  if (modoVid === 'historias') return { clase: '', debajo: '', sobre: `<span class="hist">${vs.map((v, j) => `<i data-k="${j}" class="${j === k ? 'on' : ''}"></i>`).join('')}</span>
+    <span class="hnom">${vs[k].exp ? VOZ : ''}${vs[k].et}</span>
+    <button type="button" class="zona izq" data-d="-1" aria-label="Video anterior"></button><button type="button" class="zona der" data-d="1" aria-label="Video siguiente"></button>` };
+  if (modoVid === 'asoma') return { clase: 'asoma', debajo: '', sobre: '' };
+  /* LOS PUNTOS ESCOGIDOS (2 dic 2026): blancos con sombra, sin cápsula oscura y sin nombre. El de ahora es una pastilla; la explicación, un anillo. */
+  if (modoVid === 'puntos') return { clase: '', debajo: '', sobre: `<span class="pz">${vs.map((v, j) => `<button type="button" data-k="${j}" class="${v.exp ? 'exp' : ''}${j === k ? ' on' : ''}" aria-label="Ver ${v.et}"><i></i></button>`).join('')}</span>` };
+  /* G · PUNTOS QUE DICEN QUÉ SON. Sin la cápsula oscura: puntos blancos con sombra. El de ahora se abre y dice su nombre; la explicación es un anillo. */
+  if (modoVid === 'puntonombre') return { clase: '', debajo: '', sobre: `<span class="pn">${vs.map((v, j) => `<button type="button" data-k="${j}" class="${v.exp ? 'exp' : ''}${j === k ? ' on' : ''}" aria-label="Ver ${v.et}"><span class="p"><span>${v.exp ? VOZ : ''}${v.et}</span></span></button>`).join('')}</span>` };
+  /* H · DEBAJO DEL VIDEO, FUERA DE LA IMAGEN. Del color de la sesión; a la izquierda, el nombre del que ves. */
+  if (modoVid === 'debajo') return { clase: '', sobre: '', debajo: `<div class="dbajo"><b class="dnom">${vs[k].exp ? VOZ : ''}${vs[k].et}</b><span class="pd">${vs.map((v, j) => `<button type="button" data-k="${j}" class="${v.exp ? 'exp' : ''}${j === k ? ' on' : ''}" aria-label="Ver ${v.et}"><i></i></button>`).join('')}</span></div>` };
+  return { clase: '', debajo: '', sobre: `<span class="seg" style="--n:${vs.length};--k:${k}"><span class="luz"></span>${vs.map((v, j) => `<button type="button" data-k="${j}" class="${j === k ? 'on' : ''}">${v.exp ? VOZ : ''}${v.et}</button>`).join('')}</span>` };
+}
+// Dónde queda el video k (con «se asoma» los videos no miden lo mismo que la caja).
+const destino = (c, k) => { const s = c.children[k]; return s ? Math.min(s.offsetLeft, c.scrollWidth - c.clientWidth) : 0; };
+const cercano = (c) => { let mejor = 0, d = Infinity; [...c.children].forEach((_, j) => { const dd = Math.abs(destino(c, j) - c.scrollLeft); if (dd < d) { d = dd; mejor = j; } }); return mejor; };
+let tEt;
+function carrusel(i, c) {
+  let t;
+  c.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => {
+    const k = cercano(c);
+    if (k !== st.angulo[i]) { st.angulo[i] = k; pistaVista = true; marcaAngulo(i); }
+  }, 80); }, { passive: true });
+  // Al tocar, el control cambia YA (no espera a que el video termine de deslizarse).
+  const ve = (k) => {
+    k = Math.max(0, Math.min(EJ[i].videos.length - 1, k));
+    if (k !== st.angulo[i]) { st.angulo[i] = k; marcaAngulo(i); }
+    c.scrollTo({ left: destino(c, k), behavior: QUIETO ? 'auto' : 'smooth' });
+  };
+  /* ARRASTRAR CON EL RATÓN, como el dedo en el teléfono (en el iPhone el dedo ya desliza solo). Un jalón rápido basta aunque sea corto
+     (velocidad > 0.11 px/ms, como Emil); si es lento, hay que pasar la cuarta parte del ancho. Si no, regresa a donde estaba. */
+  let arr = null; let recienMovio = false;
+  c.addEventListener('dragstart', (ev) => ev.preventDefault());
+  c.addEventListener('pointerdown', (ev) => {
+    if (ev.pointerType !== 'mouse' || ev.button !== 0) return;
+    arr = { x: ev.clientX, s: c.scrollLeft, t: performance.now(), movio: false };
+    c.setPointerCapture(ev.pointerId); c.style.scrollSnapType = 'none'; c.classList.add('jala');
+  });
+  c.addEventListener('pointermove', (ev) => {
+    if (!arr) return;
+    const dx = ev.clientX - arr.x;
+    if (Math.abs(dx) > 4) arr.movio = true;
+    c.scrollLeft = arr.s - dx;
+  });
+  const suelta = (ev) => {
+    if (!arr) return;
+    const dx = ev.clientX - arr.x; const v = Math.abs(dx) / Math.max(1, performance.now() - arr.t);
+    let k = st.angulo[i];
+    if (Math.abs(dx) > c.clientWidth * 0.25 || (v > 0.11 && Math.abs(dx) > 12)) k += dx < 0 ? 1 : -1;
+    recienMovio = arr.movio; arr = null; c.classList.remove('jala');
+    ve(k);
+    setTimeout(() => { c.style.scrollSnapType = ''; }, 450);
+  };
+  c.addEventListener('pointerup', suelta); c.addEventListener('pointercancel', suelta);
+  // Si arrastraste, soltar no cuenta como tocar el play.
+  c.addEventListener('click', (ev) => { if (recienMovio) { ev.stopPropagation(); ev.preventDefault(); recienMovio = false; } }, true);
+  document.querySelectorAll('#arriba button[data-k]').forEach((b) => b.addEventListener('click', () => ve(Number(b.dataset.k))));
+  document.querySelectorAll('#arriba [data-d]').forEach((b) => b.addEventListener('click', () => ve(st.angulo[i] + Number(b.dataset.d))));
+}
+function marcaAngulo(i) {
+  const vs = EJ[i].videos; const k = st.angulo[i];
+  document.querySelectorAll('#arriba [data-k]').forEach((b) => b.classList.toggle('on', Number(b.dataset.k) === k));
+  const hn = document.querySelector('#arriba .hnom');
+  if (hn) { hn.innerHTML = `${vs[k].exp ? VOZ : ''}${vs[k].et}`; funde(hn); }
+  const dn = document.querySelector('#arriba .dnom');
+  if (dn) { dn.innerHTML = `${vs[k].exp ? VOZ : ''}${vs[k].et}`; funde(dn); }
+  document.querySelector('#arriba .seg')?.style.setProperty('--k', k);
+}
+/* Cambiar lo de arriba. La dirección sale de la lista: si el nuevo está más abajo, entra desde abajo; si está más arriba, desde arriba.
+   Sale rápido (0.12 s), entra un poco después (0.2 s). Así el ojo sigue al marcador y no ve dos pantallas encimadas. */
+function cambiaArriba(nuevo) {
+  const viejo = st.viendo; st.viendo = nuevo;
+  const el = $('arriba'); const reps = $('reps');
+  if (QUIETO || !el.animate || viejo === nuevo) { pintaArriba(); if (!QUIETO && el.animate) funde(reps); return; }
+  const dy = nuevo > viejo ? 1 : -1;
+  const sale = [{ opacity: 1, transform: 'none', filter: 'blur(0)' }, { opacity: 0, transform: `translateY(${-14 * dy}px)`, filter: 'blur(2px)' }];
+  const entra = [{ opacity: 0, transform: `translateY(${18 * dy}px)`, filter: 'blur(2px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }];
+  el.animate(sale, { duration: 120, easing: 'ease-out', fill: 'forwards' });
+  reps.animate(sale, { duration: 120, easing: 'ease-out', fill: 'forwards' }).onfinish = () => {
+    pintaArriba();
+    el.animate(entra, { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'forwards' });
+    reps.animate(entra, { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'forwards' });
+  };
+}
+const funde = (el) => { if (el.animate) el.animate(QUIETO ? [{ opacity: .4 }, { opacity: 1 }]
+  : [{ opacity: .35, filter: 'blur(2px)', transform: 'translateY(3px)' }, { opacity: 1, filter: 'blur(0)', transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.23,1,.32,1)' }); };
+
+function armaLista() {
+  $('lista').insertAdjacentHTML('beforeend', EJ.map((e, i) => `<button class="ren" id="ren${i}" data-i="${i}">
+    <span class="letra">${e.l}${CHECK}</span>${miniatura(e)}<span class="nm">${e.nombre}</span><span class="ojo">${OJO}</span></button>`).join(''));
+  document.querySelectorAll('#lista .ren').forEach((b) => b.addEventListener('click', () => mira(Number(b.dataset.i))));
+}
+function pinta() {
+  EJ.forEach((e, i) => {
+    const r = $(`ren${i}`);
+    r.classList.toggle('toca', i === st.toca && !st.hechos[i]);
+    r.classList.toggle('hecho', st.hechos[i]);
+    r.classList.toggle('mira', i === st.viendo && i !== st.toca);
+    r.setAttribute('aria-current', i === st.toca ? 'step' : 'false');
+    r.setAttribute('aria-label', `${e.nombre}${st.hechos[i] ? ', hecho' : i === st.toca ? ', te toca' : ''}. Toca para ver su video`);
+  });
+  $('marcador').style.transform = `translateY(${st.toca * ALTO}px)`;
+  const mirando = st.viendo !== st.toca;
+  $('tel').classList.toggle('mirando', mirando);
+  $('volverA').textContent = `Volver a ${EJ[st.toca].l}`;
+  let html;
+  if (mirando) html = `Viendo <b>${EJ[st.viendo].nombre}</b>. Tu serie sigue en <b>${EJ[st.toca].nombre}</b>.`;
+  else if (st.toca === 0) html = `✓ = <b>${EJ[0].nombre} hecho</b> · sigue ${EJ[1].nombre}`;
+  else html = st.vuelta < 3 ? `✓ = <b>cierra la vuelta ${st.vuelta}</b> · luego descanso` : '✓ = <b>termina la bi-serie</b>';
+  const sabe = $('sabe'); if (sabe.innerHTML !== html) { sabe.innerHTML = html; funde(sabe); }
+  $('prog').innerHTML = [0, 1, 2, 3, 4, 5].map((i) => `<i class="${i < (st.vuelta - 1) * 2 + st.hechos.filter(Boolean).length ? 'on' : ''}"></i>`).join('');
+}
+function circulos() { $('circs').innerHTML = circulosHtml(st.vuelta, 3); }
+function viajaAnillo(de, a) {
+  const an = document.querySelector('#circs .anillo'); const x = (v) => (v - 1) * 28;
+  if (QUIETO || !an.animate) return;
+  an.animate([{ transform: `translateX(${x(de)}px)` }, { transform: `translateX(${(x(de) + x(a)) / 2}px) scaleX(1.12)` }, { transform: `translateX(${x(a)}px)` }], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' });
+}
+function mira(i) {
+  if (ocupado) return;
+  // Tocar el renglón de lo que ya estás viendo no hace nada; tocar el tuyo mientras miras otro, regresa.
+  if (i === st.viendo) return;
+  cambiaArriba(i); pinta();
+}
+function listo() {
+  if (ocupado) return;
+  st.hechos[st.toca] = true;
+  // Primero cambia lo que se ve y LUEGO se pinta: si no, pinta() cree que estás «solo viendo» y pone «Volver» en vez de ✓.
+  if (st.toca === 0) { st.toca = 1; cambiaArriba(1); pinta(); return; }
+  ocupado = true; pinta();
+  const hecha = st.vuelta;
+  setTimeout(() => {
+    st.vuelta = Math.min(3, st.vuelta + 1);
+    $('num').textContent = st.vuelta; funde($('num'));
+    circulos(); viajaAnillo(hecha, st.vuelta);
+    st.hechos = [false, false]; st.toca = 0; cambiaArriba(0); pinta();
+    if (hecha === 3) setTimeout(() => { reinicia(); ocupado = false; }, 1600); else ocupado = false;
+  }, 450);
+}
+function reinicia() { st.vuelta = 1; st.toca = 0; st.hechos = [false, false]; $('num').textContent = 1; circulos(); cambiaArriba(0); pinta(); }
+$('listo').addEventListener('click', listo);
+$('volver').addEventListener('click', () => { if (!ocupado) { cambiaArriba(st.toca); pinta(); } });
+$('reinicia').addEventListener('click', () => { if (!ocupado) reinicia(); });
+armaLista(); circulos(); pintaArriba(); pinta();
+
+// ---- La galería (dibujos fijos) ----
+const vids = (n, exp) => [...(exp ? [{ et: 'Explicación', exp: true, fondo: ['#2b3a4c', '#1a2431'] }] : []), { et: 'Frente', fondo: ['#3a3340', '#1f1b24'] }, { et: 'Lateral', lado: true, fondo: ['#43383c', '#261d21'] }, { et: 'Atrás', fondo: ['#38403a', '#1e2420'] }].slice(0, n);
+const renFijo = (e, i, toca) => `<div class="ren${i === toca ? ' toca' : ''}${e.hecho ? ' hecho' : ''}"><span class="letra">${e.l}${CHECK}</span>${e.videos ? miniatura(e) : ''}<span class="nm">${e.nombre}</span>${e.cif ? `<span class="cif">${e.cif}</span>` : ''}</div>`;
+const telefono = (c) => {
+  const e = c.ejercicios[c.toca]; const vs = e.videos; const k = c.activo ?? 0;
+  const ancha = c.ejercicios.length > 2 && !c.grande; // con 3 o más, la tarjeta va a lo ancho y las cifras van en su renglón
+  const serie = `<div class="serie"${ancha ? ' style="flex:1"' : ''}><div class="etq">${c.etiqueta}</div><div class="cab"><span class="t">Vuelta <b>${c.vuelta}</b> de ${c.de}</span><span class="circs">${circulosHtml(c.vuelta, c.de)}</span></div>
+    <div class="lista"><span class="marcador" style="transform:translateY(${c.toca * ALTO}px)"></span>${c.ejercicios.map((x, i) => renFijo(x, i, c.toca)).join('')}</div></div>`;
+  return `<div class="tel ${c.clase ?? ''}"><div class="isla"></div>
+  <div class="barra"><span class="workout">☰ Workout</span><div class="prog"><i class="on"></i><i></i><i></i><i></i></div><span class="reloj">12:40</span></div>
+  <div class="escena"><div class="arriba"><div class="nom"><b>${e.nombre}</b></div>
+    ${c.pestanas ? `<div class="tabs"><span class="on">Ejemplo</span><span>${VOZ}Explicación</span></div>` : ''}
+    ${vs ? (() => { const x = { fig: e.fig, videos: vs }; const ctl = c.pestanas ? { sobre: '', debajo: '', clase: '' } : controles(x, k);
+      return `<div class="vid ${ctl.clase}"><div class="carr ${ctl.clase}" data-k="${k}">${vs.map((v) => slideHtml(c.pestanas ? { videos: [] , fig: e.fig } : x, v)).join('')}</div>${ctl.sobre}</div>${ctl.debajo}`; })() : ''}
+    ${c.chips ? `<div class="chips">${c.chips.map((x) => `<span>${x}</span>`).join('')}</div>` : ''}</div>
+    <div class="fila">${serie}${ancha ? '' : c.grande ? `<div class="grande"><b>${c.grande}</b><span>${c.grandeU}</span></div>` : `<div class="reps">${c.cifras}</div>`}</div>
+    ${c.nota ? `<div class="notac"><i>✎</i><div><small>NOTA DE TU COACH</small>${c.nota}</div></div>` : ''}</div>
+  <div class="sabe">${c.sabe}</div>
+  ${c.lejos ? '<div class="listogrande">✓ Listo</div>' : '<div class="botones"><span class="red">‹</span><span class="red">✎</span><span class="listo"><svg width="32" height="32" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="red">◉</span><span class="red">›</span></div>'}
+</div>`;
+};
+const CASOS = [
+  { t: 'Gym con mucha información', d: 'Kilos de tu máximo, % y RIR en chips bajo el video, y la nota del coach abajo. La lista no cambia: sigue con dos renglones.',
+    tel: { etiqueta: 'BI-SERIE', vuelta: 1, de: 3, toca: 0, activo: 1, chips: ['78 % de tu máximo', 'RIR 2'], nota: 'Baja en 3 segundos y sube explosivo, sin rebotar.',
+      cifras: '<b>5</b><span>reps</span><b class="kg" style="margin-top:6px">≈105</b><span>kg</span>', sabe: '✓ = <b>Back Squat hecho</b> · sigue Pull-ups', ejercicios: [
+      { l: 'A', nombre: 'Back Squat', fig: 'sq', videos: vids(3, true) }, { l: 'B', nombre: 'Pull-ups', fig: 'bp', videos: vids(2) }] } },
+  { t: 'Circuito de 4', d: 'Con 3 o más ejercicios la tarjeta va a lo ancho y cada renglón lleva sus cifras. El de ahora, más grande. El video se achica para que quepa todo.',
+    tel: { etiqueta: 'CIRCUITO', vuelta: 2, de: 3, toca: 1, sabe: '✓ = <b>Pull-ups hecho</b> · sigue Box jump', ejercicios: [
+      { l: 'A', nombre: 'Thruster', fig: 'sq', videos: vids(2), hecho: true, cif: '10 · 40 kg' },
+      { l: 'B', nombre: 'Pull-ups', fig: 'bp', videos: vids(1), cif: '10 reps' },
+      { l: 'C', nombre: 'Box jump', fig: 'sq', videos: vids(3), cif: '12 · 60 cm' },
+      { l: 'D', nombre: 'Wall ball', fig: 'bp', videos: vids(1), cif: '15 · 9 kg' }] } },
+  { t: 'Técnica de carrera (teléfono en el piso)', d: 'La cifra grande para leerla de lejos y «Listo» ancho abajo. Con ejemplo y explicación, arriba van los dos botones de hoy.',
+    tel: { clase: 'cafe', etiqueta: 'TÉCNICA DE CARRERA', vuelta: 2, de: 3, toca: 1, lejos: true, pestanas: true, activo: 1, grande: '20 m', grandeU: 'regreso trotando',
+      sabe: 'Listo = <b>B Skips hecho</b> · sigue Carioca', ejercicios: [
+      { l: 'A', nombre: 'A Skips', fig: 'sq', videos: vids(2, true), hecho: true },
+      { l: 'B', nombre: 'B Skips', fig: 'bp', videos: vids(2, true) },
+      { l: 'C', nombre: 'Carioca', fig: 'sq', videos: vids(2, true) }] } },
+];
+const galeria = () => {
+  $('gal').innerHTML = CASOS.map((c) => `<figure>${telefono(c.tel)}<figcaption><b>${c.t}</b>${c.d}</figcaption></figure>`).join('');
+  document.querySelectorAll('#gal .carr').forEach((c) => { c.scrollLeft = destino(c, Number(c.dataset.k)); });
+};
+galeria();
+document.querySelectorAll('#modos button').forEach((b) => b.addEventListener('click', () => {
+  modoVid = b.dataset.m;
+  document.querySelectorAll('#modos button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  pintaArriba(); galeria();
+}));
+}
+</script>
+</body>
+</html>

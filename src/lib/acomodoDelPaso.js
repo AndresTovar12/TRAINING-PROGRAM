@@ -30,14 +30,19 @@ export function acomodaPaso(scroll, pa) {
   if (!scroll || !pa) return null;
   const estilo = getComputedStyle(scroll);
   const H = scroll.clientHeight - parseFloat(estilo.paddingTop || 0) - parseFloat(estilo.paddingBottom || 0);
-  const W = pa.clientWidth;
+  // El ancho del CONTENIDO: `clientWidth` cuenta el margen de los lados (18 + 18) y un video acostado salía 36 px más ancho que las tarjetas (2 dic 2026).
+  const estiloPa = getComputedStyle(pa);
+  const W = pa.clientWidth - parseFloat(estiloPa.paddingLeft || 0) - parseFloat(estiloPa.paddingRight || 0);
   if (H <= 0 || W <= 0) return null;
   pa.style.setProperty('--ancho', `${W}px`);
   const caja = pa.querySelector('[data-aspecto]');
   const aspecto = caja ? Number(caja.dataset.aspecto) || 0.8 : 0;
   const hayVideo = !!pa.querySelector('.pa-vid');
   const dePie = aspecto > 0 && aspecto < 0.9;
-  const modos = !hayVideo ? ['sin'] : dePie ? ['lado', 'arriba'] : ['arriba'];
+  /* En una bi-serie o más (`data-par`), el video siempre ARRIBA (2 dic 2026): así los dos ejercicios tienen el mismo acomodo (en su video, Back Squat salía
+     con el video al lado y Bench Press arriba, y el cambio brincaba), y la lista A/B tiene el ancho para sus nombres. */
+  const conPar = pa.dataset.par === '1';
+  const modos = !hayVideo ? ['sin'] : dePie && !conPar ? ['lado', 'arriba'] : ['arriba'];
   const conVideo = (modo) => modo === 'lado' || modo === 'arriba';
   const vmin = !hayVideo ? 0 : dePie ? 170 : 110;
   const vmax = (modo) => (modo === 'lado' ? Math.min((W * 0.62) / aspecto, H * 0.7) : dePie ? H * 0.62 : Math.min(W / (aspecto || 1.6), H * 0.5));

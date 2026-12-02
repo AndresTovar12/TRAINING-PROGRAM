@@ -162,60 +162,42 @@ export function EtiquetaDeVideo({ video, style }) {
 /**
  * Los puntitos. Dicen cuántos videos hay y en cuál vas.
  *
- * Son botones de verdad, no adornos: en una computadora no hay gesto de
- * deslizar, así que tocarlos tiene que llevar al video. Cada uno tiene 30 px de
- * zona tocable aunque el punto se dibuje de 7.
+ * ESTILO (Andrés, 2 dic 2026: «nunca me ha gustado» la cápsula oscura): puntos blancos con una sombra suave, SIN cápsula detrás, siempre encima del
+ * video. El de ahora es una pastilla; la EXPLICACIÓN es un anillo (relleno cuando es la que se ve). Sin nombre: probó pestañas, miniaturas, flechas,
+ * rayitas y el punto que dice su nombre, y se quedó con esto (maqueta: docs/maquetas/2026-12-02-biserie-lista.html).
+ *
+ * Son botones de verdad, no adornos: en una computadora no hay gesto de deslizar, así que tocarlos tiene que llevar al video. La zona tocable
+ * es de 36 × 40 aunque el punto se dibuje de 8. Deslizar con el dedo sigue siendo lo principal (ver `CarruselDeVideos` y `VideoRecortado`).
  */
-export function Puntos({ videos, activo, onIr, abajo = 12, arriba = null, claro = false, enFlujo = false }) {
+export function Puntos({ videos, activo, onIr, abajo = 2, arriba = null }) {
   if (videos.length < 2) return null;
   const sitio = arriba === null ? { bottom: abajo } : { top: arriba };
+  const sombra = '0 1px 5px rgba(0,0,0,0.45)';
   return (
-    <div style={enFlujo
-      // Debajo de la tarjeta, en el flujo normal de la pantalla.
-      ? { display: 'flex', justifyContent: 'center', gap: 2, marginTop: 6 }
-      : {
-        position: 'absolute', left: 0, right: 0, ...sitio,
-        display: 'flex', justifyContent: 'center', gap: 2, pointerEvents: 'none', zIndex: 2,
-      }}>
-      <span style={{
-        display: 'flex', alignItems: 'center', gap: 2, padding: '0 6px', borderRadius: 999,
-        background: claro ? 'rgba(17,19,24,0.10)' : 'rgba(8,10,14,0.42)',
-        backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', pointerEvents: 'auto',
-      }}>
-        {videos.map((v, i) => (
+    <div style={{ position: 'absolute', left: 0, right: 0, ...sitio, display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: 4 }}>
+      {videos.map((v, i) => {
+        const ahora = i === activo;
+        const anillo = !!v.explicacion && !ahora;
+        return (
           <button
             key={v.id ?? i}
             type="button"
+            className="kp-press"
             onClick={() => onIr(i)}
             aria-label={`Ver ${v.etiqueta || `el video ${i + 1}`}`}
-            aria-current={i === activo ? 'true' : undefined}
-            style={{
-              // 30 px era demasiado chico para un pulgar. La zona tocable es de
-              // 40 aunque el punto se dibuje de 7.
-              width: 40, height: 40, border: 'none', background: 'transparent',
-              cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0,
-            }}
+            aria-current={ahora ? 'true' : undefined}
+            style={{ width: 36, height: 40, border: 'none', background: 'transparent', cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0, pointerEvents: 'auto' }}
           >
-            {v.explicacion ? (
-              /* La EXPLICACIÓN es un anillo azul (relleno cuando es la que se ve): se distingue de los ejemplos sin leer nada. */
-              <span style={{
-                width: i === activo ? 18 : 9, height: 9, borderRadius: 999, boxSizing: 'border-box',
-                border: `2px solid ${claro ? LT.blue : '#fff'}`, // estilo-ok: el anillo ES la señal de «explicación»
-                background: i === activo ? (claro ? LT.blue : '#fff') : 'transparent',
-                transition: 'width .2s, background .2s',
-              }} />
-            ) : (
-              <span style={{
-                width: i === activo ? 18 : 7, height: 7, borderRadius: 999,
-                background: i === activo
-                  ? (claro ? '#111318' : '#fff')
-                  : (claro ? 'rgba(17,19,24,0.28)' : 'rgba(255,255,255,0.45)'),
-                transition: 'width .2s, background .2s',
-              }} />
-            )}
+            <span style={{
+              width: ahora ? 20 : anillo ? 9 : 8, height: anillo ? 9 : 8, borderRadius: 999, boxSizing: 'border-box',
+              background: ahora ? '#fff' : anillo ? 'transparent' : 'rgba(255,255,255,0.62)',
+              // estilo-ok: el anillo ES la señal de «explicación»
+              boxShadow: anillo ? `inset 0 0 0 2px #fff, ${sombra}` : sombra,
+              transition: 'width .22s cubic-bezier(.23,1,.32,1), background .2s ease',
+            }} />
           </button>
-        ))}
-      </span>
+        );
+      })}
     </div>
   );
 }

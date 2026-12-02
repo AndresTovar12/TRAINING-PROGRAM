@@ -178,6 +178,18 @@ export default function EntrenoDelDia({
     return p.exercise_id ? { name: p.nombre, exercise_id: p.exercise_id } : null;
   }, [dia]);
   const mediosDelPaso = useMemo(() => { const ex = ejercicioDe(paso); return ex ? (medios?.(ex) ?? null) : null; }, [paso, medios, ejercicioDe]);
+  /* VER EL OTRO EJERCICIO DE LA BI-SERIE (2 dic 2026, «la lista de antes, mejorada»): tocar un renglón de la lista A/B enseña ese ejercicio (su video, sus
+     cifras, su nota) SIN marcar nada; ✓ se vuelve «Volver a A». `asomado` es la clave del paso que se ve; todo lo demás (✓, saltar, el reloj, la tarjeta
+     en vivo) sigue actuando sobre `paso`, el que de verdad toca. Al cambiar el paso que toca, se deja de ver el otro. */
+  const [asomo, setAsomo] = useState(null); // { clave: la que se ve, desde: la que tocaba al asomarse }
+  const asomado = asomo && asomo.desde === paso?.clave ? asomo.clave : null;
+  const setAsomado = (clave) => setAsomo(clave ? { clave, desde: paso?.clave } : null);
+  const pasoVisto = asomado ? (plan.pasos.find((p) => p.clave === asomado && p.tipo === 'ejercicio') ?? paso) : paso;
+  const mirandoDelPar = !!paso && pasoVisto !== paso;
+  const mediosDelVisto = useMemo(() => {
+    if (!mirandoDelPar) return mediosDelPaso;
+    const ex = ejercicioDe(pasoVisto); return ex ? (medios?.(ex) ?? null) : null;
+  }, [mirandoDelPar, pasoVisto, mediosDelPaso, medios, ejercicioDe]);
   /* Regla 19: tras un descanso con tiempo, el Set con reloj arranca solo. Sus videos se ven DURANTE el descanso: uno por ejercicio, cada 8 s (como «Antes de
      empezar»). Un ejercicio suelto enseña el suyo. */
   const giroDelSiguiente = enDescanso && vista.siguiente?.tipo === 'reloj' && vista.siguiente.miembros.length > 1 ? Math.floor(ahora / 8000) % vista.siguiente.miembros.length : 0;
@@ -388,6 +400,14 @@ export default function EntrenoDelDia({
   const videoDe = (ex, m, opciones) => {
     if (!ex || !m || (!m.portada && !(m.videos?.length))) return null;
     return <TarjetaDeVideo key={ex.name} videos={m.videos ?? []} portada={m.portada} nombre={ex.name} {...opciones} />;
+  };
+  // La miniatura de un renglón de la lista A/B (`ListaDelPar`): `{ nodo, cuantos }` (cuántos videos tiene), o `null`.
+  const miniaturaDelPar = (idx) => {
+    const ex = dia.exercises[idx];
+    const m = ex && !ex.isNote ? medios?.(ex) : null;
+    const v = m?.videos?.[0];
+    if (!m || (!m.portada && !v)) return null;
+    return { nodo: <Portada foto={m.portada} video={v?.url} desde={v?.inicio} hasta={v?.fin} style={{ position: 'absolute', inset: 0 }} />, cuantos: m.videos?.length ?? 0 };
   };
   // La foto o el video de un ejercicio, para su fila en «Ver todo»: `{ nodo, conVideo }`, o `null` si no tiene (entonces va su número).
   const miniaturaDeFila = (fila) => {
@@ -742,6 +762,24 @@ export default function EntrenoDelDia({
   } : null;
 
   const kilosDelPaso = kilosDe(paso);
+  /* QUÉ HACE ✓, DICHO ANTES (2 dic 2026): en una bi-serie el mismo botón a veces lleva al otro ejercicio y a veces cierra la vuelta. Va en una línea arriba
+     de los botones. Mientras ves otro ejercicio, dice cuál ves y dónde sigue tu serie. */
+  const avisoDelPar = (() => {
+    const r = resumenDeLaSerieDelPaso; const par = r?.par;
+    if (!par || !paso) return null;
+    const i = par.findIndex((l) => l.estado === 'actual');
+    if (i < 0) return null;
+    if (mirandoDelPar) {
+      const v = par.find((l) => l.clave === pasoVisto.clave);
+      return <>Viendo <b style={{ color: LT.text }}>{v?.nombre ?? pasoVisto.nombre}</b>. Tu serie sigue en <b style={{ color: LT.text }}>{par[i].nombre}</b>.</>;
+    }
+    if (i < par.length - 1) return <>✓ = <b style={{ color: LT.text }}>{par[i].nombre} hecho</b> · sigue {par[i + 1].nombre}</>;
+    if (r.numero !== null && r.numero < r.total) {
+      const d = descansoDelPaso(plan, paso);
+      return <>✓ = <b style={{ color: LT.text }}>cierra la vuelta {r.numero}</b>{d && (d.tipo === 'tiempo' || d.tipo === 'recuperar') ? ' · luego descanso' : ''}</>;
+    }
+    return <>✓ = <b style={{ color: LT.text }}>termina la {(r.etiqueta || 'serie').toLowerCase()}</b></>;
+  })();
   const camposCambiar = paso && paso.tipo === 'ejercicio' ? camposDeCambiar(paso, { conPeso: conPeso(paso) }) : [];
   // «Anotar resultados» arranca en lo que ya se anotó de este paso; solo lo que aún no tiene nada arranca en lo planeado.
   const anotadoYa = guardadoDe(paso);
@@ -838,10 +876,11 @@ export default function EntrenoDelDia({
     pantalla = (
       <PantallaDePaso
         // El video toma el alto y el ancho que le da el acomodo del paso (ver `lib/acomodoDelPaso.js`).
-        paso={paso} video={paso.tipo === 'ejercicio' ? videoDe(ejercicioDe(paso), mediosDelPaso, { alto: 'var(--vh)', anchoMaximo: 'var(--vid-max, 100%)', sinMargen: true }) : null}
-        cifras={cifrasConExplicacion(paso, kilosDelPaso).map((x) => (x.etiqueta === 'límite' && cuentaLimite
+        // Mientras se ve otro ejercicio de la bi-serie (`pasoVisto`), su nombre, video, cifras y nota; lo demás sigue siendo del que toca.
+        paso={pasoVisto} video={pasoVisto.tipo === 'ejercicio' ? videoDe(ejercicioDe(pasoVisto), mediosDelVisto, { alto: 'var(--vh)', anchoMaximo: 'var(--vid-max, 100%)', sinMargen: true }) : null}
+        cifras={cifrasConExplicacion(pasoVisto, mirandoDelPar ? kilosDe(pasoVisto) : kilosDelPaso).map((x) => (x.etiqueta === 'límite' && cuentaLimite && !mirandoDelPar
           ? { ...x, valor: cuentaLimite.vencido ? `+${relojDe(cuentaLimite.pasado)}` : relojDe(cuentaLimite.restan), etiqueta: cuentaLimite.vencido ? 'de más' : 'quedan', destacado: !cuentaLimite.vencido, explica: null }
-          : x))} anotado={anotadoDe(paso)}
+          : x))} anotado={anotadoDe(pasoVisto)}
         onQueEs={(c) => {
           setQueEs(queEsLaCifra(c, kilosDelPaso ? `${kilosDelPaso.aprox ? '≈' : ''}${kilosDelPaso.valor} ${kilosDelPaso.unidad}` : null));
           setQueEsVisto(true);
@@ -852,7 +891,10 @@ export default function EntrenoDelDia({
           ? { texto: `Nota de ${nombreDelDestino}`, inicial: nombreDelDestino.charAt(0).toUpperCase() }
           : { texto: salud ? 'Nota de tu fisio' : 'Nota de tu coach', inicial: null }}
         sigue={siguiente} resumen={resumenDeLaSerieDelPaso}
-        cronometro={(completo || paso.pasaSola) && paso.termina?.por === 'tiempo' ? (
+        mirando={mirandoDelPar ? { volverA: resumenDeLaSerieDelPaso?.par?.find((l) => l.estado === 'actual')?.letra ?? 'A' } : null}
+        onVer={(clave) => setAsomado(clave === paso.clave ? null : clave)} onVolver={() => setAsomado(null)}
+        aviso={avisoDelPar} miniaturaDe={miniaturaDelPar}
+        cronometro={mirandoDelPar ? null : (completo || paso.pasaSola) && paso.termina?.por === 'tiempo' ? (
           <CronometroDelPaso segundos={paso.termina.valor ?? paso.termina.min} cuenta={cuenta} onEmpezar={empezarCronometro} onQuitar={detenerCronometro} />
         ) : conLimite(paso) && !cuentaLimite && !limiteSolo ? (
           // Regla 19, fila 4: nada antes. Un toque, y la cuenta arranca en ese instante (va por una marca: sin 3, 2, 1).
@@ -861,7 +903,7 @@ export default function EntrenoDelDia({
         etiquetaDeCambiar={textoDeCambiar} puedeAnterior={vista.puedeAnterior || mirandoOtro}
         onListo={() => listo()} onCambiar={() => setHoja('cambiar')} onSaltar={saltar} onAnterior={anterior}
         tecnica={tecnicaDelPaso} color={colorDelTipo} esUltimo={esUltimo} onTerminar={() => terminarManteniendo()}
-        onUsarGps={esPasoConGps(paso) && fuenteDeUbicacion().disponible() && (cerradoGps === paso.clave || sinGps[paso.nombre]) ? () => {
+        onUsarGps={!mirandoDelPar && esPasoConGps(paso) && fuenteDeUbicacion().disponible() && (cerradoGps === paso.clave || sinGps[paso.nombre]) ? () => {
           setCerradoGps(null);
           const { [paso.nombre]: _quitado, ...resto } = sinGps;
           setSinGps(resto);

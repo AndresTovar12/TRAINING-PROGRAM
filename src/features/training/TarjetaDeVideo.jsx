@@ -192,8 +192,9 @@ export default function TarjetaDeVideo({ videos, portada, nombre, enCarta = fals
             />
           </div>
         )}
+        {/* Los puntitos van ENCIMA del video, abajo (2 dic 2026). Con un video de fuera corriendo, arriba: abajo están los controles de su reproductor. */}
+        {!conPestanas && <Puntos videos={videos} activo={angulo} onIr={cambia} {...(externo && reproduciendo ? { arriba: 2 } : null)} />}
       </div>
-      {!conPestanas && <Puntos videos={videos} activo={angulo} onIr={cambia} enFlujo claro />}
       {grande && <VideoEnGrande video={video} desde={desdeAqui} onTiempo={anotaTiempo} onCerrar={() => agranda(false)} />}
     </div>
   );
