@@ -110,3 +110,10 @@ select cron.schedule('avisos-push', '*/5 * * * *', $$
   select public.envia_cambios_de_plan();
   select net.http_post(url := 'https://ozwqqzrkgunrgxxwxmop.supabase.co/functions/v1/avisos-push', headers := '{"Content-Type":"application/json"}'::jsonb, body := '{}'::jsonb)
 $$);
+
+-- 5) (2 dic, después) «Tu primera sesión es hoy»: el aviso de plan nuevo sale un minuto después (`enviar_desde`) y la regla pide a la función
+--    que espere (`{"espera": 65}`): para entonces la app del coach ya guardó en qué semana empieza el atleta. La función agrega la frase solo si
+--    puede asegurarla (supabase/functions/avisos-push/primeraSesion.ts). Aplicado como migración `avisos_plan_nuevo_espera_un_minuto`:
+--      alter table public.avisos_push add column if not exists enviar_desde timestamptz;
+--      en avisa_cambio_de_plan, el insert del plan nuevo lleva `enviar_desde = now() + interval '60 seconds'` y el http_post
+--      `body := '{"espera": 65}'::jsonb, timeout_milliseconds := 120000`.
