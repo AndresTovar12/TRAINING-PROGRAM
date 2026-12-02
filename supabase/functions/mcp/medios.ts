@@ -11,8 +11,8 @@
  * Todo va en lote, con el resultado de cada uno: si uno falla, los demás siguen. Un lote, reemplazar o quitar lo que ya estaba piden
  * `confirmado: true` (antes, la herramienta devuelve la lista «archivo → ejercicio» para enseñársela a la persona).
  */
-import type { McpServer } from 'npm:@modelcontextprotocol/sdk@1.30.1/server/mcp.js'
-import { z } from 'npm:zod@^4.1.13'
+import type { McpServer } from './tipos.ts'
+import { z } from 'npm:zod@^4.2.0'
 import { llamarFuncion, type Quien } from './sesion.ts'
 import { Aviso, mismoTexto, respuesta, seguro } from './util.ts'
 import { repertorioConFicha } from './comunes.ts'

@@ -23,7 +23,8 @@ Vercel pasa esa dirección a esta función (ver `rewrites` en `vercel.json`).
 
 - `index.ts` — solo conecta `servidor.ts` a la red.
 - `servidor.ts` — recibe la petición, revisa el permiso y arma las herramientas
-  según el rol (atleta / coach / administrador).
+  según el rol (atleta / coach / administrador). Habla MCP con `@modelcontextprotocol/server` 2.x (protocolos de 2025 y 2026-07-28).
+- `tipos.ts` — lo único que las herramientas usan del servidor MCP (`registerTool`).
 - `atleta.ts`, `coach.ts`, `admin.ts`, `comunes.ts` — las herramientas.
 - `misplanes.ts` — «Mis planes»: el catálogo del profesional (ver la sección de abajo). Lo reciben coach y administrador.
 - `misvitrina.ts` — «Mi vitrina»: planes a la venta, con confirmación para lo que toca dinero o es público.
@@ -134,8 +135,16 @@ Fuente: `docs/conector-conversaciones-nov-2026.md` (cargar los PDF de Gallos Neg
 
 Pruebas nuevas al final de `scripts/prueba-mcp-preguntas.ts` y `scripts/prueba-mcp-misplanes.ts`.
 
-**Visto en los registros, sin arreglo todavía:** algunos clientes piden el protocolo MCP `2026-07-28`; la librería (`@modelcontextprotocol/sdk` 1.30.1, y hasta la
-1.32.2) solo conoce hasta `2025-11-25` y contesta «Unsupported protocol version» (3 o 4 veces al día). Cuando salga una versión que lo soporte, actualizarla.
+**La pieza que habla MCP (1 dic 2026, mismo día):** Claude abría con el protocolo `2026-07-28` y la librería vieja (`@modelcontextprotocol/sdk` 1.30.1, que
+llega solo hasta `2025-11-25`) le contestaba 400; Claude reintentaba con la vieja y seguía (3 o 4 veces al día, sin efecto visible). Se cambió a la v2,
+`@modelcontextprotocol/server` 2.4.0 (zod `^4.2.0`), que atiende las dos eras con la misma fábrica:
+- `servidor.ts`: `servidorPara(quien)` arma el servidor de la persona; `createMcpHandler` (UNA vez, `responseMode: 'json'`, sin sesiones) lo atiende y la persona
+  viaja en `authInfo.extra.quien`. El permiso se sigue revisando ANTES (401 con la pista), igual que siempre. Lo que la pieza conteste con 400 o más queda en los
+  registros con su motivo.
+- `conEsquemas` envuelve en `z.object` la lista de datos de cada herramienta (la v2 pide objetos de zod; las herramientas siguen escribiendo listas sueltas).
+- Los archivos de herramientas ya no importan nada de la pieza: `tipos.ts` dice lo único que usan (`registerTool`).
+- Prueba de punta a punta: `scripts/prueba-mcp-protocolo.ts`, con un cliente REAL de 2025 (la librería vieja, como ChatGPT) y uno de 2026-07-28 (la nueva, como
+  Claude), más una petición a mano de 2026 y la separación entre personas.
 
 ## Agentes con archivos (23 nov 2026)
 

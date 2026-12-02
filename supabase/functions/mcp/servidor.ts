@@ -1,6 +1,9 @@
 // deno-lint-ignore-file no-explicit-any
-import { McpServer } from 'npm:@modelcontextprotocol/sdk@1.30.1/server/mcp.js'
-import { WebStandardStreamableHTTPServerTransport } from 'npm:@modelcontextprotocol/sdk@1.30.1/server/webStandardStreamableHttp.js'
+/* LA PIEZA QUE HABLA MCP (1 dic 2026): de `@modelcontextprotocol/sdk` 1.30.1 a `@modelcontextprotocol/server` 2.4.0. La vieja solo entendía el protocolo hasta
+   2025-11-25 y rechazaba a Claude cuando abría con 2026-07-28 (un 400 por conexión; Claude reintentaba con la vieja). La nueva atiende las dos eras con la misma
+   fábrica de servidores (`createMcpHandler`, sin sesiones, como antes). */
+import { createMcpHandler, McpServer } from 'npm:@modelcontextprotocol/server@2.4.0'
+import { z } from 'npm:zod@^4.2.0'
 import { APP_URL, SUPABASE_URL, metadatosDelRecurso } from './config.ts'
 import { quienLlama, SinPermiso, TokenInvalido, type Quien } from './sesion.ts'
 import { fechaDelAtleta, NOMBRE_DIA, palabrasDe } from './util.ts'
@@ -74,6 +77,17 @@ function noAutorizado(descripcion: string, tokenMalo = false) {
  * los títulos y las descripciones; los nombres y lo que escribió cada quien no
  * se tocan. Para los demás no cambia nada.
  */
+/** La pieza nueva pide cada lista de datos como un objeto de zod (`z.object`); las herramientas la escriben como lista suelta (`{ atleta: z.string() }`). Aquí se envuelve,
+ *  una vez, para todas. Una que ya venga como objeto pasa tal cual. */
+function conEsquemas(server: McpServer) {
+  const registrar = server.registerTool.bind(server) as (...args: any[]) => unknown
+  ;(server as any).registerTool = (nombre: string, def: any, fn: unknown) => {
+    const esquema = def?.inputSchema
+    const suelto = esquema && typeof esquema === 'object' && !('~standard' in esquema)
+    return registrar(nombre, suelto ? { ...def, inputSchema: z.object(esquema) } : def, fn)
+  }
+}
+
 function conPalabras(server: McpServer, quien: Quien) {
   if (!quien.salud) return
   const registrar = server.registerTool.bind(server) as (...args: any[]) => unknown
@@ -130,6 +144,37 @@ export function instrucciones(quien: Quien) {
   return [...preguntar, ...comun, ...porRol].join('\n')
 }
 
+/** El servidor MCP de ESTA persona: se arma de nuevo en cada petición (sin sesiones), con sus herramientas según su rol. */
+export function servidorPara(quien: Quien) {
+  const server = new McpServer(
+    { name: 'training-lab', title: 'Training Lab', version: '1.0.0' },
+    { instructions: instrucciones(quien) },
+  )
+  conEsquemas(server)
+  conPalabras(server, quien)
+  herramientasComunes(server, quien)
+  if (quien.rol === 'atleta') {
+    herramientasDelAtleta(server, quien)
+  } else {
+    herramientasDelCoach(server, quien)
+    herramientasDeMisPlanes(server, quien)
+    herramientasDeMiVitrina(server, quien)
+    herramientasDeMensajes(server, quien)
+    herramientasDeMetricas(server, quien)
+    herramientasDeMedios(server, quien)
+    if (quien.rol === 'master') herramientasDelAdmin(server, quien)
+  }
+  return server
+}
+
+/* Quien atiende las peticiones MCP: siempre una respuesta JSON (como antes con enableJsonResponse). Las IAs con el protocolo de 2025 y las de 2026-07-28
+   entran por aquí, de la misma fábrica. Se arma UNA vez (armarlo en cada petición repetía un aviso en los registros); la persona de cada petición viaja en
+   `authInfo`, como pide la pieza, y la fábrica arma SU servidor. */
+const atiende = createMcpHandler(({ authInfo }) => servidorPara((authInfo as any)?.extra?.quien as Quien), { responseMode: 'json' })
+export const atiendePara = (quien: Quien) => ({
+  fetch: (req: Request) => atiende.fetch(req, { authInfo: { token: 'revisado', clientId: quien.id, scopes: [], extra: { quien } } }),
+})
+
 export async function manejar(req: Request): Promise<Response> {
   const url = new URL(req.url)
 
@@ -166,35 +211,16 @@ export async function manejar(req: Request): Promise<Response> {
     return json({ error: 'server_error', error_description: 'No se pudo revisar tu cuenta. Intenta de nuevo.' }, 500)
   }
 
-  const server = new McpServer(
-    { name: 'training-lab', title: 'Training Lab', version: '1.0.0' },
-    { instructions: instrucciones(quien) },
-  )
-  conPalabras(server, quien)
-  herramientasComunes(server, quien)
-  if (quien.rol === 'atleta') {
-    herramientasDelAtleta(server, quien)
-  } else {
-    herramientasDelCoach(server, quien)
-    herramientasDeMisPlanes(server, quien)
-    herramientasDeMiVitrina(server, quien)
-    herramientasDeMensajes(server, quien)
-    herramientasDeMetricas(server, quien)
-    herramientasDeMedios(server, quien)
-    if (quien.rol === 'master') herramientasDelAdmin(server, quien)
-  }
-
-  const transport = new WebStandardStreamableHTTPServerTransport({
-    sessionIdGenerator: undefined,
-    enableJsonResponse: true,
-  })
-  // Casi 1 de cada 10 llamadas de ChatGPT y Claude fallaba sin dejar rastro (p129, 26 oct 2026): ahora el transporte anota por qué en los registros del servidor.
-  transport.onerror = (e: unknown) => console.error('mcp: error del transporte', e instanceof Error ? e.message : e)
+  const paraEsta = atiendePara(quien)
   const inicio = Date.now()
-  await server.connect(transport)
   let res: Response
   try {
-    res = await transport.handleRequest(req)
+    res = await paraEsta.fetch(req)
+    // Casi 1 de cada 10 llamadas fallaba sin dejar rastro (p129, 26 oct 2026): lo que la pieza rechace queda en los registros, con su motivo.
+    if (res.status >= 400) {
+      const motivo = await res.clone().text().catch(() => '')
+      console.error(`mcp: la pieza contestó ${res.status} (${quien.rol})`, motivo.slice(0, 300))
+    }
   } catch (e) {
     console.error(`mcp: la llamada falló a los ${Date.now() - inicio} ms (${quien.rol})`, e instanceof Error ? e.stack ?? e.message : e)
     return json({ error: 'server_error', error_description: 'No se pudo atender la petición. Intenta de nuevo.' }, 500)
