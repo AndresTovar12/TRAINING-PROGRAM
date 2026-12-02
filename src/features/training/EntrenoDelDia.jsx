@@ -13,7 +13,7 @@ import {
 } from '@/lib/avisosNativos';
 import { escuchaPantallaBloqueada, leePendientes, muestraEnPantallaBloqueada, quitaDePantallaBloqueada, terminaConResumen } from '@/lib/pantallaBloqueada';
 import {
-  aplicaAcciones, avisoDelDescanso, avisoDelPasoPorTiempo, colaDeLaTarjeta, tarjetaDeDescanso, tarjetaDeSerie, tarjetaDeTerminado,
+  aplicaAcciones, avisoDelDescanso, colaDeLaTarjeta, tarjetaDeDescanso, tarjetaDeSerie, tarjetaDeTerminado,
 } from '@/lib/tarjetaEnVivo';
 import { enviaAlReloj, escuchaReloj, terminaEnReloj } from '@/lib/relojApple';
 import { preparaAudio, pitido } from '@/lib/pitidos';
@@ -253,7 +253,7 @@ export default function EntrenoDelDia({
   const conPeso = (p) => !!exDe(p) && isLoadedExercise(exDe(p));
   // Los kilos de un paso como los quiere la tarjeta y el aviso (`{ valor, unidad, aprox, kg }`), o `null`. Un paso de la lista no lleva kilos.
   const kilosParaAviso = (p) => (p && p.tipo === 'ejercicio' && !p.deLaLista ? kilosDe(p) : null);
-  // Un solo aviso, un solo globo, 3 s antes del fin con sus 3 pitidos y el largo: «Descanso: 3 segundos» · «Sigue: Sentadilla · serie 3 de 4 · 8 × 80 kg».
+  // Un solo aviso, 3 s antes del fin: sus 3 pitidos y el largo, SIN globo (2 dic 2026: lo que pasa ya se ve en la tarjeta en vivo).
   const finDelDescanso = enDescanso && vista.descanso && !vista.descanso.vencido ? vista.descanso.fin : null;
   const siguienteNombre = vista.siguiente?.nombre ?? '';
   const avisoDescanso = finDelDescanso ? avisoDelDescanso(vista.siguiente, kilosParaAviso(vista.siguiente)) : null;
@@ -261,18 +261,15 @@ export default function EntrenoDelDia({
   const cuerpoDescanso = avisoDescanso?.cuerpo ?? '';
   useEffect(() => {
     if (!finDelDescanso) { quitaAviso(AVISO_DE_DESCANSO); return undefined; }
-    avisaCuandoTermine({ id: AVISO_DE_DESCANSO, fin: finDelDescanso, titulo: tituloDescanso, cuerpo: cuerpoDescanso });
+    avisaCuandoTermine({ id: AVISO_DE_DESCANSO, fin: finDelDescanso });
     return () => { quitaAviso(AVISO_DE_DESCANSO); };
   }, [finDelDescanso, tituloDescanso, cuerpoDescanso]);
   const finDeLaCuenta = cuenta && !cuenta.vencido ? cuenta.fin : null;
-  const avisoCuenta = finDeLaCuenta ? avisoDelPasoPorTiempo(paso) : null;
-  const tituloCuenta = avisoCuenta?.titulo ?? '';
-  const cuerpoCuenta = avisoCuenta?.cuerpo ?? '';
   useEffect(() => {
     if (!finDeLaCuenta) { quitaAviso(AVISO_DE_CRONOMETRO); return undefined; }
-    avisaCuandoTermine({ id: AVISO_DE_CRONOMETRO, fin: finDeLaCuenta, titulo: tituloCuenta, cuerpo: cuerpoCuenta });
+    avisaCuandoTermine({ id: AVISO_DE_CRONOMETRO, fin: finDeLaCuenta });
     return () => { quitaAviso(AVISO_DE_CRONOMETRO); };
-  }, [finDeLaCuenta, tituloCuenta, cuerpoCuenta]);
+  }, [finDeLaCuenta]);
   /* La pantalla bloqueada y la isla dinámica (Live Activity). TARJETA EN VIVO (1 dic 2026): la tarjeta de color de `lib/tarjetaEnVivo.js` (azul serie, verde
      descanso, naranja vencido, gris al final) y, junto, la COLA de los próximos pasos para que «✓», «+15» y «›» funcionen con el teléfono bloqueado sin despertar la
      página (ver `TarjetaNativa` en EntrenoLiveActivity.swift). Se actualiza solo al cambiar de paso o de descanso; los tiempos son horas y el teléfono los cuenta.

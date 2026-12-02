@@ -191,16 +191,15 @@ public enum TarjetaNativa {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [avisoDeDescanso, avisoDeCronometro])
     }
 
-    /// El aviso de 3 segundos de un descanso: 3 pitidos cortos y uno largo, justo al acabar.
+    /// El aviso de 3 segundos de un descanso: 3 pitidos cortos y uno largo, justo al acabar. SOLO SUENA (2 dic 2026): sin título ni texto no sale globo;
+    /// lo que pasa ya se ve en la tarjeta.
     static func programaAviso(_ e: EntrenoAtributos.ContentState) {
         let centro = UNUserNotificationCenter.current()
         centro.removePendingNotificationRequests(withIdentifiers: [avisoDeDescanso])
-        guard let fin = e.finMs, let aviso = e.aviso else { return }
+        guard let fin = e.finMs, e.estado == "descanso" else { return }
         let falta = (fin - adelanto) / 1000 - Date().timeIntervalSince1970
         guard falta > 1 else { return }
         let contenido = UNMutableNotificationContent()
-        contenido.title = aviso.titulo
-        contenido.body = aviso.cuerpo
         contenido.sound = UNNotificationSound(named: UNNotificationSoundName(sonido))
         let pedido = UNNotificationRequest(identifier: avisoDeDescanso, content: contenido, trigger: UNTimeIntervalNotificationTrigger(timeInterval: falta, repeats: false))
         centro.add(pedido)
