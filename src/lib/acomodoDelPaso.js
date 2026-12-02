@@ -53,6 +53,14 @@ export function acomodaPaso(scroll, pa) {
   // Los círculos de la serie caben bien (26 o 22 pt × k) en el ancho que de verdad les toca.
   const circulosBien = (k) => [...pa.querySelectorAll('.eqv[data-de]')].every((e) => cabenBien(e.clientWidth, Number(e.dataset.de), k));
   // Qué tan bien quedan los círculos (el tamaño base más chico de la pantalla; 0 = barra). Crecer la letra no debe dejarlos peor que con la letra normal.
+  // Los renglones del nombre: crecer la letra no debe partirlo en más de 2 (o en más de los que ya tenía con la letra normal). En su iPhone, «Dumbbell
+  // Shoulder Press» salía en 3 renglones enormes.
+  const tit = pa.querySelector('.pa-tit');
+  const renglones = () => {
+    if (!tit) return 1;
+    const alto = parseFloat(getComputedStyle(tit).lineHeight) || 1;
+    return Math.round(tit.getBoundingClientRect().height / alto);
+  };
   const nivel = (k) => Math.min(99, ...[...pa.querySelectorAll('.eqv[data-de]')].map((e) => {
     const de = Number(e.dataset.de);
     if (de > 12) return 99;
@@ -76,16 +84,21 @@ export function acomodaPaso(scroll, pa) {
     const vh = conVideo(modo) ? maximo(vmin, Math.max(vmin, vmax(modo)), (v) => ok(1, modo, v)) : 0;
     pon(1, modo, vh);
     const nivel0 = nivel(1);
-    const k = maximo(1, 1.8, (x) => ok(x, modo, vh) && nivel(x) >= nivel0);
+    const tope = Math.max(2, renglones());
+    const crece = (x) => nivel(x) >= nivel0 && renglones() <= tope;
+    const k = maximo(1, 1.8, (x) => ok(x, modo, vh) && crece(x));
     // Sin video, lo elástico es el bloque de la serie y las cifras: crece de alto (`--vh` es su alto mínimo) hasta llenar.
     const vhFinal = modo === 'sin' ? maximo(0, H, (v) => ok(k, modo, v)) : vh;
     const extra = maximo(0, 20, (e) => ok(k, modo, vhFinal, e), 7);
     const dh = conVideo(modo) ? maximo(0, H, (d) => ok(k, modo, vhFinal, extra, false, d)) : 0;
     // Lo que se acomodó después (alto de las tarjetas, aire) puede cambiar los anchos: si los círculos quedaron peor, la letra baja hasta que no.
     pon(k, modo, vhFinal, extra, false, dh);
-    let kFinal = k;
-    if (nivel(k) < nivel0) kFinal = maximo(1, k, (x) => ok(x, modo, vhFinal, extra, false, dh) && nivel(x) >= nivel0);
-    return { modo, vh: vhFinal, k: kFinal, extra, corta: false, dh };
+    if (crece(k)) return { modo, vh: vhFinal, k, extra, corta: false, dh };
+    const kFinal = maximo(1, k, (x) => ok(x, modo, vhFinal, extra, false, dh) && crece(x));
+    // Con la letra más chica sobra un poco: lo vuelven a tomar las tarjetas (nunca hueco abajo).
+    const vh2 = modo === 'sin' ? maximo(vhFinal, H, (v) => ok(kFinal, modo, v, extra)) : vhFinal;
+    const dh2 = conVideo(modo) ? maximo(dh, H, (d) => ok(kFinal, modo, vh2, extra, false, d)) : 0;
+    return { modo, vh: vh2, k: kFinal, extra, corta: false, dh: dh2 };
   };
   const conMasVideo = (lista) => lista.filter(Boolean).reduce((m, x) => (!m || x.vh > m.vh ? x : m), null);
 
@@ -120,6 +133,16 @@ export function acomodaPaso(scroll, pa) {
     else r = { modo, vh, k: 0.74, extra: 0, corta: true, dh: 0 };
   }
   pon(r.k, r.modo, r.vh, r.extra, r.corta, r.dh);
+  // Última revisión: lo elegido tiene que caber de verdad (las medidas no siempre suben parejo con la letra). Si no, baja la letra hasta que quepa.
+  if (!r.corta && !cabe(false, r.k)) {
+    const ok = prueba(false);
+    // Primero ceden las tarjetas (su alto de relleno); solo si no basta, la letra.
+    if (r.modo === 'sin' && ok(r.k, r.modo, 0, r.extra)) r = { ...r, vh: maximo(0, r.vh, (v) => ok(r.k, r.modo, v, r.extra)) };
+    else if (conVideo(r.modo) && ok(r.k, r.modo, r.vh, r.extra, false, 0)) r = { ...r, dh: maximo(0, r.dh, (dd) => ok(r.k, r.modo, r.vh, r.extra, false, dd)) };
+    const k = ok(r.k, r.modo, r.vh, r.extra, false, r.dh) ? r.k : maximo(0.74, r.k, (x) => ok(x, r.modo, r.vh, r.extra, false, r.dh));
+    r = ok(k, r.modo, r.vh, r.extra, false, r.dh) ? { ...r, k } : { ...r, k: 0.74, extra: 0, dh: 0, corta: true };
+    pon(r.k, r.modo, r.vh, r.extra, r.corta, r.dh);
+  }
   // Los círculos se vuelven a medir con el ancho y la letra finales.
   window.dispatchEvent(new CustomEvent('pa-acomodado'));
   return r;

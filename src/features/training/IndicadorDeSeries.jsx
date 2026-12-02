@@ -106,10 +106,14 @@ export function IndicadorDeSeries({ rotulo = 'Serie', n, de, extra = '', color =
 
   // El anillo viaja de la que se dejó a la nueva (interrumpible: sale desde donde va).
   const anillo = useRef(null);
+  // El avance que ya se animó: si la pantalla se reacomoda después (cambia el tamaño de los círculos), el anillo NO vuelve a viajar (2 dic 2026: en su
+  // iPhone el anillo regresaba al círculo de antes y volvía a arrancar).
+  const animado = useRef(null);
   const paso = m ? m.s + m.gap : 0;
   useLayoutEffect(() => {
     const a = anillo.current;
-    if (!a || !m || !animar) return;
+    if (!a || !m || !animar || animado.current === vez) return;
+    animado.current = vez;
     const x1 = (n - 1) * paso;
     if (sinMovimiento()) { a.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); return; }
     const actual = getComputedStyle(a).transform;
@@ -154,10 +158,10 @@ export function IndicadorDeSeries({ rotulo = 'Serie', n, de, extra = '', color =
       </div>
       {!compacto && avance && (
         <div style={{ position: 'relative', height: px(16), marginTop: px(4), width: '100%', fontSize: px(grande ? 13.5 : 12.5), fontWeight: 700, whiteSpace: 'nowrap' }}>
-          <span style={{ position: 'absolute', inset: 0, textAlign: centrada ? 'center' : 'left', color: t.pie, opacity: hechaVisible ? 0 : 1, transition: 'opacity 0.2s ease' }}>{avance}</span>
+          <span style={{ position: 'absolute', inset: 0, textAlign: centrada ? 'center' : 'left', color: t.pie, opacity: hechaVisible ? 0 : 1, transition: hechaVisible ? 'opacity 0.1s ease' : 'opacity 0.2s ease 0.15s' }}>{avance}</span>
           <span aria-live="polite" style={{
             position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: centrada ? 'center' : 'flex-start', gap: 4, color: c,
-            opacity: hechaVisible ? 1 : 0, transform: hechaVisible ? 'none' : 'translateY(4px)', transition: `opacity 0.2s ease, transform 0.25s ${CURVA}`,
+            opacity: hechaVisible ? 1 : 0, transform: hechaVisible ? 'none' : 'translateY(4px)', transition: hechaVisible ? `opacity 0.2s ease, transform 0.25s ${CURVA}` : 'opacity 0.15s ease',
           }}>
             {hechaVisible && <><Palomita tam={13} color="currentColor" />{hecha}</>}
           </span>
