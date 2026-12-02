@@ -6,7 +6,7 @@ import { relojDe } from '@/lib/entrenoDatos';
 import { acomodaPaso } from '@/lib/acomodoDelPaso';
 import { useAviso } from '@/components/AvisoPasajero';
 import { vibra } from '@/lib/avisosNativos';
-import { IndicadorDeSeries, LetrasDeLaSerie, NotaDelCoach } from '@/features/training/IndicadorDeSeries';
+import { IndicadorDeSeries, ListaDelPar, NotaDelCoach } from '@/features/training/IndicadorDeSeries';
 
 /**
  * Las pantallas del modo entreno: lo que se DIBUJA. Qué paso toca, cuándo avisar y qué se guarda lo decide `EntrenoDelDia`; aquí no
@@ -236,14 +236,21 @@ export function BarraDelEntreno({ segmentos, fondo, palabras, tiempo, onLista, c
  * Y NADA MÁS. Andrés (10 oct 2026) quitó «Luego» y «Descanso»: «solo estorba y satura». Lo bonito sale de la jerarquía, no de más texto: lo que toca es lo más
  * fuerte (letra azul y fila sombreada), lo que sigue se apaga y lo que ya hiciste lleva su palomita.
  */
-function TarjetaDeLaSerie({ resumen, color = null }) {
-  const { numero, total, par } = resumen;
+function TarjetaDeLaSerie({ resumen, color = null, viendo = null, onVer = null, miniaturaDe = null }) {
+  const { numero, total, par, etiqueta } = resumen;
   /* ARREGLOS AL ENTRENAR (1 dic 2026): blanca y con círculos (`IndicadorDeSeries`). Antes iba del color de la sesión con rayitas, y la de ahora se pintaba
-     llena como una hecha. En una bi-serie lo que se cuenta es la VUELTA; las letras A, B… van arriba, bajo el nombre (ver `PantallaDePaso`). */
-  if (!(numero !== null && total > 1)) return null;
+     llena como una hecha. En una bi-serie lo que se cuenta es la VUELTA.
+     LA LISTA DE ANTES, MEJORADA (2 dic 2026): en una bi-serie o más, debajo de los círculos va la lista A/B (`ListaDelPar`): se toca para ver el otro
+     ejercicio y un marcador viaja al que toca. Reemplaza a las pestañas de arriba, bajo el nombre. */
+  const cuenta = numero !== null && total > 1;
+  if (!cuenta && !par) return null;
+  const c = color || LT.blue;
   return (
-    <div style={{ flex: 1, minWidth: 0, background: LT.surface, borderRadius: 18, padding: '12px 10px', boxShadow: '0 2px 10px rgba(17,19,24,0.06)', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-      <IndicadorDeSeries rotulo={par ? 'Vuelta' : 'Serie'} n={numero} de={total} color={color} />
+    <div style={{ flex: 1, minWidth: 0, background: LT.surface, borderRadius: 18, padding: '12px 10px 8px', boxShadow: '0 2px 10px rgba(17,19,24,0.06)', display: 'flex', flexDirection: 'column', justifyContent: par ? 'flex-start' : 'center', gap: 8 }}>
+      {/* estilo-ok: «BI-SERIE» es la etiqueta del tipo de Set, aprobada en la maqueta (2 dic 2026) */}
+      {par && etiqueta && <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.05em', textTransform: 'uppercase', color: c, padding: '0 4px', marginBottom: -4 }}>{etiqueta}</div>}
+      {cuenta && <IndicadorDeSeries rotulo={par ? 'Vuelta' : 'Serie'} n={numero} de={total} color={color} />}
+      {par && <ListaDelPar letras={par} color={color} viendo={viendo} onVer={onVer} miniaturaDe={miniaturaDe} />}
     </div>
   );
 }
@@ -313,6 +320,25 @@ function BarraRedonda({ izquierda, segundo, centro, cuarto, derecha, aviso = nul
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * «Volver a A» (2 dic 2026): ocupa el lugar de ✓ mientras se ve otro ejercicio de la bi-serie. Blanco con borde del color de la sesión, para que no se
+ * confunda con ✓; entra con un fundido corto (`kp-entra`).
+ */
+function BotonDeVolver({ letra, onClick, color }) {
+  return (
+    <button
+      type="button" onClick={onClick} className="kp-press kp-entra" aria-label={`Volver a ${letra}`}
+      style={{
+        height: 58, padding: '0 18px', borderRadius: 29, border: 'none', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0,
+        background: '#fff', color, boxShadow: `0 0 0 2px ${color}, 0 6px 16px rgba(17,19,24,0.12)`,
+        display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: FONT, fontSize: 15.5, fontWeight: 800, touchAction: 'manipulation',
+      }}
+    >
+      <ChevronLeft size={20} strokeWidth={2.6} /> Volver a {letra}
+    </button>
   );
 }
 
@@ -482,10 +508,13 @@ export function PantallaDePaso({
   paso, video, cifras, anotado, sigue, resumen, cronometro, etiquetaDeCambiar, puedeAnterior, tecnica,
   onListo, onCambiar, onSaltar, onAnterior, color = null, onUsarGps = null, esUltimo = false, onTerminar = null,
   onQueEs = null, globo = false, notaDe = null,
+  // VER EL OTRO EJERCICIO DE LA BI-SERIE (2 dic 2026): `mirando` = { volverA: 'A' } mientras se ve otro (sin marcar nada); `onVer(clave)` lo toca un
+  // renglón de la lista; `onVolver` regresa al que toca. `aviso`: qué hace ✓ (o qué estás viendo), arriba de los botones. `miniaturaDe(idx)` para la lista.
+  mirando = null, onVer = null, onVolver = null, aviso = null, miniaturaDe = null,
 }) {
   const nota = [paso.nota, paso.cue].filter(Boolean);
-  // La tarjeta de la serie, solo si cuenta algo («Serie 2 de 3»); una bi-serie de una sola vuelta solo lleva sus letras.
-  const conTarjeta = !!resumen && resumen.numero !== null && resumen.total > 1;
+  // La tarjeta de la serie: si cuenta algo («Serie 2 de 3») o si es una bi-serie o más (lleva su lista A/B).
+  const conTarjeta = !!resumen && ((resumen.numero !== null && resumen.total > 1) || !!resumen.par);
   // El cronómetro de un paso con tiempo, o el «Empezar» de un límite (regla 19): quien llama solo lo manda cuando aplica.
   const hayCronometro = paso.tipo === 'ejercicio' && !!cronometro;
   const solo = !video && !cifras.length && !nota.length && !hayCronometro && !anotado && !resumen && !paso.opcional;
@@ -510,15 +539,35 @@ export function PantallaDePaso({
     return () => { ro.disconnect(); mo.disconnect(); };
   }, [llave, solo]);
 
+  /* EL CAMBIO DE A A B NO DESORIENTA (2 dic 2026): lo de arriba (nombre, video, cifras, nota) entra del MISMO lado al que va el marcador de la lista.
+     Si el nuevo está más abajo en la lista, entra desde abajo; si está más arriba, desde arriba. 0.22 s; con «menos movimiento», solo un fundido. */
+  const lugarEnLaLista = resumen?.par ? resumen.par.findIndex((l) => l.clave === paso.clave) : -1;
+  const antes = useRef({ clave: paso.clave, lugar: lugarEnLaLista });
+  useLayoutEffect(() => {
+    const previo = antes.current;
+    antes.current = { clave: paso.clave, lugar: lugarEnLaLista };
+    if (previo.clave === paso.clave || previo.lugar < 0 || lugarEnLaLista < 0 || !pa.current) return;
+    const dir = lugarEnLaLista > previo.lugar ? 1 : -1;
+    const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    pa.current.querySelectorAll('.pa-tit, .pa-vid, .pa-cifras, [data-nota-del-coach]').forEach((el) => {
+      el.animate?.(quieto
+        ? [{ opacity: 0.3 }, { opacity: 1 }]
+        : [{ opacity: 0, transform: `translateY(${16 * dir}px)`, filter: 'blur(2px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
+      { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' });
+    });
+  }, [paso.clave, lugarEnLaLista]);
+
   const barra = (
     <BarraRedonda
       izquierda={<BotonRedondo etiqueta="Anterior" onClick={onAnterior} disabled={!puedeAnterior}><ChevronLeft size={26} /></BotonRedondo>}
-      segundo={<BotonRedondo etiqueta={etiquetaDeCambiar || 'Anotar (no hay nada que anotar aquí)'} onClick={onCambiar} disabled={!etiquetaDeCambiar} color={c}><Pencil size={22} /></BotonRedondo>}
-      centro={<BotonDelCentro etiqueta="Listo" onClick={onListo} color={color} />}
-      cuarto={<TecnicaRedonda tecnica={paso.tipo === 'ejercicio' ? tecnica : null} color={c} />}
+      segundo={<BotonRedondo etiqueta={etiquetaDeCambiar || 'Anotar (no hay nada que anotar aquí)'} onClick={onCambiar} disabled={!etiquetaDeCambiar || !!mirando} color={c}><Pencil size={22} /></BotonRedondo>}
+      // Mientras ves otro ejercicio de la bi-serie, ✓ se vuelve «Volver a A»: así no marcas por accidente el que no es.
+      centro={mirando ? <BotonDeVolver letra={mirando.volverA} onClick={onVolver} color={c} /> : <BotonDelCentro etiqueta="Listo" onClick={onListo} color={color} />}
+      cuarto={<TecnicaRedonda tecnica={paso.tipo === 'ejercicio' && !mirando ? tecnica : null} color={c} />}
       derecha={<BotonRedondo etiqueta="Saltar" onClick={onSaltar}><ChevronRight size={26} /></BotonRedondo>}
       // En el último paso que queda, la bandera verde se MANTIENE para terminar: terminar es un solo paso, sin pantalla de «terminado».
-      terminar={esUltimo && onTerminar ? onTerminar : null}
+      terminar={esUltimo && onTerminar && !mirando ? onTerminar : null}
+      aviso={aviso}
       // Un paso de 200 m o más que se hace sin mapa (eligió «Sin GPS» o cerró el mapa): se puede volver a él.
       extra={onUsarGps ? <BotonDeTexto onClick={onUsarGps} color={c}><MapPin size={16} /> Usar el mapa (GPS)</BotonDeTexto> : null}
     />
@@ -548,22 +597,23 @@ export function PantallaDePaso({
   return (
     <>
       <div ref={desplaza} style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: '12px 0 14px' }}>
-        <div ref={pa} className="pa" data-modo={video ? 'arriba' : 'sin'} style={{ ...COLUMNA, padding: '0 18px', color: LT.text }}>
+        <div ref={pa} className="pa" data-modo={video ? 'arriba' : 'sin'} data-par={resumen?.par ? '1' : undefined} style={{ ...COLUMNA, padding: '0 18px', color: LT.text }}>
           {(paso.encabezado || paso.opcional) && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 'calc(-6px * var(--k))' }}>
               {paso.encabezado && <span style={{ fontSize: 13, fontWeight: 700, color: LT.text2 }}>{paso.encabezado}</span>}
               {paso.opcional && <Etiqueta suave>Opcional</Etiqueta>}
             </div>
           )}
-          {resumen?.etiqueta && <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.05em', textTransform: 'uppercase', color: c, marginBottom: 'calc(-6px * var(--k))' }}>{resumen.etiqueta}</div>}
-          <h1 className="pa-tit">{paso.nombre}</h1>
-          {resumen?.par && <LetrasDeLaSerie letras={resumen.par} color={color} />}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <h1 className="pa-tit" style={{ flex: 1, minWidth: 0 }}>{paso.nombre}</h1>
+            {mirando && <Etiqueta suave>Solo viendo</Etiqueta>}
+          </div>
           {(video || conTarjeta || cifras.length > 0) && (
             <div className="pa-cuerpo">
               {video && <div className="pa-vid">{video}</div>}
               {(conTarjeta || cifras.length > 0) && (
                 <div className="pa-der">
-                  {conTarjeta && <div className="pa-serie" style={{ display: 'flex', minWidth: 0 }}><TarjetaDeLaSerie resumen={resumen} color={color} /></div>}
+                  {conTarjeta && <div className="pa-serie" style={{ display: 'flex', minWidth: 0 }}><TarjetaDeLaSerie resumen={resumen} color={color} viendo={mirando ? paso.clave : null} onVer={onVer} miniaturaDe={miniaturaDe} /></div>}
                   {cifras.length > 0 && <TarjetaDeCifras cifras={cifras} color={color} onQueEs={onQueEs} globo={globo} />}
                 </div>
               )}

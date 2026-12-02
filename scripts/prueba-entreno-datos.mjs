@@ -85,9 +85,13 @@ const lower = {
   const plan = pasosDeLaSesion(lower);
   const hip = plan.pasos.find((p) => p.nombre === 'Hip Thrust');
   const antes = serieALaVista(plan, vistaDelEntreno(plan, undefined, 0).estados, hip);
+  const bulgaroPaso = plan.pasos.find((p) => p.nombre === 'Bulgarian Split Squat');
   assert.deepEqual(antes, {
     nombre: 'Bi-serie',
-    letras: [{ letra: 'A', nombre: 'Bulgarian Split Squat', estado: 'pendiente' }, { letra: 'B', nombre: 'Hip Thrust', estado: 'actual' }],
+    letras: [
+      { letra: 'A', nombre: 'Bulgarian Split Squat', estado: 'pendiente', clave: bulgaroPaso.clave, idx: bulgaroPaso.idx },
+      { letra: 'B', nombre: 'Hip Thrust', estado: 'actual', clave: hip.clave, idx: hip.idx },
+    ],
   });
   // Lunges hecho, toca Squat jumps: A con palomita, B es el que va.
   const av = marcaListo(plan, undefined, 1000, undefined, '1.1.0');

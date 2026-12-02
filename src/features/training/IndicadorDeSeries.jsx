@@ -223,6 +223,7 @@ function Fila({ n, de, m, c, t, parte, animar, vez, anillo, k, sinActual = false
       })}
       {!sinActual && <span ref={anillo} style={{
         position: 'absolute', left: 0, top: '50%', width: lado, height: lado, marginTop: -lado / 2, borderRadius: '50%', boxSizing: 'border-box',
+        // estilo-ok: el anillo ES la serie de ahora (ejemplo aprobado, 2 dic 2026)
         border: `${borde}px solid ${c}`, boxShadow: `0 0 0 ${4 * k}px ${mezcla(c, 14)}`, transform: `translateX(${(n - 1) * (s + gap)}px)`, pointerEvents: 'none',
       }} />}
     </div>
@@ -238,6 +239,7 @@ function Barra({ n, de, c, t, parte, centrada, k }) {
       <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${(lleva * 100).toFixed(1)}%`, borderRadius: 4 * k, background: c, transition: `width ${DURA}ms ${CURVA}` }} />
       <span style={{
         position: 'absolute', top: '50%', width: marca, height: marca, marginTop: -marca / 2, marginLeft: -marca / 2, left: `${(((n - 0.5) / de) * 100).toFixed(1)}%`,
+        // estilo-ok: el anillo ES la serie de ahora (ejemplo aprobado, 2 dic 2026)
         borderRadius: '50%', background: t.fondo, border: `${3 * k}px solid ${c}`, boxSizing: 'border-box', boxShadow: `0 0 0 ${4 * k}px ${mezcla(c, 14)}`,
         transition: `left ${DURA}ms ${CURVA}`,
       }} />
@@ -246,34 +248,83 @@ function Barra({ n, de, c, t, parte, centrada, k }) {
 }
 
 /**
- * Las letras de una bi-serie, tri-serie o circuito (las de `serieALaVista`): `[{ letra, nombre, estado: 'hecho' | 'actual' | 'pendiente' }]`.
- * Hecho = fondo del color suave con ✓; ahora = blanca con borde del color y su letra; pendiente = gris.
+ * LA LISTA DE UNA BI-SERIE, TRI-SERIE O CIRCUITO (2 dic 2026, opción 3: «la lista de antes, mejorada»; maqueta docs/maquetas/2026-12-02-biserie-lista.html).
+ * Reemplaza a las pestañas A/B de arriba, que desorientaban: parecían tocables y no lo eran, y al tocar ✓ todo cambiaba de golpe.
+ *
+ *   · Un renglón por ejercicio (`letras` de `serieALaVista`): letra, miniatura (con tarjetitas apiladas y el número si tiene varios videos) y nombre.
+ *   · UN SOLO MARCADOR dice «tu serie va aquí» y VIAJA de renglón en renglón (0.32 s, la misma curva que el anillo de los círculos).
+ *   · Cada renglón se toca (`onVer(clave)`) para VER ese ejercicio sin marcar nada; el que se está viendo va sombreado (`viendo`). Sin ojo: cortaba el nombre.
+ * `miniaturaDe(idx)` → `{ nodo, cuantos }` o `null`.
  */
-export function LetrasDeLaSerie({ letras, color = null }) {
+export function ListaDelPar({ letras, color = null, viendo = null, onVer = null, miniaturaDe = null }) {
   if (!letras?.length) return null;
   const c = color || LT.blue;
+  const aqui = letras.findIndex((l) => l.estado === 'actual');
+  const fila = 'calc(44px * min(var(--k, 1), 1.25))';
   return (
-    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', fontFamily: FONT }}>
+    <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 2, fontFamily: FONT, '--fila': fila }}>
+      {aqui >= 0 && (
+        <span aria-hidden="true" className="eqv-marcador" style={{
+          position: 'absolute', left: 0, right: 0, top: 0, height: 'var(--fila)', borderRadius: 12, pointerEvents: 'none',
+          // estilo-ok: el contorno ES el marcador de «tu serie va aquí» (2 dic 2026)
+          background: mezcla(c, 9, '#fff'), boxShadow: `inset 0 0 0 2px ${c}`,
+          transform: `translateY(calc(${aqui} * (var(--fila) + 2px)))`,
+        }} />
+      )}
       {letras.map((l) => {
         const hecho = l.estado === 'hecho';
         const ahora = l.estado === 'actual';
+        const mira = !!viendo && viendo === l.clave && !ahora;
+        const mini = miniaturaDe && l.idx !== undefined ? miniaturaDe(l.idx) : null;
         return (
-          <span key={l.letra} style={{
-            display: 'inline-flex', alignItems: 'center', gap: 6, borderRadius: 10, padding: '5px 9px 5px 5px', fontSize: 12.5, fontWeight: 800, maxWidth: '100%',
-            background: hecho ? mezcla(c, 8) : ahora ? '#fff' : 'rgba(17,19,24,.05)', color: hecho ? c : ahora ? LT.text : '#9A95AD',
-            boxShadow: ahora ? `0 0 0 2px ${c}` : 'none',
-          }}>
-            <i style={{
-              fontStyle: 'normal', width: 20, height: 20, borderRadius: 6, display: 'grid', placeItems: 'center', fontSize: 11, flex: 'none',
-              background: hecho ? c : ahora ? mezcla(c, 13) : 'rgba(17,19,24,.1)', color: ahora ? c : '#6B6585',
+          <button
+            key={l.letra} type="button" className="kp-press" disabled={!onVer}
+            onClick={() => onVer?.(l.clave)}
+            aria-current={ahora ? 'step' : undefined}
+            aria-label={`${l.nombre}${hecho ? ', hecho' : ahora ? ', te toca' : ''}. Toca para ver su video`}
+            style={{
+              position: 'relative', display: 'flex', alignItems: 'center', gap: 8, height: 'var(--fila)', padding: '0 8px 0 7px', minWidth: 0,
+              border: 'none', borderRadius: 12, background: mira ? 'rgba(17,19,24,.05)' : 'transparent', cursor: onVer ? 'pointer' : 'default',
+              fontFamily: FONT, textAlign: 'left', color: LT.text, transition: 'background .2s ease',
+            }}
+          >
+            <span style={{
+              width: 24, height: 24, borderRadius: 7, flex: 'none', display: 'grid', placeItems: 'center', fontSize: 12.5, fontWeight: 800,
+              background: ahora ? c : hecho ? mezcla(c, 14, '#fff') : 'rgba(17,19,24,.08)', color: ahora ? '#fff' : '#6B6585',
+              transition: 'background .2s ease, color .2s ease',
             }}>
-              {hecho ? <Palomita /> : l.letra}
-            </i>
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.nombre}</span>
-          </span>
+              {hecho ? <Palomita tam={13} color={c} /> : l.letra}
+            </span>
+            {mini && <MiniDelRenglon nodo={mini.nodo} cuantos={mini.cuantos} />}
+            {/* Un nombre largo («Dumbbell Shoulder Press») va en dos renglones dentro del mismo alto, en vez de cortarse. */}
+            <span style={{
+              flex: 1, minWidth: 0, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', lineHeight: 1.15,
+              fontSize: `calc(${l.nombre.length > 16 ? 13 : 14.5}px * min(var(--k, 1), 1.2))`, fontWeight: ahora ? 800 : 600, color: ahora ? LT.text : LT.text2,
+            }}>
+              {l.nombre}
+            </span>
+          </button>
         );
       })}
     </div>
+  );
+}
+
+// La miniatura del renglón. Con varios videos, dos tarjetitas apiladas detrás y cuántos son.
+function MiniDelRenglon({ nodo, cuantos }) {
+  const varios = cuantos > 1;
+  return (
+    <span style={{ position: 'relative', width: 34, height: 30, flex: 'none', isolation: 'isolate' }}>
+      {varios && <span aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 8, background: '#E4E1EE', transform: 'translate(5px,-5px)', zIndex: -2 }} />}
+      {varios && <span aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 8, background: '#CFCBE0', transform: 'translate(2.5px,-2.5px)', zIndex: -1 }} />}
+      <span style={{ position: 'absolute', inset: 0, borderRadius: 8, overflow: 'hidden', background: '#1F1B24' }}>{nodo}</span>
+      {varios && (
+        <span aria-label={`${cuantos} videos`} style={{
+          position: 'absolute', right: 2, bottom: 2, minWidth: 15, height: 15, padding: '0 3px', borderRadius: 8, background: 'rgba(8,10,14,.62)',
+          color: '#fff', fontSize: 9.5, fontWeight: 800, display: 'grid', placeItems: 'center', boxSizing: 'border-box',
+        }}>{cuantos}</span>
+      )}
+    </span>
   );
 }
 
@@ -322,6 +373,7 @@ export function NotaDelCoach({ titulo = null, color = null, children }) {
         <NotebookPen size={14} strokeWidth={2.4} />
       </span>
       <div style={{ minWidth: 0, flex: 1 }}>
+        {/* estilo-ok: «Nota del coach» es la etiqueta chica del mensaje, aprobada en la maqueta (1 dic 2026) */}
         <div style={{ fontSize: 10.5, fontWeight: 800, color: '#8A7F76', letterSpacing: '0.05em', textTransform: 'uppercase' }}>{titulo || 'Nota del coach'}</div>
         <div style={{ marginTop: 2, color: '#3D3833' }}>{children}</div>
       </div>
