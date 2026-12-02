@@ -505,5 +505,6 @@ struct EntrenoLiveActivity: Widget {
             } minimal: {
                 Image(systemName: simbolo).foregroundStyle(tinte)
             }
+        }
     }
 }
