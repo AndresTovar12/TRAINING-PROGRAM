@@ -14,6 +14,7 @@
  */
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { firmaParaApple, mandaAUnTelefono } from './apns.ts'
+import { cuandoEmpieza, textoDePlanNuevo } from './primeraSesion.ts'
 
 const EQUIPO = 'UQ99Q69ULQ' // Team ID de Apple Developer (no es secreto)
 const LLAVE_PEM = (Deno.env.get('APNS_KEY_P8') ?? '').trim()
@@ -24,6 +25,13 @@ const HORA_MS = 3600 * 1000
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST' && req.method !== 'GET') return new Response('Método no permitido', { status: 405 })
+  // «Espera» (2 dic 2026): el aviso de plan nuevo sale un minuto después, cuando la app del coach ya guardó en qué semana empieza el atleta
+  // (para decir bien «Tu primera sesión es hoy»). La regla de la base pide la espera; la tarea de cada 5 minutos no.
+  if (req.method === 'POST') {
+    const cuerpo = await req.json().catch(() => ({}))
+    const espera = Math.min(90, Math.max(0, Number(cuerpo?.espera) || 0))
+    if (espera) await new Promise((r) => setTimeout(r, espera * 1000))
+  }
   const bd = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
   const resumen = { enviados: 0, sin_dispositivo: 0, fallos: 0, vencidos: 0, direcciones_borradas: 0, sin_llave: false }
 
@@ -38,7 +46,9 @@ Deno.serve(async (req) => {
     return Response.json(resumen)
   }
 
-  const { data: pendientes, error } = await bd.from('avisos_push').select('id, user_id, titulo, cuerpo, datos').eq('estado', 'pendiente').order('creado_en').limit(LOTE)
+  // Solo lo que ya toca mandar (`enviar_desde`: un plan nuevo espera un minuto).
+  const { data: pendientes, error } = await bd.from('avisos_push').select('id, user_id, tipo, titulo, cuerpo, datos').eq('estado', 'pendiente')
+    .or(`enviar_desde.is.null,enviar_desde.lte.${new Date().toISOString()}`).order('creado_en').limit(LOTE)
   if (error) return Response.json({ error: error.message }, { status: 500 })
   if (!pendientes?.length) return Response.json(resumen)
 
@@ -49,6 +59,19 @@ Deno.serve(async (req) => {
   for (const d of dispositivos ?? []) porUsuario.set(d.user_id, [...(porUsuario.get(d.user_id) ?? []), d.token])
 
   for (const a of pendientes) {
+    // Plan nuevo: «Tu primera sesión es hoy / mañana / el jueves», con la misma cuenta que la app. Si no se puede asegurar, no se dice.
+    if (a.tipo === 'plan_nuevo' && a.datos?.plan_id && !String(a.cuerpo).includes('primera sesión')) {
+      const [{ data: plan }, { data: est }] = await Promise.all([
+        bd.from('plans').select('data, profesional_id, status').eq('id', a.datos.plan_id).maybeSingle(),
+        bd.from('user_app_state').select('data').eq('user_id', a.user_id).maybeSingle(),
+      ])
+      const cuando = plan?.status === 'active' ? cuandoEmpieza(plan, est?.data ?? {}) : null
+      const cuerpo = textoDePlanNuevo(a.cuerpo, cuando)
+      if (cuerpo !== a.cuerpo) {
+        a.cuerpo = cuerpo
+        await bd.from('avisos_push').update({ cuerpo }).eq('id', a.id)
+      }
+    }
     const tokens = porUsuario.get(a.user_id) ?? []
     if (!tokens.length) {
       await bd.from('avisos_push').update({ estado: 'sin_dispositivo', enviado_en: new Date().toISOString() }).eq('id', a.id)
