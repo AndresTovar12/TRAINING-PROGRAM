@@ -161,6 +161,8 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     @Published var pulso = 0
     private var ultimaNoticia = Date()
     private var hapticoDe: Double?
+    /// El 3, 2, 1 de un descanso o un paso por tiempo (1 dic 2026): el último segundo que ya vibró, para no repetirlo.
+    private var cuentaVibrada: String?
     private var deporteGuiado = "otro"
     private var pulsoGuiado: [[Double]] = []
 
@@ -587,6 +589,16 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
 
     // MARK: Lo que pasa cada segundo
 
+    /// Un toque cuando faltan 3, 2 y 1 segundos para `fin` (una vez por segundo). El cero lo vibra quien termina el descanso o el paso.
+    private func tresDosUno(fin: Double, ahora: Double) {
+        let falta = Int(((fin - ahora) / 1000).rounded(.up))
+        guard (1...3).contains(falta) else { return }
+        let llave = "\(Int(fin)).\(falta)"
+        guard cuentaVibrada != llave else { return }
+        cuentaVibrada = llave
+        WKInterfaceDevice.current().play(.click)
+    }
+
     private func cadaSegundo() {
         // Cuando el iPhone guía: sin noticias tanto tiempo, se cierra; y una vibración cuando se acaba el descanso o el tiempo del paso.
         if activo, Date().timeIntervalSince(ultimaNoticia) > Self.sinNoticiasMax { terminaGuiado(); return }
@@ -594,11 +606,14 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             hapticoDe = fin
             WKInterfaceDevice.current().play(.notification)
         }
+        // La cuenta regresiva en la muñeca (1 dic 2026, «pitidos al final del descanso»): un toque en 3, 2 y 1; el fuerte del cero es el de arriba.
+        if activo, let fin = finMs { tresDosUno(fin: fin, ahora: Date().timeIntervalSince1970 * 1000) }
         guard let e = entreno else { return }
         let m = metrosDe(e)
         if m != metros { metros = m }
         let ahora = ahoraMs()
         // Un descanso que llega a cero termina solo, a su hora, y vibra.
+        if e.pausadoEn == nil, let d = e.descanso(ahora: ahora), let fin = d.fin, ahora < fin { tresDosUno(fin: fin, ahora: ahora) }
         if e.pausadoEn == nil, let d = e.descanso(ahora: ahora), let fin = d.fin, ahora >= fin {
             cambia { $0.terminaDescanso(en: fin) }
             WKInterfaceDevice.current().play(.notification)
@@ -611,13 +626,16 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             if c < 0 {
                 let falta = Int((-c / 1000).rounded(.up))
                 if tresDosUnoVisto != falta { tresDosUnoVisto = falta; WKInterfaceDevice.current().play(.click) }
-            } else if p.porTiempo, let seg = p.seg, c >= Double(seg) * 1000 {
+            } else if p.porTiempo, let seg = p.seg, c < Double(seg) * 1000 {
+                tresDosUno(fin: ahora - c + Double(seg) * 1000, ahora: ahora)
+            }
+            if c >= 0, p.porTiempo, let seg = p.seg, c >= Double(seg) * 1000 {
                 let hora = ahora - (c - Double(seg) * 1000)
                 cambia { $0.terminaPorTiempo(en: hora) }
                 WKInterfaceDevice.current().play(.notification)
                 if entreno?.completo == true { termina() }
                 return
-            } else if p.conRelojDeSet, let f = p.f {
+            } else if c >= 0, p.conRelojDeSet, let f = p.f {
                 let v = vistaDelSet(f, f.tramos, seg: c / 1000)
                 if v.terminado {
                     acabaElSet(p, en: ahora - max(0, c - Double(v.total) * 1000), porTiempo: true)

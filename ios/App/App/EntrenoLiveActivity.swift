@@ -1,6 +1,7 @@
 import Foundation
 import ActivityKit
 import AppIntents
+import UserNotifications
 
 /// Lo que se ve en la pantalla bloqueada y en la isla dinámica mientras se entrena (Live Activity).
 /// Este archivo lo comparten la app y la extensión de pantalla bloqueada (`EntrenoWidget`): si cambia, cambia para las dos.
@@ -26,6 +27,56 @@ public struct EntrenoAtributos: ActivityAttributes {
         public var simbolo: String?
         public var etiquetaRitmo: String?
         public var transcurridoS: Double?
+
+        /* LA TARJETA DE ENTRENO (1 dic 2026, «TARJETA EN VIVO»): con `estado`, la pantalla bloqueada dibuja la tarjeta nueva de los entrenos del plan
+           (azul serie, verde descanso, naranja vencido, gris terminado). Sin `estado`, todo sigue como antes (la carrera y el cronómetro no cambian).
+           Los arma la página (`src/lib/tarjetaEnVivo.js`); los nombres son los mismos de allá. */
+        /// "serie" | "descanso" | "terminado".
+        public var estado: String? = nil
+        /// El paso (su clave en el plan): con ella los botones saben a qué paso se tocó.
+        public var clave: String? = nil
+        /// Lo más grande: «Sentadilla» (en un descanso, «Descanso»; terminado, el nombre del entreno).
+        public var ejercicio: String? = nil
+        /// Qué hacer en piezas: «8» grande y «reps» chico.
+        public var queHacer: [Pieza]? = nil
+        public var chips: [String]? = nil
+        public var nota: String? = nil
+        /// «Sigue: Sentadilla · 8 × 80 kg», «Luego: Dominadas · 8 reps», «Toca para ver tu resumen».
+        public var siguiente: String? = nil
+        /// Abajo: «Serie 2 de 4».
+        public var pie: String? = nil
+        public var barritas: Barritas? = nil
+        /// Arriba, chiquita y en mayúsculas: «Descanso», «Última serie del entreno».
+        public var etiqueta: String? = nil
+        public var porTiempo: Bool? = nil
+        public var superserie: Bool? = nil
+        /// Lo que dice el naranja cuando se acaba el tiempo: «Sentadilla · serie 3 de 4 · 8 × 80 kg».
+        public var vencido: String? = nil
+        /// Desde cuándo corre la cuenta (para llenar la rayita con el tiempo).
+        public var desdeMs: Double? = nil
+        /// Un Set con reloj: no se lleva desde aquí; el botón abre la app.
+        public var abrir: Bool? = nil
+        /// Solo en la cola: los segundos del descanso (la hora de fin se pone al tocar «✓»), el aviso de 3 segundos y las series del final.
+        public var seg: Double? = nil
+        public var aviso: Aviso? = nil
+        public var series: Int? = nil
+
+        public struct Pieza: Codable, Hashable {
+            public var t: String
+            /// Es unidad («reps», «kg»): va chica.
+            public var u: Bool?
+        }
+        public struct Barritas: Codable, Hashable {
+            public var total: Int
+            /// Cuántas van en blanco.
+            public var hechas: Int
+            /// La rayita que sigue (`hechas`) se llena con el tiempo.
+            public var llena: Bool
+        }
+        public struct Aviso: Codable, Hashable {
+            public var titulo: String
+            public var cuerpo: String
+        }
 
         public init(titulo: String, detalle: String, tipo: String, finMs: Double? = nil, inicioMs: Double? = nil, distancia: String? = nil, ritmo: String? = nil, pulso: Int? = nil,
                     simbolo: String? = nil, etiquetaRitmo: String? = nil, transcurridoS: Double? = nil) {
@@ -71,6 +122,156 @@ public struct AccionDeLaTarjeta: LiveActivityIntent {
     public func perform() async throws -> some IntentResult {
         let que = accion
         await MainActor.run { NotificationCenter.default.post(name: avisoDeLaTarjeta, object: nil, userInfo: ["accion": que]) }
+        return .result()
+    }
+}
+
+/* ------------------------------------------------------------------------------------------------------------------------------
+   LOS BOTONES DE LA TARJETA DE ENTRENO CON EL TELÉFONO BLOQUEADO (1 dic 2026).
+
+   En fuerza la app está dormida (el botón de pausa de la carrera funciona porque el GPS la tiene despierta). Así que lo que se toca
+   en la tarjeta lo atiende esta parte, sin la página:
+     1. La página deja de antemano la COLA de los próximos pasos ya armados (`guardaCola`, desde `EntrenoLivePlugin`).
+     2. «✓» (serieHecha), «+15» (mas15) y «›» (empezarYa) cambian la tarjeta aquí mismo y reprograman el aviso de 3 segundos.
+     3. Cada toque se ANOTA (con su hora) en `UserDefaults`. La página los lee al volver (`pendientes`) y marca las series con su hora.
+   Que nunca se pierda una serie marcada desde la pantalla bloqueada: se anota ANTES de cambiar la tarjeta.
+
+   Este archivo lo compila también la extensión, pero iOS corre un `LiveActivityIntent` dentro de la app; por eso basta `UserDefaults.standard`.
+   ------------------------------------------------------------------------------------------------------------------------------ */
+
+@available(iOS 16.2, *)
+public enum TarjetaNativa {
+    static let llaveCola = "tl.tarjeta.cola"
+    static let llaveAcciones = "tl.tarjeta.acciones"
+    static let llaveInicio = "tl.tarjeta.inicio"
+    static let llaveSesion = "tl.tarjeta.sesion"
+    /// Los avisos de 3 segundos (los mismos números que `src/lib/avisosNativos.js`: así uno reemplaza al otro).
+    public static let avisoDeDescanso = "41001"
+    public static let avisoDeCronometro = "41002"
+    public static let sonido = "cuenta-regresiva.caf"
+    /// El aviso sale 3 s antes del fin: sus 3 pitidos son el 3, 2, 1 y el largo cae en el cero.
+    static let adelanto: Double = 3000
+
+    /// La cola de la página (una lista de tarjetas ya armadas, en JSON) y la hora en que empezó el entreno (para los minutos del final).
+    /// `sesion`: de qué sesión son los pasos (cada toque se anota con ella: la página solo aplica los de SU sesión).
+    public static func guardaCola(_ datos: Data?, inicioMs: Double?, sesion: String? = nil) {
+        let d = UserDefaults.standard
+        if let datos = datos { d.set(datos, forKey: llaveCola) } else { d.removeObject(forKey: llaveCola) }
+        if let i = inicioMs { d.set(i, forKey: llaveInicio) }
+        if let s = sesion { d.set(s, forKey: llaveSesion) }
+    }
+
+    static func cola() -> [EntrenoAtributos.ContentState] {
+        guard let datos = UserDefaults.standard.data(forKey: llaveCola) else { return [] }
+        return (try? JSONDecoder().decode([EntrenoAtributos.ContentState].self, from: datos)) ?? []
+    }
+
+    static func anota(_ accion: String, clave: String, t: Double) {
+        let d = UserDefaults.standard
+        var lista = (d.array(forKey: llaveAcciones) as? [[String: Any]]) ?? []
+        lista.append(["accion": accion, "clave": clave, "t": t, "sesion": d.string(forKey: llaveSesion) ?? ""])
+        d.set(lista, forKey: llaveAcciones)
+    }
+
+    /// Lo que se tocó y la página aún no aplica. Se borra al leerlo (la página lo aplica de una vez; aplicarlo dos veces no daña).
+    public static func pendientes() -> [[String: Any]] {
+        let d = UserDefaults.standard
+        let lista = (d.array(forKey: llaveAcciones) as? [[String: Any]]) ?? []
+        d.removeObject(forKey: llaveAcciones)
+        return lista
+    }
+
+    /// Hasta cuándo vale la tarjeta: al pasar esa hora el iPhone la marca vieja (`isStale`) y la pinta naranja, sin despertar la app.
+    public static func vence(_ e: EntrenoAtributos.ContentState) -> Date? {
+        guard e.estado != nil, let fin = e.finMs else { return nil }
+        return Date(timeIntervalSince1970: fin / 1000)
+    }
+
+    public static func quitaAvisos() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [avisoDeDescanso, avisoDeCronometro])
+    }
+
+    /// El aviso de 3 segundos de un descanso: 3 pitidos cortos y uno largo, justo al acabar.
+    static func programaAviso(_ e: EntrenoAtributos.ContentState) {
+        let centro = UNUserNotificationCenter.current()
+        centro.removePendingNotificationRequests(withIdentifiers: [avisoDeDescanso])
+        guard let fin = e.finMs, let aviso = e.aviso else { return }
+        let falta = (fin - adelanto) / 1000 - Date().timeIntervalSince1970
+        guard falta > 1 else { return }
+        let contenido = UNMutableNotificationContent()
+        contenido.title = aviso.titulo
+        contenido.body = aviso.cuerpo
+        contenido.sound = UNNotificationSound(named: UNNotificationSoundName(sonido))
+        let pedido = UNNotificationRequest(identifier: avisoDeDescanso, content: contenido, trigger: UNTimeIntervalNotificationTrigger(timeInterval: falta, repeats: false))
+        centro.add(pedido)
+    }
+
+    /// Un botón de la tarjeta. `clave`: el paso que se veía al tocar (si la tarjeta ya cambió, el toque no vale: era de una tarjeta vieja).
+    public static func atiende(_ accion: String, clave: String) async {
+        guard let viva = Activity<EntrenoAtributos>.activities.first(where: { $0.activityState == .active }) else { return }
+        var e = viva.content.state
+        guard e.clave == clave else { return }
+        let ahora = Date().timeIntervalSince1970 * 1000
+        anota(accion, clave: clave, t: ahora)
+
+        if accion == "mas15" {
+            guard e.estado == "descanso", let fin = e.finMs else { return }
+            e.finMs = max(fin, ahora) + 15000
+            programaAviso(e)
+            await viva.update(ActivityContent(state: e, staleDate: vence(e)))
+            return
+        }
+        guard accion == "serieHecha" || accion == "empezarYa" else { return }
+        quitaAvisos()
+        let lista = cola()
+        let i = lista.firstIndex(where: { $0.clave == clave })
+        let k = i.map { $0 + 1 } ?? 0
+        guard k < lista.count else { return } // sin cola: la página lo pone al abrir
+        var nuevo = lista[k]
+        if nuevo.estado == "descanso" {
+            if let seg = nuevo.seg, seg > 0 {
+                nuevo.finMs = ahora + seg * 1000
+                nuevo.desdeMs = ahora
+                programaAviso(nuevo)
+            } else {
+                nuevo.inicioMs = ahora
+            }
+        }
+        if nuevo.estado == "terminado" {
+            let inicio = UserDefaults.standard.double(forKey: llaveInicio)
+            let minutos = inicio > 0 ? Int(((ahora - inicio) / 60000).rounded()) : 0
+            var piezas: [EntrenoAtributos.ContentState.Pieza] = []
+            if minutos > 0 { piezas += [.init(t: "\(minutos)", u: nil), .init(t: " min", u: true)] }
+            if let s = nuevo.series, s > 0 {
+                if !piezas.isEmpty { piezas.append(.init(t: " · ", u: nil)) }
+                piezas += [.init(t: "\(s)", u: nil), .init(t: s == 1 ? " serie" : " series", u: true)]
+            }
+            nuevo.queHacer = piezas
+            await viva.end(ActivityContent(state: nuevo, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(4 * 60)))
+            return
+        }
+        await viva.update(ActivityContent(state: nuevo, staleDate: vence(nuevo)))
+    }
+}
+
+/// Los botones de la tarjeta de entreno: «✓» (serieHecha), «+15» (mas15) y «›» (empezarYa). Ver `TarjetaNativa`.
+@available(iOS 17.0, *)
+public struct BotonDelEntreno: LiveActivityIntent {
+    public static var title: LocalizedStringResource = "Botón del entreno"
+    public static var isDiscoverable: Bool = false
+
+    @Parameter(title: "Acción")
+    public var accion: String
+    @Parameter(title: "Paso")
+    public var clave: String
+
+    public init() { accion = "serieHecha"; clave = "" }
+    public init(accion: String, clave: String) { self.accion = accion; self.clave = clave }
+
+    public func perform() async throws -> some IntentResult {
+        await TarjetaNativa.atiende(accion, clave: clave)
+        // Si la página está despierta, que lo aplique ya (si no, lo aplica al volver).
+        await MainActor.run { NotificationCenter.default.post(name: avisoDeLaTarjeta, object: nil, userInfo: ["accion": "cola"]) }
         return .result()
     }
 }
