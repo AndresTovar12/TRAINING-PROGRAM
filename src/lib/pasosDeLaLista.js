@@ -167,7 +167,7 @@ function pasosDeSets(sets, base, ctx) {
           texto: [cuanto, ...extras, regreso].filter(Boolean).join(' · '),
           // Lo que dice la cifra grande de la pantalla del paso («10 reps»): termina con un toque, pero dice cuánto.
           termina: { por: 'boton', ...(cuanto ? { texto: cuanto } : null) }, meta: null, vuelta: elMismo ? ii + 1 : v, vueltas: elMismo ? items.length : vueltas,
-          ...(texto(it.nota) ? { nota: texto(it.nota) } : null), ...ctx,
+          ...(texto(it.nota) ? { nota: texto(it.nota) } : null), ...(regreso ? { regreso: it.du } : null), ...ctx,
           // Con el teléfono en el piso (regla 18): lo que importa es ver cómo se hace, no unos números. Ver `lib/caraDelPaso.js`.
           cara: 'lejos',
         });

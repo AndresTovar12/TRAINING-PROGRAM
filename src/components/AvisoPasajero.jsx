@@ -45,10 +45,12 @@ export function AvisoProvider({ children }) {
   }, []);
 
   // Con un botón («Deshacer») el aviso se queda más: da tiempo de verlo y de tocarlo.
-  const avisa = useCallback((texto, { accion = null } = {}) => {
+  // `ms`: cuánto se queda (el «✓ Serie 1 hecha» del entreno, 1.5 s: pasa muchas veces y no debe estorbar).
+  // `arriba`: sale arriba (dentro del entreno, abajo están los botones).
+  const avisa = useCallback((texto, { accion = null, ms = null, arriba = false } = {}) => {
     clearTimeout(reloj.current);
-    setAviso({ texto, ocupado: false, accion });
-    reloj.current = setTimeout(() => setAviso(null), accion ? 7000 : 2600);
+    setAviso({ texto, ocupado: false, accion, arriba });
+    reloj.current = setTimeout(() => setAviso(null), ms ?? (accion ? 7000 : 2600));
   }, []);
 
   const trabajando = useCallback(async (texto, hacer, listo) => {
@@ -82,7 +84,8 @@ export function AvisoProvider({ children }) {
         <div
           role="status" aria-live="polite"
           style={{
-            position: 'fixed', left: 0, right: 0, bottom: 'calc(22px + env(safe-area-inset-bottom))', zIndex: 6100,
+            position: 'fixed', left: 0, right: 0, zIndex: 6100,
+            ...(aviso.arriba ? { top: 'calc(64px + env(safe-area-inset-top))' } : { bottom: 'calc(22px + env(safe-area-inset-bottom))' }),
             display: 'flex', justifyContent: 'center', padding: '0 16px', pointerEvents: 'none',
           }}
         >

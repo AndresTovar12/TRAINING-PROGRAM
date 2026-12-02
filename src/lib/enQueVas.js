@@ -16,6 +16,60 @@ export function cuentaDelPaso(p) {
     return { rotulo: p.pieza === 'int:series' ? 'Serie' : 'Sprint', n: p.sprint, de: p.sprints, extra };
   }
   if (p.tramos > 1 && p.tramo) return { rotulo: 'Tramo', n: p.tramo, de: p.tramos, extra: '' };
-  if (p.vueltas > 1) return { rotulo: 'Serie', n: p.vuelta, de: p.vueltas, extra: '' };
+  // En una bi-serie, tri-serie o circuito lo que se cuenta es la VUELTA (las letras A, B, C dicen el ejercicio; 1 dic 2026).
+  if (p.vueltas > 1) return { rotulo: p.ejerciciosEnSerie > 1 ? 'Vuelta' : 'Serie', n: p.vuelta, de: p.vueltas, extra: '' };
   return null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Lo que dicen los círculos (1 dic 2026, «ARREGLOS AL ENTRENAR»)       */
+/* ------------------------------------------------------------------ */
+
+// «Sprint» y «Tramo» son masculinos: «2 hechos», «Último sprint». «Serie» y «Vuelta», femeninos.
+const esMasculino = (rotulo) => /^(sprint|tramo)/i.test(String(rotulo ?? ''));
+
+/** La línea chica bajo los círculos: «Faltan 3», «1 hecha · faltan 2», «Última serie», «12 hechos · faltan 18». Cuenta la que va entre las que faltan. */
+export function textoDeAvance(rotulo, n, de) {
+  if (!(de > 1) || !(n >= 1)) return '';
+  const m = esMasculino(rotulo);
+  if (n >= de) return `${m ? 'Último' : 'Última'} ${String(rotulo).toLowerCase()}`;
+  const hechas = n - 1;
+  const faltan = de - hechas;
+  if (hechas === 0) return `Faltan ${faltan}`;
+  return `${hechas} ${m ? (hechas === 1 ? 'hecho' : 'hechos') : (hechas === 1 ? 'hecha' : 'hechas')} · faltan ${faltan}`;
+}
+
+/** El aviso chico al terminar una: «Serie 1 hecha», «Sprint 2 hecho» (la palomita verde la pone el aviso). */
+export function avisoDeHecha(cuenta) {
+  if (!cuenta) return '';
+  return `${cuenta.rotulo} ${cuenta.n} ${esMasculino(cuenta.rotulo) ? 'hecho' : 'hecha'}`;
+}
+
+/** Un tiempo de descanso como lo diría el coach: «30 s», «2 min», «1:30». */
+export function tiempoDeDescanso(seg) {
+  const s = Math.round(Number(seg) || 0);
+  if (s < 60) return `${s} s`;
+  if (s % 60 === 0) return `${s / 60} min`;
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/**
+ * EL DESCANSO DEL EJERCICIO, para su pastilla (técnica de carrera y donde aplique): qué pasa al terminar ESTA serie. `{ tipo, texto }` o `null`:
+ *   · 'camina' / 'trota'  «Regreso caminando» / «Regreso trotando» (el descanso que eligió el coach: no tiene reloj);
+ *   · 'tiempo'            «Descanso de 30 s» (el paso que sigue es un descanso con tiempo);
+ *   · 'recuperar'         «Descanso hasta recuperarte»;
+ *   · 'directo'           «Sin descanso: sigue directo».
+ * En la ÚLTIMA serie del ejercicio no hay pastilla (`null`): «Sigue» ya dice qué viene. Tampoco si el paso no se repite.
+ */
+export function descansoDelPaso(plan, paso) {
+  if (!paso || paso.tipo !== 'ejercicio' || !(paso.vueltas > 1) || paso.vuelta >= paso.vueltas) return null;
+  const i = plan?.pasos?.findIndex((x) => x.clave === paso.clave) ?? -1;
+  const sigue = i >= 0 ? plan.pasos[i + 1] : null;
+  if (sigue?.tipo === 'descanso') {
+    if (sigue.seg) return { tipo: 'tiempo', texto: `Descanso de ${tiempoDeDescanso(sigue.seg)}` };
+    return { tipo: 'recuperar', texto: 'Descanso hasta recuperarte' };
+  }
+  if (paso.regreso === 'camina') return { tipo: 'camina', texto: 'Regreso caminando' };
+  if (paso.regreso === 'trota') return { tipo: 'trota', texto: 'Regreso trotando' };
+  return { tipo: 'directo', texto: 'Sin descanso: sigue directo' };
 }
