@@ -53,7 +53,7 @@ const ok = (t) => { n += 1; console.log(`OK  ${t}`); };
         revisadas += 1;
         assert.ok(anchoDeCirculos(m, de) <= W + 0.01, `se salen: W=${W} de=${de} k=${k}`);
         assert.ok(m.gap >= 2 * m.p + 2 * k - 0.01, `el anillo toca al vecino: W=${W} de=${de} k=${k}`);
-        assert.ok(!m.lineas || m.gap >= 16 * k, 'líneas solo con 16 pt o más');
+        assert.ok(m.lineas, 'siempre con línea (el mismo estilo en todas las tarjetas)');
       }
     }
   }
