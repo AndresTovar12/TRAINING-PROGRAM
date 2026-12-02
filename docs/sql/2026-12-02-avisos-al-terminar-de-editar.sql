@@ -3,7 +3,9 @@
 -- Decidió:
 --   · el aviso de cambio sale UNA vez, cuando el coach lleva 15 minutos sin cambiar nada (no en el primer cambio);
 --   · si esos cambios siguen a un plan recién asignado (la misma tanda), no sale otro: el «plan nuevo» ya lo cubre;
---   · títulos sin nombre: «Tienes un plan nuevo» y «Hay cambios en tu plan»; el texto se queda («Andres Tovar te asignó el plan «X».»).
+--   · textos (2 dic, después de varias vueltas): sin nombre del coach ni del plan, con «asignar» y «actualizar» (más profesional):
+--       «Plan asignado» · «Tu nuevo plan ya está disponible.»
+--       «Plan actualizado» · «Tu plan tiene cambios. Revísalos antes de tu próxima sesión.»
 -- Reemplaza la regla de docs/sql/2026-12-01-avisos-push.sql (el plan nuevo sigue avisando al momento).
 
 -- 1) La tanda guarda si hay un cambio por avisar, si la cubre un plan nuevo y quién cambió.
@@ -16,7 +18,6 @@ create or replace function public.avisa_cambio_de_plan()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
   v_quien uuid := auth.uid();
-  v_nombre text;
   v_anterior timestamptz;
   v_cubierta boolean;
   v_nuevo boolean;
@@ -40,13 +41,9 @@ begin
     values (new.user_id, new.id, now(), false, true, v_quien)
     on conflict (user_id, plan_id) do update set ultimo_cambio_en = now(), pendiente = false, cubierta = true, quien = excluded.quien;
 
-    if v_quien is not null then
-      select coalesce(nullif(trim(full_name), ''), username) into v_nombre from public.profiles where id = v_quien;
-    end if;
     insert into public.avisos_push (user_id, tipo, titulo, cuerpo, datos)
     values (
-      new.user_id, 'plan_nuevo', 'Tienes un plan nuevo',
-      case when v_nombre is null then format('Tu plan «%s» ya está en la app.', new.title) else format('%s te asignó el plan «%s».', v_nombre, new.title) end,
+      new.user_id, 'plan_nuevo', 'Plan asignado', 'Tu nuevo plan ya está disponible.',
       jsonb_build_object('tipo', 'plan', 'plan_id', new.id)
     );
     perform net.http_post(
@@ -78,7 +75,6 @@ returns integer language plpgsql security definer set search_path = public as $$
 declare
   r record;
   n integer := 0;
-  v_nombre text;
 begin
   for r in
     select t.user_id, t.plan_id, t.quien, p.title
@@ -86,14 +82,9 @@ begin
     where t.pendiente and t.ultimo_cambio_en < now() - interval '15 minutes' and p.status = 'active'
     for update of t skip locked
   loop
-    v_nombre := null;
-    if r.quien is not null then
-      select coalesce(nullif(trim(full_name), ''), username) into v_nombre from public.profiles where id = r.quien;
-    end if;
     insert into public.avisos_push (user_id, tipo, titulo, cuerpo, datos)
     values (
-      r.user_id, 'plan_cambiado', 'Hay cambios en tu plan',
-      case when v_nombre is null then format('Tu plan «%s» se actualizó.', r.title) else format('%s actualizó tu plan «%s».', v_nombre, r.title) end,
+      r.user_id, 'plan_cambiado', 'Plan actualizado', 'Tu plan tiene cambios. Revísalos antes de tu próxima sesión.',
       jsonb_build_object('tipo', 'plan', 'plan_id', r.plan_id)
     );
     update public.avisos_plan_tanda set pendiente = false where user_id = r.user_id and plan_id = r.plan_id;
