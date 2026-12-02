@@ -4,7 +4,7 @@ import { AnotaTiempo, DescansoOscuro, NEGRO, PantallaDeCardio, PreguntaOscura, T
 import { PasoDeLejos } from '@/features/training/PasoDeLejos';
 import { caraDelPaso, esDeNumeros, pantallaDelPaso } from '@/lib/caraDelPaso';
 import { conHibrido } from '@/lib/hibridoAlAtleta';
-import { cuentaDelPaso } from '@/lib/enQueVas';
+import { avisoDeHecha, cuentaDelPaso, descansoDelPaso } from '@/lib/enQueVas';
 import { LT, FONT } from '@/lib/theme';
 import { useCuerpoQuieto } from '@/lib/useCuerpoQuieto';
 import { usePantallaEncendida } from '@/lib/pantallaEncendida';
@@ -423,6 +423,10 @@ export default function EntrenoDelDia({
     preparaAudio();
     const objetivo = paso;
     if (!objetivo) return;
+    /* QUE SE NOTE EL CAMBIO DE SERIE (1 dic 2026): «✓ Serie 1 hecha» arriba 1.5 s, junto con la vibración y los círculos (ver `IndicadorDeSeries`). En una
+       bi-serie, solo al terminar la vuelta (el último ejercicio del grupo). */
+    const hecha = objetivo.tipo === 'ejercicio' && (objetivo.ejercicioEnSerie ?? 1) >= (objetivo.ejerciciosEnSerie ?? 1) ? cuentaDelPaso(objetivo) : null;
+    if (hecha) avisa(avisoDeHecha(hecha), { ms: 1500, arriba: true });
     // Si de este paso se mandó una técnica, su id queda ligado a esta vuelta (`hechos[clave].tecnica`).
     const tecnica = tecnicasMandadas[objetivo.clave];
     if (tecnica) real = { ...(real ?? {}), tecnica };
@@ -451,6 +455,7 @@ export default function EntrenoDelDia({
     setAvanzo(true);
   };
   const saltar = () => {
+    vibra('listo');
     const t = Date.now();
     setAhora(t);
     const clave = enfocado && paso === enfocado ? enfocado.clave : undefined;
@@ -821,7 +826,7 @@ export default function EntrenoDelDia({
     // Técnica y calentamiento con ejercicios: el teléfono está en el piso (ver `PasoDeLejos`).
     pantalla = (
       <PasoDeLejos
-        key={paso.clave} paso={paso} nota={paso.nota ?? null} tecnica={tecnicaDelPaso} color={colorDelTipo}
+        key={paso.clave} paso={paso} nota={paso.nota ?? null} descanso={descansoDelPaso(plan, paso)} tecnica={tecnicaDelPaso} color={colorDelTipo}
         video={videoDe(ejercicioDe(paso), mediosDelPaso, { altoMaximo: '34vh', solo: true })}
         sigue={sigueDelPaso ? [sigueDelPaso.nombre, sigueDelPaso.detalle].filter(Boolean).join(' · ') : null}
         puedeAnterior={vista.puedeAnterior || mirandoOtro} onAnterior={anterior} onAnotar={cambiar ? () => setHoja('cambiar') : null} onListo={() => listo()} onSaltar={saltar}

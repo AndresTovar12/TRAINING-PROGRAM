@@ -6,6 +6,7 @@ import { relojDe } from '@/lib/entrenoDatos';
 import { acomodaPaso } from '@/lib/acomodoDelPaso';
 import { useAviso } from '@/components/AvisoPasajero';
 import { vibra } from '@/lib/avisosNativos';
+import { IndicadorDeSeries, LetrasDeLaSerie, NotaDelCoach } from '@/features/training/IndicadorDeSeries';
 
 /**
  * Las pantallas del modo entreno: lo que se DIBUJA. Qué paso toca, cuándo avisar y qué se guarda lo decide `EntrenoDelDia`; aquí no
@@ -159,20 +160,17 @@ function Etiqueta({ children, suave = false, chica = false }) {
  * pastilla azul con la palabra se lee a la primera. `puntos` viene de `puntosDeVueltas`: cada vuelta del Set es una serie del ejercicio (o del par,
  * en una bi-serie). Con una sola vuelta no sale.
  */
-export function SerieDelSet({ puntos, rotulo = 'Serie', cuenta = null, color = null }) {
+export function SerieDelSet({ puntos, rotulo = 'Serie', cuenta = null, color = null, compacto = false, bloque = false }) {
   // `cuenta` (ver `lib/enQueVas.js`): el mismo «en qué vas» que su pantalla («Sprint 2 de 4»). Sin ella, se cuenta con los puntos de las vueltas.
   if (!cuenta && (!puntos || puntos.length < 2)) return null;
   const queVa = cuenta ? -1 : puntos.findIndex((p) => p.estado === 'actual');
   const numero = cuenta ? cuenta.n : queVa >= 0 ? queVa + 1 : Math.min(puntos.length, puntos.filter((p) => p.estado === 'hecha').length + 1);
   const total = cuenta ? cuenta.de : puntos.length;
-  // Del color de la sesión (23 nov 2026, «un solo estilo»): antes era azul en cualquier sesión.
+  // Desde el 1 dic 2026, con círculos (ver `IndicadorDeSeries`): la misma pieza que la pantalla del paso, así el cambio de serie se ve igual aquí.
   return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap', padding: '6px 12px', borderRadius: 999, fontSize: 14, fontWeight: 800,
-      background: color ? `color-mix(in srgb, ${color} 14%, white)` : LT.blueSoft, color: color || LT.blue, ...NUM_STYLE,
-    }}>
-      {cuenta ? cuenta.rotulo : rotulo} {numero} de {total}
-    </span>
+    <div style={{ flexBasis: bloque ? '100%' : undefined, minWidth: compacto ? 0 : undefined, marginTop: bloque ? 10 : 0, textAlign: 'left' }}>
+      <IndicadorDeSeries rotulo={cuenta ? cuenta.rotulo : rotulo} n={numero} de={total} extra={cuenta?.extra ?? ''} color={color} compacto={compacto} />
+    </div>
   );
 }
 
@@ -237,99 +235,13 @@ export function BarraDelEntreno({ segmentos, fondo, palabras, tiempo, onLista, c
  * fuerte (letra azul y fila sombreada), lo que sigue se apaga y lo que ya hiciste lleva su palomita.
  */
 function TarjetaDeLaSerie({ resumen, color = null }) {
-  const { etiqueta, numero, total, puntos, par } = resumen;
-  /* Reestructura visual (15 oct 2026), como «Fuerza» en las capturas: la tarjeta va del COLOR del tipo de sesión (morado en Gym) con letra blanca, y lo que toca
-     en un renglón blanco. Sin color (un tipo propio con un color raro), blanca como antes. */
-  const enColor = !!color;
-  const cuenta = numero !== null && total > 1;
-  // Un ejercicio que se repite (sin par): la tarjeta es solo el contador, y se centra para no quedar con un hueco abajo.
-  const sola = !par;
+  const { numero, total, par } = resumen;
+  /* ARREGLOS AL ENTRENAR (1 dic 2026): blanca y con círculos (`IndicadorDeSeries`). Antes iba del color de la sesión con rayitas, y la de ahora se pintaba
+     llena como una hecha. En una bi-serie lo que se cuenta es la VUELTA; las letras A, B… van arriba, bajo el nombre (ver `PantallaDePaso`). */
+  if (!(numero !== null && total > 1)) return null;
   return (
-    <div
-      role="group" aria-label={[etiqueta, cuenta ? `serie ${numero} de ${total}` : null].filter(Boolean).join(', ')}
-      style={{
-        flex: 1, minWidth: 0, background: enColor ? color : LT.surface, borderRadius: 20, padding: '12px 12px 10px',
-        boxShadow: enColor ? '0 10px 22px rgba(17,19,24,0.16)' : '0 2px 10px rgba(17,19,24,0.06)',
-        display: 'flex', flexDirection: 'column', justifyContent: sola ? 'center' : 'flex-start', gap: 10,
-      }}
-    >
-      {(cuenta || etiqueta) && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 8px' }}>
-          {cuenta && (
-            <div className="pa-nocorta" style={{ display: 'flex', alignItems: 'baseline', gap: 5, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', ...NUM_STYLE }}>
-              {/* Crecen y se achican con el paso (`--k`, ver `lib/acomodoDelPaso.js`); fuera del paso `--k` no existe y valen lo de siempre. */}
-              <span style={{ fontSize: 'calc(15px * min(var(--k, 1), 1.2))', fontWeight: 700, color: enColor ? 'rgba(255,255,255,0.85)' : LT.text2 }}>Serie</span>
-              <span style={{ fontSize: `calc(${sola ? 34 : 26}px * var(--k, 1))`, fontWeight: 800, letterSpacing: -0.8, lineHeight: 1, color: enColor ? '#fff' : LT.blue }}>{numero}</span>
-              <span style={{ fontSize: 'calc(15px * min(var(--k, 1), 1.2))', fontWeight: 700, color: enColor ? 'rgba(255,255,255,0.85)' : LT.text2 }}>de {total}</span>
-            </div>
-          )}
-          {etiqueta && (enColor
-            ? <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', background: 'rgba(255,255,255,0.18)', padding: '4px 8px', borderRadius: 8 }}>{etiqueta}</span>
-            : <Etiqueta chica={cuenta}>{etiqueta}</Etiqueta>)}
-        </div>
-      )}
-      {cuenta && <BarraDeSeries puntos={puntos} enColor={enColor} />}
-      {par && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, margin: '0 -4px -2px' }}>
-          {par.map((l) => <FilaDelPar key={l.letra} {...l} color={enColor ? color : null} />)}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// La barrita de las series: una pieza por serie. La que va, azul fuerte; las hechas, azul suave; las que faltan, vacías. Con muchas series, una sola barra.
-function BarraDeSeries({ puntos, enColor = false }) {
-  const pista = enColor ? 'rgba(255,255,255,0.25)' : 'rgba(17,19,24,0.1)';
-  const lleno = enColor ? '#fff' : LT.blue;
-  if (puntos.length > 12) {
-    const hechas = puntos.filter((p) => p.estado !== 'pendiente').length;
-    return (
-      <div aria-hidden="true" style={{ height: 5, borderRadius: 3, background: pista, overflow: 'hidden' }}>
-        <div style={{ height: '100%', width: `${Math.round((hechas / puntos.length) * 100)}%`, background: lleno, borderRadius: 3 }} />
-      </div>
-    );
-  }
-  return (
-    <div aria-hidden="true" style={{ display: 'flex', gap: 4 }}>
-      {puntos.map((p, i) => (
-        <span
-          key={i}
-          style={{
-            flex: 1, height: 5, borderRadius: 3, background: p.estado === 'pendiente' ? pista : lleno, opacity: p.estado === 'hecha' ? 0.45 : 1,
-            transition: 'opacity 0.25s, background 0.25s',
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-// Un ejercicio del par (A, B…): el que toca, con su letra en azul y la fila sombreada; el que ya hiciste, con su palomita; el que falta, apagado.
-function FilaDelPar({ letra, nombre, estado, color = null }) {
-  const toca = estado === 'actual';
-  const hecho = estado === 'hecho';
-  // En la tarjeta de color: lo que toca en un renglón blanco con su letra del color; lo demás, sobre el color, en blanco translúcido.
-  const insignia = color
-    ? (toca ? { background: color, color: '#fff' } : hecho ? { background: 'rgba(255,255,255,0.9)', color } : { background: 'rgba(255,255,255,0.2)', color: '#fff' })
-    : toca
-      ? { background: LT.blue, color: '#fff' }
-      : (hecho ? { background: KP.mintSoft, color: LT.mint } : { background: LT.surface, border: 'none', color: LT.text2 });
-  const fondoFila = color ? (toca ? '#fff' : 'rgba(255,255,255,0.12)') : (toca ? LT.blueSoft : 'transparent');
-  const tinta = color ? (toca ? LT.text : '#fff') : (toca ? LT.text : LT.text2);
-  return (
-    <div
-      aria-current={toca ? 'step' : undefined}
-      style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, padding: '7px 8px 7px 7px', borderRadius: 12, background: fondoFila }}
-    >
-      <span style={{ width: 22, height: 22, borderRadius: 7, flexShrink: 0, boxSizing: 'border-box', display: 'grid', placeItems: 'center', fontSize: 12.5, fontWeight: 800, ...insignia }}>
-        {hecho ? <Check size={13} strokeWidth={3.2} aria-label="Hecho" /> : letra}
-      </span>
-      <span style={{
-        minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 14.5, fontWeight: toca ? 800 : 600, color: tinta,
-      }}>
-        {nombre}
-      </span>
+    <div style={{ flex: 1, minWidth: 0, background: LT.surface, borderRadius: 18, padding: '12px 10px', boxShadow: '0 2px 10px rgba(17,19,24,0.06)', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+      <IndicadorDeSeries rotulo={par ? 'Vuelta' : 'Serie'} n={numero} de={total} color={color} />
     </div>
   );
 }
@@ -570,6 +482,8 @@ export function PantallaDePaso({
   onQueEs = null, globo = false, notaDe = null,
 }) {
   const nota = [paso.nota, paso.cue].filter(Boolean);
+  // La tarjeta de la serie, solo si cuenta algo («Serie 2 de 3»); una bi-serie de una sola vuelta solo lleva sus letras.
+  const conTarjeta = !!resumen && resumen.numero !== null && resumen.total > 1;
   // El cronómetro de un paso con tiempo, o el «Empezar» de un límite (regla 19): quien llama solo lo manda cuando aplica.
   const hayCronometro = paso.tipo === 'ejercicio' && !!cronometro;
   const solo = !video && !cifras.length && !nota.length && !hayCronometro && !anotado && !resumen && !paso.opcional;
@@ -639,13 +553,15 @@ export function PantallaDePaso({
               {paso.opcional && <Etiqueta suave>Opcional</Etiqueta>}
             </div>
           )}
+          {resumen?.etiqueta && <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.05em', textTransform: 'uppercase', color: c, marginBottom: 'calc(-6px * var(--k))' }}>{resumen.etiqueta}</div>}
           <h1 className="pa-tit">{paso.nombre}</h1>
-          {(video || resumen || cifras.length > 0) && (
+          {resumen?.par && <LetrasDeLaSerie letras={resumen.par} color={color} />}
+          {(video || conTarjeta || cifras.length > 0) && (
             <div className="pa-cuerpo">
               {video && <div className="pa-vid">{video}</div>}
-              {(resumen || cifras.length > 0) && (
+              {(conTarjeta || cifras.length > 0) && (
                 <div className="pa-der">
-                  {resumen && <div className="pa-serie" style={{ display: 'flex', minWidth: 0 }}><TarjetaDeLaSerie resumen={resumen} color={color} /></div>}
+                  {conTarjeta && <div className="pa-serie" style={{ display: 'flex', minWidth: 0 }}><TarjetaDeLaSerie resumen={resumen} color={color} /></div>}
                   {cifras.length > 0 && <TarjetaDeCifras cifras={cifras} color={color} onQueEs={onQueEs} globo={globo} />}
                 </div>
               )}
@@ -656,24 +572,16 @@ export function PantallaDePaso({
             <div><Pastilla fuerte><Check size={14} strokeWidth={3} /> Hoy: {anotado}</Pastilla></div>
           )}
           {nota.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {/* De quién es la nota («Nota de Carlos», con su inicial): se lee como algo que te dijo una persona, no como texto de la app. */}
-              {notaDe && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, fontWeight: 800, color: c }}>
-                  {notaDe.inicial && (
-                    <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: '50%', background: halo(c), display: 'grid', placeItems: 'center', fontSize: 11.5, fontWeight: 800 }}>{notaDe.inicial}</span>
-                  )}
-                  {notaDe.texto}
-                </div>
-              )}
-              {nota.map((t, i) => <p key={i} className="pa-nota" style={{ color: '#2E2F3A' }}>{t}</p>)}
+            // La nota del coach como mensaje (1 dic 2026): tarjeta blanca a la izquierda con «NOTA DEL COACH» (o de quién es: «Nota de Carlos»).
+            <NotaDelCoach titulo={notaDe?.texto ?? null} color={c}>
+              {nota.map((t, i) => <p key={i} className="pa-nota" style={{ color: '#3D3833', fontSize: 'calc(15.5px * var(--k))' }}>{t}</p>)}
               <button
                 type="button" className="pa-vermas" onClick={() => { if (pa.current) pa.current.dataset.corta = '0'; }}
-                style={{ alignSelf: 'flex-start', border: 'none', background: 'none', padding: '2px 0', cursor: 'pointer', fontFamily: FONT, fontSize: 14, fontWeight: 800, color: c }}
+                style={{ alignSelf: 'flex-start', border: 'none', background: 'none', padding: '4px 0 0', cursor: 'pointer', fontFamily: FONT, fontSize: 14, fontWeight: 800, color: c }}
               >
                 Ver la nota completa
               </button>
-            </div>
+            </NotaDelCoach>
           )}
         </div>
       </div>
@@ -766,7 +674,7 @@ export function PantallaDeReloj({ paso, detalle, resultado, puedeAnterior, tecni
           {resultado && (
             <div style={{ marginTop: 14 }}><Pastilla fuerte><Check size={14} strokeWidth={3} /> Resultado: {textoDeResultado(resultado, conLapsos ? 'lapso' : undefined)}</Pastilla></div>
           )}
-          {paso.nota && <p style={{ margin: '14px 0 0', fontSize: 18, lineHeight: 1.5, fontWeight: 500, color: LT.text }}>{paso.nota}</p>}
+          {paso.nota && <div style={{ marginTop: 14 }}><NotaDelCoach color={color}><p style={{ margin: 0, fontSize: 16, lineHeight: 1.45, fontWeight: 500 }}>{paso.nota}</p></NotaDelCoach></div>}
         </div>
       </div>
       {/* Esta pantalla ya NO es un paso obligado entre «Iniciar entreno» y el reloj (Andrés: «si ya le piqué a iniciar entrenamiento, ¿por qué
@@ -820,7 +728,7 @@ export function PantallaDeDescanso({ descanso, siguiente, video, sonido, puedeAn
         <div style={{ fontSize: 17, fontWeight: 800, color: LT.text, overflowWrap: 'anywhere', lineHeight: 1.2, marginTop: 2 }}>{siguiente.nombre}</div>
         {siguiente.detalle && <div style={{ fontSize: 13, fontWeight: 600, color: LT.text2, marginTop: 3, ...NUM_STYLE }}>{siguiente.detalle}</div>}
       </div>
-      <SerieDelSet puntos={siguiente.puntos} rotulo={siguiente.rotulo} cuenta={siguiente.cuenta} color={color} />
+      <SerieDelSet puntos={siguiente.puntos} rotulo={siguiente.rotulo} cuenta={siguiente.cuenta} color={color} bloque />
     </>
   );
   return (
@@ -851,7 +759,7 @@ export function PantallaDeDescanso({ descanso, siguiente, video, sonido, puedeAn
           {conVideo && (
             <div style={{ marginTop: 18, textAlign: 'left', background: LT.surface, borderRadius: 22, padding: 8, boxShadow: '0 2px 10px rgba(17,19,24,0.07)' }}>
               {video}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 6px 4px' }}>{datosDelSiguiente}</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0 12px', padding: '10px 6px 4px' }}>{datosDelSiguiente}</div>
             </div>
           )}
         </div>
@@ -872,7 +780,7 @@ export function PantallaDeDescanso({ descanso, siguiente, video, sonido, puedeAn
       {siguiente && !conVideo && (
         <div style={{ ...COLUMNA, padding: '0 18px', flexShrink: 0 }}>
           <div style={{
-            display: 'flex', alignItems: 'center', gap: 12, background: LT.surface, borderRadius: 18, padding: '12px 14px', boxShadow: '0 2px 10px rgba(17,19,24,0.07)',
+            display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0 12px', background: LT.surface, borderRadius: 18, padding: '12px 14px', boxShadow: '0 2px 10px rgba(17,19,24,0.07)',
           }}>
             {datosDelSiguiente}
           </div>
@@ -1017,7 +925,7 @@ export function HojaDeLista({ tarjetas, miniaturaDe, palabras, onElegir, onTermi
                 <Check size={11} strokeWidth={3.5} /> {t.resultado || 'Hecho'}
               </span>
             ) : null)
-          : (t.puntos.length > 1 ? <SerieDelSet puntos={t.puntos} color={color} /> : null);
+          : (t.puntos.length > 1 ? <div style={{ width: Math.min(220, 26 * t.puntos.length + 22 * (t.puntos.length - 1) + 20) }}><SerieDelSet puntos={t.puntos} color={color} compacto /></div> : null);
         const conEncabezado = !!(t.titulo || t.etiqueta || derecha);
         return (
           <section

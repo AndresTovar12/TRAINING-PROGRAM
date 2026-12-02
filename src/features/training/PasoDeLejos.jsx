@@ -2,6 +2,7 @@ import { Camera, Check, ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
 import { FONT, LT, NUM_STYLE } from '@/lib/theme';
 import { BotonDeMantener } from '@/features/training/PantallasDelEntreno';
 import { EnQueVas } from '@/features/training/EnQueVas';
+import { NotaDelCoach, PastillaDeDescanso } from '@/features/training/IndicadorDeSeries';
 import { cuentaDelPaso } from '@/lib/enQueVas';
 
 /**
@@ -14,14 +15,15 @@ import { cuentaDelPaso } from '@/lib/enQueVas';
  *   · «Listo» es un botón grande, de todo el ancho, fácil de atinar al regresar;
  *   · lo demás (anterior, anotar, grabar técnica, saltar) va en botones chicos encima: se usan pocas veces. Son los mismos que en Gym; no se pierde nada.
  */
-export function PasoDeLejos({ paso, video, sigue, nota, tecnica, puedeAnterior, onAnterior, onAnotar = null, onListo, onSaltar, esUltimo, onTerminar, color, boton = 'Listo', ayuda = null }) {
+export function PasoDeLejos({ paso, video, sigue, nota, descanso = null, tecnica, puedeAnterior, onAnterior, onAnotar = null, onListo, onSaltar, esUltimo, onTerminar, color, boton = 'Listo', ayuda = null }) {
   const c = color || LT.blue;
   const cuenta = cuentaDelPaso(paso);
   // La cifra: lo que dice el paso («2 × 30 m»), o su cantidad («30 m», «100 m») en un sprint o una serie de nado (23 nov 2026: ya no van en la negra).
   const cuanto = paso.termina?.texto || (paso.termina?.cantidad ? `${paso.termina.cantidad} ${paso.termina.unidad === 'seg' ? 'seg' : paso.termina.unidad}` : '');
   const limite = paso.limiteSeg ? `en menos de ${paso.limiteSeg < 60 ? `${paso.limiteSeg} seg` : `${Math.floor(paso.limiteSeg / 60)}:${String(paso.limiteSeg % 60).padStart(2, '0')} min`}` : null;
   // Lo que acompaña a la cifra («por lado», «regreso caminando», «con trineo 20 kg»), la intensidad («Al máximo», «1:45 /100 m») y el límite.
-  const extras = [paso.meta?.texto, ...String(paso.texto ?? '').split(' · ').filter((t) => t && t !== cuanto), limite].filter(Boolean);
+  // El regreso (caminando o trotando) ya no va aquí: es el descanso y tiene su pastilla (`descanso`, 1 dic 2026).
+  const extras = [paso.meta?.texto, ...String(paso.texto ?? '').split(' · ').filter((t) => t && t !== cuanto && !/^regreso (caminando|trotando)$/.test(t)), limite].filter(Boolean);
   const redondo = (etiqueta, onClick, hijo, disabled = false) => (
     <button type="button" onClick={onClick} disabled={disabled} aria-label={etiqueta} className="kp-press"
       style={{ width: 52, height: 52, borderRadius: 26, border: 'none', background: LT.surface, color: disabled ? LT.text3 : LT.text, display: 'grid', placeItems: 'center', cursor: disabled ? 'default' : 'pointer', boxShadow: '0 1px 3px rgba(17,19,24,.08)', opacity: disabled ? 0.55 : 1 }}>
@@ -42,9 +44,12 @@ export function PasoDeLejos({ paso, video, sigue, nota, tecnica, puedeAnterior, 
             {/* En qué va: la misma pieza que todas las pantallas del entreno (`EnQueVas`, 23 nov 2026), en grande para leerla de lejos. */}
             {cuenta && <div style={{ marginTop: 12 }}><EnQueVas {...cuenta} color={c} grande centrada /></div>}
             {extras.length > 0 && <div style={{ fontSize: 16, fontWeight: 700, color: LT.text2, marginTop: 8 }}>{extras.join(' · ')}</div>}
+            {/* El descanso con su propia forma (1 dic 2026): una pastilla con ícono bajo los círculos. En la última serie no sale: «Sigue» ya dice qué viene. */}
+            {descanso && <div style={{ marginTop: 12, display: 'flex', justifyContent: 'center' }}><PastillaDeDescanso descanso={descanso} color={c} /></div>}
           </div>
         )}
-        {nota && <p style={{ margin: 0, fontSize: 15, lineHeight: 1.45, color: '#2E2F3A', textAlign: 'center' }}>{nota}</p>}
+        {/* La nota del coach, como mensaje: tarjeta a la izquierda (antes, texto gris centrado igual al regreso). */}
+        {nota && <NotaDelCoach color={c}><p style={{ margin: 0, fontSize: 15, lineHeight: 1.45 }}>{nota}</p></NotaDelCoach>}
       </div>
       <div style={{ flexShrink: 0, padding: '8px 18px calc(12px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 10 }}>
         {/* «Sigue» en tarjeta, como en el video guiado y el descanso (revisión de estilo, 23 nov 2026: antes era una línea suelta). */}

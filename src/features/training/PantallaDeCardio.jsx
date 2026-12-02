@@ -55,7 +55,7 @@ export function BarraOscura({ tiempo, onLista, onMapa = null, chip = null, mapaA
 }
 
 /** «Tramo 3 de 8 · 1 km rápido» y sus rayitas (`n` rayas, `hechas` llenas, la actual a `parte`). */
-export function EnQueVa({ titulo, detalle, n = 0, hechas = 0, parte = 0, cuenta = null, linea = null }) {
+export function EnQueVa({ titulo, detalle, n = 0, hechas = 0, parte = null, cuenta = null, linea = null }) {
   // Lo que se repite («Tramo 3 de 8», «Sprint 2 de 4»): la misma pieza que todas las pantallas (`EnQueVas`, 23 nov 2026), en negro y con el rojo de la
   // pantalla de carrera (los colores de la negra son los de la carrera libre, aprobados el 2 nov 2026). Debajo, qué es («1 km · 4:20 min/km»).
   if (cuenta) {
@@ -73,7 +73,7 @@ export function EnQueVa({ titulo, detalle, n = 0, hechas = 0, parte = 0, cuenta 
         <div aria-hidden="true" style={{ display: 'flex', gap: 4, marginTop: 8 }}>
           {Array.from({ length: Math.min(n, 30) }, (_, i) => (
             <span key={i} style={{ flex: 1, height: 5, borderRadius: 3, background: '#2C2E35', overflow: 'hidden' }}>
-              <span style={{ display: 'block', height: '100%', width: `${i < hechas ? 100 : i === hechas ? Math.round(parte * 100) : 0}%`, background: ROJO }} />
+              <span style={{ display: 'block', height: '100%', width: `${i < hechas ? 100 : i === hechas ? Math.round((parte ?? 0) * 100) : 0}%`, background: ROJO }} />
             </span>
           ))}
         </div>
@@ -357,7 +357,7 @@ function PasoDeCardio({ paso, cuenta, siguiente, video, pulso, tiempo, enQueVa, 
   return (
     <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '0 16px 14px' }}>
       <BarraOscura tiempo={tiempo} onLista={onLista} chip={paso.sinGps && !porTiempo ? (nado ? 'Alberca' : 'Sin GPS') : null} onMas={() => setHoja(true)} />
-      <EnQueVa {...enQueVa} parte={porTiempo && cuenta ? Math.min(1, Math.max(0, 1 - cuenta.restan / cuenta.seg)) : 0} />
+      <EnQueVa {...enQueVa} parte={porTiempo && cuenta ? Math.min(1, Math.max(0, 1 - cuenta.restan / cuenta.seg)) : null} />
       {video && <div style={{ marginTop: 12, borderRadius: 18, overflow: 'hidden', maxHeight: '26vh' }}>{video}</div>}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 14, padding: '12px 0' }}>{centro}</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
