@@ -7,7 +7,7 @@ import { FONT, KP, T, tipoDeSesion, UI } from '@/lib/theme';
 import HojaTipoNuevo from '@/features/admin/HojaTipoNuevo';
 import HojaTiposDeSesion from '@/features/admin/HojaTiposDeSesion';
 import MosaicoDeTipo from '@/features/admin/MosaicoDeTipo';
-import { useTiposDeSesion } from '@/features/admin/useTiposDeSesion';
+import { TIPO_FIJO, copiaDeBase, useTiposDeSesion } from '@/features/admin/useTiposDeSesion';
 
 /**
  * El tipo de sesión, con la lista de la app en vez de la del sistema.
@@ -39,12 +39,13 @@ import { useTiposDeSesion } from '@/features/admin/useTiposDeSesion';
  */
 export default function SelectorTipoSesion({ day, onPatch, coachId, puedeCrear = true }) {
   const [abierto, setAbierto] = useState(false);
-  const [escena, setEscena] = useState(null); // null | 'admin' | 'nuevo'
+  const [escena, setEscena] = useState(null); // null | 'admin' | 'nuevo' | 'editar'
+  const [editando, setEditando] = useState(null); // { propio } o { base }: la etiqueta que se edita
   const [desde, setDesde] = useState('menu'); // desde dónde se abrió «Tipo nuevo»: 'menu' (se usa en la sesión) o 'admin'
   const [nuevoId, setNuevoId] = useState(null);
   const caja = useRef(null);
   const { avisa } = useAviso();
-  const { propios, base, baseQuitada, quitaBase, ponBase, crea, quitaPropio, refresca } = useTiposDeSesion(coachId);
+  const { propios, base, baseQuitada, quitaBase, ponBase, crea, quitaPropio, edita, editaBase, refresca } = useTiposDeSesion(coachId);
   // Crear y administrar necesitan saber de quién son los tipos.
   const puedeAdministrar = puedeCrear && !!coachId;
 
@@ -84,8 +85,12 @@ export default function SelectorTipoSesion({ day, onPatch, coachId, puedeCrear =
     return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', tecla); };
   }, [abierto, cierra]);
 
-  const actual = tipoDeSesion(day);
-  const aspectoActual = aspectoDelTipo(day);
+  /* Una de la app que el coach editó se ve con SU versión también en una sesión que aún no lleva la copia (3 dic 2026: «el selector del editor y
+     Administrar enseñan la versión del coach»). */
+  const suBase = !(day?.catNombre || '').trim() ? base.find((b) => b.slug === day?.cat && b.editado) : null;
+  const diaVisto = suBase ? { ...day, ...copiaDeBase(suBase) } : day;
+  const actual = tipoDeSesion(diaVisto);
+  const aspectoActual = aspectoDelTipo(diaVisto);
 
   const eligeBase = (slug) => {
     // Se limpian el nombre, el color y el ícono propios: si se quedan, vuelven a salir
@@ -94,17 +99,44 @@ export default function SelectorTipoSesion({ day, onPatch, coachId, puedeCrear =
     const nombre = String(day?.name ?? '').trim();
     const nombreNuevo = slug === 'off' && (!nombre || nombre === 'Sesión') ? { name: 'Descanso' }
       : slug !== 'off' && nombre === 'Descanso' ? { name: 'Sesión' } : null;
-    onPatch({ cat: slug, catNombre: null, catColor: null, catIcono: null, ...nombreNuevo });
+    /* Una de la app que el coach editó nace con SU copia (3 dic 2026): así su atleta ve «Pesas» y no «Gym». */
+    onPatch({ cat: slug, ...copiaDeBase(base.find((b) => b.slug === slug)), catTipoId: null, ...nombreNuevo });
     cierra();
   };
   const eligeMio = (t) => {
-    onPatch({ cat: 'otro', catNombre: t.nombre, catColor: t.color, catIcono: t.icono ?? null, ...(String(day?.name ?? '').trim() === 'Descanso' ? { name: 'Sesión' } : null) });
+    // `catTipoId` (3 dic 2026): con él, editar la etiqueta encuentra esta sesión aunque cambie de nombre.
+    onPatch({ cat: 'otro', catNombre: t.nombre, catColor: t.color, catIcono: t.icono ?? null, catTipoId: t.id ?? null, ...(String(day?.name ?? '').trim() === 'Descanso' ? { name: 'Sesión' } : null) });
     cierra();
   };
 
   const abreNuevo = (de) => { setDesde(de); setAbierto(false); setEscena('nuevo'); };
   const abreAdmin = () => { setAbierto(false); setEscena('admin'); refresca(); };
   const cierraNuevo = () => setEscena(desde === 'admin' ? 'admin' : null);
+
+  // EDITAR (3 dic 2026): la misma hoja, llena. Al guardar vuelve a «Administrar» con la fila iluminada.
+  const abreEditar = (objetivo) => { setEditando(objetivo); setEscena('editar'); };
+  const terminaEdicion = (llave) => { setNuevoId(llave); setEditando(null); setEscena('admin'); };
+  const guardaEdicion = async (datos) => {
+    if (editando.propio) {
+      const fila = await edita(editando.propio, datos);
+      avisa(`«${fila.nombre}» guardado`);
+      terminaEdicion(editando.propio.id);
+    } else {
+      await editaBase(editando.base.slug, datos);
+      avisa(`«${datos.nombre}» guardado`);
+      terminaEdicion(editando.base.slug);
+    }
+  };
+  const volverAlOriginal = async () => {
+    await editaBase(editando.base.slug, null);
+    avisa(`«${editando.base.original.label}» de vuelta`);
+    terminaEdicion(editando.base.slug);
+  };
+  // Los nombres que el coach ya ve, sin la etiqueta que se edita: no se repiten.
+  const nombresUsados = (sin) => [
+    ...propios.filter((t) => !(sin?.propio && t.id === sin.propio.id)).map((t) => t.nombre),
+    ...base.filter((b) => !(sin?.base && b.slug === sin.base.slug)).map((b) => b.label),
+  ];
 
   const guardaNuevo = async (datos) => {
     const fila = await crea(datos);
@@ -173,7 +205,7 @@ export default function SelectorTipoSesion({ day, onPatch, coachId, puedeCrear =
                 <>
                   <div style={encabezado}>Los tuyos</div>
                   {propios.map((m) => {
-                    const activo = day?.cat === 'otro' && day?.catNombre === m.nombre;
+                    const activo = day?.cat === 'otro' && (day?.catTipoId ? day.catTipoId === m.id : day?.catNombre === m.nombre);
                     return (
                       <button key={m.id} type="button" onClick={() => eligeMio(m)} style={fila(activo)}>
                         <MosaicoDeTipo aspecto={aspectoDelTipo({ cat: 'otro', catNombre: m.nombre, catColor: m.color, catIcono: m.icono })} tam={30} color={KP.blue} />
@@ -190,7 +222,7 @@ export default function SelectorTipoSesion({ day, onPatch, coachId, puedeCrear =
                 const activo = day?.cat === b.slug;
                 return (
                   <button key={b.slug} type="button" onClick={() => eligeBase(b.slug)} style={fila(activo)}>
-                    <MosaicoDeTipo aspecto={aspectoDelTipo({ cat: b.slug })} tam={30} color={KP.blue} />
+                    <MosaicoDeTipo aspecto={aspectoDelTipo({ cat: b.slug, ...(b.editado ? copiaDeBase(b) : null) })} tam={30} color={KP.blue} />
                     <span style={{ flex: 1, minWidth: 0 }}>{b.label}</span>
                     {activo && <Check size={16} color={T.accent} />}
                   </button>
@@ -239,11 +271,25 @@ export default function SelectorTipoSesion({ day, onPatch, coachId, puedeCrear =
         <HojaTiposDeSesion
           propios={propios} base={base} baseQuitada={baseQuitada} nuevoId={nuevoId}
           onNuevo={() => abreNuevo('admin')} onQuitaPropio={quitaPropio} onQuitaBase={quitaBase} onPonBase={ponBase}
+          onEditaPropio={(t) => abreEditar({ propio: t })} onEditaBase={(b) => abreEditar({ base: b })}
           onCerrar={() => { setEscena(null); setNuevoId(null); }}
         />
       )}
       {escena === 'nuevo' && (
-        <HojaTipoNuevo propios={propios} conUso={desde === 'menu'} onGuardar={guardaNuevo} onCerrar={cierraNuevo} />
+        <HojaTipoNuevo propios={propios} nombresUsados={nombresUsados(null)} conUso={desde === 'menu'} onGuardar={guardaNuevo} onCerrar={cierraNuevo} />
+      )}
+      {escena === 'editar' && editando && (
+        <HojaTipoNuevo
+          key={editando.propio?.id ?? editando.base.slug}
+          nombresUsados={nombresUsados(editando)} onGuardar={guardaEdicion} onCerrar={() => { setEditando(null); setEscena('admin'); }}
+          inicial={editando.propio
+            ? { nombre: editando.propio.nombre, color: editando.propio.color, icono: editando.propio.icono ?? null }
+            : { nombre: editando.base.label, color: editando.base.c, icono: editando.base.icono ?? null, editado: editando.base.editado }}
+          original={editando.base && editando.base.slug !== TIPO_FIJO
+            ? { nombre: editando.base.original.label, color: editando.base.original.c, Icono: aspectoDelTipo({ cat: editando.base.slug }).Icono }
+            : null}
+          onVolverAlOriginal={editando.base ? volverAlOriginal : null}
+        />
       )}
     </div>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import HojaFlotante from '@/components/HojaFlotante';
 import { useAviso } from '@/components/AvisoPasajero';
 import { useConfirmacion } from '@/components/Confirmacion';
@@ -17,6 +17,9 @@ import { TIPO_FIJO } from '@/features/admin/useTiposDeSesion';
  *
  *   · LOS TUYOS: «Quitar» con confirmación, porque no hay vuelta atrás (se borra de la base; las sesiones que ya lo usan no cambian).
  *   · DE LA APP: «Quitar» sin confirmación pero con «Deshacer», y se guardan en «Quitados» para volver a ponerlos cuando quiera. «OFF» no se quita.
+ *
+ * EDITAR (3 dic 2026): cada fila lleva un lápiz (editar) y un bote (quitar), solo íconos; tocar el ícono o el nombre también abre la edición. Una de la app
+ * que el coach editó dice «Antes «Gym»» debajo del nombre. «OFF» no lleva botones: «Es el día de descanso: no se cambia».
  */
 
 const etiqueta = { fontSize: 13, fontWeight: 700, color: LT.text2 };
@@ -36,18 +39,50 @@ function Caja({ children }) {
 }
 
 // `color`: el de los símbolos de la lista (6 nov 2026: «Los tuyos» y «De la app» van todos en el azul de la marca, `KP.blue`); sin él, el del tipo.
-function Fila({ aspecto, nombre, resaltada = false, primera = false, color = null, children }) {
+// `onAbrir`: el ícono y el nombre son un botón que abre la edición. `debajo`: la línea chica bajo el nombre («Antes «Gym»»).
+function Fila({ aspecto, nombre, resaltada = false, primera = false, color = null, onAbrir = null, debajo = null, children }) {
+  const cuerpo = (
+    <>
+      <MosaicoDeTipo aspecto={aspecto} tam={40} color={color} />
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: 'block', fontSize: 16, fontWeight: 700, color: LT.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nombre}</span>
+        {debajo && <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: LT.text2, marginTop: 1 }}>{debajo}</span>}
+      </span>
+    </>
+  );
   return (
     <div
       style={{
-        display: 'flex', alignItems: 'center', gap: 13, minHeight: 60, padding: '8px 8px 8px 12px', borderTop: primera ? 'none' : `1px solid ${LT.surface2}`,
+        display: 'flex', alignItems: 'center', gap: 6, minHeight: 60, padding: '8px 8px 8px 12px', borderTop: primera ? 'none' : `1px solid ${LT.surface2}`,
         background: resaltada ? LT.blueSoft : 'transparent', transition: 'background 1.4s ease-out',
       }}
     >
-      <MosaicoDeTipo aspecto={aspecto} tam={40} color={color} />
-      <span style={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 700, color: LT.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nombre}</span>
+      {onAbrir ? (
+        <button
+          // Es un atajo para el dedo: el lector de pantalla y el teclado usan el lápiz (así VoiceOver no lee «Editar» dos veces por fila).
+          type="button" onClick={onAbrir} tabIndex={-1} aria-hidden="true"
+          style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 13, border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', textAlign: 'left', fontFamily: FONT, touchAction: 'manipulation' }}
+        >
+          {cuerpo}
+        </button>
+      ) : <span style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 13 }}>{cuerpo}</span>}
       {children}
     </div>
+  );
+}
+
+// Un botón de ícono de la fila: 42 × 42. El lápiz va sobre azul claro; el bote, sin fondo (rojo en las tuyas, gris en las de la app).
+function BotonDeIcono({ children, onClick, etiquetaAria, fondo = 'transparent', color }) {
+  return (
+    <button
+      type="button" onClick={onClick} aria-label={etiquetaAria} title={etiquetaAria} className="tl-boton-fila"
+      style={{
+        width: 42, height: 42, flexShrink: 0, border: 'none', borderRadius: 11, background: fondo, color, cursor: 'pointer', display: 'grid', placeItems: 'center',
+        touchAction: 'manipulation',
+      }}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -65,7 +100,9 @@ function BotonDeFila({ children, onClick, color = LT.text2, etiquetaAria }) {
   );
 }
 
-export default function HojaTiposDeSesion({ propios, base, baseQuitada, nuevoId = null, onNuevo, onQuitaPropio, onQuitaBase, onPonBase, onCerrar }) {
+export default function HojaTiposDeSesion({
+  propios, base, baseQuitada, nuevoId = null, onNuevo, onQuitaPropio, onQuitaBase, onPonBase, onEditaPropio, onEditaBase, onCerrar,
+}) {
   const pregunta = useConfirmacion();
   const { avisa } = useAviso();
   const [verQuitados, setVerQuitados] = useState(false);
@@ -107,6 +144,8 @@ export default function HojaTiposDeSesion({ propios, base, baseQuitada, nuevoId 
 
   const abiertosLosQuitados = verQuitados && baseQuitada.length > 0;
   const aspectoDe = (dia) => aspectoDelTipo(dia);
+  // Una de la app con lo que el coach le cambió (nombre, color, ícono), para su mosaico.
+  const diaDeBase = (b) => ({ cat: b.slug, ...(b.editado ? { catNombre: b.label, catColor: b.c, catIcono: b.icono } : null) });
 
   return (
     <HojaFlotante titulo="Etiquetas" onCerrar={onCerrar}>
@@ -128,9 +167,10 @@ export default function HojaTiposDeSesion({ propios, base, baseQuitada, nuevoId 
           {propios.map((t, i) => (
             <Fila
               key={t.id} primera={i === 0} nombre={t.nombre} resaltada={resaltado === t.id} color={KP.blue}
-              aspecto={aspectoDe({ cat: 'otro', catNombre: t.nombre, catColor: t.color, catIcono: t.icono })}
+              aspecto={aspectoDe({ cat: 'otro', catNombre: t.nombre, catColor: t.color, catIcono: t.icono })} onAbrir={() => onEditaPropio(t)}
             >
-              <BotonDeFila color={LT.danger} onClick={() => quitaPropio(t)} etiquetaAria={`Quitar ${t.nombre}`}>Quitar</BotonDeFila>
+              <BotonDeIcono onClick={() => onEditaPropio(t)} etiquetaAria={`Editar ${t.nombre}`} fondo={LT.blueSoft} color={KP.blue}><Pencil size={19} strokeWidth={2.3} /></BotonDeIcono>
+              <BotonDeIcono onClick={() => quitaPropio(t)} etiquetaAria={`Quitar ${t.nombre}`} color={LT.danger}><Trash2 size={19} strokeWidth={2.3} /></BotonDeIcono>
             </Fila>
           ))}
         </Caja>
@@ -141,8 +181,17 @@ export default function HojaTiposDeSesion({ propios, base, baseQuitada, nuevoId 
       <Cabecera texto="De la app" cuenta={base.length} />
       <Caja>
         {base.map((b, i) => (
-          <Fila key={b.slug} primera={i === 0} nombre={b.label} aspecto={aspectoDe({ cat: b.slug })} color={KP.blue}>
-            {b.slug !== TIPO_FIJO && <BotonDeFila onClick={() => quitaBase(b)} etiquetaAria={`Quitar ${b.label}`}>Quitar</BotonDeFila>}
+          <Fila
+            key={b.slug} primera={i === 0} nombre={b.label} aspecto={aspectoDe(diaDeBase(b))} color={KP.blue} resaltada={resaltado === b.slug}
+            onAbrir={b.slug !== TIPO_FIJO ? () => onEditaBase(b) : null}
+            debajo={b.slug === TIPO_FIJO ? 'Es el día de descanso: no se cambia' : b.editado ? `Antes «${b.original.label}»` : null}
+          >
+            {b.slug !== TIPO_FIJO && (
+              <>
+                <BotonDeIcono onClick={() => onEditaBase(b)} etiquetaAria={`Editar ${b.label}`} fondo={LT.blueSoft} color={KP.blue}><Pencil size={19} strokeWidth={2.3} /></BotonDeIcono>
+                <BotonDeIcono onClick={() => quitaBase(b)} etiquetaAria={`Quitar ${b.label}`} color={LT.text3}><Trash2 size={19} strokeWidth={2.3} /></BotonDeIcono>
+              </>
+            )}
           </Fila>
         ))}
       </Caja>
@@ -166,7 +215,7 @@ export default function HojaTiposDeSesion({ propios, base, baseQuitada, nuevoId 
           {abiertosLosQuitados && (
             <Caja>
               {baseQuitada.map((b, i) => (
-                <Fila key={b.slug} primera={i === 0} nombre={b.label} aspecto={aspectoDe({ cat: b.slug })}>
+                <Fila key={b.slug} primera={i === 0} nombre={b.label} aspecto={aspectoDe(diaDeBase(b))}>
                   <BotonDeFila color={LT.blue} onClick={() => ponBase(b)} etiquetaAria={`Volver a poner ${b.label}`}>Volver a poner</BotonDeFila>
                 </Fila>
               ))}

@@ -673,9 +673,13 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
       que_es_cada_cosa: DISCIPLINA_VS_TIPO,
       tipos_de_sesion_propios: tipos.data ?? [],
       // Los que el coach quitó en la app (`ui:tipos-quitados`) ya no se ofrecen; «OFF» no se quita nunca (p81).
+      // Los que editó (`ui:tipos-editados`, 3 dic 2026: «Gym» → «Pesas») se enseñan con SU nombre, como en su editor.
       tipos_de_sesion_de_la_app: Object.entries(CAT_COLORS as Record<string, { label: string }>)
         .filter(([slug]) => slug === 'off' || !(Array.isArray(estadoCoach['ui:tipos-quitados']) ? estadoCoach['ui:tipos-quitados'] : []).includes(slug))
-        .map(([, v]) => v.label),
+        .map(([slug, v]) => {
+          const editado = (estadoCoach['ui:tipos-editados'] as Record<string, { nombre?: string }> | undefined)?.[slug]
+          return slug !== 'off' && editado?.nombre ? editado.nombre : v.label
+        }),
     })
   }))
 

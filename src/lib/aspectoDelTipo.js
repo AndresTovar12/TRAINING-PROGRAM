@@ -58,7 +58,11 @@ export function aspectoDelTipo(day) {
   const { c, label } = tipoDeSesion(day);
   // Un tipo propio solo cuenta como tal con nombre (así lo resuelve `tipoDeSesion`): sin él es Gym y lleva su pesa.
   const propio = day?.cat === 'otro' && !!(day?.catNombre || '').trim();
-  const Icono = propio ? iconoPropio(day.catIcono ?? null, label) : (ICONO_DEL_TIPO[day?.cat] ?? Dumbbell);
+  // Una de la app que el coach editó con otro ícono (3 dic 2026): ese ícono; mientras baja el catálogo, el de la app.
+  const editadaConIcono = !propio && day?.cat !== 'off' && !!(day?.catNombre || '').trim() && !!day?.catIcono;
+  const Icono = propio ? iconoPropio(day.catIcono ?? null, label)
+    : editadaConIcono ? iconoPropio(day.catIcono, label, ICONO_DEL_TIPO[day.cat] ?? Dumbbell)
+      : (ICONO_DEL_TIPO[day?.cat] ?? Dumbbell);
   if (!ES_HEX.test(c || '')) return { Icono, color: c || null, fondo: null, borde: null, tinta: null, fuerte: null };
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
   const velo = (a) => `rgba(${r},${g},${b},${a})`;
@@ -95,5 +99,6 @@ const ICONO_DEL_CATALOGO = {
 export function tipoParaStickers(day) {
   const { label } = tipoDeSesion(day);
   const propio = day?.cat === 'otro' && !!(day?.catNombre || '').trim();
-  return { nombre: label, icono: propio ? (day.catIcono ?? null) : (ICONO_DEL_CATALOGO[day?.cat] ?? 'pesa') };
+  const editada = !propio && day?.cat !== 'off' && !!(day?.catNombre || '').trim() && !!day?.catIcono;
+  return { nombre: label, icono: propio ? (day.catIcono ?? null) : editada ? day.catIcono : (ICONO_DEL_CATALOGO[day?.cat] ?? 'pesa') };
 }
