@@ -77,6 +77,24 @@ export function tonosDeEtiqueta(hex) {
   return { c1: aHex(c1), c2: aHex(c2), c3: aHex(c3), sh: `rgba(${r},${g},${b},0.4)`, contraste: contrasteConBlanco(c2) };
 }
 
+/**
+ * Los tonos del BOTÓN DE LA FLECHA del editor (3 dic 2026, «Encabezado de sesión · acabado»): el mismo cálculo de `tonosDeEtiqueta`, pero menos saturado
+ * para un botón chico. `{ c1, c2, sh, contraste }` o `null` si el color no es #RRGGBB (ahí el botón va en el azul de la app). Gym ≈ #8062CB → #6A3EBB.
+ */
+export function tonosDelBoton(hex) {
+  if (!ES_HEX.test(hex || '')) return null;
+  const [h, s0] = hexAHsl(hex);
+  const calido = h >= 18 && h <= 62;
+  const s = s0 < 0.15 ? s0 : (calido ? 0.9 : Math.min(0.5, s0));
+  const meta = calido ? 3.6 : 4.6;
+  let L = 0.6;
+  while (L > 0.05 && contrasteConBlanco(hslARgb(h, s, L)) < meta) L = Math.round((L - 0.01) * 100) / 100;
+  const c2 = hslARgb(h, s, L);
+  const c1 = hslARgb(calido ? h - 12 : h + 4, s, Math.max(0.1, L - 0.1));
+  const [r, g, b] = hslARgb(h, s, L * 0.6).map((v) => Math.round(v * 255));
+  return { c1: aHex(c1), c2: aHex(c2), sh: `rgba(${r},${g},${b},0.45)`, contraste: contrasteConBlanco(c2) };
+}
+
 /* ---------------- Cambiar la copia en las sesiones ---------------- */
 
 // Una sesión (un día de un plan, un workout de Mis planes): trae `cat` y algo de día. Así no se toca un objeto que solo se llame igual.

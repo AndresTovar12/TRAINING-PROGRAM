@@ -11,7 +11,8 @@ import { T, FONT } from '@/lib/theme';
  * lo mismo, no dos datos distintos, y un lector de pantalla lo anuncia mejor
  * como un botón encendido o apagado.
  */
-export default function InterruptorVista({ vista, onCambio, estilo }) {
+// `acabado` (3 dic 2026, encabezado de la sesión del editor): fondo gris muy suave, el activo blanco con el ícono oscuro y el inactivo gris claro.
+export default function InterruptorVista({ vista, onCambio, estilo, acabado = false }) {
   const boton = (valor, Icono, titulo) => {
     const puesto = vista === valor;
     return (
@@ -21,14 +22,15 @@ export default function InterruptorVista({ vista, onCambio, estilo }) {
            que un `<label>` alrededor reenvíe el clic a otro botón. */
         onClick={(e) => { e.preventDefault(); onCambio(valor); }}
         aria-pressed={puesto}
+        className={acabado ? 'tl-foco' : undefined}
         aria-label={titulo}
         title={titulo}
         style={{
-          display: 'grid', placeItems: 'center', width: 38, minHeight: 34,
-          border: 'none', borderRadius: 9, cursor: 'pointer', padding: 0,
+          display: 'grid', placeItems: 'center', width: 38, minHeight: acabado ? 30 : 34,
+          border: 'none', borderRadius: acabado ? 8 : 9, cursor: 'pointer', padding: 0,
           background: puesto ? T.bg2 : 'transparent',
-          boxShadow: puesto ? '0 1px 3px rgba(17,19,24,0.14)' : 'none',
-          color: puesto ? T.accent : T.text3,
+          boxShadow: puesto ? (acabado ? '0 1px 2px rgba(17,19,24,0.1)' : '0 1px 3px rgba(17,19,24,0.14)') : 'none',
+          color: puesto ? (acabado ? '#111318' : T.accent) : (acabado ? '#9CA3AF' : T.text3),
           fontFamily: FONT, touchAction: 'manipulation',
           transition: 'background .15s, color .15s',
         }}
@@ -41,8 +43,8 @@ export default function InterruptorVista({ vista, onCambio, estilo }) {
   return (
     <div
       style={{
-        display: 'inline-flex', gap: 2, padding: 3, borderRadius: 12,
-        background: T.bgInteract, border: 'none',
+        display: 'inline-flex', gap: 2, padding: 3, borderRadius: acabado ? 11 : 12,
+        background: acabado ? 'rgba(17,19,24,0.05)' : T.bgInteract, border: 'none',
         flexShrink: 0, ...estilo,
       }}
     >

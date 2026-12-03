@@ -58,6 +58,8 @@ export default function ListaDesplegable({
   colorFlecha = T.text3,
   rotulo = null,
   flecha = 16, // tamaño de la flechita; `false` la quita (el botón «+» del editor Híbrido no lleva)
+  tamIcono = 14, colorIcono = null, // el ícono del botón (3 dic 2026: la Disciplina del encabezado lo lleva de 15 y en negro)
+  claseBoton = undefined,
 }) {
   const dedos = useCoarsePointer();
   const caja = useRef(null);
@@ -432,6 +434,7 @@ export default function ListaDesplegable({
         aria-haspopup="listbox"
         aria-expanded={abierto}
         aria-label={etiqueta}
+        className={claseBoton}
         style={{
           width: '100%', display: 'flex', alignItems: 'center', gap: 9,
           // Reestructura visual (15 oct 2026): blanca sin contorno (una sombra suave); el contorno azul solo mientras está abierta.
@@ -443,7 +446,7 @@ export default function ListaDesplegable({
           textAlign: 'left', ...estilo,
         }}
       >
-        {Icono && <Icono size={14} style={{ flexShrink: 0 }} />}
+        {Icono && <Icono size={tamIcono} style={{ flexShrink: 0, ...(colorIcono ? { color: colorIcono } : null) }} />}
         {/* Con varias marcadas, un punto de color por cada una (hasta tres). */}
         {(marcadas.length > 1 ? marcadas : elegida ? [elegida] : [])
           .filter((o) => o.color).slice(0, 3).map((o) => (
