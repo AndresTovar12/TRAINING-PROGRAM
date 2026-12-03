@@ -1114,7 +1114,7 @@ const CuerpoDelDia = ({
 
 const WeekDetail = ({
   phase, week, dayIdx, onVerPrograma, sessionsData, updateSession, oneRMs, activeSessionId,
-  miDia, onVolverAMiDia, onDiaVisto, alFinal = null,
+  miDia, onVolverAMiDia, onDiaVisto,
 }) => {
   const idDeSesion = useIdDeSesion();
   const { estructura, phases: PLAN } = usePlan();
@@ -1308,9 +1308,12 @@ const WeekDetail = ({
           ))}
         </>
       ) : (
+        /* UNA sola sesión también va en tarjeta (3 dic 2026, «Despliegue de rutinas»): el mismo look que con dos, pero ABIERTA para que
+           «Iniciar entreno» siga a un toque. Las notas del día salen una vez, fuera y abajo (ver `CuerpoDelDia`). */
         <CuerpoDelDia
           phase={phase} week={week} dayIdx={selectedIdx}
           sessionsData={sessionsData} updateSession={updateSession} oneRMs={oneRMs}
+          entarjetas abiertasPorDefecto
         />
       )}
 
@@ -1331,8 +1334,6 @@ const WeekDetail = ({
           <ChevronRight size={14} />
         </button>
       )}
-      {/* «Tus entrenos» (fase 7): lo que ha hecho, abajo del día. */}
-      {alFinal && <div style={{ marginTop: 28 }}>{alFinal}</div>}
     </div>
   );
 };
@@ -2568,10 +2569,7 @@ export default function TrainingApp() {
         }));
       }} />;
   } else if (tab === 'plan') {
-    // Fase 7 (29 oct 2026): con plan, «Tus entrenos» también al final de Entrenar, como en Home (con «Ver todos», que regresa con «Atrás»).
-    const tusEntrenosEnEntrenar = view.week && puedeRegistrar && !soloLectura && !demoActiva
-      ? <EntrenoLibre userId={user.id} unidadPeso={miPerfil?.unidad_peso || 'kg'} variante="historial" volverA="Atrás" />
-      : null;
+    // «Tus entrenos» ya NO va aquí (3 dic 2026): vive en Home, con «Ver todos» y los stickers. En Entrenar salía repetido (se agregó el 29 oct, fase 7).
     /* Una sola pantalla: el DÍA. Las fases y las semanas ya no son pantallas
        por las que se navega, son una hoja que se abre encima (maqueta A, la
        que eligió Andrés el 18 sep 2026).
@@ -2601,7 +2599,6 @@ export default function TrainingApp() {
           sessionsData={sessionsData} updateSession={updateSession} oneRMs={oneRMs}
           activeSessionId={activeSessionId}
           miDia={miDia}
-          alFinal={tusEntrenosEnEntrenar}
           onDiaVisto={setDiaVisto}
           onVolverAMiDia={() => miDia && setView((v) => ({
             level: 'week', phase: miDia.phase, week: miDia.week, dayIdx: miDia.dayIdx, salto: (v.salto ?? 0) + 1,
@@ -2630,15 +2627,6 @@ export default function TrainingApp() {
           {dia}
         </>
       ) : dia;
-    }
-    // Con equipo, «Tus entrenos» va debajo del día de todos (sin equipo, dentro del día: `alFinal`).
-    if (tusEntrenosEnEntrenar && hayEquipo && programaActivo?.esPrincipal) {
-      content = (
-        <>
-          {content}
-          <div style={{ maxWidth: 560, margin: '0 auto', padding: '0 16px 120px', boxSizing: 'border-box' }}>{tusEntrenosEnEntrenar}</div>
-        </>
-      );
     }
   } else if (tab === 'messages') {
     content = <MensajesDelAtleta />;
