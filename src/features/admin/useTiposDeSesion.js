@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { CAT_COLORS } from '@/lib/theme';
 import {
-  createSessionType, deleteSessionType, listSessionTypes, listTiposQuitados, saveTiposQuitados,
+  createSessionType, deleteSessionType, editaTipoDeApp, listSessionTypes, listTiposEditados, listTiposQuitados, saveTiposQuitados, updateSessionType,
 } from '@/lib/api';
+import { avisaEtiquetaEditada } from '@/lib/etiquetas';
 
 /**
  * Los tipos de sesión que ofrece el selector de un coach: los de la APP (menos los que él quitó) y los SUYOS.
@@ -20,11 +21,16 @@ import {
  * del usuario, como los avisos aceptados.
  *
  * Quitar un tipo NUNCA toca las sesiones que ya lo usan: el tipo viaja copiado dentro de cada día (`cat`, `catNombre`, `catColor`, `catIcono`).
+ *
+ * EDITAR (3 dic 2026): una propia cambia en la base (`edita`); una de la app se edita POR COACH (`editaBase`, llave `ui:tipos-editados`) y su lista la enseña
+ * con lo suyo (`label`, `c`, `icono`) y lo de antes (`original`). En los dos, la copia cambia en todas sus sesiones (lo hace la base) y los editores abiertos
+ * reciben el mismo cambio (`avisaEtiquetaEditada`), para que al guardar no regrese lo viejo.
  */
 
 // De dónde salen y adónde van los tipos. Las pruebas de pantalla lo cambian por listas falsas para no tocar la base.
 export const fuenteDeTipos = {
   lista: listSessionTypes, crea: createSessionType, quita: deleteSessionType, quitados: listTiposQuitados, guardaQuitados: saveTiposQuitados,
+  edita: updateSessionType, editados: listTiposEditados, editaBase: editaTipoDeApp,
 };
 
 /* El orden de la lista, a mano y no el del objeto (Andrés, 18 sep 2026: «neural, recovery, equipo y test son las menos importantes, no las pongas
@@ -69,6 +75,18 @@ function crearAlmacen(pide) {
 
 const propiosDe = crearAlmacen((id) => fuenteDeTipos.lista(id).then((filas) => [...(filas ?? [])].sort(porNombre)));
 const quitadosDe = crearAlmacen((id) => fuenteDeTipos.quitados(id));
+const editadosDe = crearAlmacen((id) => fuenteDeTipos.editados(id));
+const SIN_EDITADOS = Object.freeze({});
+
+/** Una de la app con lo que el coach le cambió: `{ slug, c, label, icono, original: { c, label }, editado }`. */
+const conLoSuyo = (b, editados) => {
+  const e = editados?.[b.slug];
+  return e ? { ...b, c: e.color || b.c, label: e.nombre || b.label, icono: e.icono ?? null, original: { c: b.c, label: b.label }, editado: true }
+    : { ...b, icono: null, original: { c: b.c, label: b.label }, editado: false };
+};
+
+/** Lo que lleva un día con una etiqueta de la app: la copia del coach si la editó (así su atleta la ve), o nada. */
+export const copiaDeBase = (b) => (b?.editado ? { catNombre: b.label, catColor: b.c, catIcono: b.icono ?? null } : { catNombre: null, catColor: null, catIcono: null });
 
 // Los guardados de «quitados» van en fila, uno detrás del otro: dos a la vez podrían llegar desordenados y el viejo quedar encima del nuevo.
 let colaDeQuitados = Promise.resolve();
@@ -96,8 +114,12 @@ export function useTiposDeSesion(coachId) {
   const alLeerQuitados = useCallback(() => (coachId ? quitadosDe.lee(coachId) : SIN_LISTA), [coachId]);
   const quitados = useSyncExternalStore(alSuscribirQuitados, alLeerQuitados, alLeerQuitados) ?? SIN_LISTA;
 
-  const base = useMemo(() => TIPOS_DE_BASE.filter((b) => b.slug === TIPO_FIJO || !quitados.includes(b.slug)), [quitados]);
-  const baseQuitada = useMemo(() => TIPOS_DE_BASE.filter((b) => b.slug !== TIPO_FIJO && quitados.includes(b.slug)), [quitados]);
+  const alSuscribirEditados = useCallback((avisa) => (coachId ? editadosDe.suscribe(coachId, avisa) : () => {}), [coachId]);
+  const alLeerEditados = useCallback(() => (coachId ? editadosDe.lee(coachId) : SIN_EDITADOS), [coachId]);
+  const editados = useSyncExternalStore(alSuscribirEditados, alLeerEditados, alLeerEditados) ?? SIN_EDITADOS;
+
+  const base = useMemo(() => TIPOS_DE_BASE.filter((b) => b.slug === TIPO_FIJO || !quitados.includes(b.slug)).map((b) => conLoSuyo(b, editados)), [quitados, editados]);
+  const baseQuitada = useMemo(() => TIPOS_DE_BASE.filter((b) => b.slug !== TIPO_FIJO && quitados.includes(b.slug)).map((b) => conLoSuyo(b, editados)), [quitados, editados]);
 
   const quitaBase = useCallback((slug) => {
     if (slug === TIPO_FIJO) return Promise.resolve();
@@ -114,8 +136,26 @@ export function useTiposDeSesion(coachId) {
     await fuenteDeTipos.quita(tipo.id);
     propiosDe.pone(coachId, (propiosDe.lee(coachId) ?? []).filter((t) => t.id !== tipo.id));
   }, [coachId]);
+  // Editar una propia: la base cambia la etiqueta y su copia en todas las sesiones; aquí, la lista y los editores abiertos.
+  const edita = useCallback(async (tipo, { nombre, color, icono }) => {
+    const fila = await fuenteDeTipos.edita({ id: tipo.id, nombre, color, icono });
+    propiosDe.pone(coachId, (propiosDe.lee(coachId) ?? []).map((t) => (t.id === tipo.id ? { ...t, ...fila } : t)).sort(porNombre));
+    avisaEtiquetaEditada({ modo: 'propio', tipoId: tipo.id, viejo: tipo.nombre, nuevo: { nombre: fila.nombre, color: fila.color, icono: fila.icono ?? null } });
+    return fila;
+  }, [coachId]);
+  // Editar una de la app (lo de ESTE coach); `datos = null` es «Volver al original».
+  const editaBase = useCallback(async (slug, datos) => {
+    const nuevo = await fuenteDeTipos.editaBase({ slug, nuevo: datos });
+    const antes = editadosDe.lee(coachId) ?? {};
+    const { [slug]: _quitado, ...resto } = antes;
+    editadosDe.pone(coachId, nuevo ? { ...resto, [slug]: nuevo } : resto);
+    avisaEtiquetaEditada({ modo: 'app', slug, nuevo });
+    return nuevo;
+  }, [coachId]);
   // Al abrir «Administrar» se piden otra vez: pueden haber cambiado desde otro dispositivo.
-  const refresca = useCallback(() => { propiosDe.refresca(coachId); quitadosDe.refresca(coachId); }, [coachId]);
+  const refresca = useCallback(() => { propiosDe.refresca(coachId); quitadosDe.refresca(coachId); editadosDe.refresca(coachId); }, [coachId]);
 
-  return { propios: propios ?? SIN_LISTA, cargando: propios === null && !!coachId, base, baseQuitada, quitaBase, ponBase, crea, quitaPropio, refresca };
+  return {
+    propios: propios ?? SIN_LISTA, cargando: propios === null && !!coachId, base, baseQuitada, quitaBase, ponBase, crea, quitaPropio, edita, editaBase, refresca,
+  };
 }

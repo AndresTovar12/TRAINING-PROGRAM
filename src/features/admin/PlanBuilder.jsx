@@ -74,6 +74,7 @@ import SelectorTipoSesion from '@/features/admin/SelectorTipoSesion';
 import Portada from '@/components/Portada';
 import { pluralS } from '@/lib/plural';
 import { aspectoDelTipo } from '@/lib/aspectoDelTipo';
+import { EVENTO_ETIQUETA, reetiqueta } from '@/lib/etiquetas';
 import { esArranque, guardaLugar, leeLugar } from '@/lib/lugar';
 import { useScrollLugar } from '@/lib/useLugar';
 import InterruptorVista from '@/components/InterruptorVista';
@@ -2117,6 +2118,13 @@ export default function PlanBuilder({ athlete, planRow, onClose, onSaved, onDele
     if (enCatalogo) return catalogo.phases ? clone(catalogo.phases) : fasesDeLaForma(catalogo.forma);
     return planRow?.data?.phases ? clone(planRow.data.phases) : [];
   });
+  /* EDITAR UNA ETIQUETA (3 dic 2026): la base ya cambió la copia en las sesiones guardadas; aquí se cambia la que está abierta, para que al guardar no
+     regrese lo viejo (ver `lib/etiquetas.js`). No es un cambio del coach en este plan: no entra al historial de deshacer. */
+  useEffect(() => {
+    const alEditar = (e) => { if (e.detail) setPhases((ps) => reetiqueta(ps, e.detail)); };
+    window.addEventListener(EVENTO_ETIQUETA, alEditar);
+    return () => window.removeEventListener(EVENTO_ETIQUETA, alEditar);
+  }, []);
   // La forma del plan: 'rutina' | 'semanas' | 'fases' (ver `estructuraDelPlan`).
   // De ella sale `kind`: 'weekly' para la rutina, 'periodized' para las otras.
   const [estructura, setEstructura] = useState(() => {

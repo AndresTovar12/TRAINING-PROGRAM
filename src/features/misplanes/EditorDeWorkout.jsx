@@ -13,6 +13,7 @@ import { mueveEn, propsDeArrastre } from '@/lib/arrastrar';
 import { useRepertorioDelEditor } from '@/features/admin/useRepertorioDelEditor';
 import { useIsWide } from '@/lib/useViewport';
 import { SessionEditor, Pill } from '@/features/admin/PlanBuilder';
+import { EVENTO_ETIQUETA, reetiqueta } from '@/lib/etiquetas';
 import { actualizarItem, borrarItem, guardarItem } from '@/lib/misPlanes';
 import { sesionesDeWorkout, workoutDeSesiones } from '@/lib/misPlanesDatos';
 import { esClase as traeClase, sesionDeClase } from '@/lib/clases';
@@ -52,6 +53,12 @@ export default function EditorDeWorkout({ catalogo, onClose, onSaved, onDeleted 
   const [sesiones, setSesiones] = useState(() => (catalogo.data
     ? sesionesDeWorkout(catalogo.data).map((s) => ({ ...clone(s), day: 'Lun' }))
     : [esClase ? sesionDeClase() : sesionNueva()]));
+  // EDITAR UNA ETIQUETA (3 dic 2026): las sesiones abiertas reciben la copia nueva, igual que las guardadas (ver `lib/etiquetas.js`).
+  useEffect(() => {
+    const alEditar = (e) => { if (e.detail) setSesiones((ss) => reetiqueta(ss, e.detail)); };
+    window.addEventListener(EVENTO_ETIQUETA, alEditar);
+    return () => window.removeEventListener(EVENTO_ETIQUETA, alEditar);
+  }, []);
   // El mismo ancho que el día de un plan (Andrés, 19 nov: «usar esas proporciones para todas las opciones del editor»), en cualquier disciplina.
   const anchoDelWorkout = 1240;
   const [guardando, setGuardando] = useState(false);

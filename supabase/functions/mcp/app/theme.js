@@ -57,10 +57,13 @@ const oficioCorto = (profesion) => {
   return texto.split('(')[0].trim() || texto;
 };
 
-/** El tipo de UN día: de la lista de base, o el propio que escribió el coach. */
+/** El tipo de UN día: de la lista de base, o el propio que escribió el coach.
+ *  EDITAR ETIQUETAS (3 dic 2026): una de la app que el coach editó («Gym» → «Pesas») también viaja copiada en el día (`catNombre`, `catColor`), así su atleta la
+ *  ve sin consultar nada. La copia gana cuando existe, en un tipo propio y en uno de la app. «OFF» no se edita. */
 const tipoDeSesion = (day) => {
-  if (day?.cat === 'otro' && (day?.catNombre || '').trim()) {
-    return { c: day.catColor || '#6B7280', label: day.catNombre.trim() };
+  const copia = (day?.catNombre || '').trim();
+  if (copia && (day?.cat === 'otro' || (day?.cat && day.cat !== 'off' && CAT_COLORS[day.cat]))) {
+    return { c: day.catColor || (CAT_COLORS[day.cat]?.c ?? '#6B7280'), label: copia };
   }
   return CAT_COLORS[day?.cat] || CAT_COLORS.gym;
 };

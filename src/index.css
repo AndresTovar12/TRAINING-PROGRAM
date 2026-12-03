@@ -287,6 +287,19 @@ html.mapa-nativo-pantalla [data-mapa-portal] {
 .kp-press:active {
   transform: scale(0.975);
 }
+/* Los botones de ícono de «Administrar» (lápiz y bote, 3 dic 2026): se hunden al tocarse. */
+.tl-boton-fila { transition: transform 0.16s ease-out; }
+.tl-boton-fila:active { transform: scale(0.92); }
+.tl-boton-fila:focus-visible { outline: 3px solid #1E40E0; outline-offset: 2px; } /* estilo-ok: foco visible (accesibilidad) */
+@media (prefers-reduced-motion: reduce) { .tl-boton-fila:active { transform: none; } }
+/* La tarjeta de la hoja de una etiqueta toma TODO su color (3 dic 2026, «Editar etiquetas»): las cuatro variables se registran como colores para que el
+   degradado se anime al cambiar de color (280 ms). Con «reducir movimiento», sin animación. */
+@property --c1 { syntax: '<color>'; inherits: false; initial-value: #1E40E0; }
+@property --c2 { syntax: '<color>'; inherits: false; initial-value: #1E40E0; }
+@property --c3 { syntax: '<color>'; inherits: false; initial-value: #1E40E0; }
+@property --sh { syntax: '<color>'; inherits: false; initial-value: rgba(0, 0, 0, 0.4); }
+.tl-tarjeta-etiqueta { transition: --c1 0.28s cubic-bezier(0.23, 1, 0.32, 1), --c2 0.28s cubic-bezier(0.23, 1, 0.32, 1), --c3 0.28s cubic-bezier(0.23, 1, 0.32, 1), --sh 0.28s cubic-bezier(0.23, 1, 0.32, 1); }
+@media (prefers-reduced-motion: reduce) { .tl-tarjeta-etiqueta { transition: none; } }
 /* El editor del coach (3 dic 2026): la flecha de plegar y la tira de la sesión. Se hunden al tocarse, con foco visible; la flecha gira (sin giro con «reducir movimiento»). */
 .tl-plegar, .tl-tira { transition: transform 0.12s ease-out; }
 .tl-plegar:active { transform: scale(0.95); }

@@ -1229,6 +1229,35 @@ export async function createSessionType({ nombre, color, icono = null, coachId }
   return data;
 }
 
+/* EDITAR UNA ETIQUETA (3 dic 2026): nombre, color e ícono, y su copia en TODAS las sesiones del coach (sus planes, los de sus atletas y Mis planes; las copias
+   compradas en la vitrina no). Lo hace UNA función de la base (`edita_etiqueta`, docs/sql/2026-12-03-editar-etiquetas.sql): o cambia todo o nada.
+   Devuelve la fila de la etiqueta con lo nuevo. */
+export async function updateSessionType({ id, nombre, color, icono = null }) {
+  const nuevo = { nombre: (nombre || '').trim(), color, icono: icono || null };
+  const { error } = await supabase.rpc('edita_etiqueta', { p_modo: 'propio', p_tipo_id: id, p_slug: null, p_nuevo: nuevo });
+  if (error) throw error;
+  return { id, ...nuevo };
+}
+
+/* Una etiqueta de la APP editada por este coach («Gym» → «Pesas»). Lo suyo se guarda en su estado (`ui:tipos-editados`: `{ slug: { nombre, color, icono } }`)
+   y la copia se escribe en sus sesiones, para que sus atletas la vean. `nuevo = null` es «Volver al original»: se borra lo suyo y la copia. */
+const LLAVE_TIPOS_EDITADOS = 'ui:tipos-editados';
+
+export async function editaTipoDeApp({ slug, nuevo }) {
+  const limpio = nuevo ? { nombre: (nuevo.nombre || '').trim(), color: nuevo.color, icono: nuevo.icono || null } : null;
+  const { error } = await supabase.rpc('edita_etiqueta', { p_modo: 'app', p_tipo_id: null, p_slug: slug, p_nuevo: limpio });
+  if (error) throw error;
+  return limpio;
+}
+
+export async function listTiposEditados(coachId) {
+  if (!coachId) return {};
+  const { data, error } = await supabase.from('user_app_state').select('data').eq('user_id', coachId).maybeSingle();
+  if (error) throw error;
+  const mapa = data?.data?.[LLAVE_TIPOS_EDITADOS];
+  return mapa && typeof mapa === 'object' && !Array.isArray(mapa) ? mapa : {};
+}
+
 export async function deleteSessionType(id) {
   const { error } = await supabase.from('session_types').delete().eq('id', id);
   if (error) throw error;
