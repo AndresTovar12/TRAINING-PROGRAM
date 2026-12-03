@@ -73,6 +73,7 @@ import SelectorCategoria from '@/features/admin/SelectorCategoria';
 import SelectorTipoSesion from '@/features/admin/SelectorTipoSesion';
 import Portada from '@/components/Portada';
 import { pluralS } from '@/lib/plural';
+import { aspectoDelTipo } from '@/lib/aspectoDelTipo';
 import { esArranque, guardaLugar, leeLugar } from '@/lib/lugar';
 import { useScrollLugar } from '@/lib/useLugar';
 import InterruptorVista from '@/components/InterruptorVista';
@@ -1406,13 +1407,11 @@ function SessionEditorInterno({
   const enCadena = vista === 'cadena';
   // DEPORTE (20 nov 2026; ver `EditorDeDeporte`): una lista de ejercicios con video, cuántas veces y si es por lado. Guarda en `day.deporte`.
   const enDeporte = vista === 'deporte';
-  const nDeporte = (day.deporte?.items ?? []).length;
   const deAntes = vista !== editorDeFamilia(familia);
   /* CLASE (20 nov 2026; ver `EditorDeClase`): dos modalidades, «Un video completo» o «Ejercicio por ejercicio». Los Sets solo salen en la
      segunda: así una coach de pilates no ve «Agregar set» como lo principal. */
   const esDeClase = familia === 'clase' && vista === 'sets';
   const conSetsDeClase = modoDeClase(day) === 'ejercicios';
-  const nCadena = (day.hibrido?.sets ?? []).length;
   /* Un día OFF vacío es un día de descanso, no una sesión a medio armar.
      Antes enseñaba "0 sets" y "Agregar set" como botón azul grande: la
      pantalla empujaba justo a lo contrario de lo que el coach acababa de
@@ -1428,9 +1427,35 @@ function SessionEditorInterno({
   const puedePonerClase = !soloLectura && !descanso && !clase && !claseObligatoria && !esDeClase && !enDeporte;
   const quitarLaClase = () => quita({ aviso: 'Se quitó la clase', pregunta: { titulo: '¿Quitar la clase de esta sesión?', detalle: 'El video se queda en tu espacio y en Mis planes si lo guardaste.', confirmar: 'Sí, quitarla' } }, () => onPatch({ clase: undefined }));
 
+  /* DESPLIEGUE DE RUTINAS (3 dic 2026, vista previa https://claude.ai/artifact/XdvQtH2EUeJWDiJjvuuKog): plegada, la sesión parecía un encabezado vacío.
+     La tarjeta toma el color de su tipo (el mismo velo de las tarjetas del atleta) y lo que trae se ve en una tira que se toca. */
+  const aspecto = aspectoDelTipo(day);
+  // estilo-ok: el borde de 1 px del color del tipo, como las tarjetas del atleta (vista previa aprobada, 3 dic 2026)
+  const estiloDeTarjeta = aspecto.fondo ? { ...TARJETA_DE_SESION, background: `${aspecto.fondo}, ${T.bg2}`, border: `1px solid ${aspecto.borde}` } : TARJETA_DE_SESION;
+  // Lo que trae la sesión, para la tira: cuántos, con qué palabra, sus nombres y sus fichas (las miniaturas). La palabra es la de la línea de antes.
+  const contenido = (() => {
+    const ficha = (id) => (id ? repertoire.find((x) => x.id === id) ?? null : null);
+    if (enLista) {
+      const tramos = day.tramos ?? [];
+      return { n: tramos.length, palabra: 'tramo', items: tramos.map((x) => ({ nombre: nombreDelTramo(x), rep: ficha(x.ej?.exercise_id) })) };
+    }
+    if (enCadena) {
+      const sets = day.hibrido?.sets ?? [];
+      return { n: sets.length, palabra: 'set', items: sets.flatMap((st) => (st.items ?? []).map((it) => ({ nombre: it.name, rep: ficha(it.exercise_id) }))) };
+    }
+    if (enDeporte) {
+      const items = day.deporte?.items ?? [];
+      return { n: items.length, palabra: 'ejercicio', items: items.map((it) => ({ nombre: it.name, rep: ficha(it.exercise_id) })) };
+    }
+    const miembros = blocks.flatMap((b) => (b.type === 'set' ? b.members : []));
+    return { n: miembros.length, palabra: 'ejercicio', items: miembros.map((ex) => { const rep = delRepertorio(ex, repertoire); return { nombre: nombreDeLaLinea(ex, rep), rep }; }) };
+  })();
+  // Sin la tira: un descanso, una sesión que no se pliega, o una abierta y vacía (ahí el editor ya tiene su botón de agregar).
+  const conTira = sePuedePlegar && (estaPlegada || contenido.n > 0 || !!clase);
+
   return (
     <VideoDelAtleta.Provider value={videoDelAtleta}>
-    <div {...arrastre} style={TARJETA_DE_SESION}>
+    <div {...arrastre} style={estiloDeTarjeta}>
       <DayHeader
         day={day} onPatch={onPatch} onDelete={onDelete} onCopy={onCopy} onSaveToCatalog={onSaveToCatalog} onApplyCatalog={onApplyCatalog}
         onClear={onClear} nSets={descanso || enLista || enCadena || enDeporte ? null : nSets} conVista={!descanso && !enLista && !enCadena && !enDeporte} vistaFuera={vistaFuera} soloLectura={soloLectura}
@@ -1450,16 +1475,14 @@ function SessionEditorInterno({
         <NotasDelDiaEditables notas={day.notes} soloLectura={soloLectura} onCambio={(notes) => onPatch({ notes })} />
       )}
 
-      {/* Plegado: solo la cabecera y cuánto trae. En la compu la cabecera ya dice cuántos sets son: no se repite. */}
-      {estaPlegada && (
-        <div style={{ margin: '8px 0 0 42px', fontSize: 12.5, fontWeight: 600, color: T.text2 }}>
-          {enLista ? pluralS((day.tramos ?? []).length, 'tramo') : enDeporte ? pluralS(nDeporte, 'ejercicio') : enCadena ? `${pluralS(nCadena, 'set')} · ${pluralS((day.hibrido?.sets ?? []).reduce((n, s) => n + s.items.length, 0), 'ejercicio')}` : (
-            <>
-              {!esCompu && <>{pluralS(nSets, 'set')} · </>}
-              {pluralS(blocks.reduce((n, b) => n + (b.type === 'set' ? b.members.length : 0), 0), 'ejercicio')}
-            </>
-          )}
-        </div>
+      {/* LA TIRA (3 dic 2026): reemplaza a la línea gris «4 ejercicios». Hace lo mismo que la flecha de la cabecera (`onPlegar`). En el teléfono, en Sets,
+          el renglón de nombres empieza con «N sets · », como la línea de antes (en la compu la cabecera ya lo dice). */}
+      {conTira && (
+        <TiraDeLaSesion
+          plegada={estaPlegada} onPlegar={onPlegar} aspecto={aspecto} nombreDeLaSesion={(day.name || '').trim() || 'esta sesión'} hayClase={!!clase}
+          n={contenido.n} palabra={contenido.palabra} items={contenido.items}
+          prefijo={!esCompu && !enLista && !enCadena && !enDeporte ? `${pluralS(nSets, 'set')} · ` : ''}
+        />
       )}
 
       {!estaPlegada && enLista && (
@@ -1753,17 +1776,80 @@ function NombreConDisciplina({ day, onPatch, estiloInput, etiqueta }) {
   );
 }
 
-function BotonDePlegar({ plegada, onClick }) {
+/* EL BOTÓN DE PLEGAR (3 dic 2026): más visible, mismo lugar y misma acción. Lleno del color fuerte del tipo con la flecha blanca; sin un color que se pueda
+   usar (un tipo propio que no es #RRGGBB), el azul de la app. La flecha GIRA (220 ms) en vez de cambiar de dibujo; con «reducir movimiento», sin giro. */
+function BotonDePlegar({ plegada, onClick, aspecto = null }) {
+  const fondo = aspecto?.fuerte ?? T.accent;
+  const sombra = /^#[0-9a-f]{6}$/i.test(aspecto?.color || '') ? `${aspecto.color}59` : 'rgba(17,19,24,0.18)'; // 59 = 35 %
   return (
     <button
-      type="button" onClick={onClick} aria-expanded={!plegada}
+      type="button" onClick={onClick} aria-expanded={!plegada} className="tl-plegar"
       aria-label={plegada ? 'Desplegar el workout' : 'Plegar el workout'} title={plegada ? 'Desplegar' : 'Plegar'}
       style={{
-        width: 34, height: 34, borderRadius: 10, flexShrink: 0, cursor: 'pointer', display: 'grid', placeItems: 'center',
-        border: 'none', background: UI.relleno, color: T.accent, touchAction: 'manipulation',
+        width: 40, height: 40, borderRadius: 12, flexShrink: 0, cursor: 'pointer', display: 'grid', placeItems: 'center',
+        border: 'none', background: fondo, color: '#fff', boxShadow: `0 2px 6px ${sombra}`, touchAction: 'manipulation',
       }}
     >
-      {plegada ? <ChevronRight size={17} /> : <ChevronDown size={17} />}
+      <ChevronRight size={20} strokeWidth={2.6} className="tl-gira" style={{ transform: plegada ? 'none' : 'rotate(90deg)' }} />
+    </button>
+  );
+}
+
+// El nombre de un tramo de Running, Cycling, Swimming o Triatlón para la tira (el mismo título que su pieza en `EditorDeCorrer`, en corto).
+function nombreDelTramo(x) {
+  if (!x) return '';
+  if (x.k === 'desc') return 'Descanso';
+  if (x.k === 'trans') return 'Transición';
+  if (x.k === 'tec') return x.nom || 'Técnica de carrera';
+  if (x.k === 'int') return 'Intervalos';
+  return x.nom || { cal: 'Calentamiento', continua: 'Carrera continua', calma: 'Enfriamiento' }[x.rol] || 'Tramo';
+}
+
+/**
+ * LA TIRA DE LA SESIÓN (3 dic 2026): la línea gris «4 ejercicios» se volvió una tira blanca que se toca, para que se note que adentro hay un workout.
+ * Hace EXACTAMENTE lo mismo que `BotonDePlegar` (los dos llaman a `onPlegar`). Plegada: hasta 3 miniaturas, «Ver los N ejercicios» y los primeros nombres;
+ * abierta: «Ocultar ejercicios». Vacía y plegada: «Agregar el primer ejercicio» (al tocarla se abre). `palabra`: ejercicio, tramo o set.
+ */
+function TiraDeLaSesion({ plegada, onPlegar, aspecto, nombreDeLaSesion, n, palabra, items, prefijo = '', hayClase = false }) {
+  const plural = pluralS(2, palabra).replace(/^2 /, '');
+  const vacia = n === 0;
+  const titulo = !plegada
+    ? (vacia && hayClase ? 'Ocultar la clase' : `Ocultar ${plural}`)
+    : vacia ? (hayClase ? 'Ver la clase' : `Agregar el primer ${palabra}`)
+      : n === 1 ? `Ver 1 ${palabra}` : `Ver los ${n} ${plural}`;
+  const nombres = items.map((x) => String(x.nombre ?? '').trim()).filter(Boolean);
+  const mas = nombres.length - 3;
+  const debajo = plegada && !vacia && nombres.length > 0 ? `${prefijo}${nombres.slice(0, 3).join(' · ')}${mas > 0 ? ` +${mas}` : ''}` : null;
+  const minis = plegada && !vacia ? items.filter((x) => x.rep && (x.rep.cover_image_url || x.rep.video_url)).slice(0, 3) : [];
+  const etiqueta = !plegada ? titulo : vacia ? titulo : `Ver los ${n} ${n === 1 ? palabra : plural} de ${nombreDeLaSesion}`;
+  const cuadro = /^#[0-9a-f]{6}$/i.test(aspecto?.color || '') ? `${aspecto.color}29` : UI.relleno; // 29 = 16 %
+  return (
+    <button
+      type="button" onClick={onPlegar} aria-expanded={!plegada} aria-label={etiqueta} className="tl-tira"
+      style={{
+        display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginTop: 12, minHeight: 44, padding: '11px 14px', boxSizing: 'border-box',
+        background: '#fff', border: 'none', borderRadius: 14, boxShadow: '0 1px 4px rgba(17,19,24,.07)', cursor: 'pointer', textAlign: 'left',
+        fontFamily: FONT, color: T.text, touchAction: 'manipulation',
+      }}
+    >
+      {minis.length > 0 && (
+        <span aria-hidden="true" style={{ display: 'flex', flexShrink: 0 }}>
+          {minis.map((x, i) => (
+            <Portada
+              key={i} foto={x.rep.cover_image_url} video={x.rep.video_url} desde={x.rep.recorte_inicio} hasta={x.rep.recorte_fin}
+              // estilo-ok: el borde blanco separa las miniaturas encimadas (vista previa aprobada, 3 dic 2026)
+              style={{ width: 30, height: 30, borderRadius: 8, border: '2px solid #fff', boxSizing: 'border-box', background: '#0E1015', marginLeft: i ? -8 : 0, position: 'relative', zIndex: 3 - i }}
+            />
+          ))}
+        </span>
+      )}
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: 'block', fontSize: 14.5, fontWeight: 700, color: T.text }}>{titulo}</span>
+        {debajo && <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: T.text2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: 1 }}>{debajo}</span>}
+      </span>
+      <span aria-hidden="true" style={{ width: 30, height: 30, borderRadius: 9, flexShrink: 0, display: 'grid', placeItems: 'center', background: cuadro, color: aspecto?.tinta ?? T.accent }}>
+        <ChevronDown size={18} strokeWidth={2.6} className="tl-gira" style={{ transform: plegada ? 'none' : 'rotate(180deg)' }} />
+      </span>
     </button>
   );
 }
@@ -1814,6 +1900,7 @@ function DayHeader({
 }) {
   const { user } = useAuth();
   const esCompu = useIsDesktop();
+  const aspecto = aspectoDelTipo(day);
   const [enFilas, eligeVista] = useEnFilas();
   // Menús abiertos, cada uno con `{ ancla }` (el botón al que se pega): «Opciones» (celular), «Mis planes ▾» y «AM / PM ▾» (compu).
   const [menu, setMenu] = useState(null);
@@ -1860,7 +1947,7 @@ function DayHeader({
             interruptor solo cambia cómo se ve. */}
         <div data-cab-arrastre="" style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           {/* Plegar y turno, del alto de las casillas (44 px) para que queden a su altura y no a la de su rótulo. */}
-          {plegable && <span style={{ display: 'inline-flex', paddingBottom: 5 }}><BotonDePlegar plegada={plegada} onClick={onPlegar} /></span>}
+          {plegable && <span style={{ display: 'inline-flex', paddingBottom: 2 }}><BotonDePlegar plegada={plegada} onClick={onPlegar} aspecto={aspecto} /></span>}
           {turno && <span style={{ display: 'inline-flex', alignItems: 'center', height: 44 }}><InsigniaDeTurno turno={turno} /></span>}
           {/* 220 px de base y no `flex: 1` pelado. Con `flex: 1` la base es 0, así que el nombre nunca bajaba de renglón: se
               encogía para dejarle sitio al tipo y al contador. */}
@@ -1913,7 +2000,7 @@ function DayHeader({
   return (
     <>
       <div data-cab-arrastre="" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        {plegable && <BotonDePlegar plegada={plegada} onClick={onPlegar} />}
+        {plegable && <BotonDePlegar plegada={plegada} onClick={onPlegar} aspecto={aspecto} />}
         {turno && <InsigniaDeTurno turno={turno} />}
         {/* En el celular el nombre va primero y ocupa su renglón. */}
         <div {...enLectura(soloLectura)} style={{ flex: '1 1 200px', flexBasis: '100%', minWidth: 0, order: -1, ...(soloLectura ? APAGADO : null) }}>
