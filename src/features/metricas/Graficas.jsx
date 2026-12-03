@@ -3,6 +3,7 @@ import { LT, KP, FONT, NUM_STYLE } from '@/lib/theme';
 import { ZONAS } from '@/lib/metricas/calculos';
 import { duracionTexto } from '@/lib/metricas/formato';
 import { COLORES_DE_ZONA, marcasNumericas, useAncho } from './graficasUtil';
+import { DENTRO } from '@/lib/capas';
 
 /* Las GRÁFICAS de las métricas, dibujadas a mano en SVG (sin librería): así cada una se ve como debe y pesa casi nada.
 
@@ -129,7 +130,7 @@ export function GraficaDeLinea({ series, x, y, bandas = [], lineasV = [], cero =
         <div
           role="status"
           style={{
-            position: 'absolute', top: 4, left: Math.min(Math.max(8, xCursor - 70), Math.max(8, ancho - 150)), minWidth: 130, pointerEvents: 'none', zIndex: 2,
+            position: 'absolute', top: 4, left: Math.min(Math.max(8, xCursor - 70), Math.max(8, ancho - 150)), minWidth: 130, pointerEvents: 'none', zIndex: DENTRO.medio,
             background: 'rgba(17,19,24,0.92)', color: '#fff', borderRadius: 12, padding: '8px 11px', fontFamily: FONT, boxShadow: KP.shPop,
           }}
         >
@@ -223,7 +224,7 @@ export function BarrasApiladas({ barras, formato = (v) => String(Math.round(v)),
         <div
           role="status"
           style={{
-            position: 'absolute', top: 0, left: Math.min(Math.max(4, margen.l + paso * foco + paso / 2 - 80), Math.max(4, ancho - 170)), width: 160, pointerEvents: 'none', zIndex: 2,
+            position: 'absolute', top: 0, left: Math.min(Math.max(4, margen.l + paso * foco + paso / 2 - 80), Math.max(4, ancho - 170)), width: 160, pointerEvents: 'none', zIndex: DENTRO.medio,
             background: 'rgba(17,19,24,0.92)', color: '#fff', borderRadius: 12, padding: '8px 11px', fontFamily: FONT, boxShadow: KP.shPop,
           }}
         >

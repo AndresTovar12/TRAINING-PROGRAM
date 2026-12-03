@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { T, FONT } from '@/lib/theme';
 import { useCuerpoQuieto } from '@/lib/useCuerpoQuieto';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /* La conversación a pantalla completa (teléfono) y centrada en una columna (computadora), por encima de la barra de abajo.
 
@@ -28,9 +29,9 @@ export default function PantallaDeChat({ children }) {
   useCuerpoQuieto();
   const { alto, arriba } = useZonaVisible();
   return createPortal(
-    <div style={{ position: 'fixed', top: arriba, left: 0, right: 0, height: alto, zIndex: 1100, background: T.bg, fontFamily: FONT, display: 'flex', justifyContent: 'center' }}>
+    <PantallaCompleta capa="ventana" zonas="ninguna" style={{ top: arriba, bottom: 'auto', height: alto, background: T.bg, fontFamily: FONT, display: 'flex', justifyContent: 'center' }}>
       <div style={{ width: '100%', maxWidth: 680, height: '100%', background: T.bg, boxShadow: '0 0 0 1px rgba(17,19,24,0.06)' }}>{children}</div>
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }

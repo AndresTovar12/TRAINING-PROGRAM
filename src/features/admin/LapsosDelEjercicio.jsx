@@ -11,6 +11,7 @@ import { useRepsYCarga } from '@/lib/useRepsYCarga';
 import { tipoDeCargaAlEscribir } from '@/lib/medidas';
 import { lapsosDe, parcheDeLapsos, comoEjercicio, MAX_LAPSOS } from '@/lib/lapsos';
 import { T, FONT, KP } from '@/lib/theme';
+import { Fijo } from '@/components/PantallaCompleta';
 
 /**
  * Los lapsos de UN ejercicio dentro de un Set en «Lapsos personalizados»: filas numeradas, una por lapso, con lo
@@ -112,10 +113,10 @@ function BurbujaDeLapsos({ ancla, onCerrar }) {
   const ejemplo = { background: 'rgba(255,255,255,0.16)', borderRadius: 10, padding: '7px 9px', marginTop: 8, fontSize: 12, fontWeight: 700, lineHeight: 1.5 };
   const num = { display: 'inline-block', width: 16, opacity: 0.8, fontStyle: 'normal' };
   return createPortal(
-    <div
+    <Fijo capa="lista"
       data-burbuja-lapsos role="note"
       style={{
-        position: 'fixed', zIndex: 2900, top: sitio.top, left: sitio.left, width: 'min(270px, calc(100vw - 16px))', boxSizing: 'border-box',
+        top: sitio.top, left: sitio.left, width: 'min(270px, calc(100vw - 16px))', boxSizing: 'border-box',
         background: T.accent, color: '#fff', borderRadius: 14, padding: '11px 12px 10px', fontFamily: FONT, fontSize: 13, fontWeight: 600,
         lineHeight: 1.4, boxShadow: '0 14px 34px rgba(30,64,224,0.35)',
       }}
@@ -128,7 +129,7 @@ function BurbujaDeLapsos({ ancla, onCerrar }) {
         <i style={num}>2</i>2 min · suave (6:39 min/km)
       </div>
       <BotonEntendido color={T.accent} onClick={() => cierra.current()} style={{ marginTop: 8, minHeight: 0, padding: '5px 10px', borderRadius: 9, fontSize: 12.5 }} />
-    </div>,
+    </Fijo>,
     document.body,
   );
 }

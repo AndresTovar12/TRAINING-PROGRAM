@@ -2,17 +2,17 @@ import { createPortal } from 'react-dom';
 import { FolderInput, Trash2 } from 'lucide-react';
 import { T, KP } from '@/lib/theme';
 import { botonBlanco, botonPrincipal } from '@/features/misplanes/estilos';
+import { Fijo } from '@/components/PantallaCompleta';
 
 /**
  * La barra que sale abajo cuando hay cosas marcadas con «Seleccionar»: «Mover a…» y «Eliminar». Flota sobre
- * la pantalla (capa 2600: arriba de la lista, debajo de las ventanas) y queda centrada en compu y en celular.
+ * la pantalla (capa «ventana»: arriba de la lista; las ventanas que abre, como «Mover», se cuelgan después y quedan encima) y queda centrada en compu y en celular.
  */
 export default function BarraDeSeleccion({ onMover, onEliminar }) {
   return createPortal(
-    <div
+    <Fijo capa="ventana"
       style={{
-        position: 'fixed', left: 0, right: 0, bottom: 'calc(16px + env(safe-area-inset-bottom))', zIndex: 2600,
-        display: 'flex', justifyContent: 'center', padding: '0 12px', pointerEvents: 'none',
+        left: 0, right: 0, bottom: 'calc(16px + var(--zona-abajo))', display: 'flex', justifyContent: 'center', padding: '0 12px', pointerEvents: 'none',
       }}
     >
       <div
@@ -32,7 +32,7 @@ export default function BarraDeSeleccion({ onMover, onEliminar }) {
           <Trash2 size={16} /> Eliminar
         </button>
       </div>
-    </div>,
+    </Fijo>,
     document.body,
   );
 }

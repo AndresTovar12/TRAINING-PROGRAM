@@ -9,6 +9,7 @@ import { useAviso } from '@/components/AvisoPasajero';
 import { useConfirmacion } from '@/components/Confirmacion';
 import HojaFlotante from '@/components/HojaFlotante';
 import { Boton, Fila, Grupo, IconoDeFila } from '@/components/ui';
+import { Fijo } from '@/components/PantallaCompleta';
 
 /* LO QUE SE VE DE «SIN CONEXIÓN» (1 nov 2026, encargo «sin conexión», parte 2; ver `docs/sin-conexion.md`). Solo en la app de iPhone: en la web no hay copia ni cola. */
 
@@ -41,17 +42,16 @@ export function AvisoSinConexion() {
   if (!visible) return null;
   return (
     <>
-      <div
+      <Fijo capa="barra"
         ref={franja} role="status" aria-live="polite"
         style={{
-          position: 'fixed', top: 'env(safe-area-inset-top)', left: 0, right: 0, zIndex: 1100,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '7px 16px',
+          top: 'var(--zona-arriba)', left: 0, right: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '7px 16px',
           background: KP.ink, color: '#fff', fontFamily: FONT, fontSize: 12.5, fontWeight: 700, lineHeight: 1.3, textAlign: 'center',
         }}
       >
         <CloudOff size={15} style={{ flexShrink: 0 }} />
         <span>{TEXTO_SIN_CONEXION}</span>
-      </div>
+      </Fijo>
       <div aria-hidden="true" style={{ height: alto }} />
     </>
   );
@@ -111,7 +111,7 @@ export function FilaPorSubir() {
         />
       </Grupo>
       {abierta && (
-        <HojaFlotante titulo="Por subir" subtitulo="Están guardadas en tu teléfono." onCerrar={() => setAbierta(false)} capa={3300}>
+        <HojaFlotante titulo="Por subir" subtitulo="Están guardadas en tu teléfono." onCerrar={() => setAbierta(false)}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontFamily: FONT }}>
             <Grupo>
               {delEstado > 0 && <Fila texto="Lo que anotaste en tu plan" detalle={plural(delEstado, 'cambio', 'cambios')} />}

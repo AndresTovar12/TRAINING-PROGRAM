@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cuadrosDeVideo } from '@/lib/carreteNativo';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /* «RECORTAR» (27 nov 2026). Andrés mandó una grabación de Aura: al tocar un video, ANTES del editor sale esta pantalla. El video se ve grande y repitiéndose;
    arriba «Atrás» y «Listo»; abajo una tira con cuadros del video dentro de un marco blanco con una agarradera en cada orilla, para elegir qué pedazo usar, y una
@@ -16,7 +17,7 @@ const MIN_S = 1;
 const AGARRE = 16; // ancho de cada agarradera (px)
 const ALTO_TIRA = 56;
 
-export default function RecortarVideo({ video, alListo, alAtras, capa = 3400 }) {
+export default function RecortarVideo({ video, alListo, alAtras, capa = 'pantalla' }) {
   const dura = Math.max(MIN_S, video.duracion || 0);
   const [inicio, setInicio] = useState(0);
   const [fin, setFin] = useState(Math.min(dura, MAX_S));
@@ -93,11 +94,11 @@ export default function RecortarVideo({ video, alListo, alAtras, capa = 3400 }) 
   const texto = { border: 'none', background: 'none', padding: '10px 14px', fontFamily: SF, fontSize: 17, letterSpacing: -0.3, color: '#fff', cursor: 'pointer', textShadow: '0 1px 6px rgba(0,0,0,.45)' };
 
   return createPortal(
-    <div
+    <PantallaCompleta capa={capa} zonas="ninguna"
       role="dialog" aria-modal="true" aria-label="Recortar el video"
-      style={{ position: 'fixed', inset: 0, zIndex: capa, background: '#000', color: '#fff', display: 'flex', flexDirection: 'column', opacity: abierto ? 1 : 0, transition: 'opacity .22s cubic-bezier(.23,1,.32,1)' }}
+      style={{ background: '#000', color: '#fff', display: 'flex', flexDirection: 'column', opacity: abierto ? 1 : 0, transition: 'opacity .22s cubic-bezier(.23,1,.32,1)' }}
     >
-      <div style={{ flex: 1, minHeight: 0, display: 'grid', placeItems: 'center', padding: 'env(safe-area-inset-top) 0 0' }}>
+      <div style={{ flex: 1, minHeight: 0, display: 'grid', placeItems: 'center', padding: 'var(--zona-arriba) 0 0' }}>
         <div style={{ position: 'relative', height: '100%', maxWidth: '100%', aspectRatio: '9 / 16', borderRadius: 26, overflow: 'hidden', background: '#111' }}>
           <video
             ref={videoRef} src={video.src} poster={video.poster ?? undefined} autoPlay muted loop playsInline disablePictureInPicture
@@ -110,7 +111,7 @@ export default function RecortarVideo({ video, alListo, alAtras, capa = 3400 }) 
         </div>
       </div>
       {/* La tira: los cuadros, lo de afuera oscuro, el marco blanco con sus agarraderas y la rayita. */}
-      <div style={{ flex: 'none', padding: '14px 16px calc(18px + env(safe-area-inset-bottom))' }}>
+      <div style={{ flex: 'none', padding: '14px 16px calc(18px + var(--zona-abajo))' }}>
         <div ref={tiraRef} onPointerMove={mueve} onPointerUp={suelta} onPointerCancel={suelta} style={{ position: 'relative', height: ALTO_TIRA, touchAction: 'none' }}>
           <div style={{ position: 'absolute', inset: 0, display: 'flex', borderRadius: 10, overflow: 'hidden', background: '#2A2A2E' }}>
             {cuadros.map((c) => <img key={c} src={c} alt="" draggable={false} style={{ flex: 1, minWidth: 0, height: '100%', objectFit: 'cover' }} />)}
@@ -130,7 +131,7 @@ export default function RecortarVideo({ video, alListo, alAtras, capa = 3400 }) 
           <div ref={rayaRef} aria-hidden="true" style={{ position: 'absolute', top: -2, bottom: -2, left: -1.5, width: 3, borderRadius: 2, background: '#fff', boxShadow: '0 0 4px rgba(0,0,0,.5)', pointerEvents: 'none' }} />
         </div>
       </div>
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }

@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip } from 'recharts';
 import { useIsDesktop, useIsWide } from '@/lib/useViewport';
-import { T, FONT, NUM_STYLE, LT, tipoDeSesion, KP, UI } from '@/lib/theme';
+import { T, FONT, NUM_STYLE, LT, tipoDeSesion, KP, UI, letraDeCampo } from '@/lib/theme';
 import { usePlan, ComoPrograma } from '@/contexts/PlanContext';
 import { usePerfilDeLaVista } from '@/contexts/VistaContext';
 import { useRecuperacionReciente } from '@/lib/useRecuperacionReciente';
@@ -101,6 +101,7 @@ import { usePalabras } from '@/contexts/PalabrasContext';
 import { esArranque, guardaLugar, leeLugar } from '@/lib/lugar';
 import { useLugar, useScrollLugar } from '@/lib/useLugar';
 import { BarraDeLaApp } from '@/features/libre/barraDeLaApp';
+import PantallaCompleta, { Fijo } from '@/components/PantallaCompleta';
 
 /* Las pestañas de la app del atleta. Sirve para desconfiar de la que se guardó al refrescar: una pestaña que
    ya no existe (antes había también 'wellness', 'oneRM' y 'science') dejaría la pantalla en blanco.
@@ -143,7 +144,7 @@ function TarjetaProgreso({ nombre, historial, unidad, onCerrar }) {
   const cambio = valores.length > 1 ? Math.round((ultimo - primero) * 10) / 10 : null;
 
   return (
-    <div
+    <PantallaCompleta capa="ventana" enPortal
       onClick={(e) => { if (e.target === e.currentTarget) onCerrar(); }}
       /* Tarjeta FLOTANTE, no hoja pegada abajo. Andrés, 18 sep 2026: "no me
          gusta cómo la ventanita de mi progreso sale así como de abajo, me
@@ -151,7 +152,7 @@ function TarjetaProgreso({ nombre, historial, unidad, onCerrar }) {
          de las hojas que sí son hojas (opciones, programa), que salen de abajo
          a propósito: ahí el gesto es "asomarse", aquí es "mira este dato". */
       style={{
-        position: 'fixed', inset: 0, zIndex: 4500, background: 'rgba(9,11,16,.5)',
+        background: 'rgba(9,11,16,.5)',
         display: 'grid', placeItems: 'center', padding: 18, fontFamily: FONT,
       }}
     >
@@ -255,7 +256,7 @@ function TarjetaProgreso({ nombre, historial, unidad, onCerrar }) {
           </>
         )}
       </div>
-    </div>
+    </PantallaCompleta>
   );
 }
 
@@ -1860,7 +1861,7 @@ const WellnessView = ({ wellness, setWellness, reloj, enHoja = false }) => {
           derecha={(
             <input
               type="date" value={date} onChange={e => e.target.value && setDate(e.target.value)} aria-label="Día que anotas" disabled={soloLectura}
-              style={{ border: 'none', background: 'transparent', color: KP.blue, fontFamily: FONT, fontSize: 15.5, fontWeight: 600, textAlign: 'right', outline: 'none' }}
+              style={{ border: 'none', background: 'transparent', color: KP.blue, fontFamily: FONT, fontSize: letraDeCampo(15.5), fontWeight: 600, textAlign: 'right', outline: 'none' }}
             />
           )}
         />
@@ -2001,8 +2002,7 @@ const BottomNav = ({ active, onChange, conExplorar = true, onRegistrar = null })
     ...(conExplorar ? [{ id: 'explore', label: 'Explorar', icon: Compass }] : []),
   ];
   return (
-    <div data-barra-de-la-app style={{
-      position: 'fixed', zIndex: 100,
+    <Fijo capa="barra" data-barra-de-la-app data-barra-inferior style={{
       background: 'rgba(255, 255, 255, 0.92)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)',
       display: 'flex',
       ...(esCompu ? {
@@ -2012,7 +2012,7 @@ const BottomNav = ({ active, onChange, conExplorar = true, onRegistrar = null })
       } : {
         bottom: 0, left: 0, right: 0,
         borderTop: `1px solid ${KP.line}`,
-        padding: '8px 4px max(10px, env(safe-area-inset-bottom))',
+        padding: '8px 4px max(10px, var(--zona-abajo))',
         justifyContent: 'space-around',
       }),
     }}>
@@ -2036,7 +2036,7 @@ const BottomNav = ({ active, onChange, conExplorar = true, onRegistrar = null })
           </button>
         );
       })}
-    </div>
+    </Fijo>
   );
 };
 
@@ -2654,7 +2654,7 @@ export default function TrainingApp() {
           orilla a la otra para leer una linea. 980 es ancho de lectura. */}
       {/* En la app del iPhone la página llega hasta debajo de la hora y la isla (`viewport-fit=cover`, ver `lib/nativo.js`): Inicio, Entrenar y Mensajes dejan ese
           espacio arriba. Explorar ya lo trae en su propio relleno (`PiezasDeTienda`), así que ahí no se suma. En la web `env()` vale 0 y no cambia nada. */}
-      <div style={esCompu ? { maxWidth: 980, margin: '0 auto', width: '100%' } : (tab === 'explore' ? undefined : { paddingTop: 'env(safe-area-inset-top)' })}>
+      <div style={esCompu ? { maxWidth: 980, margin: '0 auto', width: '100%' } : (tab === 'explore' ? undefined : { paddingTop: 'var(--zona-arriba)' })}>
         {content}
       </div>
       </div>
@@ -2670,7 +2670,7 @@ export default function TrainingApp() {
       {/* Bienestar y 1RM ya no son pestañas: se abren como hoja encima, con su flecha para volver. */}
       {/* Mientras se hace un demo workout, un aviso para salir de la demo (12 oct 2026): sin él, la app se vería como la de alguien con un solo workout y no habría cómo volver. */}
       {demoActiva && (
-        <div style={{ position: 'fixed', left: 0, right: 0, bottom: 'calc(86px + env(safe-area-inset-bottom))', zIndex: 40, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
+        <Fijo capa="barra" style={{ left: 0, right: 0, bottom: 'calc(86px + var(--zona-abajo))', display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
           <div style={{ pointerEvents: 'auto', display: 'inline-flex', alignItems: 'center', gap: 12, background: LT.text, color: '#fff', borderRadius: 999, padding: '8px 8px 8px 18px', fontFamily: FONT, fontSize: 14, fontWeight: 800, boxShadow: '0 6px 20px rgba(17,19,24,0.28)' }}>
             Demo workout
             <button
@@ -2678,7 +2678,7 @@ export default function TrainingApp() {
               style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: 14, fontWeight: 800, color: LT.text, background: '#fff', borderRadius: 999, padding: '8px 16px', touchAction: 'manipulation' }}
             >Salir de la demo</button>
           </div>
-        </div>
+        </Fijo>
       )}
       {typeof hoja === 'string' && hoja.startsWith('biblioteca:') && (() => {
         const b = bibliotecas.find((x) => x.id === hoja.slice('biblioteca:'.length));

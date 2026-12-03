@@ -20,6 +20,8 @@ import VistaComoAtleta from '@/features/admin/VistaComoAtleta';
 import ConectarIA from '@/features/ia/ConectarIA';
 import MensajesDelCoach from '@/features/mensajes/MensajesDelCoach';
 import { BarraInferior, BarraLateral, CabeceraConBanda, EnBanda, Fila, Grupo, IconoDeFila } from '@/components/ui';
+import { Fijo } from '@/components/PantallaCompleta';
+import { CAPA } from '@/lib/capas';
 
 const SIDEBAR_W = 248;
 
@@ -208,7 +210,7 @@ export default function AdminApp({ onAbrirPerfil }) {
           fecha={`Hoy, ${hoy}`} saludo={nombre ? `¡Hola, ${nombre}!` : '¡Hola!'} titulo={titulo} detalle={detalle} accion={mirandoMas ? null : cabecera?.accion}
           avatar={<span aria-hidden="true" style={{ width: 52, height: 52, flexShrink: 0 }} />}
         />
-        <main style={{ padding: '18px 16px calc(116px + env(safe-area-inset-bottom))' }}>
+        <main style={{ padding: '18px 16px calc(116px + var(--zona-abajo))' }}>
           {mirandoMas ? (
             <Grupo>
               {deMas.map((x) => (
@@ -219,9 +221,9 @@ export default function AdminApp({ onAbrirPerfil }) {
             <EnBanda.Provider value={banda}>{content}</EnBanda.Provider>
           )}
         </main>
-        <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 60 }}>
+        <Fijo capa="barra" data-barra-inferior style={{ left: 0, right: 0, bottom: 0 }}>
           <BarraInferior variante="coach" secciones={secciones} activa={activa} onCambio={(id) => { setTab(id); window.scrollTo(0, 0); }} />
-        </div>
+        </Fijo>
       </div>
       </>
     );
@@ -257,7 +259,7 @@ export default function AdminApp({ onAbrirPerfil }) {
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         <header
           style={{
-            position: 'sticky', top: 0, zIndex: 40, background: 'rgba(255,255,255,0.92)',
+            position: 'sticky', top: 0, zIndex: CAPA.pagina, background: 'rgba(255,255,255,0.92)',
             backdropFilter: 'saturate(180%) blur(16px)', WebkitBackdropFilter: 'saturate(180%) blur(16px)', borderBottom: `1px solid ${UI.hilo}`,
             padding: '14px 96px 14px 20px', display: 'flex', alignItems: 'center', gap: 14, minHeight: 76, boxSizing: 'border-box',
           }}

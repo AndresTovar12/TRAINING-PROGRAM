@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { FONT, KP, UI } from '@/lib/theme';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /**
  * El "¿seguro?" de la app, en vez del `window.confirm` del navegador.
@@ -75,13 +76,13 @@ export function ConfirmacionProvider({ children }) {
     <Ctx.Provider value={pregunta}>
       {children}
       {abierta && (
-        <div
+        <PantallaCompleta capa="aviso"
           role="dialog"
           aria-modal="true"
           aria-label={abierta.titulo}
           onClick={(e) => { if (e.target === e.currentTarget) cierra(false); }}
           style={{
-            position: 'fixed', inset: 0, zIndex: 5000, display: 'grid', placeItems: 'center',
+            display: 'grid', placeItems: 'center',
             padding: 20, background: 'rgba(17, 19, 24, 0.45)', fontFamily: FONT,
           }}
         >
@@ -144,7 +145,7 @@ export function ConfirmacionProvider({ children }) {
               </button>
             </div>
           </div>
-        </div>
+        </PantallaCompleta>
       )}
     </Ctx.Provider>
   );

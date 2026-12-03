@@ -6,7 +6,7 @@ import Portada from '@/components/Portada';
 import { useAviso } from '@/components/AvisoPasajero';
 import { BotonChico, CamposDeVideo, Extra, Interruptor, SetsDeEjercicios, Seccion, Segmentos } from '@/features/admin/EditorDeCorrer';
 import { addExerciseMedia, createExercise, listExerciseMedia } from '@/lib/api';
-import { T, FONT, KP, UI } from '@/lib/theme';
+import { T, FONT, KP, UI, letraDeCampo } from '@/lib/theme';
 import { VideoDelAtleta, VIOLETA_SU_VIDEO } from '@/lib/videoDelAtleta';
 import { CAMPOS_DE_DEPORTE, UNIDADES_DE_DEPORTE, itemDeDeporte, rid } from '@/lib/catalogoDeDeporte';
 
@@ -295,7 +295,7 @@ export default function EditorDeDeporte({ deporte, onDeporte, repertoire = [], c
               </div>
               <textarea value={it.nota} autoFocus={enfoca === `${it.id}:nota`} onChange={(e) => parchea(it.id, { nota: e.target.value })} rows={2}
                 placeholder="Manos rápidas. No pierdas el primer paso." aria-label="Nota para el atleta"
-                style={{ ...CAMPO, fontWeight: 600, fontSize: 15, minHeight: 64, padding: '10px 12px', resize: 'vertical', lineHeight: 1.4 }} />
+                style={{ ...CAMPO, fontWeight: 600, fontSize: letraDeCampo(15), minHeight: 64, padding: '10px 12px', resize: 'vertical', lineHeight: 1.4 }} />
             </div>
           )}
           {(faltan.length > 0 || (it.exercise_id && suVideo)) && (
@@ -437,13 +437,13 @@ export default function EditorDeDeporte({ deporte, onDeporte, repertoire = [], c
           <Seccion color={T.accent}>Agrega a tu sesión</Seccion>
           {(hay(datos.necesita) || abiertos.necesita) && (
             <Extra rotulo="Lo que necesita" onQuitar={() => { setAbiertos((a) => ({ ...a, necesita: false })); pon({ necesita: undefined }); }}>
-              <input value={datos.necesita ?? ''} onChange={(e) => pon({ necesita: e.target.value })} placeholder="Conos, balón, bandas" aria-label="Lo que necesita para la sesión" style={{ ...CAMPO, fontWeight: 700, fontSize: 15.5 }} />
+              <input value={datos.necesita ?? ''} onChange={(e) => pon({ necesita: e.target.value })} placeholder="Conos, balón, bandas" aria-label="Lo que necesita para la sesión" style={{ ...CAMPO, fontWeight: 700, fontSize: letraDeCampo(15.5) }} />
             </Extra>
           )}
           {(hay(datos.nota) || abiertos.nota) && (
             <Extra rotulo="Nota para el atleta" onQuitar={() => { setAbiertos((a) => ({ ...a, nota: false })); pon({ nota: undefined }); }}>
               <textarea value={datos.nota ?? ''} onChange={(e) => pon({ nota: e.target.value })} rows={2} placeholder="Hoy trabajamos la salida contra press." aria-label="Nota para el atleta de la sesión"
-                style={{ ...CAMPO, fontWeight: 600, fontSize: 15, minHeight: 72, padding: '12px', resize: 'vertical', lineHeight: 1.4 }} />
+                style={{ ...CAMPO, fontWeight: 600, fontSize: letraDeCampo(15), minHeight: 72, padding: '12px', resize: 'vertical', lineHeight: 1.4 }} />
             </Extra>
           )}
           {extrasDeSesion.some((m) => !hay(datos[m.id]) && !abiertos[m.id]) && (

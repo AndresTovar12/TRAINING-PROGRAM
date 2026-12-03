@@ -113,8 +113,9 @@ export async function iniciaNativo() {
   if (!enLaApp()) return;
 
   // La página llega hasta debajo de la hora y de la barra de inicio del iPhone (`contentInset: never` en capacitor.config.json); sin `viewport-fit=cover`
-  // `env(safe-area-inset-*)` vale 0 y los encabezados quedan debajo del notch.
-  document.querySelector('meta[name="viewport"]')?.setAttribute('content', 'width=device-width, initial-scale=1.0, viewport-fit=cover');
+  // `env(safe-area-inset-*)` vale 0 y los encabezados quedan debajo del notch. Sin zoom (errores visuales, 3 dic 2026): con varios toques seguidos la
+  // pantalla quedaba agrandada y corrida de lado, y no regresaba sola. La misma etiqueta va en `index.html` para la web.
+  document.querySelector('meta[name="viewport"]')?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
   document.documentElement.classList.add('en-app');
 
   // Antes de cualquier `await`: las pantallas de entreno leen la fuente al dibujarse.

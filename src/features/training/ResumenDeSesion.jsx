@@ -154,7 +154,7 @@ export default function ResumenDeSesion({ atletaId, almacen = 'wr:sessions', reg
         <Suspense fallback={null}>
           <HojaDeSesion
             atletaId={atletaId} registro={registro} sesionId={sesionId} nombre={nombre} dia={dia} tipo={tipo} coachId={coachId}
-            unidadPeso={unidadPeso} capa={3300} onCerrar={() => setVerStickers(false)}
+            unidadPeso={unidadPeso} onCerrar={() => setVerStickers(false)}
           />
         </Suspense>
       )}

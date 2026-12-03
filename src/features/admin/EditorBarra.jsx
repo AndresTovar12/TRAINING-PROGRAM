@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, X, PanelLeftClose, PanelLeft, Save, Ellipsis, ChevronDown, Undo2, Redo2 } from 'lucide-react';
-import { T, FONT, UI } from '@/lib/theme';
+import { T, FONT, UI, letraDeCampo } from '@/lib/theme';
 
 /**
  * La barra de arriba del editor en la compu (en el celular el editor trae la suya).
@@ -157,7 +157,7 @@ export default function EditorBarra({
               value={titulo} onChange={(e) => onTitulo(e.target.value)} aria-label={rotuloTitulo}
               style={{
                 width: '100%', boxSizing: 'border-box', margin: 0, padding: '6px 11px', borderRadius: 11, outline: 'none',
-                border: 'none', background: UI.relleno, color: T.text, fontFamily: FONT, fontSize: 14, fontWeight: 600,
+                border: 'none', background: UI.relleno, color: T.text, fontFamily: FONT, fontSize: letraDeCampo(14), fontWeight: 600,
                 textOverflow: 'ellipsis',
               }}
               onFocus={(e) => { /* estilo-ok: aro de foco al escribir */ e.target.style.boxShadow = `inset 0 0 0 1.5px ${T.accent}`; }}

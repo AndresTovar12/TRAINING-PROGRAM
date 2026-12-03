@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronRight, CopyPlus, CornerUpLeft, Pin, Plus, Trash2 } from 'lucide-react';
-import { LT, KP, FONT, NUM_STYLE, tipoDeSesion, UI } from '@/lib/theme';
+import { LT, KP, FONT, NUM_STYLE, tipoDeSesion, UI, letraDeCampo } from '@/lib/theme';
 import { esDescanso } from '@/lib/training-utils';
 import { Boton } from '@/components/ui';
 import { pluralS } from '@/lib/plural';
@@ -204,7 +204,7 @@ export default function GuiaDelEditor({
             <input
               className="tl-enlinea" value={f.name ?? ''} onChange={(e) => acciones.nombreFase(i, e.target.value)}
               aria-label="Nombre de la fase" title="Cambiar el nombre"
-              style={{ ...enLinea, flex: 1, fontSize: 15.5, paddingBlock: 5 }}
+              style={{ ...enLinea, flex: 1, fontSize: letraDeCampo(15.5), paddingBlock: 5 }}
             />
             <span style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0, marginRight: -6 }}>
               <BotonIcono icono={CopyPlus} etiqueta="Duplicar la fase" tam={tamIcono} onClick={() => acciones.duplicarFase(i)} />
@@ -282,7 +282,7 @@ export default function GuiaDelEditor({
           <input
             className="tl-enlinea" value={titulo} onChange={(e) => acciones.tituloSemana(i, s.num, e.target.value)}
             placeholder="Título de la semana" aria-label="Título de la semana"
-            style={{ ...enLinea, width: 'calc(100% + 7px)', fontSize: 13, fontWeight: 600, paddingBlock: 5, marginTop: -4 }}
+            style={{ ...enLinea, width: 'calc(100% + 7px)', fontSize: letraDeCampo(13), fontWeight: 600, paddingBlock: 5, marginTop: -4 }}
           />
         )}
 

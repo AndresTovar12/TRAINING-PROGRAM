@@ -59,7 +59,7 @@ export default function Redactor({ alTexto, alArchivo, alVoz, alError, ocupado =
     if (archivo) alArchivo(archivo);
   };
 
-  const caja = { flexShrink: 0, padding: '8px 12px calc(10px + env(safe-area-inset-bottom))', background: KP.surface, borderTop: `1px solid ${KP.line}` };
+  const caja = { flexShrink: 0, padding: '8px 12px calc(10px + var(--zona-abajo))', background: KP.surface, borderTop: `1px solid ${KP.line}` };
 
   if (voz.grabando) {
     return (

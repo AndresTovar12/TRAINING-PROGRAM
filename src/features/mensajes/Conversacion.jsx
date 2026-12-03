@@ -410,7 +410,7 @@ export default function Conversacion({ fila, uid, etiqueta = null, onVolver = nu
       <div
         style={{
           display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, // En pantalla completa el botón de la cuenta (fijo arriba a la derecha) queda por encima: se le deja su hueco.
-          padding: conMargenSuperior ? 'calc(10px + env(safe-area-inset-top)) 68px 10px 12px' : '10px 12px',
+          padding: conMargenSuperior ? 'calc(10px + var(--zona-arriba)) 68px 10px 12px' : '10px 12px',
           background: KP.surface, borderBottom: `1px solid ${KP.line}`,
         }}
       >
@@ -461,13 +461,13 @@ export default function Conversacion({ fila, uid, etiqueta = null, onVolver = nu
       {error && <div role="alert" style={{ margin: '0 14px 8px', padding: '9px 12px', borderRadius: 12, background: KP.dangerSoft, color: KP.danger, fontSize: 13.5, fontWeight: 700 }}>{error}</div>}
 
       {fila.activa && bloqueada ? (
-        <div style={{ flexShrink: 0, padding: '14px 16px calc(14px + env(safe-area-inset-bottom))', background: KP.surface, borderTop: `1px solid ${KP.line}`, textAlign: 'center', fontSize: 14, fontWeight: 700, color: T.text2 }}>
+        <div style={{ flexShrink: 0, padding: '14px 16px calc(14px + var(--zona-abajo))', background: KP.surface, borderTop: `1px solid ${KP.line}`, textAlign: 'center', fontSize: 14, fontWeight: 700, color: T.text2 }}>
           Bloqueaste esta conversación. Toca «Desbloquear» arriba para volver a escribir.
         </div>
       ) : fila.activa ? (
         <Redactor alTexto={envia} alArchivo={enviaArchivo} alVoz={enviaVoz} alError={setError} ocupado={ocupado} subiendo={subiendo} />
       ) : (
-        <div style={{ flexShrink: 0, padding: '14px 16px calc(14px + env(safe-area-inset-bottom))', background: KP.surface, borderTop: `1px solid ${KP.line}`, textAlign: 'center', fontSize: 14, fontWeight: 700, color: T.text2 }}>
+        <div style={{ flexShrink: 0, padding: '14px 16px calc(14px + var(--zona-abajo))', background: KP.surface, borderTop: `1px solid ${KP.line}`, textAlign: 'center', fontSize: 14, fontWeight: 700, color: T.text2 }}>
           Esta conversación está cerrada. Solo puedes leerla.
         </div>
       )}

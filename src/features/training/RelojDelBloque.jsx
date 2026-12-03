@@ -15,6 +15,8 @@ import { textoMeta } from '@/lib/medidas';
 import { lapsosDe } from '@/lib/lapsos';
 import { formatIntensity } from '@/lib/training-utils';
 import ResultadoDelBloque from '@/features/training/ResultadoDelBloque';
+import PantallaCompleta from '@/components/PantallaCompleta';
+import { DENTRO } from '@/lib/capas';
 
 /**
  * El reloj de un Set con formato (AMRAP, EMOM, Tabata, Fartlek…), a pantalla completa.
@@ -299,15 +301,15 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
   const quien = enCurso && tramo ? (tramo.tipo === 'trabajo' ? tramo.ejercicio : (proximo?.ejercicio ?? tramo.ejercicio)) : null;
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 3000, background: fondoDelReloj, display: 'flex', flexDirection: 'column', fontFamily: FONT }}>
+    <PantallaCompleta capa="ventana" zonas="ninguna" style={{ background: fondoDelReloj, display: 'flex', flexDirection: 'column', fontFamily: FONT }}>
       <div style={{ flex: 1, overflowY: 'auto' }}>
         <div style={{ maxWidth: 520, margin: '0 auto', padding: '0 18px' }}>
           {/* En el entreno guiado, arriba va la MISMA barra que en todas sus pantallas («Workout», el avance y el tiempo; 23 nov 2026, «un solo estilo»):
               el reloj ya no se cierra con una X, se va a otro paso desde «Workout». Abierto desde la página del día sigue con su X. */}
-          {barra && <div style={{ position: 'sticky', top: 0, zIndex: 6, background: fondoDelReloj, margin: '0 -18px', paddingTop: 'env(safe-area-inset-top)' }}>{barra}</div>}
+          {barra && <div style={{ position: 'sticky', top: 0, zIndex: DENTRO.pegado, background: fondoDelReloj, margin: '0 -18px', paddingTop: 'var(--zona-arriba)' }}>{barra}</div>}
           <div style={{
-            position: barra ? 'static' : 'sticky', top: 0, zIndex: 5, background: fondoDelReloj, backgroundAttachment: 'fixed', display: 'flex', alignItems: 'center', gap: 12,
-            padding: barra ? '4px 0 8px' : 'calc(10px + env(safe-area-inset-top)) 0 8px',
+            position: barra ? 'static' : 'sticky', top: 0, zIndex: DENTRO.tope, background: fondoDelReloj, backgroundAttachment: 'fixed', display: 'flex', alignItems: 'center', gap: 12,
+            padding: barra ? '4px 0 8px' : 'calc(10px + var(--zona-arriba)) 0 8px',
           }}>
             {!barra && (
             <button
@@ -437,7 +439,7 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
       {/* ---------- Los botones, fijos abajo ---------- */}
       {v.fase !== 'fin' && (
         <div style={{ flexShrink: 0, borderTop: `1px solid ${LT.border}`, background: LT.surface }}>
-          <div style={{ maxWidth: 520, margin: '0 auto', padding: '12px 18px calc(12px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ maxWidth: 520, margin: '0 auto', padding: '12px 18px calc(12px + var(--zona-abajo))', display: 'flex', flexDirection: 'column', gap: 10 }}>
             {/* Contando 3, 2, 1: un solo botón, «Cancelar», que deja el reloj en cero y regresa (quien no estaba listo no pierde nada). */}
             {preparando && <div style={{ display: 'flex' }}><BotonChico onClick={cierra}>Cancelar</BotonChico></div>}
             {v.fase === 'listo' && !preparando && (
@@ -481,13 +483,13 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
 
       {/* El lapso por distancia con mapa, encima del reloj (que sigue debajo contando: es el que guarda el tiempo y pasa al descanso). Misma pantalla del sprint. */}
       {gpsDelLapso && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 3050, background: fondo ?? LT.bg, display: 'flex', flexDirection: 'column', fontFamily: FONT }}>
+        <PantallaCompleta capa="ventana" zonas="ninguna" style={{ background: fondo ?? LT.bg, display: 'flex', flexDirection: 'column', fontFamily: FONT }}>
           <PasoConGps
             key={`${clave}:${est.i}`}
             paso={{ clave: `${clave}:${est.i}`, nombre: tramo.etiqueta, serieTexto: textoDeAvance(id, formato, v, nEj, rondas) || tramo.etiqueta, vuelta: tramo.lapso + 1, vueltas: tramo.de }}
             meta={tramo.metros} carga={tramo.carga ?? ''} sinCuenta segResultado={0} color={colorDelTipo ?? undefined} siguiente={siguienteDelLapso}
             cabecera={(
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: 'calc(10px + env(safe-area-inset-top)) 18px 6px', maxWidth: 520, width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: 'calc(10px + var(--zona-arriba)) 18px 6px', maxWidth: 520, width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
                 <span style={{ fontSize: 15, fontWeight: 800, color: LT.text }}>Set {serie}</span>
                 <span role="timer" style={{ fontSize: 16, fontWeight: 800, color: LT.text, ...NUM_STYLE }}>{relojTexto(v.totalSeg + v.transcurridoSeg)}</span>
               </div>
@@ -496,7 +498,7 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
             onSinGps={() => { alElegirSinGps?.(tramo.etiqueta); setGpsCerrado((c) => new Set(c).add(est.i)); }}
             onCerrar={() => setGpsCerrado((c) => new Set(c).add(est.i))}
           />
-        </div>
+        </PantallaCompleta>
       )}
 
       {v.fase === 'fin' && !sabeTodo && (
@@ -506,6 +508,6 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
           onCerrar={() => { borraReloj(clave); onCerrar(); }}
         />
       )}
-    </div>
+    </PantallaCompleta>
   );
 }

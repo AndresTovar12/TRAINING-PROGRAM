@@ -7,6 +7,7 @@ import { filtroDe, filtrosDe, subtituloDelHistorial, tituloDelMes, totalDelMes }
 import { Grupo } from '@/components/ui';
 import { FilaDeTusEntrenos } from './TusEntrenos';
 import { useHistorialCompleto } from './useEntrenoLibre';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /* «VER TODOS» (fase 6, 29 oct 2026; fase 7: como el prototipo de caminos). El historial completo, la misma lista de «Tus entrenos» (libres, del reloj y workouts
    del plan), agrupada por mes, cada fila con su ⇪. Sin buscador.
@@ -40,14 +41,14 @@ export default function HistorialCompleto({ userId, propias = [], unidadPeso = '
   const subtitulo = resumen ? subtituloDelHistorial(resumen.total, resumen.primero) : '';
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="Tus entrenos" style={{ position: 'fixed', inset: 0, zIndex: 3100, background: LT.bg, fontFamily: FONT, display: 'flex', flexDirection: 'column' }}>
-      <div style={{ padding: 'calc(10px + env(safe-area-inset-top)) 12px 0', maxWidth: 560, width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
+    <PantallaCompleta capa="ventana" zonas="ninguna" role="dialog" aria-modal="true" aria-label="Tus entrenos" style={{ background: LT.bg, fontFamily: FONT, display: 'flex', flexDirection: 'column' }}>
+      <div style={{ padding: 'calc(10px + var(--zona-arriba)) 12px 0', maxWidth: 560, width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
         <button type="button" onClick={alCerrar} className="kp-press" style={{ display: 'inline-flex', alignItems: 'center', gap: 2, padding: '8px 10px 8px 4px', border: 'none', background: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: 15.5, fontWeight: 800, color: KP.blue }}>
           <ChevronLeft size={20} /> {volverA}
         </button>
       </div>
       <div ref={caja} style={{ flex: 1, overflowY: 'auto' }}>
-        <div style={{ maxWidth: 560, margin: '0 auto', padding: '0 0 calc(28px + env(safe-area-inset-bottom))' }}>
+        <div style={{ maxWidth: 560, margin: '0 auto', padding: '0 0 calc(28px + var(--zona-abajo))' }}>
           <h1 style={{ margin: '2px 16px 0', fontSize: 28, fontWeight: 800, lineHeight: 1.1, letterSpacing: -0.6, color: LT.text }}>Tus entrenos</h1>
           <p style={{ margin: '2px 16px 12px', minHeight: 21, fontSize: 14, fontWeight: 500, color: LT.text2 }}>{subtitulo}</p>
           {filtros.length > 1 && (
@@ -89,7 +90,7 @@ export default function HistorialCompleto({ userId, propias = [], unidadPeso = '
           <div ref={final} aria-hidden="true" style={{ height: 1 }} />
         </div>
       </div>
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }

@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Plus, ArrowUp, ArrowDown, Trash2, Copy, X, PlayCircle, Video, Zap, TrendingUp, Timer, Gauge, Footprints, StickyNote, Pencil, Mountain, Repeat, ArrowRight, Check, Armchair, Bike, Waves, ArrowLeftRight, Flame, Snowflake, ImageIcon, Package } from 'lucide-react';
-import { T, FONT, KP, UI } from '@/lib/theme';
+import { T, FONT, KP, UI, letraDeCampo } from '@/lib/theme';
 import { Contador } from '@/features/admin/piezas';
 import { estimaUmbrales } from '@/lib/metricas/calculos';
 import { umbralesDe } from '@/lib/metricasApi';
@@ -16,6 +16,8 @@ import { useHojaDeslizable, useSigueMontado } from '@/lib/useHojaDeslizable';
 import { supabase } from '@/lib/supabase';
 import { VideoDelAtleta, VIOLETA_SU_VIDEO } from '@/lib/videoDelAtleta';
 import { ZONAS, ZONA_SE_SIENTE, NOMBRE_MODO, MATERIAL, FORMAS_CAL, UNIDADES, PACE, nuevoId, pasoNuevo, filaSprint, itemTec, setTec, filaInt, U_RUTA, U_ESTATICA, DEPORTES, FORMAS_CAL_TRI, depDeParte, partesDe, tecDe, minutosTec, conInts, intsDe, modoDeInts, finDe, comoDe, enBase, tipoUnidad, generaTramos, progDe, cuentaInts } from '@/lib/catalogoDeLaLista';
+import PantallaCompleta from '@/components/PantallaCompleta';
+import { DENTRO } from '@/lib/capas';
 
 /* EL EDITOR DE CORRER Y VELOCIDAD (11-12 nov 2026, prueba). Andrés: «no es posible hacer cualquier tipo de entrenamiento con el mismo formato».
    Una sesión de Correr (o de Velocidad, la de sprinters) es una lista que se lee de arriba a abajo, como se le escribiría al atleta.
@@ -939,16 +941,16 @@ function HojaDeAgregar({ abierta, alCerrar, children }) {
 function HojaMontada({ abierta, alCerrar, children }) {
   const { hoja, velo } = useHojaDeslizable({ abierta, alCerrar });
   return createPortal(
-    <div style={{ position: 'fixed', inset: 0, zIndex: 3300, fontFamily: FONT, display: 'flex', alignItems: 'flex-end', ...(abierta ? {} : { pointerEvents: 'none' }) }}>
+    <PantallaCompleta capa="ventana" zonas="ninguna" style={{ fontFamily: FONT, display: 'flex', alignItems: 'flex-end', ...(abierta ? {} : { pointerEvents: 'none' }) }}>
       <style>{ESTILOS}</style>
       <div ref={velo} aria-hidden="true" onClick={alCerrar} style={{ position: 'absolute', inset: 0, background: 'rgba(17,19,24,0.32)' }} />
       <div ref={hoja}
         className="animate-sheet"
-        style={{ position: 'relative', width: '100%', boxSizing: 'border-box', background: T.bg2, borderRadius: '24px 24px 0 0', maxHeight: 'calc(100% - max(46px, env(safe-area-inset-top) + 12px))', overflowY: 'auto', overscrollBehavior: 'contain', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        style={{ position: 'relative', width: '100%', boxSizing: 'border-box', background: T.bg2, borderRadius: '24px 24px 0 0', maxHeight: 'calc(100% - max(46px, var(--zona-arriba) + 12px))', overflowY: 'auto', overscrollBehavior: 'contain', paddingBottom: 'var(--zona-abajo)' }}>
         <div aria-hidden="true" style={{ width: 38, height: 5, borderRadius: 3, background: '#D5D8DF', margin: '8px auto 6px' }} />
         {children}
       </div>
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }
@@ -965,17 +967,17 @@ function PantallaDePieza({ alVolver, children }) {
     return () => { document.removeEventListener('keydown', tecla); document.body.style.overflow = antes; };
   }, [alVolver]);
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="Pieza del entreno" className="tl-corre tl-corre-lado"
-      style={{ position: 'fixed', inset: 0, zIndex: 3300, background: T.bg2, display: 'flex', flexDirection: 'column', fontFamily: FONT }}>
+    <PantallaCompleta capa="ventana" zonas="ninguna" role="dialog" aria-modal="true" aria-label="Pieza del entreno" className="tl-corre tl-corre-lado"
+      style={{ background: T.bg2, display: 'flex', flexDirection: 'column', fontFamily: FONT }}>
       <style>{ESTILOS}</style>
-      <div style={{ display: 'flex', alignItems: 'center', minHeight: 52, padding: 'env(safe-area-inset-top) 8px 0', borderBottom: `1px solid ${KP.line}`, flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', minHeight: 52, padding: 'var(--zona-arriba) 8px 0', borderBottom: `1px solid ${KP.line}`, flexShrink: 0 }}>
         <button type="button" onClick={alVolver} className="kp-press"
           style={{ display: 'inline-flex', alignItems: 'center', gap: 2, minHeight: 44, padding: '0 10px 0 4px', border: 'none', background: 'transparent', color: T.accent, fontFamily: FONT, fontWeight: 800, fontSize: 16, cursor: 'pointer' }}>
           <ChevronDown size={22} aria-hidden="true" style={{ transform: 'rotate(90deg)' }} /> Entreno
         </button>
       </div>
-      <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', paddingBottom: 'env(safe-area-inset-bottom)' }}>{children}</div>
-    </div>,
+      <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', paddingBottom: 'var(--zona-abajo)' }}>{children}</div>
+    </PantallaCompleta>,
     document.body,
   );
 }
@@ -1415,7 +1417,7 @@ function ListaQueBaja({ valor, opciones, onElige, etiqueta, contenido, estiloBot
       </button>
       {abierto && (
         <div ref={lista} role="menu" aria-label={etiqueta} className="tl-corre-menu"
-          style={{ position: 'absolute', ...(aLaDerecha ? { right: 0 } : { left: 0 }), top: 'calc(100% + 4px)', zIndex: 30, minWidth: anchoMin, background: T.bg2, borderRadius: 14, padding: 6, boxShadow: '0 10px 30px rgba(17,19,24,0.16), 0 2px 6px rgba(17,19,24,0.08)', transformOrigin: aLaDerecha ? 'top right' : 'top left' }}>
+          style={{ position: 'absolute', ...(aLaDerecha ? { right: 0 } : { left: 0 }), top: 'calc(100% + 4px)', zIndex: DENTRO.menu, minWidth: anchoMin, background: T.bg2, borderRadius: 14, padding: 6, boxShadow: '0 10px 30px rgba(17,19,24,0.16), 0 2px 6px rgba(17,19,24,0.08)', transformOrigin: aLaDerecha ? 'top right' : 'top left' }}>
           {opciones.map(([v, l, detalle]) => {
             const on = v === valor;
             return (
@@ -1788,7 +1790,7 @@ function CamposDeTecnica({ x, onCambio, repertoire = [], onEjercicioCreado, usad
             {titulo('Nota para el atleta', () => { setExtras((e) => ({ ...e, [`${it.id}:nota`]: false })); en((y) => { y.nota = undefined; }); })}
             <textarea value={it.nota ?? ''} autoFocus={!it.nota} rows={2} onChange={(e) => { const v = e.target.value; en((y) => { y.nota = v; }); }}
               placeholder={nado ? 'Codo alto, patada desde la cadera' : 'Rodillas arriba, brazos activos'} aria-label={`Nota de ${it.name}`}
-              style={{ ...CAMPO, fontWeight: 600, fontSize: 15, minHeight: 64, padding: '10px 12px', resize: 'vertical', lineHeight: 1.4 }} />
+              style={{ ...CAMPO, fontWeight: 600, fontSize: letraDeCampo(15), minHeight: 64, padding: '10px 12px', resize: 'vertical', lineHeight: 1.4 }} />
           </div>
         )}
         {(faltan.length > 0 || suVideo) && (
@@ -2263,7 +2265,7 @@ function MenuDePaso({ nombre, acciones, ancho = 44 }) {
         ···
       </button>
       {abierto && (
-        <div role="menu" className="tl-corre-menu" style={{ position: 'absolute', right: 4, top: 'calc(100% - 4px)', zIndex: 30, minWidth: 180, background: T.bg2, borderRadius: 14, padding: 6, boxShadow: '0 10px 30px rgba(17,19,24,0.16), 0 2px 6px rgba(17,19,24,0.08)', transformOrigin: 'top right' }}>
+        <div role="menu" className="tl-corre-menu" style={{ position: 'absolute', right: 4, top: 'calc(100% - 4px)', zIndex: DENTRO.menu, minWidth: 180, background: T.bg2, borderRadius: 14, padding: 6, boxShadow: '0 10px 30px rgba(17,19,24,0.16), 0 2px 6px rgba(17,19,24,0.08)', transformOrigin: 'top right' }}>
           {item('Mover arriba', acciones.arriba)}
           {item('Mover abajo', acciones.abajo)}
           {item('Duplicar', acciones.duplicar)}
@@ -2773,7 +2775,7 @@ function ListaDeMaterial({ valor = [], onCambio }) {
       </button>
       {abierto && (
         <div role="menu" aria-label="Material" className="tl-corre-menu"
-          style={{ position: 'absolute', left: 0, top: 'calc(100% + 4px)', zIndex: 30, minWidth: 240, background: T.bg2, borderRadius: 14, padding: 6, boxShadow: '0 10px 30px rgba(17,19,24,0.16), 0 2px 6px rgba(17,19,24,0.08)' }}>
+          style={{ position: 'absolute', left: 0, top: 'calc(100% + 4px)', zIndex: DENTRO.menu, minWidth: 240, background: T.bg2, borderRadius: 14, padding: 6, boxShadow: '0 10px 30px rgba(17,19,24,0.16), 0 2px 6px rgba(17,19,24,0.08)' }}>
           <button type="button" role="menuitemradio" aria-checked={!valor.length} onClick={() => { onCambio([]); setAbierto(false); }} style={fila(!valor.length)}>
             <span style={{ flex: 1 }}>Sin material</span>{!valor.length && <Check size={17} strokeWidth={2.6} aria-hidden="true" />}
           </button>
@@ -2894,7 +2896,7 @@ function Opciones({ opciones, valor, onCambio, etiqueta, enRejilla = true }) {
 }
 
 // Las cajas de la tabla de intervalos: más chicas que un campo suelto para que el renglón no se parta.
-const CELDA_CHICA = { border: 'none', borderRadius: 10, background: UI.relleno, minHeight: 40, padding: '0 4px', fontFamily: FONT, fontWeight: 800, fontSize: 15.5, color: T.text, textAlign: 'center', boxSizing: 'border-box' };
+const CELDA_CHICA = { border: 'none', borderRadius: 10, background: UI.relleno, minHeight: 40, padding: '0 4px', fontFamily: FONT, fontWeight: 800, fontSize: letraDeCampo(15.5), color: T.text, textAlign: 'center', boxSizing: 'border-box' };
 const CAMPO = { border: 'none', borderRadius: 12, background: UI.relleno, minHeight: 46, padding: '0 12px', fontFamily: FONT, fontWeight: 800, fontSize: 16, color: T.text, width: '100%', boxSizing: 'border-box' };
 const Texto = ({ id, valor, onCambio, ejemplo, etiqueta }) => <input id={id} value={valor ?? ''} onChange={(e) => onCambio(e.target.value)} placeholder={ejemplo} aria-label={id ? undefined : etiqueta} style={CAMPO} />;
 const Corto = ({ children }) => <span style={{ fontSize: 14, fontWeight: 700, color: T.text2 }}>{children}</span>;

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useIsDesktop } from '@/lib/useViewport';
 import { T, FONT, KP } from '@/lib/theme';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /**
  * La ventana de «Mis planes»: una tarjeta al centro en la compu y casi a pantalla completa en el
@@ -23,10 +24,10 @@ export default function Ventana({ titulo, subtitulo, onCerrar, ancho = 480, pie,
   }, [onCerrar]);
 
   return createPortal(
-    <div
+    <PantallaCompleta capa="ventana" zonas="arriba"
       onMouseDown={onCerrar}
       style={{
-        position: 'fixed', inset: 0, zIndex: 2800, background: 'rgba(17,19,24,0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)',
+        background: 'rgba(17,19,24,0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)',
         display: 'grid', placeItems: esCompu ? 'center' : 'end center', padding: esCompu ? 16 : 0,
       }}
     >
@@ -56,17 +57,18 @@ export default function Ventana({ titulo, subtitulo, onCerrar, ancho = 480, pie,
             </button>
           )}
         </div>
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 18px 16px' }}>{children}</div>
+        {/* Sin pie, el cuerpo es lo último de la hoja: guarda él la barrita de abajo. */}
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: pie ? '4px 18px 16px' : '4px 18px calc(16px + var(--zona-abajo))' }}>{children}</div>
         {pie && (
           <div style={{
             flexShrink: 0, display: 'flex', justifyContent: 'flex-end', gap: 10, flexWrap: 'wrap',
-            padding: '12px 18px calc(14px + env(safe-area-inset-bottom))', borderTop: '1px solid #ECEEF2', background: T.bg,
+            padding: '12px 18px calc(14px + var(--zona-abajo))', borderTop: '1px solid #ECEEF2', background: T.bg,
           }}>
             {pie}
           </div>
         )}
       </div>
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }

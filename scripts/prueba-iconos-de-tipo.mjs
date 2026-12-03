@@ -98,7 +98,8 @@ assert.ok(cat.porId.has(ICONO_PROPIO), 'falta el ícono de las propias');
 const aspecto = readFileSync(new URL('../src/lib/aspectoDelTipo.js', import.meta.url), 'utf8');
 const delTipo = [...aspecto.matchAll(/iconoPropio\('([a-z0-9-]+)'/g)].map((m) => m[1]);
 const paraStickers = [...aspecto.slice(aspecto.indexOf('const ICONO_DEL_CATALOGO')).matchAll(/\b[a-z]+: '([a-z0-9-]+)'/g)].map((m) => m[1]);
-assert.ok(delTipo.length >= 4 && paraStickers.length >= 14, `no se encontraron los íconos de aspectoDelTipo (${delTipo.length}, ${paraStickers.length})`);
+// 13 desde que se quitó «Neural» (3 dic 2026: su ícono ya no está en el catálogo de stickers).
+assert.ok(delTipo.length >= 4 && paraStickers.length >= 13, `no se encontraron los íconos de aspectoDelTipo (${delTipo.length}, ${paraStickers.length})`);
 for (const id of [...delTipo, ...paraStickers]) assert.ok(cat.porId.has(id), `aspectoDelTipo pide el ícono «${id}» y no existe`);
 
 /* ---------- Las actividades (6 nov 2026) ---------- */

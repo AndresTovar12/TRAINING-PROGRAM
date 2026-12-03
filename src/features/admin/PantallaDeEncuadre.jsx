@@ -4,6 +4,7 @@ import { X, Check, Loader2, RotateCcw, RectangleHorizontal } from 'lucide-react'
 import { FONT } from '@/lib/theme';
 import { useRecorte, CapaRecorte, BotonesFormato } from '@/features/admin/recorte';
 import { useCuerpoQuieto } from '@/lib/useCuerpoQuieto';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /**
  * La pantalla de ENCUADRE: una pantalla completa y oscura solo para recortar, como la de WhatsApp.
@@ -37,7 +38,7 @@ function cabeEn(caja, aspecto) {
 }
 
 export default function PantallaDeEncuadre({
-  medio, medidas, inicial = null, posicion = 0, onCancelar, onListo, ocupado = false, avance = null, zIndex = 7000, mensaje = '',
+  medio, medidas, inicial = null, posicion = 0, onCancelar, onListo, ocupado = false, avance = null, capa = 'pantalla', mensaje = '',
 }) {
   const marcoRef = useRef(null);
   const cajaRef = useRef(null);
@@ -82,9 +83,9 @@ export default function PantallaDeEncuadre({
   });
 
   return createPortal((
-    <div style={{
+    <PantallaCompleta capa={capa} zonas="ninguna" altoVisible style={{
       // `100dvh` y no `inset: 0`: en iOS, con `inset: 0` los botones de abajo quedaban bajo la barra de Safari.
-      position: 'fixed', top: 0, left: 0, right: 0, height: '100dvh', zIndex, background: FONDO, color: '#fff', fontFamily: FONT,
+      background: FONDO, color: '#fff', fontFamily: FONT,
       display: 'flex', flexDirection: 'column', userSelect: 'none', WebkitUserSelect: 'none',
     }}>
       {/* ---------- El cuadro ---------- */}
@@ -94,7 +95,7 @@ export default function PantallaDeEncuadre({
           flex: 1, minHeight: 0, display: 'grid', placeItems: 'center',
           /* Aire alrededor para poder agarrar las esquinas: las manijas sobresalen del marco y pegadas al borde no hay
              dónde poner el dedo. */
-          margin: 'calc(34px + env(safe-area-inset-top)) 34px 18px',
+          margin: 'calc(34px + var(--zona-arriba)) 34px 18px',
         }}
       >
         {!(tamano && medio?.src) && (
@@ -158,7 +159,7 @@ export default function PantallaDeEncuadre({
       {/* ---------- Salir y quedarse con esto ---------- */}
       <div style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '8px 20px calc(16px + env(safe-area-inset-bottom))',
+        padding: '8px 20px calc(16px + var(--zona-abajo))',
       }}>
         <button
           type="button" onClick={onCancelar} disabled={ocupado} aria-label="Cancelar"
@@ -185,6 +186,6 @@ export default function PantallaDeEncuadre({
             : <Check size={29} strokeWidth={3} />}
         </button>
       </div>
-    </div>
+    </PantallaCompleta>
   ), document.body);
 }

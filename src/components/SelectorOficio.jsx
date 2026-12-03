@@ -3,6 +3,7 @@ import { Briefcase, ChevronDown, Check } from 'lucide-react';
 import { Field } from '@/features/auth/AuthScreen';
 import { OFICIOS } from '@/lib/oficios';
 import { FONT, KP } from '@/lib/theme';
+import { DENTRO } from '@/lib/capas';
 
 /**
  * A qué se dedica quien crea planes: la lista de siempre más «Otro…», que abre un campo de texto de verdad. Una lista
@@ -62,7 +63,7 @@ export default function SelectorOficio({ value, onChange, etiqueta = '¿A qué t
         <div
           className="animate-fade-in"
           style={{
-            position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0, zIndex: 40,
+            position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0, zIndex: DENTRO.desplegable,
             background: KP.surface, border: 'none', borderRadius: 16,
             boxShadow: KP.shPop, padding: 7,
           }}

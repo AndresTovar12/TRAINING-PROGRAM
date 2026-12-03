@@ -7,6 +7,7 @@ import { useCatalogoDeIconos } from '@/lib/useCatalogoDeIconos';
 import { useIsDesktop } from '@/lib/useViewport';
 import { COLORES_TIPO, FONT, KP, LT, UI } from '@/lib/theme';
 import { tonosDeEtiqueta } from '@/lib/etiquetas';
+import { DENTRO } from '@/lib/capas';
 
 /**
  * «Tipo nuevo»: nombre, color e ÍCONO, con una vista previa de cómo saldrá en «Hoy te toca».
@@ -144,8 +145,8 @@ export default function HojaTipoNuevo({
           }}
         >
           {tonos
-            ? <span aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none', background: 'linear-gradient(180deg, rgba(255,255,255,.10), transparent 40%)' /* estilo-ok: brillo de arriba de la tarjeta (spec aprobada) */ }} />
-            : <span aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none', background: resplandor(color) }} />}
+            ? <span aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: DENTRO.atras, pointerEvents: 'none', background: 'linear-gradient(180deg, rgba(255,255,255,.10), transparent 40%)' /* estilo-ok: brillo de arriba de la tarjeta (spec aprobada) */ }} />
+            : <span aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: DENTRO.atras, pointerEvents: 'none', background: resplandor(color) }} />}
           <span style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 8, padding: '4px 10px 4px 8px', borderRadius: 999, background: tonos ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.14)', fontSize: 11.5, fontWeight: 700 }}>
             <i aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: tonos ? '#fff' : color, boxShadow: tonos ? '0 0 0 3px rgba(255,255,255,0.18)' : `0 0 0 3px rgba(255,255,255,0.18), 0 0 10px ${color}` }} />
             Hoy te toca

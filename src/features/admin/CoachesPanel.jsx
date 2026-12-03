@@ -16,9 +16,10 @@ import ContrasenaNueva from '@/features/admin/ContrasenaNueva';
 import PoderesDelProfesional from '@/features/admin/PoderesDelProfesional';
 import { plural } from '@/lib/plural';
 import { useIsWide } from '@/lib/useViewport';
-import { T, FONT, KP, UI } from '@/lib/theme';
+import { T, FONT, KP, UI, letraDeCampo } from '@/lib/theme';
 import { Avatar as Iniciales, useEnBanda } from '@/components/ui';
 import { botonBlanco, botonPrincipal, tarjetaDePanel } from '@/features/misplanes/estilos';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 const USERNAME_RE = /^[a-zA-Z0-9_.]{3,30}$/;
 
@@ -71,8 +72,8 @@ function CreateCoachModal({ onClose, onCreated }) {
   const bare = { flex: 1, border: 'none', outline: 'none', background: 'transparent', fontFamily: FONT, fontSize: 16, fontWeight: 500, color: T.text, padding: '14px 0', minWidth: 0 };
 
   return (
-    <div onMouseDown={onClose}
-      style={{ position: 'fixed', inset: 0, zIndex: 2600, background: 'rgba(17,19,24,0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'grid', placeItems: 'center', padding: 16 }}>
+    <PantallaCompleta capa="ventana" onMouseDown={onClose}
+      style={{ background: 'rgba(17,19,24,0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'grid', placeItems: 'center', padding: 16 }}>
       <div onMouseDown={(e) => e.stopPropagation()} className="animate-fade-in"
         style={{ width: '100%', maxWidth: 440, background: UI.fondo, borderRadius: 24, fontFamily: FONT, boxShadow: KP.shPop, overflow: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 22px 4px' }}>
@@ -107,7 +108,7 @@ function CreateCoachModal({ onClose, onCreated }) {
           </button>
         </div>
       </div>
-    </div>
+    </PantallaCompleta>
   );
 }
 
@@ -198,9 +199,9 @@ function BorrarCoach({ coach, otrosCoaches, master, onCancelar, onHecho }) {
   ];
 
   return (
-    <div
+    <PantallaCompleta capa="aviso"
       style={{
-        position: 'fixed', inset: 0, zIndex: 5000, background: 'rgba(9,11,16,.55)',
+        background: 'rgba(9,11,16,.55)',
         display: 'grid', placeItems: 'center', padding: 18, fontFamily: FONT,
       }}
       onClick={(e) => { if (e.target === e.currentTarget && !borrando) onCancelar(); }}
@@ -349,7 +350,7 @@ function BorrarCoach({ coach, otrosCoaches, master, onCancelar, onHecho }) {
                 style={{
                   width: '100%', boxSizing: 'border-box', minHeight: 46, padding: '0 13px',
                   border: 'none', boxShadow: puede ? `inset 0 0 0 1.5px ${T.danger}` : 'none', /* estilo-ok: aro rojo: la palabra de borrar ya está bien escrita */ borderRadius: 12,
-                  background: UI.relleno, fontFamily: FONT, fontSize: 15, fontWeight: 600, color: T.text,
+                  background: UI.relleno, fontFamily: FONT, fontSize: letraDeCampo(15), fontWeight: 600, color: T.text,
                 }}
               />
             </div>
@@ -396,7 +397,7 @@ function BorrarCoach({ coach, otrosCoaches, master, onCancelar, onHecho }) {
           </div>
         )}
       </div>
-    </div>
+    </PantallaCompleta>
   );
 }
 
@@ -591,10 +592,10 @@ function FichaCoach({ coach, atletas, otrosCoaches, master, onCerrar, onVerComo,
   // En compu flota centrada; en teléfono ocupa la pantalla. Mismo patrón que
   // la ficha del atleta, para que las dos listas se comporten igual.
   return (
-    <div
+    <PantallaCompleta capa="ventana" zonas="arriba"
       onClick={(e) => { if (e.target === e.currentTarget) onCerrar(); }}
       style={{
-        position: 'fixed', inset: 0, zIndex: 900, display: 'grid',
+        display: 'grid',
         placeItems: esAncho ? 'center' : 'end stretch',
         padding: esAncho ? 24 : 0, background: 'rgba(17, 19, 24, 0.42)',
       }}
@@ -604,7 +605,7 @@ function FichaCoach({ coach, atletas, otrosCoaches, master, onCerrar, onVerComo,
         maxHeight: esAncho ? '88vh' : '92svh', overflowY: 'auto',
         background: UI.fondo,
         borderRadius: esAncho ? 24 : '24px 24px 0 0',
-        padding: esAncho ? 24 : '22px 20px calc(24px + env(safe-area-inset-bottom))',
+        padding: esAncho ? 24 : '22px 20px calc(24px + var(--zona-abajo))',
         boxShadow: KP.shPop,
       }}>
         {cuerpo}
@@ -619,7 +620,7 @@ function FichaCoach({ coach, atletas, otrosCoaches, master, onCerrar, onVerComo,
           onHecho={() => { setBorrando(false); onEliminado?.(coach.id); }}
         />
       )}
-    </div>
+    </PantallaCompleta>
   );
 }
 

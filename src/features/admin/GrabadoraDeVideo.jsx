@@ -6,6 +6,8 @@ import { useAvisosVistos } from '@/lib/useAvisosVistos';
 import { FONT, NUM_STYLE } from '@/lib/theme';
 import { useCuerpoQuieto } from '@/lib/useCuerpoQuieto';
 import { miniaturasEnVivo } from '@/lib/miniaturasEnVivo';
+import PantallaCompleta from '@/components/PantallaCompleta';
+import { DENTRO } from '@/lib/capas';
 
 /**
  * Grabar el ejercicio DENTRO de la app, no con el atajo del navegador.
@@ -469,9 +471,8 @@ export default function GrabadoraDeVideo({ onListo, onCancelar, onSinCamara, pro
      `100dvh`, no `inset: 0`: en iOS un `fixed` con `inset: 0` se mide contra el viewport de maqueta y el botón de grabar
      quedaba debajo de la barra de Safari (Andrés, 24 sep 2026). */
   return createPortal(
-    <div style={{
-      position: 'fixed', top: 0, left: 0, right: 0, height: '100dvh',
-      zIndex: 5000, background: '#000',
+    <PantallaCompleta capa="pantalla" zonas="ninguna" altoVisible style={{
+      background: '#000',
       display: 'flex', flexDirection: 'column', fontFamily: FONT,
     }}>
       <video
@@ -491,8 +492,8 @@ export default function GrabadoraDeVideo({ onListo, onCancelar, onSinCamara, pro
       />
 
       <div style={{
-        position: 'absolute', top: 'calc(12px + env(safe-area-inset-top))', left: 12, right: 12,
-        display: 'flex', alignItems: 'center', gap: 10, zIndex: 2,
+        position: 'absolute', top: 'calc(12px + var(--zona-arriba))', left: 12, right: 12,
+        display: 'flex', alignItems: 'center', gap: 10, zIndex: DENTRO.medio,
       }}>
         <button
           type="button" onClick={cierra} aria-label="Cerrar la cámara"
@@ -571,7 +572,7 @@ export default function GrabadoraDeVideo({ onListo, onCancelar, onSinCamara, pro
           del navegador, no de la app: lo único que puede hacer la app es decir dónde está ese ajuste, la vez que pasa. */}
       {avisoDePermiso && (
         <div style={{
-          position: 'absolute', left: 14, right: 14, bottom: 'calc(132px + env(safe-area-inset-bottom))',
+          position: 'absolute', left: 14, right: 14, bottom: 'calc(132px + var(--zona-abajo))',
           background: 'rgba(30,64,224,0.94)', color: '#fff', borderRadius: 14,
           padding: '11px 12px 10px', fontSize: 13, fontWeight: 600, lineHeight: 1.4,
         }}>
@@ -587,8 +588,8 @@ export default function GrabadoraDeVideo({ onListo, onCancelar, onSinCamara, pro
 
       <div style={{
         position: 'absolute', left: 0, right: 0,
-        bottom: 'calc(26px + env(safe-area-inset-bottom))',
-        display: 'grid', placeItems: 'center', gap: 10, zIndex: 2,
+        bottom: 'calc(26px + var(--zona-abajo))',
+        display: 'grid', placeItems: 'center', gap: 10, zIndex: DENTRO.medio,
         // Con un error el botón sigue donde estaba (la cámara está viva); si no, entra junto con la imagen.
         ...(err ? null : aparece),
       }}>
@@ -620,7 +621,7 @@ export default function GrabadoraDeVideo({ onListo, onCancelar, onSinCamara, pro
           foto de lo último que se vio (como si la imagen se congelara), hasta que se abre el editor. Sin foto, negro liso.
           El giro solo si el archivo tarda. */}
       {procesando && (
-        <div style={{ position: 'absolute', inset: 0, zIndex: 3, background: '#000', display: 'grid', placeItems: 'center' }}>
+        <div style={{ position: 'absolute', inset: 0, zIndex: DENTRO.arriba, background: '#000', display: 'grid', placeItems: 'center' }}>
           {congelado && (
             <img
               src={congelado} alt="" draggable={false}
@@ -630,7 +631,7 @@ export default function GrabadoraDeVideo({ onListo, onCancelar, onSinCamara, pro
           {(tardando || !congelado) && <Loader2 size={30} color="#fff" className="spin" style={{ position: 'relative' }} />}
         </div>
       )}
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }

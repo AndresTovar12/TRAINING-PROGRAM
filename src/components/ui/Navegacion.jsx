@@ -67,11 +67,11 @@ export function BarraInferior({ secciones, activa, onCambio, variante = 'atleta'
     <nav
       aria-label="Secciones"
       style={coach ? {
-        margin: '0 12px', marginBottom: 'max(10px, env(safe-area-inset-bottom))', padding: 6, borderRadius: 26,
+        margin: '0 12px', marginBottom: 'max(10px, var(--zona-abajo))', padding: 6, borderRadius: 26,
         background: UI.azul, boxShadow: '0 12px 28px rgba(13,26,102,0.35)', display: 'flex', fontFamily: FONT,
       } : {
         background: '#fff', borderTop: `1px solid ${UI.hilo}`, display: 'flex', fontFamily: FONT,
-        paddingBottom: 'max(6px, env(safe-area-inset-bottom))', paddingTop: 6,
+        paddingBottom: 'max(6px, var(--zona-abajo))', paddingTop: 6,
       }}
     >
       {secciones.map(({ id, texto, Icono, aviso }) => {
@@ -148,7 +148,8 @@ export function BarraLateral({ marca = 'Training Lab', subtitulo, secciones, act
 export function CabeceraConBanda({ saludo, fecha, avatar, titulo, detalle, accion }) {
   return (
     <header style={{ fontFamily: FONT }}>
-      <div style={{ background: UI.azul, color: '#fff', padding: 'calc(18px + env(safe-area-inset-top)) 20px 52px', borderRadius: '0 0 28px 28px' }}>
+      {/* `data-hasta-arriba`: el azul sigue llegando detrás de la hora; la franja de la hora (`lib/franjaDeLaHora.js`) no le pone velo encima. */}
+      <div data-hasta-arriba style={{ background: UI.azul, color: '#fff', padding: 'calc(18px + var(--zona-arriba)) 20px 52px', borderRadius: '0 0 28px 28px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ minWidth: 0 }}>
             {fecha && <div style={{ fontSize: 13, fontWeight: 700, opacity: 0.8 }}>{fecha}</div>}

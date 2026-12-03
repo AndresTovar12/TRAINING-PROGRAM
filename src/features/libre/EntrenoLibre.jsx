@@ -203,7 +203,7 @@ export default function EntrenoLibre({ userId, unidadPeso = 'kg', variante = 'co
         />
       )}
       {hoja?.resumen && hoja.empujon && (
-        <HojaFlotante titulo="Explorar" onCerrar={cierra} capa={3250}>
+        <HojaFlotante titulo="Explorar" onCerrar={cierra}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <TarjetaDeExplorar alTocar={() => { cierra(); alIrAExplorar(); }} />
             <button type="button" onClick={cierra} className="kp-press" style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: FONT, fontSize: 15, fontWeight: 800, color: LT.text2, padding: '10px 0' }}>Ahora no</button>

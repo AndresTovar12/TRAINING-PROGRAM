@@ -5,6 +5,7 @@ import { AppStateProvider } from '@/contexts/AppStateContext';
 import { PlanProvider } from '@/contexts/PlanContext';
 import TrainingApp from '@/features/training/TrainingApp';
 import { FONT, KP } from '@/lib/theme';
+import { Fijo } from '@/components/PantallaCompleta';
 
 const ALTO_AVISO = 52;
 
@@ -30,11 +31,11 @@ export default function VistaComoAtleta({ atleta, onSalir }) {
 
   return (
     <VistaDeAtletaProvider atleta={atleta}>
-      <div
+      <Fijo capa="barra"
         role="status"
         style={{
-          position: 'fixed', top: 0, left: 0, right: 0, height: ALTO_AVISO, zIndex: 1200,
-          display: 'flex', alignItems: 'center', gap: 10, padding: '0 16px',
+          // El azul sube detrás de la hora y el texto queda debajo de ella (antes la hora se encimaba en «Viendo como…»).
+          top: 0, left: 0, right: 0, height: `calc(${ALTO_AVISO}px + var(--zona-arriba))`, paddingTop: 'var(--zona-arriba)', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 10, padding: '0 16px',
           background: KP.blue, color: '#fff',
           boxShadow: '0 2px 12px rgba(17,19,24,0.18)', fontFamily: FONT,
         }}
@@ -62,7 +63,7 @@ export default function VistaComoAtleta({ atleta, onSalir }) {
         >
           <X size={15} /> Salir
         </button>
-      </div>
+      </Fijo>
       <div style={{ height: ALTO_AVISO }} />
       <AppStateProvider>
         <PlanProvider>

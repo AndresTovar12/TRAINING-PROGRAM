@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Activity, ChevronDown, Loader2 } from 'lucide-react';
 import { LT, KP, FONT, NUM_STYLE, UI } from '@/lib/theme';
 import { COLOR_DE_DEPORTE, ICONOS, TONOS } from './tonos';
+import { DENTRO } from '@/lib/capas';
 
 /* Las piezas chicas que comparten todas las pantallas de métricas: tarjeta, dato grande, insignia de estado, pestañas, sección con ayuda, vacío.
    Reestructura visual (15 oct 2026): tarjeta sin borde como los grupos de `components/ui`, título de sección en negro (ya no la etiqueta gris en
@@ -177,8 +178,8 @@ export function BarraFija({ children }) {
   return (
     <div
       style={{
-        position: 'sticky', bottom: 'calc(var(--hoja-pb, 20px) * -1)', zIndex: 2, display: 'flex', gap: 10, flexWrap: 'wrap',
-        margin: '16px calc(var(--hoja-px, 18px) * -1) calc(var(--hoja-pb, 20px) * -1)', padding: '12px var(--hoja-px, 18px) calc(14px + env(safe-area-inset-bottom, 0px))',
+        position: 'sticky', bottom: 'calc(var(--hoja-pb, 20px) * -1)', zIndex: DENTRO.medio, display: 'flex', gap: 10, flexWrap: 'wrap',
+        margin: '16px calc(var(--hoja-px, 18px) * -1) calc(var(--hoja-pb, 20px) * -1)', padding: '12px var(--hoja-px, 18px) calc(14px + var(--zona-abajo))',
         background: LT.bg, borderTop: `1px solid ${KP.line}`,
       }}
     >

@@ -8,6 +8,7 @@ import { duracionTexto } from '@/lib/clases';
 import { tieneEntrada, totalDeSemanas } from '@/lib/entradaAlPlan';
 import { Avatar, Boton } from '@/components/ui';
 import { Aviso, Marco } from './PiezasDeTienda';
+import { Fijo } from '@/components/PantallaCompleta';
 import {
   BotonCompartir, EmpiezaAqui, chipsDelPlan, loQueIncluye, oficioConDisciplinas, pesosMXN, primerNombre, textoDeCobro,
 } from './piezasDelPlan';
@@ -165,7 +166,7 @@ export default function PaginaDelPlan({ usuario, slug, enLaApp = false, alCompra
 
   return (
     <div style={{ minHeight: '100svh', background: UI.fondo, fontFamily: FONT, color: KP.ink }}>
-      <div style={{ maxWidth: esCompu ? 1080 : 640, margin: '0 auto', padding: 'calc(14px + env(safe-area-inset-top)) 16px 28px' }}>
+      <div style={{ maxWidth: esCompu ? 1080 : 640, margin: '0 auto', padding: 'calc(14px + var(--zona-arriba)) 16px 28px' }}>
         {cabecera}
         {esCompu ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: 28, alignItems: 'start' }}>
@@ -181,7 +182,7 @@ export default function PaginaDelPlan({ usuario, slug, enLaApp = false, alCompra
         ) : cuerpo}
       </div>
       {!esCompu && (
-        <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 20, background: 'rgba(242,243,247,0.94)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderTop: `1px solid ${UI.hilo}`, padding: '12px 16px calc(12px + env(safe-area-inset-bottom))' }}>
+        <Fijo capa="barra" style={{ left: 0, right: 0, bottom: 0, background: 'rgba(242,243,247,0.94)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderTop: `1px solid ${UI.hilo}`, padding: '12px 16px calc(12px + var(--zona-abajo))' }}>
           <div style={{ maxWidth: 640, margin: '0 auto' }}>
             {enLaApp ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -193,7 +194,7 @@ export default function PaginaDelPlan({ usuario, slug, enLaApp = false, alCompra
               </div>
             ) : botonWeb}
           </div>
-        </div>
+        </Fijo>
       )}
     </div>
   );

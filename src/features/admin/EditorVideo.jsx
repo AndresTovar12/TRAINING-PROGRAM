@@ -10,6 +10,8 @@ import { estiloDelEncuadre } from '@/lib/videos';
 import PantallaDeEncuadre from '@/features/admin/PantallaDeEncuadre';
 import { useCuerpoQuieto } from '@/lib/useCuerpoQuieto';
 import { miniaturasDeVideo } from '@/lib/miniaturasDeVideo';
+import PantallaCompleta from '@/components/PantallaCompleta';
+import { DENTRO } from '@/lib/capas';
 
 /**
  * El editor que aparece JUSTO DESPUÉS de elegir o grabar un video, antes de subirlo. Hecho a imagen del de WhatsApp.
@@ -337,7 +339,7 @@ export default function EditorVideo({
         else setFin(Math.min(duracion, Math.max(hasta + d, desde + 0.5)));
       }}
       style={{
-        position: 'absolute', top: 0, bottom: 0, width: MANIJA, zIndex: 3, cursor: 'ew-resize', touchAction: 'none',
+        position: 'absolute', top: 0, bottom: 0, width: MANIJA, zIndex: DENTRO.arriba, cursor: 'ew-resize', touchAction: 'none',
         // La del inicio queda a la izquierda de su tiempo; la del final, a la derecha del suyo.
         left: cual === 'inicio' ? x(desde) : `calc(${MANIJA}px + ${x(hasta)})`,
         // Mientras se arrastra, las dos se ponen amarillas (como en WhatsApp); al soltar, vuelven.
@@ -351,14 +353,14 @@ export default function EditorVideo({
   );
 
   return createPortal((
-    <div style={{
+    <PantallaCompleta capa="pantalla" zonas="ninguna" altoVisible style={{
       /* `100dvh` y no `inset: 0`: en iOS un `fixed` con `inset: 0` se mide contra el viewport de maqueta y la franja de abajo
          (con el botón de listo) quedaba debajo de la barra de Safari. Con el cuerpo quieto, `dvh` no se mueve. */
-      position: 'fixed', top: 0, left: 0, right: 0, height: '100dvh', zIndex: 6000, background: '#000',
+      background: '#000',
       display: 'flex', flexDirection: 'column', fontFamily: FONT, color: '#fff',
     }}>
       {/* El hueco de arriba es solo el de la barra de estado del teléfono, como en WhatsApp. */}
-      <div style={{ flexShrink: 0, height: 'env(safe-area-inset-top)' }} />
+      <div style={{ flexShrink: 0, height: 'var(--zona-arriba)' }} />
 
       {/* ---------- El video, con todos los controles encima ---------- */}
       <div ref={escenaRef} style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'hidden', background: '#0d0d0e' }}>
@@ -524,7 +526,7 @@ export default function EditorVideo({
                 <div
                   aria-hidden="true"
                   style={{
-                    position: 'absolute', top: 0, bottom: 0, zIndex: 2, pointerEvents: 'none', boxSizing: 'border-box',
+                    position: 'absolute', top: 0, bottom: 0, zIndex: DENTRO.medio, pointerEvents: 'none', boxSizing: 'border-box',
                     left: x(desde), width: `calc(${MANIJA * 2}px + (100% - ${MANIJA * 2}px) * ${duracion ? (hasta - desde) / duracion : 1})`,
                     border: `2.5px solid ${AMARILLO}`, /* estilo-ok: marco del recorte */ borderRadius: 8,
                   }}
@@ -590,7 +592,7 @@ export default function EditorVideo({
       {/* ---------- Abajo: para qué es y listo ---------- */}
       <div style={{
         flexShrink: 0, background: '#000', display: 'flex', alignItems: 'center', gap: 12,
-        padding: '9px 16px calc(11px + env(safe-area-inset-bottom))',
+        padding: '9px 16px calc(11px + var(--zona-abajo))',
       }}>
         {destino ? (
           <span style={{
@@ -636,6 +638,6 @@ export default function EditorVideo({
           onListo={(recorte) => { setEncuadre(recorte); setEncuadrando(false); }}
         />
       )}
-    </div>
+    </PantallaCompleta>
   ), document.body);
 }

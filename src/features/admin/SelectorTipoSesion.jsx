@@ -8,6 +8,7 @@ import HojaTipoNuevo from '@/features/admin/HojaTipoNuevo';
 import HojaTiposDeSesion from '@/features/admin/HojaTiposDeSesion';
 import MosaicoDeTipo from '@/features/admin/MosaicoDeTipo';
 import { TIPO_FIJO, copiaDeBase, useTiposDeSesion } from '@/features/admin/useTiposDeSesion';
+import { DENTRO } from '@/lib/capas';
 
 /**
  * El tipo de sesión, con la lista de la app en vez de la del sistema.
@@ -200,7 +201,7 @@ export default function SelectorTipoSesion({ day, onPatch, coachId, puedeCrear =
              elegías un tipo y el menú se volvía a abrir. Cancelar la acción por defecto del clic lo evita. */
           onClick={(e) => e.preventDefault()}
           style={{
-            position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0, zIndex: 60,
+            position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0, zIndex: DENTRO.flotante,
             background: T.bg2, border: 'none', borderRadius: 16,
             boxShadow: '0 16px 44px rgba(17,19,24,0.16)',
             /* Ya no hace scroll este, sino la lista de adentro: así los botones de

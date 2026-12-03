@@ -73,7 +73,7 @@ export function PasoDeLejos({ paso, video, sigue, nota, descanso = null, tecnica
         {nota && <NotaDelCoach color={c}><p style={{ margin: 0, fontSize: px(15), lineHeight: 1.45 }}>{nota}</p></NotaDelCoach>}
       </div>
       </div>
-      <div style={{ flexShrink: 0, padding: '8px 18px calc(12px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ flexShrink: 0, padding: '8px 18px calc(12px + var(--zona-abajo))', display: 'flex', flexDirection: 'column', gap: 10 }}>
         {/* «Sigue» en tarjeta, como en el video guiado y el descanso (revisión de estilo, 23 nov 2026: antes era una línea suelta). */}
         {sigue && (
           <div style={{ background: LT.surface, borderRadius: 16, padding: '9px 14px', boxShadow: '0 1px 3px rgba(17,19,24,.06)' }}>

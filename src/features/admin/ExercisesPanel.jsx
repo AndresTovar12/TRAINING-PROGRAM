@@ -30,13 +30,16 @@ import { coincidencia, pasaFiltros } from '@/lib/buscarEjercicio';
 import { useLugar, useScrollLugar } from '@/lib/useLugar';
 import ModoDeFiltro, { MODOS, MODO_POR_DEFECTO, NombresUnidos } from '@/components/ModoDeFiltro';
 import DialogoNombre from '@/components/DialogoNombre';
+import ListaConCrear from '@/components/ListaConCrear';
+import { leeDuracionDelVideo } from '@/lib/duracionDelVideo';
 import { esExplicacion } from '@/lib/proposito';
-import { T, FONT, KP, UI } from '@/lib/theme';
+import { T, FONT, KP, UI, letraDeCampo } from '@/lib/theme';
 import { useCabeceraDeSeccion, useEnBanda, Interruptor } from '@/components/ui';
 import Portada from '@/components/Portada';
 import { useConfirmacion } from '@/components/Confirmacion';
 import { FUERA_MINIMO_MS, alVolverALaApp } from '@/lib/planesEnVivo';
 import { haySenalAhora } from '@/lib/senal';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 const CAT_FALLBACK = {
   hipertrofia: '#1E40E0', atletico: '#00A372', potencia: '#FF7A52', pliometria: '#A480FF',
@@ -158,7 +161,7 @@ function Input({ label, grande = false, ...props }) {
         {...props}
         style={{
           border: 'none', borderRadius: grande ? 12 : 11, padding: grande ? '12px 13px' : '11px 13px',
-          fontFamily: FONT, fontSize: grande ? 17 : 14, fontWeight: grande ? 700 : 500, color: T.text, outline: 'none', background: UI.relleno,
+          fontFamily: FONT, fontSize: grande ? 17 : letraDeCampo(14), fontWeight: grande ? 700 : 500, color: T.text, outline: 'none', background: UI.relleno,
           ...props.style,
         }}
         onFocus={(e) => { /* estilo-ok: aro de foco al escribir */ e.target.style.boxShadow = `inset 0 0 0 1.5px ${T.accent}`; }}
@@ -191,7 +194,9 @@ const empty = {
 // (recomendado), luego el detalle fino ya usado en el repertorio.
 // "Agregar grupo" crea uno que sale también en los filtros; reemplaza al
 // "Otro…" de antes, que escribía un músculo suelto que ningún filtro veía.
-function MuscleSelect({ value, onChange, options, grupos, onAgregarGrupo, alBorrarGrupo, rotulo = null }) {
+// Con el formato de Categoría (errores visuales, 3 dic 2026): «+ Agregar grupo» al pie y el mismo formulario de una línea; «Selecciona…» ya no
+// es una opción. `alCrearGrupo(nombre)` crea el grupo y devuelve su nombre, que queda elegido.
+function MuscleSelect({ value, onChange, options, grupos, alCrearGrupo, alBorrarGrupo, rotulo = null }) {
   const groupLabels = useMemo(() => grupos.map((g) => g.label), [grupos]);
   const fineOpts = useMemo(() => {
     const s = new Set([...(options || []), ...FINE_MUSCLES].filter(Boolean));
@@ -202,17 +207,16 @@ function MuscleSelect({ value, onChange, options, grupos, onAgregarGrupo, alBorr
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       {!rotulo && <span style={ROTULO}>Grupo muscular</span>}
-      <ListaDesplegable
+      <ListaConCrear
         etiqueta="Grupo muscular"
         rotulo={rotulo}
         valor={value || ''}
         onCambio={onChange}
-        marcador="Selecciona…"
+        textoCrear="Agregar grupo"
+        ejemploCrear="Nombre del grupo"
+        puedeCrear={!!alCrearGrupo}
+        alCrear={alCrearGrupo}
         grupos={[
-          { titulo: '', opciones: [
-            { valor: '', etiqueta: 'Selecciona…' },
-            ...(onAgregarGrupo ? [{ accion: onAgregarGrupo, etiqueta: 'Agregar grupo' }] : []),
-          ] },
           // Los tuyos llevan bote de basura, como las categorías.
           { titulo: 'Grupos', opciones: grupos.map((g) => ({
             valor: g.label,
@@ -374,7 +378,7 @@ function ExerciseEditor({
   exercise, categories, muscleOptions = [], onClose, onSaved, onDeleted,
   esAjeno, onDuplicate, onGuardadaMiVersion, onRestaurada, foco = 'todo',
   duenoId, masterId, onCategoriaCreada, onCategoriaBorrada, puedeCrearCategoria = true,
-  grupos = MUSCLE_GROUPS, onGrupoCreado, onGrupoBorrado, puedeCrearGrupo = true,
+  grupos = MUSCLE_GROUPS, onGrupoCreado, onGrupoBorrado, puedeCrearGrupo = true, equiposDelRepertorio = [],
 }) {
   const { t } = usePalabras();
   // `foco='media'` abre la ficha directo en foto y video, sin los campos de
@@ -390,11 +394,9 @@ function ExerciseEditor({
   const raiz = useRef(null);
   // En el teléfono es una pantalla completa con su flecha (como la captura «Editar ejercicio»); en la compu, la ventana de siempre.
   const esCompu = useIsDesktop();
-  const [enfocaOtro, setEnfocaOtro] = useState(false);   // el campo de «Otro» toma el cursor solo si se acaba de elegir
   useEffect(() => { raiz.current?.scrollTo?.({ top: 0 }); }, [modo]);
   const { user } = useAuth();
   const pregunta = useConfirmacion();
-  const [creandoGrupo, setCreandoGrupo] = useState(false);
 
   /* Borrar un grupo propio. Los ejercicios no cambian: el músculo va escrito
      en cada uno y ahí se queda. Solo deja de salir en el filtro de grupos. */
@@ -447,11 +449,6 @@ function ExerciseEditor({
         }
       : { ...empty, category_id: categories[0]?.id || '' },
   );
-  // El equipo es una lista; lo que no esté en ella (un «Conos» de siempre) sale como «Otro» con su texto.
-  const [equipoOtro, setEquipoOtro] = useState(() => {
-    const e = (exercise?.equipment || '').trim();
-    return !!e && !EQUIPOS.some((x) => x.toLowerCase() === e.toLowerCase());
-  });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -469,17 +466,24 @@ function ExerciseEditor({
     return () => { vivo = false; };
   }, [exercise]);
   const eligeEquipo = (v) => {
-    if (v === 'Otro') {
-      setEquipoOtro(true);
-      // Si venía de uno de la lista, el campo empieza vacío para escribir el otro.
-      setForm((f) => ({ ...f, equipment: EQUIPOS.some((x) => x.toLowerCase() === (f.equipment || '').trim().toLowerCase()) ? '' : f.equipment }));
-      return;
-    }
-    setEquipoOtro(false);
     // Sin equipo que pese, «Kilos» o «% del 1RM» ya no caben: la carga vuelve a «Lo decido en cada plan».
     setForm((f) => ({ ...f, equipment: v, carga_tipo: equipoPesa(v) === false && ['kg', 'pct'].includes(f.carga_tipo) ? null : f.carga_tipo }));
   };
   const categoriaElegida = categories.find((c) => c.id === form.category_id)?.name || null;
+
+  /* LA DURACIÓN DEL GUIADO LA DICE EL VIDEO (errores visuales, 3 dic 2026). Andrés: «si es guiado, el calentamiento dura lo que dura el video».
+     Con «Es un calentamiento guiado» encendido, se lee del video (subido: sus datos; liga de YouTube o Vimeo: el reproductor oficial) y se
+     guarda en `duracion_s`, que es lo que enseñan la lista de guiados del editor de Running y la sesión. La del video gana sobre una escrita
+     a mano antes. Si no se puede saber (TikTok, Instagram…), se queda como estaba y no se le pregunta al coach. */
+  const videoDelGuiado = form.guiado ? (form.video_url || form.video_link || '') : '';
+  useEffect(() => {
+    if (!videoDelGuiado) return undefined;
+    let vivo = true;
+    leeDuracionDelVideo({
+      url: form.video_url || null, liga: form.video_url ? null : form.video_link, inicio: form.recorte_inicio, fin: form.recorte_fin,
+    }).then((s) => { if (vivo && s) setForm((f) => (f.duracion_s === s ? f : { ...f, duracion_s: s })); });
+    return () => { vivo = false; };
+  }, [videoDelGuiado, form.video_url, form.video_link, form.recorte_inicio, form.recorte_fin]);
 
   async function onSave() {
     if (!form.name.trim()) { setErr('El nombre es obligatorio'); return; }
@@ -601,11 +605,11 @@ function ExerciseEditor({
   }
 
   return (
-    <div
+    <PantallaCompleta capa="ventana"
       ref={raiz}
       onMouseDown={onClose}
       style={{
-        position: 'fixed', inset: 0, zIndex: 2000, background: esCompu ? 'rgba(17,19,24,0.45)' : UI.fondo,
+        background: esCompu ? 'rgba(17,19,24,0.45)' : UI.fondo,
         backdropFilter: esCompu ? 'blur(4px)' : undefined, WebkitBackdropFilter: esCompu ? 'blur(4px)' : undefined, display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
         padding: esCompu ? '40px 16px' : 0, overflowY: 'auto',
       }}
@@ -615,14 +619,14 @@ function ExerciseEditor({
         className="animate-fade-in"
         style={{
           width: '100%', maxWidth: esCompu ? 560 : 'none', background: UI.fondo, borderRadius: esCompu ? 24 : 0, fontFamily: FONT,
-          boxShadow: esCompu ? KP.shPop : 'none', overflow: esCompu ? 'hidden' : 'visible', minHeight: esCompu ? undefined : '100svh',
+          boxShadow: esCompu ? KP.shPop : 'none', overflow: esCompu ? 'hidden' : 'visible', minHeight: esCompu ? undefined : 'calc(100svh - var(--zona-arriba) - var(--zona-abajo))',
           display: 'flex', flexDirection: 'column',
         }}
       >
         <div
           style={{
             display: 'flex', alignItems: 'center', gap: 12,
-            padding: esCompu ? '18px 22px 6px' : 'calc(14px + env(safe-area-inset-top)) 16px 6px',
+            padding: esCompu ? '18px 22px 6px' : '14px 16px 6px', // la zona de la hora la guarda `PantallaCompleta` (y su franja la tapa al deslizar)
           }}
         >
           {!esCompu && (
@@ -763,33 +767,29 @@ function ExerciseEditor({
               />,
             ];
             /* EL EQUIPO, EN LISTA. Andrés, 7 oct 2026: «para "equipo" quiero que sea una lista desplegable» con Peso corporal,
-               Barra, Mancuerna, Kettlebell, Máquina, Liga y «Otro (y aquí te dé la opción de escribir)». */
-            const equipoDeLista = EQUIPOS.find((x) => x.toLowerCase() === (form.equipment || '').trim().toLowerCase()) ?? '';
+               Barra, Mancuerna, Kettlebell, Máquina, Liga y uno propio. Con el formato de Categoría (errores visuales, 3 dic 2026): sin títulos,
+               «Otro…» ya no es una opción: lo reemplaza «+ Agregar equipo» al pie, con el mismo formulario de una línea. Los equipos propios
+               que ya usa el repertorio («Conos») salen en la lista, después de los de la app. */
+            const equipoActual = (form.equipment || '').trim();
+            const delaApp = EQUIPOS.find((x) => mismoNombre(x, equipoActual));
+            const propios = [...equiposDelRepertorio, ...(equipoActual && !delaApp ? [equipoActual] : [])]
+              .filter((e, i, todos) => todos.findIndex((x) => mismoNombre(x, e)) === i);
             const campoEquipo = (
-              <div key="equipo">
-                <ListaDesplegable
-                  rotulo="Equipo"
-                  etiqueta="Equipo"
-                  marcador="Selecciona…"
-                  valor={equipoOtro ? 'Otro' : equipoDeLista}
-                  onCambio={(v) => { if (v === 'Otro') setEnfocaOtro(true); eligeEquipo(v); }}
-                  opciones={[...EQUIPOS.map((e) => ({ valor: e, etiqueta: e })), { valor: 'Otro', etiqueta: 'Otro…' }]}
-                />
-                {equipoOtro && (
-                  <input
-                    value={form.equipment}
-                    onChange={(e) => set('equipment', e.target.value)}
-                    aria-label="Escribe cuál equipo"
-                    autoFocus={enfocaOtro}
-                    // 16 px: por debajo, el iPhone acerca la pantalla al escribir.
-                    placeholder="¿Cuál?"
-                    style={{
-                      border: 'none', borderRadius: UI.rCampo, padding: '12px 14px', fontFamily: FONT, fontSize: 16, margin: '0 12px 12px',
-                      fontWeight: 600, color: T.text, outline: 'none', background: UI.relleno, width: 'calc(100% - 24px)', boxSizing: 'border-box',
-                    }}
-                  />
-                )}
-              </div>
+              <ListaConCrear
+                key="equipo"
+                rotulo="Equipo"
+                valor={delaApp ?? (propios.find((e) => mismoNombre(e, equipoActual)) ?? '')}
+                onCambio={eligeEquipo}
+                opciones={[...EQUIPOS, ...propios].map((e) => ({ valor: e, etiqueta: e }))}
+                textoCrear="Agregar equipo"
+                ejemploCrear="Nombre del equipo"
+                alCrear={async (nombre) => {
+                  const n = (nombre || '').trim();
+                  if (!n) throw new Error('Ponle un nombre.');
+                  // Uno que ya está (con otra mayúscula) se elige en vez de duplicarlo.
+                  return [...EQUIPOS, ...propios].find((x) => mismoNombre(x, n)) ?? n;
+                }}
+              />
             );
             /* LO QUE SE DEDUCE DEL EQUIPO (si el atleta anota kilos) va debajo de él. «Unidad» y «Peso o intensidad» YA NO SE PREGUNTAN
                (Andrés, 19 nov 2026): el peso lo dice el equipo y cómo se mide se decide en cada entreno (un ejercicio se puede medir de
@@ -839,7 +839,11 @@ function ExerciseEditor({
                   }))}
                   options={muscleOptions}
                   grupos={grupos}
-                  onAgregarGrupo={puedeCrearGrupo ? () => setCreandoGrupo(true) : undefined}
+                  alCrearGrupo={puedeCrearGrupo ? async (nombre) => {
+                    const fila = await crearGrupoPropio({ nombre, grupos, duenoId });
+                    onGrupoCreado?.(fila);
+                    return fila.name;
+                  } : undefined}
                   alBorrarGrupo={borrarGrupo}
                 />
                 <div>
@@ -887,17 +891,7 @@ function ExerciseEditor({
                   </span>
                   <Interruptor activo={!!form.guiado} onCambio={(v) => set('guiado', v)} etiqueta="Es un calentamiento guiado" />
                 </div>
-                {form.guiado && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
-                    <span style={{ fontSize: 14, fontWeight: 700, color: KP.ink2 }}>Dura</span>
-                    <input
-                      value={form.duracion_s ? String(Math.round(form.duracion_s / 60)) : ''} inputMode="numeric" placeholder="10" aria-label="Cuánto dura en minutos"
-                      onChange={(e) => { const m = parseInt(e.target.value.replace(/\D/g, ''), 10); set('duracion_s', m ? m * 60 : null); }}
-                      style={{ width: 72, minHeight: 44, border: 'none', borderRadius: 12, background: UI.relleno, textAlign: 'center', fontFamily: FONT, fontWeight: 800, fontSize: 18, color: T.text }}
-                    />
-                    <span style={{ fontSize: 14, fontWeight: 700, color: KP.ink2 }}>min</span>
-                  </div>
-                )}
+                {/* Sin «Dura … min» (errores visuales, 3 dic 2026): un guiado dura lo que dura su video. La duración la lee el efecto de arriba. */}
               </div>
             );
             /* EL ENLACE VIEJO solo sale si ya trae algo: «Pegar liga» (en la lista de fotos y videos) hace lo mismo, y un campo
@@ -1092,28 +1086,12 @@ function ExerciseEditor({
             </div>
           )}
 
-          {/* Dentro de la tarjeta y no al lado: el fondo del editor se cierra
-              con cualquier clic que le llegue, y los de este diálogo suben
-              por aquí, donde la tarjeta los detiene. */}
-          {creandoGrupo && (
-            <DialogoNombre
-              titulo="Nuevo grupo muscular"
-              detalle="Sale también en el filtro de grupos del repertorio."
-              onCancelar={() => setCreandoGrupo(false)}
-              onCrear={async (nombre) => {
-                const fila = await crearGrupoPropio({ nombre, grupos, duenoId });
-                onGrupoCreado?.(fila);
-                set('muscle_primary', fila.name);
-                setCreandoGrupo(false);
-              }}
-            />
-          )}
         </div>
 
         <div
           style={{
             display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
-            padding: esCompu ? '0 22px 22px' : '12px 16px calc(14px + env(safe-area-inset-bottom))',
+            padding: esCompu ? '0 22px 22px' : '12px 16px calc(14px + var(--zona-abajo))',
             ...(esCompu ? {} : { position: 'sticky', bottom: 0, background: 'rgba(242,243,247,0.94)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)' }),
           }}
         >
@@ -1169,7 +1147,7 @@ function ExerciseEditor({
           </button>
         </div>
       </div>
-    </div>
+    </PantallaCompleta>
   );
 }
 
@@ -1337,6 +1315,15 @@ export default function ExercisesPanel({ viendoComo }) {
     const s = new Set();
     visible.forEach((e) => (e.muscle_primary || []).forEach((m) => m && s.add(m)));
     return [...s].sort((a, b) => a.localeCompare(b));
+  }, [visible]);
+  // Los equipos que no son de la app y ya usa el repertorio («Conos»): salen en la lista de Equipo del formulario, para volver a elegirlos.
+  const equiposPropios = useMemo(() => {
+    const vistos = [];
+    visible.forEach((e) => {
+      const q = (e.equipment || '').trim();
+      if (q && !EQUIPOS.some((x) => mismoNombre(x, q)) && !vistos.some((x) => mismoNombre(x, q))) vistos.push(q);
+    });
+    return vistos.sort((a, b) => a.localeCompare(b));
   }, [visible]);
 
   const categoriasPorId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
@@ -1666,6 +1653,7 @@ export default function ExercisesPanel({ viendoComo }) {
             setGruposElegidos((prev) => prev.filter((x) => x !== `propio-${id}`));
           }}
           muscleOptions={muscles}
+          equiposDelRepertorio={equiposPropios}
           esAjeno={!!editing.esAjeno}
           foco={editing.foco || 'todo'}
           onClose={() => setEditing(null)}

@@ -4,6 +4,7 @@ import { FONT, LT } from '@/lib/theme';
 import { ficha as fichaDe } from '@/lib/stickers/ficha';
 import { catalogo } from '@/lib/stickers/catalogo';
 import './stickers.css';
+import { DENTRO } from '@/lib/capas';
 
 /* EL AVISO EN LA PÁGINA DEL ENTRENO (stickers, sección 6; 28 oct 2026). Solo al venir de terminar: una tarjeta blanca con dos stickers en abanico a la izquierda
    (el negro con el número del entreno y el azul con la marca), «Tus stickers están listos» y «21 diseños con tus números, para tus historias». Tocarla abre la hoja.
@@ -27,7 +28,7 @@ export default function AvisoDeStickers({ entreno, numero = null, alAbrir }) {
     >
       <span aria-hidden="true" style={{ position: 'relative', width: 82, height: 74, flex: 'none' }}>
         <style>{'@keyframes abanico-1{from{transform:rotate(0) translateX(14px)}}@keyframes abanico-2{from{transform:rotate(0) translateX(-14px)}}@media (prefers-reduced-motion:reduce){.abanico-stk{animation:none!important}}'}</style>
-        <span className="abanico-stk" style={tarjeta({ left: 2, zIndex: 2, background: '#111318', transform: 'rotate(-8deg)', animation: 'abanico-1 .55s cubic-bezier(.23,1,.32,1) .15s both' })}>
+        <span className="abanico-stk" style={tarjeta({ left: 2, zIndex: DENTRO.medio, background: '#111318', transform: 'rotate(-8deg)', animation: 'abanico-1 .55s cubic-bezier(.23,1,.32,1) .15s both' })}>
           <span style={{ ...MARCA, fontSize: valor.length > 4 ? 10 : 12, lineHeight: 0.9 }}>{valor}<small style={{ display: 'block', marginTop: 2, fontSize: 7, color: '#9DB4FF' }}>{numero?.unidad}</small></span>
         </span>
         <span className="abanico-stk" style={tarjeta({ left: 36, background: '#1E40E0', transform: 'rotate(7deg)', placeItems: 'center start', animation: 'abanico-2 .55s cubic-bezier(.23,1,.32,1) .15s both' })}>

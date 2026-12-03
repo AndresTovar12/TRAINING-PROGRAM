@@ -3,6 +3,7 @@ import { FONT, KP } from '@/lib/theme';
 import { MOVIMIENTOS_DE_CELEBRACION } from '@/lib/celebracion';
 import { useBarraDeEstadoClara } from '@/lib/barraDeEstado';
 import { Punto } from '@/features/inicio/Dibujos';
+import { DENTRO } from '@/lib/capas';
 
 /* LA BIENVENIDA (inicio nuevo, 30 oct 2026; antes «Listo»). Andrés: «esta pantalla es la que visualmente no me convence»: la de antes repetía en una tabla lo
    que la persona acababa de contestar. Ahora celebra y enseña LO QUE SIGUE: a quien tiene entrenador, su entrenador; a quien va por su cuenta, su primer
@@ -46,7 +47,7 @@ export default function Bienvenida({ nombre, genero = null, esCoach = false, coa
       {/* El punto azul que llena la pantalla, como en la celebración. */}
       <span aria-hidden="true" style={{ position: 'absolute', left: '50%', top: '50%', width: '260vmax', height: '260vmax', borderRadius: '50%', background: AZUL, transform: 'translate(-50%, -50%) scale(0.06)', animation: 'cele-llena 750ms cubic-bezier(.65,0,.35,1) 50ms forwards' }} />
 
-      <div style={{ position: 'relative', zIndex: 1, flex: 1, display: 'flex', flexDirection: 'column', padding: compu ? '22px 30px 26px' : 'calc(14px + env(safe-area-inset-top, 0px)) 22px calc(14px + env(safe-area-inset-bottom, 0px))' }}>
+      <div style={{ position: 'relative', zIndex: DENTRO.abajo, flex: 1, display: 'flex', flexDirection: 'column', padding: compu ? '22px 30px 26px' : 'calc(14px + var(--zona-arriba)) 22px calc(14px + var(--zona-abajo))' }}>
         <div style={{ minHeight: 40, display: 'flex', alignItems: 'center' }}>
           {onAtras && (
             <button type="button" onClick={onAtras} aria-label="Atrás" disabled={ocupado} className="kp-press"

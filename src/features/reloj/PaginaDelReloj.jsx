@@ -10,6 +10,7 @@ import { revisaPermiso, saludDisponible } from '@/lib/saludDelTelefono';
 import { cuandoDicho, cuentaDelReloj, desconectaDelReloj, diaDicho, useReloj } from '@/lib/relojConectado';
 import { traeLoUltimo } from '@/lib/sincronizaSalud';
 import { HojaDeAyuda, PASOS_DE_LA_APP_WATCH, PASOS_DE_SALUD } from './piezas';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /* LA PÁGINA DEL RELOJ (fase 5, 29 oct 2026; Mi perfil → Dispositivos → «Apple Salud y Apple Watch», ya conectado). Del prototipo: desde cuándo cuenta,
    «Traer lo último ahora», lo que está llegando (palomita si llegó en los últimos 7 días; si no, «Todavía nada»: de la LECTURA iOS no dice si está apagada,
@@ -74,13 +75,13 @@ export default function PaginaDelReloj({ alCerrar }) {
 
   const fila = (si, texto, dSi, dNo) => <Fila izquierda={<Estado si={si} />} texto={texto} detalle={si ? dSi : dNo} />;
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={reloj.emparejado ? 'Apple Watch' : 'Apple Salud'} style={{ position: 'fixed', inset: 0, zIndex: 3300, background: LT.bg, fontFamily: FONT, display: 'flex', flexDirection: 'column' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 'calc(10px + env(safe-area-inset-top)) 16px 8px', maxWidth: 560, width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
+    <PantallaCompleta capa="ventana" zonas="ninguna" role="dialog" aria-modal="true" aria-label={reloj.emparejado ? 'Apple Watch' : 'Apple Salud'} style={{ background: LT.bg, fontFamily: FONT, display: 'flex', flexDirection: 'column' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 'calc(10px + var(--zona-arriba)) 16px 8px', maxWidth: 560, width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
         <button type="button" onClick={alCerrar} aria-label="Atrás" className="kp-press" style={{ width: 42, height: 42, borderRadius: 13, border: 'none', background: '#EBEDF1', color: KP.ink, display: 'grid', placeItems: 'center', cursor: 'pointer', flex: 'none' }}><ChevronLeft size={20} /></button>
         <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, letterSpacing: -0.5, color: KP.ink }}>{reloj.emparejado ? 'Apple Watch' : 'Apple Salud'}</h1>
       </div>
       <div style={{ flex: 1, overflowY: 'auto' }}>
-        <div style={{ maxWidth: 560, margin: '0 auto', padding: '8px 16px calc(32px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 22 }}>
+        <div style={{ maxWidth: 560, margin: '0 auto', padding: '8px 16px calc(32px + var(--zona-abajo))', display: 'flex', flexDirection: 'column', gap: 22 }}>
           <section style={{ background: '#fff', borderRadius: 22, padding: 16, display: 'grid', gap: 14, boxShadow: '0 1px 2px rgba(17,19,24,.04)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <span style={{ width: 46, height: 46, borderRadius: 14, background: KP.mintSoft, color: KP.mint, display: 'grid', placeItems: 'center', flex: 'none' }}><Check size={22} strokeWidth={2.6} /></span>
@@ -131,7 +132,7 @@ export default function PaginaDelReloj({ alCerrar }) {
       {ayuda === 'permisos' && <HojaDeAyuda titulo="Cómo cambiar los permisos" texto="Se cambian en la app Salud de tu iPhone:" pasos={PASOS_DE_SALUD('Enciende o apaga lo que quieras')} onCerrar={() => setAyuda(null)} />}
       {ayuda === 'instalar' && <HojaDeAyuda titulo="Instala Training Lab en tu reloj" texto="Se instala desde la app Watch de tu iPhone:" pasos={PASOS_DE_LA_APP_WATCH} onCerrar={() => setAyuda(null)} />}
       <style>{'.spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}'}</style>
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }

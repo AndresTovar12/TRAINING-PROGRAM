@@ -5,6 +5,7 @@ import { ErrorDeLimite } from '@/lib/limiteDeAtletas';
 import MostrarQR from '@/features/admin/MostrarQR';
 import { usePalabras } from '@/contexts/PalabrasContext';
 import { T, FONT, KP, UI } from '@/lib/theme';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /**
  * Dar de alta a un cliente sin esperar a que se registre.
@@ -96,10 +97,10 @@ export default function AgregarAtleta({ onCerrar, onCreado, onSinLugares }) {
 
   return (
     <>
-    <div
+    <PantallaCompleta capa="ventana"
       onMouseDown={onCerrar}
       style={{
-        position: 'fixed', inset: 0, zIndex: 2700, background: 'rgba(17,19,24,0.5)',
+        background: 'rgba(17,19,24,0.5)',
         backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center',
         justifyContent: 'center', padding: 18,
       }}
@@ -253,7 +254,7 @@ export default function AgregarAtleta({ onCerrar, onCreado, onSinLugares }) {
 
         <style>{'.spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}'}</style>
       </div>
-    </div>
+    </PantallaCompleta>
     {/* Aparte del diálogo: pantalla completa, blanca, para que la cámara del
         paciente lo lea sin estorbos. */}
     {verQR && <MostrarQR liga={liga} nombre={listo.full_name} onCerrar={() => setVerQR(false)} />}

@@ -9,6 +9,7 @@ import { updateExercise } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { disciplinasPorUso } from '@/lib/disciplinas';
 import { UNIDADES, INT, PESOS, RANGO, GRUPO, tipoDe, permitidas, disciplinasDe, esCardio, comparteCasilla, llevaCargaExtra, lugarDe, cadenciaDe, titulosDe, nuevoId, setNuevo, renglonNuevo, loQueAprende, enBase, deBase, ponValores, acomoda, progresivaDe, intervalosDe, resumenDeSprints, FORMATOS, UN_TRAMO, MATERIAL, CON_MATERIAL } from '@/lib/hibrido';
+import { DENTRO } from '@/lib/capas';
 
 /* EL EDITOR HÍBRIDO (Hyrox, CrossFit y cualquier entrenamiento mixto; la Disciplina se llama «Híbrido», por dentro `hyrox`). Acordado con Andrés en un prototipo aparte, 19 nov 2026; las reglas están en `lib/hibrido.js`.
    · Una CADENA: una línea a la izquierda une los ejercicios del Set, uno tras otro. Así no se confunde con Pesas (tarjetas con barra azul).
@@ -567,7 +568,7 @@ const CSS = `
   .tramo{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center}
   .tramo.arriba{align-items:start}.tramo.arriba>.nodo{margin-top:22px}
   .tramo.cabeza-t{padding-bottom:6px}.tramo.cierre-t{padding-top:4px}
-  .nodo{position:relative;z-index:1;display:grid;place-items:center;justify-self:center}
+  .nodo{position:relative;z-index:${DENTRO.abajo};display:grid;place-items:center;justify-self:center}
   .num{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;background:#fff;color:var(--az);box-shadow:0 0 0 2px var(--az),0 0 0 6px #fff}
   .nset{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--az);color:#fff;box-shadow:0 0 0 5px #fff}
   .nfin{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--acb);color:var(--az);box-shadow:0 0 0 5px #fff}

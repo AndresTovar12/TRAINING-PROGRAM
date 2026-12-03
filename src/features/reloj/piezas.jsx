@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Heart } from 'lucide-react';
 import { FONT, KP } from '@/lib/theme';
 import { botonPrimario } from '@/features/inicio/estilos';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /* LAS PIEZAS DE LAS PANTALLAS DEL APPLE WATCH (fase 5, 29 oct 2026), copiadas del prototipo aprobado (artifact 1kttQGTS8apYoeDH2JVcoo): el reloj dibujado,
    los renglones de beneficios, la pista con la hoja de Salud en miniatura, los pasos numerados, el consejo gris y la hoja de ayuda. */
@@ -156,15 +157,15 @@ export function HojaDeAyuda({ titulo, texto, pasos = null, onCerrar }) {
     return () => document.removeEventListener('keydown', tecla);
   }, [onCerrar]);
   return createPortal(
-    <div role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onCerrar(); }} style={{ position: 'fixed', inset: 0, zIndex: 3600, background: 'rgba(17,19,24,.38)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', fontFamily: FONT }}>
-      <div role="dialog" aria-modal="true" aria-label={titulo} className="tlr-entra" style={{ width: '100%', maxWidth: 520, background: '#fff', borderRadius: '26px 26px 0 0', padding: '10px 20px calc(20px + env(safe-area-inset-bottom))' }}>
+    <PantallaCompleta capa="ventana" zonas="arriba" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onCerrar(); }} style={{ background: 'rgba(17,19,24,.38)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', fontFamily: FONT }}>
+      <div role="dialog" aria-modal="true" aria-label={titulo} className="tlr-entra" style={{ width: '100%', maxWidth: 520, background: '#fff', borderRadius: '26px 26px 0 0', padding: '10px 20px calc(20px + var(--zona-abajo))' }}>
         <div aria-hidden="true" style={{ width: 38, height: 5, borderRadius: 3, background: '#DADDE4', margin: '0 auto 14px' }} />
         <h3 style={{ margin: '0 0 6px', fontSize: 20, fontWeight: 800, letterSpacing: -0.3, color: KP.ink }}>{titulo}</h3>
         <p style={{ margin: '0 0 16px', fontSize: 15, lineHeight: 1.45, color: KP.ink2 }}>{texto}</p>
         {pasos && <PasosApp pasos={pasos} />}
         <button type="button" className="kp-press" onClick={onCerrar} style={botonPrimario()}>Entendido</button>
       </div>
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }

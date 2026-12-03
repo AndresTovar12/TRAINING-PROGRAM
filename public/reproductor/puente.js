@@ -7,7 +7,8 @@
  *
  * Qué recibe: `?de=<red>&e=<dirección del reproductor oficial>` (la arma `ligaExterna` en `src/lib/ligas.js`).
  * Qué devuelve a la app (postMessage): `{ tlVideo: 'fin' }` cuando el video termina y `{ tlVideo: 'error' }` si la red lo bloquea; solo de
- * YouTube, Vimeo y Dropbox (las demás no lo dicen). Solo acepta reproductores de las redes de la lista: no es una puerta para poner cualquier
+ * YouTube, Vimeo y Dropbox (las demás no lo dicen). `{ tlVideo: 'duracion', s }` en cuanto el reproductor sabe cuánto dura (3 dic 2026: el
+ * calentamiento guiado dura lo que dura su video, sin preguntárselo al coach); también solo esas tres. Solo acepta reproductores de las redes de la lista: no es una puerta para poner cualquier
  * página dentro de nuestro dominio.
  *
  * Las cabeceras de esta carpeta (`public/_headers` y `vercel.json`) dejan que se ponga en un marco; el resto de la app sigue sin dejarlo.
@@ -55,6 +56,9 @@ if (typeof document !== 'undefined') {
   const tiempo = (t) => { if (Number.isFinite(t)) avisa('tiempo', { t }); };
   let avisado = false;
   const fin = () => { if (!avisado) { avisado = true; avisa('fin'); } };
+  // Cuánto dura el video, una sola vez.
+  let durDicha = false;
+  const duracion = (s) => { const n = Number(s); if (!durDicha && Number.isFinite(n) && n > 0) { durDicha = true; avisa('duracion', { s: n }); } };
 
   if (!src) {
     document.body.textContent = 'Este video no se puede mostrar aquí.';
@@ -67,6 +71,7 @@ if (typeof document !== 'undefined') {
     v.setAttribute('playsinline', '');
     v.addEventListener('ended', fin);
     v.addEventListener('timeupdate', () => tiempo(v.currentTime));
+    v.addEventListener('loadedmetadata', () => duracion(v.duration));
     if (desde > 0) v.addEventListener('loadedmetadata', () => { v.currentTime = desde; }, { once: true });
     v.addEventListener('error', () => avisa('error'));
     document.body.appendChild(v);
@@ -93,6 +98,11 @@ if (typeof document !== 'undefined') {
       if (terminoYt || d.event === 'ended') fin();
       if (d.event === 'infoDelivery' && d.info?.currentTime != null) tiempo(d.info.currentTime);
       if (d.event === 'timeupdate') tiempo(d.data?.seconds);
+      // La duración: YouTube la manda en sus entregas de datos; Vimeo la dice si se le pregunta al estar listo (y en cada `timeupdate`).
+      if ((d.event === 'infoDelivery' || d.event === 'initialDelivery') && d.info?.duration) duracion(d.info.duration);
+      if (d.event === 'timeupdate') duracion(d.data?.duration);
+      if (d.event === 'ready' && de === 'Vimeo') { try { f.contentWindow.postMessage(JSON.stringify({ method: 'getDuration' }), '*'); } catch { /* sin respuesta: sin duración */ } }
+      if (d.method === 'getDuration') duracion(d.value);
       if (d.event === 'onError' || d.event === 'error') avisa('error');
     });
   }

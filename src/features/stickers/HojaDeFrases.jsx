@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FONT } from '@/lib/theme';
 import { FRASE_MAX, FRASES } from '@/lib/stickers/catalogo';
+import { DENTRO } from '@/lib/capas';
 
 /* «ELIGE UNA FRASE» (5 nov 2026; ver docs/stickers.md y la maqueta aprobada). Se abre con «✎ Personalizar» de un sticker personalizable, sobre la hoja de stickers.
    Dos pestañas de idioma (English primero, Español segundo), un campo para escribir la tuya (hasta 40 letras) y las frases como burbujas azules en dos columnas.
@@ -25,13 +26,13 @@ export default function HojaDeFrases({ frase, alElegir, alCerrar, rm = false }) 
   const usaTuya = () => { const v = tuya.trim().slice(0, FRASE_MAX); if (v) { alElegir(v); cierra(v); } };
 
   return (
-    <div style={{ position: 'absolute', inset: 0, zIndex: 8, borderRadius: 'inherit', overflow: 'hidden' }}>
+    <div style={{ position: 'absolute', inset: 0, zIndex: DENTRO.velo, borderRadius: 'inherit', overflow: 'hidden' }}>
       <div onClick={() => cierra(null)} aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'rgba(5,8,18,.55)', opacity: abierta ? 1 : 0, transition: `opacity ${rm ? 0 : 0.25}s` }} />
       <div
         role="dialog" aria-modal="true" aria-label="Elige una frase"
         style={{
           position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '78%', display: 'flex', flexDirection: 'column', background: '#151A2A', borderRadius: '24px 24px 0 0',
-          padding: '12px 14px calc(18px + env(safe-area-inset-bottom))', transform: abierta ? 'none' : 'translateY(105%)', transition: `transform ${rm ? 0 : 0.28}s ${CURVA}`, fontFamily: FONT, color: '#fff',
+          padding: '12px 14px calc(18px + var(--zona-abajo))', transform: abierta ? 'none' : 'translateY(105%)', transition: `transform ${rm ? 0 : 0.28}s ${CURVA}`, fontFamily: FONT, color: '#fff',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '2px 2px 10px' }}>

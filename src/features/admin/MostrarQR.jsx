@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { X } from 'lucide-react';
 import { renderSVG } from 'uqr';
 import { T, FONT, KP } from '@/lib/theme';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /* El QR de la liga de invitación, en grande, para enseñarlo en la consulta y
    que el paciente lo escanee con la cámara de su teléfono.
@@ -14,13 +15,13 @@ import { T, FONT, KP } from '@/lib/theme';
 export default function MostrarQR({ liga, nombre, onCerrar }) {
   const svg = useMemo(() => renderSVG(liga, { ecc: 'M', border: 2 }), [liga]);
   return (
-    <div
+    <PantallaCompleta capa="ventana"
       role="dialog"
       aria-modal="true"
       aria-label="Código QR de la invitación"
       onMouseDown={onCerrar}
       style={{
-        position: 'fixed', inset: 0, zIndex: 2800, background: '#fff', fontFamily: FONT,
+        background: '#fff', fontFamily: FONT,
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         padding: 24, gap: 18,
       }}
@@ -29,7 +30,7 @@ export default function MostrarQR({ liga, nombre, onCerrar }) {
         type="button"
         onClick={onCerrar}
         aria-label="Cerrar"
-        style={{ position: 'absolute', top: 16, right: 16, border: 'none', background: 'transparent', cursor: 'pointer', color: T.text2, padding: 8 }}
+        style={{ position: 'absolute', top: 'calc(16px + var(--zona-arriba))', right: 16, border: 'none', background: 'transparent', cursor: 'pointer', color: T.text2, padding: 8 }}
       >
         <X size={26} />
       </button>
@@ -47,6 +48,6 @@ export default function MostrarQR({ liga, nombre, onCerrar }) {
         Escanéalo con la cámara de tu teléfono
       </div>
       <style>{'[data-qr] svg{display:block;width:100%;height:100%}'}</style>
-    </div>
+    </PantallaCompleta>
   );
 }

@@ -155,7 +155,14 @@ const UI = {
   sombraGrupo: '0 1px 2px rgba(17,19,24,0.04)',
 };
 
+/**
+ * El tamaño de letra de un campo de texto con letra chica (13-15 px, para que quepa en el editor de la compu). En el teléfono sube a 16 px: con menos,
+ * el iPhone acerca la pantalla al escribir y no la regresa (errores visuales, 3 dic 2026). `--letra-minima-campo` lo pone `index.css` solo en pantallas táctiles.
+ */
+const letraDeCampo = (px) => `max(${px}px, var(--letra-minima-campo, 0px))`;
+
 export {
+  letraDeCampo,
   T, FONT, NUM_STYLE, LT, PHASE_COLORS, DAY_FULL, CAT_COLORS, tipoDeSesion, COLORES_TIPO, oficioCorto,
   KP, SPACE, ACCENTS, eyebrow, kpCard, UI,
 };

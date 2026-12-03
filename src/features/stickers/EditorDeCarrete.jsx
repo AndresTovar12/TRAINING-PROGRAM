@@ -11,6 +11,8 @@ import Mosaico from './Mosaico';
 import HojaDeFrases from './HojaDeFrases';
 import CargandoVidrio from './CargandoVidrio';
 import { HISTORIA, MARCA_HISTORIA, historiaDeCarrete } from './exporta';
+import PantallaCompleta from '@/components/PantallaCompleta';
+import { DENTRO, SOBRE_LOS_PEGADOS } from '@/lib/capas';
 
 /* EL EDITOR DE CARRETE (Andrés, 24 nov 2026; maqueta docs/maquetas/editor-de-stickers, dirección «A · Marca»). Como el de Aura, con cara de Training Lab:
    tu foto de fondo, encima los stickers que quieras. Cada uno se arrastra, se pellizca (agranda y gira) y se borra llevándolo al bote. Un toque a un sticker
@@ -74,7 +76,7 @@ function Colores({ elegido, alElegir, fijo = false, texto }) {
   );
 }
 
-export default function EditorDeCarrete({ foto, video = null, items, itemsTot, f, totales, frase, alCambiarFrase, capa = 3400, alCerrar }) {
+export default function EditorDeCarrete({ foto, video = null, items, itemsTot, f, totales, frase, alCambiarFrase, capa = 'pantalla', alCerrar }) {
   const [abierto, setAbierto] = useState(false);
   const [pegados, setPegados] = useState([]); // [{ k, item, total, colorI, cx, cy, s, r, z }]
   const [elegir, setElegir] = useState(null); // null | { modo: 'nuevo' } | { modo: 'color', k }
@@ -315,12 +317,12 @@ export default function EditorDeCarrete({ foto, video = null, items, itemsTot, f
   const boton = (activo) => ({ border: 'none', borderRadius: 999, height: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: SF, fontSize: 15.5, fontWeight: 600, letterSpacing: -0.2, cursor: 'pointer', color: '#fff', background: '#232326', opacity: armando && !activo ? 0.5 : 1 });
 
   return createPortal(
-    <div
+    <PantallaCompleta capa={capa} zonas="ninguna"
       role="dialog" aria-modal="true" aria-label={video ? 'Tu video con stickers' : 'Tu foto con stickers'}
-      style={{ position: 'fixed', inset: 0, zIndex: capa, background: '#000', color: '#fff', fontFamily: SF, opacity: abierto ? 1 : 0, transform: abierto ? 'none' : 'scale(.98)', transition: `opacity .25s ${SALE}, transform .3s ${SALE}`, overflow: 'clip' }}
+      style={{ background: '#000', color: '#fff', fontFamily: SF, opacity: abierto ? 1 : 0, transform: abierto ? 'none' : 'scale(.98)', transition: `opacity .25s ${SALE}, transform .3s ${SALE}`, overflow: 'clip' }}
     >
       {/* La zona del lienzo: arriba de la barra, debajo de la zona segura. */}
-      <div ref={zonaRef} style={{ position: 'absolute', top: 'env(safe-area-inset-top)', left: 0, right: 0, bottom: `calc(${BARRA}px + env(safe-area-inset-bottom))`, display: 'grid', placeItems: 'center' }}>
+      <div ref={zonaRef} style={{ position: 'absolute', top: 'var(--zona-arriba)', left: 0, right: 0, bottom: `calc(${BARRA}px + var(--zona-abajo))`, display: 'grid', placeItems: 'center' }}>
         {W > 0 && (
           <div onPointerDown={otroDedo} onPointerMove={mueve} onPointerUp={suelta} onPointerCancel={suelta} style={{ position: 'relative', width: W, height: H, borderRadius: 26, overflow: 'hidden', background: '#111', touchAction: 'none' }}>
             {video ? (
@@ -331,7 +333,7 @@ export default function EditorDeCarrete({ foto, video = null, items, itemsTot, f
                 onTimeUpdate={(ev) => { const v = ev.currentTarget; const a = video.inicio ?? 0; const b = video.fin ?? v.duration; if (v.currentTime >= b - 0.05 || v.currentTime < a - 0.25) v.currentTime = a; }}
                 style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} />
             ) : <img src={foto} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} />}
-            <div aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, left: '50%', width: 1, marginLeft: -0.5, background: '#0A84FF', opacity: guia ? 1 : 0, transition: 'opacity .12s', zIndex: 1, pointerEvents: 'none' }} />
+            <div aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, left: '50%', width: 1, marginLeft: -0.5, background: '#0A84FF', opacity: guia ? 1 : 0, transition: 'opacity .12s', zIndex: DENTRO.abajo, pointerEvents: 'none' }} />
             {pegados.map((p) => (
               <div
                 key={p.k} role="button" tabIndex={-1} aria-label={`Sticker ${p.item.nombre}. Arrastra para moverlo; tócalo para su color.`}
@@ -345,20 +347,20 @@ export default function EditorDeCarrete({ foto, video = null, items, itemsTot, f
               </div>
             ))}
             {/* La marca: una vez, abajo (la misma medida que en la imagen que sale). */}
-            <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: H * MARCA_HISTORIA.abajo - marcaPx * 0.18, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: W * MARCA_HISTORIA.hueco, fontFamily: '"Bricolage Grotesque", sans-serif', fontWeight: 800, fontSize: marcaPx, lineHeight: 1, color: `rgba(255,255,255,${MARCA_HISTORIA.alfa})`, textShadow: '0 1px 2px rgba(0,0,0,.08)', pointerEvents: 'none', zIndex: 900 }}>
+            <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: H * MARCA_HISTORIA.abajo - marcaPx * 0.18, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: W * MARCA_HISTORIA.hueco, fontFamily: '"Bricolage Grotesque", sans-serif', fontWeight: 800, fontSize: marcaPx, lineHeight: 1, color: `rgba(255,255,255,${MARCA_HISTORIA.alfa})`, textShadow: '0 1px 2px rgba(0,0,0,.08)', pointerEvents: 'none', zIndex: SOBRE_LOS_PEGADOS.marca }}>
               <i style={{ display: 'block', width: W * MARCA_HISTORIA.linea, height: Math.max(1, W * MARCA_HISTORIA.grosor), background: 'currentColor' }} />
               <span style={{ letterSpacing: W * MARCA_HISTORIA.espacio, marginRight: -W * MARCA_HISTORIA.espacio }}>{MARCA_HISTORIA.texto}</span>
               <i style={{ display: 'block', width: W * MARCA_HISTORIA.linea, height: Math.max(1, W * MARCA_HISTORIA.grosor), background: 'currentColor' }} />
             </div>
             {/* Arriba: salir. Abajo: agregar, o el bote mientras arrastras. */}
-            <button type="button" onClick={cierra} aria-label="Salir" style={{ position: 'absolute', top: 12, left: 12, zIndex: 950, width: 42, height: 42, borderRadius: '50%', border: 'none', color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer', opacity: arrastrando ? 0 : 1, transition: 'opacity .2s', ...VIDRIO }}>
+            <button type="button" onClick={cierra} aria-label="Salir" style={{ position: 'absolute', top: 12, left: 12, zIndex: SOBRE_LOS_PEGADOS.botones, width: 42, height: 42, borderRadius: '50%', border: 'none', color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer', opacity: arrastrando ? 0 : 1, transition: 'opacity .2s', ...VIDRIO }}>
               <X size={19} strokeWidth={2.6} />
             </button>
-            <button type="button" onClick={() => setElegir({ modo: 'nuevo' })} aria-label="Agregar un sticker" style={{ position: 'absolute', left: '50%', bottom: H * 0.075, width: 120, height: 46, marginLeft: -60, borderRadius: 999, border: 'none', color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer', zIndex: 950, opacity: arrastrando ? 0 : 1, pointerEvents: arrastrando ? 'none' : 'auto', transition: 'opacity .2s', ...VIDRIO }}>
+            <button type="button" onClick={() => setElegir({ modo: 'nuevo' })} aria-label="Agregar un sticker" style={{ position: 'absolute', left: '50%', bottom: H * 0.075, width: 120, height: 46, marginLeft: -60, borderRadius: 999, border: 'none', color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer', zIndex: SOBRE_LOS_PEGADOS.botones, opacity: arrastrando ? 0 : 1, pointerEvents: arrastrando ? 'none' : 'auto', transition: 'opacity .2s', ...VIDRIO }}>
               <Plus size={22} strokeWidth={2.4} />
             </button>
             <div ref={boteRef} aria-hidden="true" style={{
-              position: 'absolute', left: '50%', bottom: H * 0.072, width: 54, height: 54, marginLeft: -27, borderRadius: '50%', display: 'grid', placeItems: 'center', zIndex: 960, pointerEvents: 'none',
+              position: 'absolute', left: '50%', bottom: H * 0.072, width: 54, height: 54, marginLeft: -27, borderRadius: '50%', display: 'grid', placeItems: 'center', zIndex: SOBRE_LOS_PEGADOS.principal, pointerEvents: 'none',
               ...VIDRIO, background: sobreBote ? '#FF453A' : VIDRIO.background, boxShadow: sobreBote ? 'none' : 'inset 0 0 0 2px rgba(255,255,255,.9)', // estilo-ok: diseño A · Marca aprobado por Andrés (24 nov 2026, maqueta editor-de-stickers)
               opacity: arrastrando ? 1 : 0, transform: `scale(${arrastrando ? (sobreBote ? 1.2 : 1) : 0.8})`, transition: `opacity .18s ${SALE}, transform .18s ${SALE}, background .15s`,
             }}
@@ -370,18 +372,18 @@ export default function EditorDeCarrete({ foto, video = null, items, itemsTot, f
       </div>
 
       {/* La barra de abajo. */}
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `calc(${BARRA}px + env(safe-area-inset-bottom))`, display: 'flex', gap: 8, padding: '12px 12px 0' }}>
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `calc(${BARRA}px + var(--zona-abajo))`, display: 'flex', gap: 8, padding: '12px 12px 0' }}>
         <button type="button" onClick={guarda} style={{ ...boton(armando === 'guardar'), flex: 1 }}>{armando === 'guardar' ? <Girando /> : <Download size={17} strokeWidth={2.4} />}Guardar</button>
         <button type="button" onClick={aHistoria} style={{ ...boton(armando === 'historia'), flex: 1 }}>{armando === 'historia' ? <Girando /> : <IconoIG tam={22} />}Historia</button>
         <button type="button" onClick={abreCompartir} aria-label="Compartir" style={{ ...boton(armando === 'compartir'), width: 50, flex: 'none' }}>{armando === 'compartir' ? <Girando /> : <Share size={19} strokeWidth={2.3} />}</button>
       </div>
 
       {/* La hoja para elegir stickers (y el color de uno). */}
-      <div onClick={() => setElegir(null)} style={{ position: 'absolute', inset: 0, zIndex: 980, background: 'rgba(0,0,0,.18)', opacity: elegir ? 1 : 0, pointerEvents: elegir ? 'auto' : 'none', transition: 'opacity .3s' }} />
+      <div onClick={() => setElegir(null)} style={{ position: 'absolute', inset: 0, zIndex: SOBRE_LOS_PEGADOS.velo, background: 'rgba(0,0,0,.18)', opacity: elegir ? 1 : 0, pointerEvents: elegir ? 'auto' : 'none', transition: 'opacity .3s' }} />
       <div
         role="dialog" aria-label={elegido ? 'Color del sticker' : 'Elige un sticker'} inert={!elegir}
         style={{
-          position: 'absolute', left: 8, right: 8, bottom: 'calc(8px + env(safe-area-inset-bottom))', zIndex: 990, borderRadius: 34, display: 'flex', flexDirection: 'column', padding: '8px 12px 0',
+          position: 'absolute', left: 8, right: 8, bottom: 'calc(8px + var(--zona-abajo))', zIndex: SOBRE_LOS_PEGADOS.hoja, borderRadius: 34, display: 'flex', flexDirection: 'column', padding: '8px 12px 0',
           height: elegido ? 'auto' : '68%', background: 'rgba(36,36,40,.88)', WebkitBackdropFilter: 'blur(34px) saturate(160%)', backdropFilter: 'blur(34px) saturate(160%)',
           boxShadow: 'inset 0 0 0 .5px rgba(255,255,255,.1), 0 -10px 40px rgba(0,0,0,.25)', transform: elegir ? 'translateY(0)' : 'translateY(110%)', transition: `transform .45s ${CURVA}`, // estilo-ok: diseño A · Marca aprobado por Andrés (24 nov 2026, maqueta editor-de-stickers)
         }}
@@ -420,7 +422,7 @@ export default function EditorDeCarrete({ foto, video = null, items, itemsTot, f
             </div>
             <Colores elegido={colorNuevo} alElegir={setColorNuevo} texto="Color" />
             <div ref={rejillaMedida} aria-hidden="true" style={{ height: 0, flex: 'none' }} />
-            <div ref={rejillaRef} style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, padding: '14px 2px calc(20px + env(safe-area-inset-bottom))', alignContent: 'start', scrollbarWidth: 'none' }}>
+            <div ref={rejillaRef} style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, padding: '14px 2px calc(20px + var(--zona-abajo))', alignContent: 'start', scrollbarWidth: 'none' }}>
               {anchoTile > 0 && lista.map((item) => {
                 const color = item.fija ? COLORES[0] : COLORES[colorNuevo];
                 const clara = color.clara && !item.fija;
@@ -443,9 +445,9 @@ export default function EditorDeCarrete({ foto, video = null, items, itemsTot, f
 
       {/* Compartir: la imagen lista, sobre tu foto desenfocada. */}
       {compartir && (
-        <div style={{ position: 'absolute', inset: 0, zIndex: 1000, overflow: 'hidden' }}>
+        <div style={{ position: 'absolute', inset: 0, zIndex: SOBRE_LOS_PEGADOS.compartir, overflow: 'hidden' }}>
           {foto && <img src={foto} alt="" aria-hidden="true" style={{ position: 'absolute', inset: -40, width: 'calc(100% + 80px)', height: 'calc(100% + 80px)', objectFit: 'cover', filter: 'blur(40px) brightness(.55) saturate(1.2)' }} />}
-          <div style={{ /* estilo-ok: diseño A · Marca aprobado por Andrés (24 nov 2026, maqueta editor-de-stickers) */ position: 'absolute', left: 8, right: 8, top: 'calc(10px + env(safe-area-inset-top))', bottom: 'calc(8px + env(safe-area-inset-bottom))', borderRadius: 38, background: 'rgba(60,60,64,.38)', WebkitBackdropFilter: 'blur(30px)', backdropFilter: 'blur(30px)', boxShadow: 'inset 0 0 0 .5px rgba(255,255,255,.12)', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '16px 18px 18px' }}>
+          <div style={{ /* estilo-ok: diseño A · Marca aprobado por Andrés (24 nov 2026, maqueta editor-de-stickers) */ position: 'absolute', left: 8, right: 8, top: 'calc(10px + var(--zona-arriba))', bottom: 'calc(8px + var(--zona-abajo))', borderRadius: 38, background: 'rgba(60,60,64,.38)', WebkitBackdropFilter: 'blur(30px)', backdropFilter: 'blur(30px)', boxShadow: 'inset 0 0 0 .5px rgba(255,255,255,.12)', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '16px 18px 18px' }}>
             <h3 style={{ margin: 0, fontSize: 17, fontWeight: 600, letterSpacing: -0.3 }}>Compartir</h3>
             {compartir.video ? (
               <video src={compartir.video.src} autoPlay loop playsInline aria-label="Tu video con stickers" style={{ marginTop: 14, flex: 1, minHeight: 0, maxWidth: '100%', aspectRatio: '9 / 16', objectFit: 'contain', borderRadius: 22, boxShadow: '0 18px 50px rgba(0,0,0,.45)', background: '#000' }} />
@@ -470,10 +472,10 @@ export default function EditorDeCarrete({ foto, video = null, items, itemsTot, f
       )}
 
       {/* El video tarda unos segundos en armarse (el iPhone lo vuelve a codificar con los stickers encima). */}
-      {video && armando && <CargandoVidrio texto="Armando tu video" detalle="Tarda unos segundos." capa={1080} />}
+      {video && armando && <CargandoVidrio texto="Armando tu video" detalle="Tarda unos segundos." capa={SOBRE_LOS_PEGADOS.cargando} />}
 
       {frases != null && (
-        <div style={{ position: 'absolute', inset: 0, zIndex: 1050 }}>
+        <div style={{ position: 'absolute', inset: 0, zIndex: SOBRE_LOS_PEGADOS.frases }}>
           <HojaDeFrases
             frase={frases === 'lista' ? fraseNueva : pegados.find((p) => p.k === frases)?.frase ?? fraseNueva}
             alElegir={(nueva) => { if (frases === 'lista') { setFraseNueva(nueva); alCambiarFrase?.(nueva); } else cambia(frases, { frase: nueva }); }}
@@ -483,7 +485,7 @@ export default function EditorDeCarrete({ foto, video = null, items, itemsTot, f
       )}
 
       {/* Avisos. */}
-      <div aria-live="polite" style={{ position: 'absolute', left: 0, right: 0, top: 'calc(14px + env(safe-area-inset-top))', zIndex: 1100, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
+      <div aria-live="polite" style={{ position: 'absolute', left: 0, right: 0, top: 'calc(14px + var(--zona-arriba))', zIndex: SOBRE_LOS_PEGADOS.aviso, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
         {aviso && (
           <div role={aviso.error ? 'alert' : 'status'} style={{ /* estilo-ok: diseño A · Marca aprobado por Andrés (24 nov 2026, maqueta editor-de-stickers) */ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px', borderRadius: 999, fontSize: 14, fontWeight: 600, background: 'rgba(40,40,44,.86)', WebkitBackdropFilter: 'blur(20px)', backdropFilter: 'blur(20px)', boxShadow: 'inset 0 0 0 .5px rgba(255,255,255,.12)' }}>
             {aviso.error ? <span style={{ color: '#FF9F0A', fontWeight: 800 }}>!</span> : <Check size={16} strokeWidth={3} color="#32D74B" />}
@@ -491,7 +493,7 @@ export default function EditorDeCarrete({ foto, video = null, items, itemsTot, f
           </div>
         )}
       </div>
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }

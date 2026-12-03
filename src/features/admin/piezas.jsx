@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { T, FONT, UI } from '@/lib/theme';
+import { T, FONT, UI, letraDeCampo } from '@/lib/theme';
 
 /* Las piezas chicas del editor de planes: botón de icono, pastilla de acción y contador con − y +.
    Viven aquí y no dentro de `PlanBuilder` para que las usen también las piezas que se le añaden
@@ -105,7 +105,7 @@ export function Contador({
             setBorrador(null);
           }}
           style={{
-            width: ancho - 14, textAlign: 'center', fontWeight: 800, fontSize: 15, color: T.text, fontFamily: FONT,
+            width: ancho - 14, textAlign: 'center', fontWeight: 800, fontSize: letraDeCampo(15), color: T.text, fontFamily: FONT,
             border: 'none', background: 'transparent', outline: 'none', padding: 0,
           }}
         />

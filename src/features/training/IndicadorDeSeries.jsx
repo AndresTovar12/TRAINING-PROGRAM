@@ -3,6 +3,7 @@ import { ArrowRight, Clock3, NotebookPen } from 'lucide-react';
 import { FONT, LT, NUM_STYLE } from '@/lib/theme';
 import { avisoDeHecha, textoDeAvance } from '@/lib/enQueVas';
 import { medidasDeCirculos } from '@/lib/circulosDeSeries';
+import { DENTRO } from '@/lib/capas';
 
 /**
  * EN QUÉ SERIE VAS, CON CÍRCULOS. Primera vuelta el 1 dic 2026; SEGUNDA VUELTA el 2 dic (Andrés lo revisó en tres iPhone: con video de pie la tarjeta va
@@ -315,8 +316,8 @@ function MiniDelRenglon({ nodo, cuantos }) {
   const varios = cuantos > 1;
   return (
     <span style={{ position: 'relative', width: 34, height: 30, flex: 'none', isolation: 'isolate' }}>
-      {varios && <span aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 8, background: '#E4E1EE', transform: 'translate(5px,-5px)', zIndex: -2 }} />}
-      {varios && <span aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 8, background: '#CFCBE0', transform: 'translate(2.5px,-2.5px)', zIndex: -1 }} />}
+      {varios && <span aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 8, background: '#E4E1EE', transform: 'translate(5px,-5px)', zIndex: DENTRO.muyAtras }} />}
+      {varios && <span aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 8, background: '#CFCBE0', transform: 'translate(2.5px,-2.5px)', zIndex: DENTRO.atras }} />}
       <span style={{ position: 'absolute', inset: 0, borderRadius: 8, overflow: 'hidden', background: '#1F1B24' }}>{nodo}</span>
       {varios && (
         <span aria-label={`${cuantos} videos`} style={{

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, Compass } from 'lucide-react';
 import { FONT, KP, UI, oficioCorto } from '@/lib/theme';
+import PantallaCompleta from '@/components/PantallaCompleta';
 import { leeExplorar } from '@/lib/explorarApi';
 import { entrenosRecientes } from '@/lib/entrenoLibreApi';
 import { coachesParaMostrar, deporteFavorito, deportesDelCoach, deportesQueSalen, desdeTexto, nombreDeDeporte, planesDeLosCoaches, planesTexto } from '@/lib/explorar';
@@ -35,16 +36,23 @@ function FilaDePlan({ p, onClick }) {
   );
 }
 
+/**
+ * La capa de la página que se abre encima de Explorar: deja ver la barra de abajo (capa «subpagina») y se desliza entera. Lo de adentro guarda sus zonas
+ * (la foto del coach llega hasta arriba); la franja tapa la hora cuando el contenido pasa por debajo.
+ */
+function CapaDeLaPagina({ children }) {
+  return <PantallaCompleta capa="subpagina" zonas="ninguna" franja style={{ overflowY: 'auto', background: UI.fondo }}>{children}</PantallaCompleta>;
+}
+
 /** Dentro de la app: la página del coach o del plan encima de Explorar, y después de pagar con Apple, «¿Cuándo empiezas?». */
 function PaginaEnLaApp({ abierto, setAbierto }) {
   const [comprando, setComprando] = useState(false);
   const [error, setError] = useState(null);
   const [comprada, setComprada] = useState(null); // { id, titulo, coach, precio }
-  const capa = { position: 'fixed', inset: 0, zIndex: 60, overflowY: 'auto', background: UI.fondo };
   if (comprada) {
     return (
-      <div style={capa}>
-        <div style={{ maxWidth: 560, margin: '0 auto', padding: 'calc(24px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))' }}>
+      <CapaDeLaPagina>
+        <div style={{ maxWidth: 560, margin: '0 auto', padding: 'calc(24px + var(--zona-arriba)) 16px calc(28px + var(--zona-abajo))' }}>
           <CuandoEmpiezas
             compraId={comprada.id}
             cabeza={(
@@ -57,11 +65,11 @@ function PaginaEnLaApp({ abierto, setAbierto }) {
             alListo={() => window.location.assign('/')}
           />
         </div>
-      </div>
+      </CapaDeLaPagina>
     );
   }
   if (abierto.tipo === 'coach') {
-    return <div style={capa}><PaginaDelCoach usuario={abierto.usuario} enLaApp alVolver={() => setAbierto(null)} alAbrirPlan={(slug) => setAbierto({ tipo: 'plan', usuario: abierto.usuario, slug, desdeCoach: true })} /></div>;
+    return <CapaDeLaPagina><PaginaDelCoach usuario={abierto.usuario} enLaApp alVolver={() => setAbierto(null)} alAbrirPlan={(slug) => setAbierto({ tipo: 'plan', usuario: abierto.usuario, slug, desdeCoach: true })} /></CapaDeLaPagina>;
   }
   const compra = async () => {
     setComprando(true);
@@ -73,12 +81,12 @@ function PaginaEnLaApp({ abierto, setAbierto }) {
     setComprando(false);
   };
   return (
-    <div style={capa}>
+    <CapaDeLaPagina>
       <PaginaDelPlan
         usuario={abierto.usuario} slug={abierto.slug} enLaApp comprando={comprando} error={error} alComprarConApple={compra}
         alVerCoach={() => setAbierto({ tipo: 'coach', usuario: abierto.usuario })} alVolver={() => setAbierto(abierto.desdeCoach ? { tipo: 'coach', usuario: abierto.usuario } : null)}
       />
-    </div>
+    </CapaDeLaPagina>
   );
 }
 

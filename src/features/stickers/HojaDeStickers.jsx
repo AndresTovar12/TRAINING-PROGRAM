@@ -18,6 +18,8 @@ import Mosaico from './Mosaico';
 import useAncho from './useAncho';
 import { abreAjustes, eligeMasFotos, fotosRecientes, hayCarrete, originalDeFoto, permisoDeFotos, pidePermisoDeFotos, videoDelCarrete, videosRecientes } from '@/lib/carreteNativo';
 import { nombreDeArchivo, pngDeSticker, preparaFoto } from './exporta';
+import PantallaCompleta from '@/components/PantallaCompleta';
+import { DENTRO } from '@/lib/capas';
 
 /* LA HOJA DE STICKERS (Andrés, 28 oct 2026; ver docs/stickers.md y el prototipo). Sustituye a la hoja y al editor del sello.
 
@@ -136,7 +138,7 @@ function RejillaDelCarrete({ tipo = 'todo', alElegir, alCamara, alSelector }) {
   }
   // La caja que se desplaza va POR FUERA de la rejilla (una rejilla que se desplaza sola se trababa en el iPhone: «no puedo scrolear»).
   return (
-    <div onScroll={alDesplazar} style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', paddingBottom: 'calc(24px + env(safe-area-inset-bottom))' }}>
+    <div onScroll={alDesplazar} style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', paddingBottom: 'calc(24px + var(--zona-abajo))' }}>
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 2, alignContent: 'start' }}>
       {tipo !== 'video' && <button type="button" onClick={alCamara} aria-label="Tomar una foto" style={CUADRO}><Camera size={28} strokeWidth={1.6} /></button>}
       {(estado === 'sin' || limitado) && (
@@ -162,7 +164,7 @@ function RejillaDelCarrete({ tipo = 'todo', alElegir, alCamara, alSelector }) {
   );
 }
 
-export default function HojaDeStickers({ entreno = null, cargar = null, titulo = 'Comparte tu entreno', nombre = '', alRenombrar = null, onCerrar, capa = 3300 }) {
+export default function HojaDeStickers({ entreno = null, cargar = null, titulo = 'Comparte tu entreno', nombre = '', alRenombrar = null, onCerrar, capa = 'ventana' }) {
   const [cargado, setCargado] = useState(cargar ? undefined : null); // undefined: cargando
   const [abierta, setAbierta] = useState(false);
   const [cerrando, setCerrando] = useState(false);
@@ -398,12 +400,12 @@ export default function HojaDeStickers({ entreno = null, cargar = null, titulo =
   const dur = rm ? '0s' : (cerrando ? '.25s' : '.5s');
 
   return createPortal(
-    <div role="presentation" style={{ position: 'fixed', inset: 0, zIndex: capa, fontFamily: FONT, overflow: 'hidden' }}>
+    <PantallaCompleta capa={capa} zonas="ninguna" role="presentation" style={{ fontFamily: FONT, overflow: 'hidden' }}>
       <div ref={veloRef} onClick={cierra} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.42)', opacity: abierta ? 1 : 0, transition: `opacity .3s ease-out` }} />
       <section
         ref={hojaRef} role="dialog" aria-modal="true" aria-labelledby="stk-titulo"
         style={{
-          position: 'absolute', left: 0, right: 0, bottom: 0, height: 'calc(100% - env(safe-area-inset-top) - 14px)', maxWidth: 620, margin: '0 auto',
+          position: 'absolute', left: 0, right: 0, bottom: 0, height: 'calc(100% - var(--zona-arriba) - 14px)', maxWidth: 620, margin: '0 auto',
           background: FONDO, color: '#EEF0F6', borderRadius: '34px 34px 0 0', display: 'flex', flexDirection: 'column', boxShadow: 'inset 0 .5px 0 rgba(255,255,255,.08)',
           transform: abierta ? 'translateY(0)' : 'translateY(105%)', transition: `transform ${dur} ${CURVA}`, willChange: 'transform',
         }}
@@ -480,7 +482,7 @@ export default function HojaDeStickers({ entreno = null, cargar = null, titulo =
           )}
         </div>
         {/* Stickers: la lista se queda montada aunque no se vea (así mide su ancho cuando aparece). */}
-        <div ref={listaRef} style={{ display: vista === 'stickers' ? 'block' : 'none', flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '12px 16px calc(24px + env(safe-area-inset-bottom))' }}>
+        <div ref={listaRef} style={{ display: vista === 'stickers' ? 'block' : 'none', flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '12px 16px calc(24px + var(--zona-abajo))' }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap, alignContent: 'start' }}>
             {f && sub === 'actividad' && items.map(mosaicoDe)}
             {f && sub === 'totales' && itemsTot.map(mosaicoDe)}
@@ -513,7 +515,7 @@ export default function HojaDeStickers({ entreno = null, cargar = null, titulo =
             ) : <div style={{ padding: '0 16px' }}><SinDatos /></div>}
           </div>
         )}
-        <div aria-live="polite" style={{ position: 'absolute', zIndex: 9, left: 10, right: 10, bottom: 'calc(10px + env(safe-area-inset-bottom))', display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
+        <div aria-live="polite" style={{ position: 'absolute', zIndex: DENTRO.leyenda, left: 10, right: 10, bottom: 'calc(10px + var(--zona-abajo))', display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
           {aviso && (
             <div role={aviso.error ? 'alert' : 'status'} style={{ pointerEvents: 'auto', width: '100%', maxWidth: 520, background: 'rgba(24,28,40,.97)', color: '#fff', borderRadius: 20, padding: '12px 14px', boxShadow: '0 16px 40px rgba(0,0,0,.35)', display: 'grid', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14.5, fontWeight: 600, lineHeight: 1.35 }}>
@@ -545,13 +547,13 @@ export default function HojaDeStickers({ entreno = null, cargar = null, titulo =
       </section>
       {recortar && (
         <RecortarVideo
-          video={recortar} capa={capa + 20} alAtras={() => setRecortar(null)}
+          video={recortar} capa="pantalla" alAtras={() => setRecortar(null)}
           alListo={({ inicio, fin }) => { setEditor({ foto: recortar.poster, video: { ...recortar, inicio, fin } }); setRecortar(null); }}
         />
       )}
-      {editor && f && <EditorDeCarrete foto={editor.foto} video={editor.video ?? null} items={items} itemsTot={itemsTot} f={f} totales={totales} frase={frase} alCambiarFrase={eligeFrase} capa={capa + 20} alCerrar={() => setEditor(null)} />}
-      {renombrando && <CambiarNombre nombre={nombreVisto} capa={capa + 10} alGuardar={guardaNombre} alCancelar={() => setRenombrando(false)} />}
-    </div>,
+      {editor && f && <EditorDeCarrete foto={editor.foto} video={editor.video ?? null} items={items} itemsTot={itemsTot} f={f} totales={totales} frase={frase} alCambiarFrase={eligeFrase} capa="pantalla" alCerrar={() => setEditor(null)} />}
+      {renombrando && <CambiarNombre nombre={nombreVisto} capa={capa} alGuardar={guardaNombre} alCancelar={() => setRenombrando(false)} />}
+    </PantallaCompleta>,
     document.body,
   );
 }

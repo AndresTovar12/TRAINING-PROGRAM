@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { FONT } from '@/lib/theme';
+import { DENTRO } from '@/lib/capas';
 
 /* EL MOSAICO DE UN STICKER: lo usan la hoja («Stickers») y el editor de Carrete (Andrés, 24 nov 2026: que en el editor «no pierdan capacidades»: deslizar
    entre variantes, «✎ Personalizar», la foto del Polaroid). Salió de `HojaDeStickers.jsx` sin cambios, más dos cosas para el editor: `alCambiarCara(cara)`
@@ -156,7 +157,7 @@ export default function Mosaico({ id, etiqueta, ancho, proporcion, lienzoH, fond
           <span
             aria-hidden="true"
             style={{
-              position: 'absolute', left: '50%', top: '50%', width: 64, height: 64, margin: '-32px 0 0 -32px', borderRadius: '50%', display: 'grid', placeItems: 'center', zIndex: 3, pointerEvents: 'none',
+              position: 'absolute', left: '50%', top: '50%', width: 64, height: 64, margin: '-32px 0 0 -32px', borderRadius: '50%', display: 'grid', placeItems: 'center', zIndex: DENTRO.arriba, pointerEvents: 'none',
               background: guardado ? 'rgba(4,120,87,.85)' : 'rgba(7,9,15,.55)', opacity: presion > 0 || guardado ? 1 : 0, transition: 'opacity .15s',
             }}
           >
@@ -170,13 +171,13 @@ export default function Mosaico({ id, etiqueta, ancho, proporcion, lienzoH, fond
         </span>
       </div>
       {nuevo && (
-        <span style={{ position: 'absolute', right: 8, top: -7, zIndex: 5, background: '#2448E8', color: '#fff', fontFamily: SF, fontSize: 11.5, fontWeight: 600, padding: '3px 8px', borderRadius: 10, letterSpacing: -0.1, pointerEvents: 'none' }}>Nuevo</span>
+        <span style={{ position: 'absolute', right: 8, top: -7, zIndex: DENTRO.tope, background: '#2448E8', color: '#fff', fontFamily: SF, fontSize: 11.5, fontWeight: 600, padding: '3px 8px', borderRadius: 10, letterSpacing: -0.1, pointerEvents: 'none' }}>Nuevo</span>
       )}
       {boton && (
         <button
           type="button" onClick={boton.fn} aria-label={boton.etiqueta ?? boton.texto}
           style={{
-            position: 'absolute', left: 7, top: 7, zIndex: 4, display: 'flex', alignItems: 'center', gap: 4, border: 'none', borderRadius: 999, padding: '6px 9px', minHeight: 28, cursor: 'pointer',
+            position: 'absolute', left: 7, top: 7, zIndex: DENTRO.encima, display: 'flex', alignItems: 'center', gap: 4, border: 'none', borderRadius: 999, padding: '6px 9px', minHeight: 28, cursor: 'pointer',
             fontFamily: FONT, fontSize: 11, fontWeight: 700, lineHeight: 1, WebkitBackdropFilter: 'blur(6px)', backdropFilter: 'blur(6px)',
             // Sobre el marco claro del Polaroid, el botón va oscuro para que se lea.
             background: boton.oscuro ? 'rgba(14,18,32,.72)' : clara ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.14)', color: clara && !boton.oscuro ? '#0B0D12' : '#fff',
@@ -186,7 +187,7 @@ export default function Mosaico({ id, etiqueta, ancho, proporcion, lienzoH, fond
         </button>
       )}
       {caras > 1 && (
-        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 2, zIndex: 4, display: 'flex', justifyContent: 'center' }}>
+        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 2, zIndex: DENTRO.encima, display: 'flex', justifyContent: 'center' }}>
           {Array.from({ length: caras }, (_, i) => (
             <button
               key={i} type="button" onClick={() => vaA(i)} aria-label={`Variante ${i + 1}`} aria-pressed={cara === i}

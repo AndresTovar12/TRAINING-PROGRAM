@@ -7,6 +7,7 @@ import { LIENZOS, lienzoDe } from '@/lib/stickers/catalogo';
 import { tramoDe } from '@/lib/stickers/ruta';
 import Sticker from './Sticker';
 import RutaVideo from './RutaVideo';
+import { FUERA_DE_VISTA } from '@/lib/capas';
 
 /* SACAR UN STICKER COMO IMAGEN O COMO VIDEO (28 oct 2026; ver docs/stickers.md).
 
@@ -26,7 +27,7 @@ async function monta(componente, props) {
   await cargaCatalogo().catch(() => null);
   const caja = document.createElement('div');
   caja.setAttribute('aria-hidden', 'true');
-  Object.assign(caja.style, { position: 'fixed', left: '-10000px', top: '0', pointerEvents: 'none', contain: 'layout paint' });
+  Object.assign(caja.style, { ...FUERA_DE_VISTA, contain: 'layout paint' });
   document.body.appendChild(caja);
   const raiz = createRoot(caja);
   const nodo = await new Promise((listo) => { raiz.render(createElement(componente, { ...props, alListo: listo })); });
@@ -256,7 +257,7 @@ async function graba(w, h, dibujaCuadro) {
   const lienzo = document.createElement('canvas');
   lienzo.width = w;
   lienzo.height = h;
-  Object.assign(lienzo.style, { position: 'fixed', left: '-10000px', top: '0', width: '10px', height: '10px', pointerEvents: 'none' });
+  Object.assign(lienzo.style, { ...FUERA_DE_VISTA, width: '10px', height: '10px' });
   document.body.appendChild(lienzo);
   const ctx = lienzo.getContext('2d');
   try {

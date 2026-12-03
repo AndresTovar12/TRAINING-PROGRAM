@@ -6,6 +6,7 @@ import { trazoDeRuta } from '@/lib/ubicacion';
 import { rutaDe } from '@/lib/stickers/ficha';
 import IconoDeTipo from '@/components/IconoDeTipo';
 import { MOVIMIENTOS_DE_CELEBRACION } from '@/lib/celebracion';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /* LA CELEBRACIÓN AL TERMINAR (23 oct 2026, Activity Tracker; maqueta v4, pantalla «Celebración»). Corta: unos 3 segundos (la de Strava dura 9.5 y termina vendiendo la
    suscripción; aquí NO se vende nada). El punto azul de T•LAB llena la pantalla y la ruta se dibuja; sin mapa, salta el ícono de la actividad. Si rompió un récord, se lo
@@ -28,9 +29,9 @@ export default function CelebracionLibre({ nombre = 'Tu entreno', numero = null,
   const ruta = Array.isArray(muestras) && rutaDe(muestras) ? trazoDeRuta(muestras, { ancho: 280, alto: 280, margen: 20 }) : null;
 
   return createPortal(
-    <div
+    <PantallaCompleta capa="ventana" zonas="ninguna"
       role="dialog" aria-modal="true" aria-label={`Terminaste: ${nombre}`} onClick={() => terminar.current()}
-      style={{ position: 'fixed', inset: 0, zIndex: 3400, background: '#0F1220', color: '#fff', fontFamily: FONT, overflow: 'hidden', cursor: 'pointer' }}
+      style={{ background: '#0F1220', color: '#fff', fontFamily: FONT, overflow: 'hidden', cursor: 'pointer' }}
     >
       <style>{MOVIMIENTOS_DE_CELEBRACION}</style>
       <div className="cele" style={{ position: 'absolute', inset: 0 }}>
@@ -62,11 +63,11 @@ export default function CelebracionLibre({ nombre = 'Tu entreno', numero = null,
             </div>
           )}
         </div>
-        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 'calc(28px + env(safe-area-inset-bottom))', textAlign: 'center', fontSize: 14.5, fontWeight: 700, opacity: 0.85, animation: 'cele-sube 450ms 1.6s both' }}>
+        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 'calc(28px + var(--zona-abajo))', textAlign: 'center', fontSize: 14.5, fontWeight: 700, opacity: 0.85, animation: 'cele-sube 450ms 1.6s both' }}>
           Veamos cómo te fue →
         </div>
       </div>
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }

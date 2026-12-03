@@ -11,6 +11,7 @@ import Portada from '@/components/Portada';
 import ListaDesplegable from '@/components/ListaDesplegable';
 import InterruptorVista from '@/components/InterruptorVista';
 import { useVistaEjercicios } from '@/lib/useVistaEjercicios';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /**
  * Selector del repertorio completo (estilo Avena): filtros por categoría,
@@ -154,11 +155,11 @@ export default function RepertoirePicker({ exercises, onConfirm, onClose, title 
      con `position: fixed` se acomoda contra la pieza y no contra la pantalla: el buscador salía chiquito dentro de ella y luego saltaba a
      pantalla completa. Desde aquí afuera no hay animación que lo encierre, venga de donde venga. */
   return createPortal(
-    <div
+    <PantallaCompleta capa="ventana" zonas="arriba"
       onMouseDown={onClose}
       style={{
-        // 3400: encima de la hoja de una pieza de Running en el teléfono (3300), debajo de las ventanas de la app (5200+) y de las listas (7000).
-        position: 'fixed', inset: 0, zIndex: 3400, background: 'rgba(17,19,24,0.5)',
+        // Capa «ventana»: se cuelga de <body> después de la hoja de Running que la abre, así queda encima; las listas y los avisos van más arriba.
+        background: 'rgba(17,19,24,0.5)',
         backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
       }}
     >
@@ -170,6 +171,7 @@ export default function RepertoirePicker({ exercises, onConfirm, onClose, title 
           width: '100%', maxWidth: 980, height: 'min(88svh, 860px)', background: T.bg,
           borderRadius: '24px 24px 0 0', fontFamily: FONT, boxShadow: KP.shPop,
           display: 'flex', flexDirection: 'column', overflow: 'hidden',
+          paddingBottom: 'var(--zona-abajo)', // la hoja llega al borde de abajo; lo último queda encima de la barrita
         }}
       >
         {/* Header */}
@@ -473,6 +475,6 @@ export default function RepertoirePicker({ exercises, onConfirm, onClose, title 
           </button>
         </div>
       </div>
-    </div>
+    </PantallaCompleta>
   , document.body);
 }

@@ -11,6 +11,7 @@ import HojaFlotante from '@/components/HojaFlotante';
 import { Avatar, Boton, Campo, Fila, Grupo } from '@/components/ui';
 import PaginaDelCoach from '@/features/tienda/PaginaDelCoach';
 import { especialidad } from '@/features/tienda/piezasDelPlan';
+import PantallaCompleta, { Fijo } from '@/components/PantallaCompleta';
 
 /* TU PÁGINA (encargo «Compra y dinero», 26 nov 2026; dibujos coach-b1 y coach-b2). «Así te ven tus atletas»: lo que sale arriba de tus planes en tu página.
    Foto de portada, «Qué logran tus atletas contigo», «Sobre mí», «Más sobre ti · Opcional» (años de coach, certificaciones, Instagram: en la página solo se ve lo que llenes)
@@ -153,14 +154,14 @@ export default function TuPagina({ alCerrar }) {
         <HojaDeResultado r={editando} planes={planes} alCerrar={() => setEditando(undefined)} alGuardar={guardaResultado} />
       )}
       {editando && (
-        <div style={{ position: 'fixed', left: 0, right: 0, bottom: 'calc(16px + env(safe-area-inset-bottom))', zIndex: 4000, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
+        <Fijo capa="lista" enPortal style={{ left: 0, right: 0, bottom: 'calc(16px + var(--zona-abajo))', display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
           <span style={{ pointerEvents: 'auto' }}><Boton tipo="peligro" chico icono={Trash2} onClick={() => quitaResultado(editando)}>Quitar este resultado</Boton></span>
-        </div>
+        </Fijo>
       )}
       {viendo && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 5000, overflowY: 'auto', background: UI.fondo }}>
+        <PantallaCompleta capa="ventana" zonas="ninguna" franja enPortal style={{ overflowY: 'auto', background: UI.fondo }}>
           <PaginaDelCoach usuario={profile?.username} enLaApp alVolver={() => setViendo(false)} alAbrirPlan={() => {}} />
-        </div>
+        </PantallaCompleta>
       )}
     </>
   );

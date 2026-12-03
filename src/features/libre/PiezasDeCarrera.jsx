@@ -4,6 +4,7 @@ import { FONT, NUM_STYLE } from '@/lib/theme';
 import { MINIMO_DE_SEGUNDOS } from '@/lib/entrenoLibre';
 import { BotonDeMantener } from '@/features/training/PantallasDelEntreno';
 import { C, LETRA_DE_MARCA, nombreDeLaCorta } from './carrera';
+import { DENTRO } from '@/lib/capas';
 
 /* LAS PIEZAS DE LA PANTALLA DE CARRERA (2 nov 2026; maqueta WVcKiJ2JhyChJqLwP3bhHD, colores A). Las comparten la carrera con mapa (`PantallaDeCarrera`) y las
    actividades sin mapa (`PantallaDelCronometro`): los colores, los números enormes, la hoja de abajo con «Pausar» o «Reanudar» y «Finalizar», el título «EN PAUSA»,
@@ -49,7 +50,7 @@ const pildora = (fondo, extra) => ({
    izquierda a derecha y, si se suelta antes, se vacía; así un toque sin querer no cierra la carrera), con la ayuda gris debajo. `guardando`: ya se está guardando. */
 export function HojaDeAbajo({ pausado, guardando = false, error = null, onPausa, onReanuda, onFinaliza }) {
   return (
-    <div data-map-overlay style={{ background: C.hoja, borderRadius: '28px 28px 0 0', padding: '12px 18px calc(14px + env(safe-area-inset-bottom))', fontFamily: FONT }}>
+    <div data-map-overlay style={{ background: C.hoja, borderRadius: '28px 28px 0 0', padding: '12px 18px calc(14px + var(--zona-abajo))', fontFamily: FONT }}>
       <div aria-hidden="true" style={{ width: 38, height: 5, borderRadius: 99, background: C.asa, margin: '0 auto 14px' }} />
       {error && <div role="alert" style={{ marginBottom: 10, padding: '10px 12px', borderRadius: 14, background: 'rgba(255,77,106,0.16)', color: '#FFB3C0', fontSize: 14, fontWeight: 600 }}>{error}</div>}
       {pausado ? (
@@ -84,7 +85,7 @@ export function AvisoDeCorta({ deporte, actividad = null, onDescartar, onSeguir 
   useEffect(() => { seguir.current?.focus(); }, []);
   const [verbo, seguirHaciendo] = VERBOS[deporte] ?? ['Entrena', 'entrenando'];
   return (
-    <div data-map-overlay style={{ position: 'absolute', inset: 0, zIndex: 20, background: 'rgba(0,0,0,0.6)', display: 'grid', placeItems: 'center', padding: 24, fontFamily: FONT }}>
+    <div data-map-overlay style={{ position: 'absolute', inset: 0, zIndex: DENTRO.sombra, background: 'rgba(0,0,0,0.6)', display: 'grid', placeItems: 'center', padding: 24, fontFamily: FONT }}>
       <div role="alertdialog" aria-modal="true" aria-labelledby="carrera-corta" style={{ width: '100%', maxWidth: 360, background: '#1C1D22', borderRadius: 22, padding: '20px 18px 16px', textAlign: 'center', color: C.texto }}>
         <h3 id="carrera-corta" style={{ margin: '0 0 6px', fontSize: 18, fontWeight: 800 }}>{nombreDeLaCorta(deporte, actividad)} demasiado corta</h3>
         <p style={{ margin: '0 0 16px', fontSize: 14, color: '#B8BAC2', lineHeight: 1.4 }}>{verbo} al menos {MINIMO_DE_SEGUNDOS} segundos para guardar tu actividad.</p>
