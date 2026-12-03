@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { useCoarsePointer } from '@/lib/useViewport';
 import { T, FONT } from '@/lib/theme';
+import { Fijo } from '@/components/PantallaCompleta';
+import { franjaVisible } from '@/lib/zonas';
 
 /**
  * Una lista desplegable de la app, no la del sistema.
@@ -65,7 +67,12 @@ export default function ListaDesplegable({
   const caja = useRef(null);
   const lista = useRef(null);
   const panel = useRef(null);
+  const cabeceraRef = useRef(null);
+  const pieRef = useRef(null);
   const [sitio, setSitio] = useState(null);
+  // El alto REAL de la cabecera y del pie (errores visuales, 3 dic 2026). Antes se suponían 96 y 72 px: con un pie de tres renglones («Puedes
+  // marcar varios…») la lista no cabía y se encimaba sobre «Espalda». Se miden con un ResizeObserver y la cuenta usa lo medido.
+  const [extras, setExtras] = useState({ cabecera: 0, pie: 0 });
   const [abierto, setAbierto] = useState(false);
   const [hayMas, setHayMas] = useState(false);
   const [activo, setActivo] = useState(-1);
@@ -155,10 +162,17 @@ export default function ListaDesplegable({
     const coloca = () => {
       const b = caja.current?.getBoundingClientRect();
       if (!b) return;
-      const altoPanel = alto + (pie ? 72 : 16) + (cabecera ? 96 : 0);
-      const debajo = window.innerHeight - b.bottom - 10;
+      // Lo que pide el panel: la lista (con su relleno de 7 + 7) más la cabecera y el pie, medidos.
+      const altoPanel = alto + 14 + extras.cabecera + extras.pie;
+      // Lo que hay: de la hora a la barrita (o al teclado, si está abierto; `visualViewport` ya lo descuenta).
+      const { techo, piso } = franjaVisible();
+      // Los bordes del panel, sin salirse de lo visible aunque el botón quede medio tapado (por la barra de abajo o al deslizar).
+      const arribaDelBoton = Math.min(b.top - 6, piso);
+      const abajoDelBoton = Math.max(b.bottom + 6, techo);
+      const debajo = piso - abajoDelBoton;
+      const encima = arribaDelBoton - techo;
       // Si abajo no cabe y arriba sí, se abre hacia arriba.
-      const haciaArriba = debajo < Math.min(altoPanel, 180) && b.top > debajo;
+      const haciaArriba = debajo < Math.min(altoPanel, 180) && encima > debajo;
       // Pegado al borde derecho de la pantalla (el «Ver Todo ▾» de Mis planes), la lista no cabe hacia la derecha:
       // entonces se alinea con el borde derecho del botón, sin salirse por ningún lado.
       const anchoPanel = Math.max(b.width, anchoMinimo);
@@ -166,21 +180,40 @@ export default function ListaDesplegable({
       setSitio({
         left: Math.max(8, cabeAlLado ? b.left : b.right - anchoPanel),
         ancho: b.width,
-        top: haciaArriba ? undefined : b.bottom + 6,
-        bottom: haciaArriba ? window.innerHeight - b.top + 6 : undefined,
-        // Lo que de verdad cabe, para que nunca se salga de la pantalla.
-        cabe: Math.max(120, (haciaArriba ? b.top - 16 : debajo) - (pie ? 56 : 0)),
+        top: haciaArriba ? undefined : abajoDelBoton,
+        bottom: haciaArriba ? window.innerHeight - arribaDelBoton : undefined,
+        // Lo que de verdad cabe, para que nunca se salga de la pantalla (ni quede debajo de la hora o del teclado).
+        cabe: Math.max(120, haciaArriba ? encima : debajo),
       });
     };
 
     coloca();
     window.addEventListener('scroll', coloca, true);
     window.addEventListener('resize', coloca);
+    // El teclado no cambia el tamaño de la ventana en Safari: solo el de lo que se ve.
+    window.visualViewport?.addEventListener('resize', coloca);
     return () => {
       window.removeEventListener('scroll', coloca, true);
       window.removeEventListener('resize', coloca);
+      window.visualViewport?.removeEventListener('resize', coloca);
     };
-  }, [abierto, alto, pie, cabecera, anchoMinimo]);
+  }, [abierto, alto, anchoMinimo, extras]);
+
+  // Mide la cabecera y el pie cada vez que cambian de alto (un texto que se parte en más renglones, un interruptor que aparece).
+  const hayPanel = !!sitio;
+  useLayoutEffect(() => {
+    if (!abierto || !hayPanel) return undefined;
+    const mide = () => {
+      const nuevo = { cabecera: cabeceraRef.current?.offsetHeight ?? 0, pie: pieRef.current?.offsetHeight ?? 0 };
+      setExtras((antes) => (antes.cabecera === nuevo.cabecera && antes.pie === nuevo.pie ? antes : nuevo));
+    };
+    mide();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observa = new ResizeObserver(mide);
+    if (cabeceraRef.current) observa.observe(cabeceraRef.current);
+    if (pieRef.current) observa.observe(pieRef.current);
+    return () => observa.disconnect();
+  }, [abierto, hayPanel, cabecera, pie]);
 
   /* ELEGIR OCURRE EN EL `click`, Y EN NINGÚN EVENTO ANTERIOR.
 
@@ -476,7 +509,10 @@ export default function ListaDesplegable({
       )}
 
       {abierto && sitio && createPortal(
-        <div
+        /* Capa «lista»: por encima de CUALQUIER ventana (16 oct 2026). La lista se monta aparte, al final de la página: antes quedaba detrás de las
+           ventanas (el «Ejercicio nuevo» del editor del plan) y el coach no podía elegir la categoría. */
+        <Fijo
+          capa="lista"
           ref={panel}
           className="animate-fade-in"
           role="listbox"
@@ -484,22 +520,20 @@ export default function ListaDesplegable({
           aria-multiselectable={multiple || undefined}
           onKeyDown={teclas}
           style={{
-            /* Por encima de CUALQUIER ventana (16 oct 2026). La lista se monta aparte, al final de la página: con 3000 quedaba detrás de las
-               ventanas de 5000+ (el «Ejercicio nuevo» del editor del plan, 5200) y el coach no podía elegir la categoría. */
-            position: 'fixed', zIndex: 7000,
             left: sitio.left, width: Math.max(sitio.ancho, anchoMinimo),
             top: sitio.top, bottom: sitio.bottom,
             background: T.bg2, border: 'none', borderRadius: 14,
             boxShadow: '0 16px 44px rgba(17,19,24,0.16)',
             /* El scroll lo hace la lista, no esta caja: así el pie —"crear
                uno nuevo"— se queda pegado abajo y no al final del scroll,
-               donde nadie lo encuentra. */
-            maxHeight: Math.min(alto + 72 + (cabecera ? 96 : 0), sitio.cabe), display: 'flex', flexDirection: 'column', overflow: 'hidden',
+               donde nadie lo encuentra. Si no cabe todo, la que se encoge es la lista (cabecera y pie no):
+               por eso nunca se enciman. */
+            maxHeight: Math.min(alto + 14 + extras.cabecera + extras.pie, sitio.cabe), display: 'flex', flexDirection: 'column', overflow: 'hidden',
           }}
         >
-          {cabecera && <div style={{ flexShrink: 0 }}>{cabecera}</div>}
-          <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 0 }}>
-            <div ref={lista} onScroll={miraSiHayMas} style={{ maxHeight: alto, overflowY: 'auto', padding: 7 }}>
+          {cabecera && <div ref={cabeceraRef} style={{ flexShrink: 0 }}>{cabecera}</div>}
+          <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <div ref={lista} onScroll={miraSiHayMas} style={{ flex: '0 1 auto', minHeight: 0, maxHeight: alto, overflowY: 'auto', padding: 7 }}>
               {grupos
                 ? grupos.map((g) => (
                     g.opciones.length === 0 ? null : (
@@ -532,11 +566,11 @@ export default function ListaDesplegable({
           </div>
 
           {pie && (
-            <div style={{ flexShrink: 0, borderTop: `1px solid ${T.border}`, padding: 7 }}>
+            <div ref={pieRef} style={{ flexShrink: 0, borderTop: `1px solid ${T.border}`, padding: 7 }}>
               {typeof pie === 'function' ? pie({ cerrar }) : pie}
             </div>
           )}
-        </div>,
+        </Fijo>,
         document.body,
       )}
     </div>

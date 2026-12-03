@@ -13,6 +13,7 @@ import {
   Beneficio, Beneficios, Consejo, EstilosDelReloj, IconoGrande, PASOS_DE_LA_APP_WATCH, PASOS_DE_SALUD, PasosApp, Pista, RelojDibujado,
 } from './piezas';
 import ConectandoSalud, { CuadroDeSalud } from './ConectandoSalud';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /* CONECTAR EL APPLE WATCH (fase 5, 29 oct 2026; textos y recorrido del prototipo aprobado, artifact 1kttQGTS8apYoeDH2JVcoo).
 
@@ -398,20 +399,20 @@ export default function ConectaReloj({ reconectar = false, empezar = 'intro', en
   }
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={emparejado && !enInicio ? 'Conecta tu Apple Watch' : 'Conecta Apple Salud'} style={{ position: 'fixed', inset: 0, zIndex: 3500, background: KP.surface, fontFamily: FONT, display: 'flex', flexDirection: 'column' }}>
+    <PantallaCompleta capa="ventana" zonas="ninguna" role="dialog" aria-modal="true" aria-label={emparejado && !enInicio ? 'Conecta tu Apple Watch' : 'Conecta Apple Salud'} style={{ background: KP.surface, fontFamily: FONT, display: 'flex', flexDirection: 'column' }}>
       <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ width: '100%', maxWidth: 520, margin: '0 auto', flex: 1, display: 'flex', flexDirection: 'column', padding: 'calc(10px + env(safe-area-inset-top)) 20px 0', boxSizing: 'border-box' }}>
+        <div style={{ width: '100%', maxWidth: 520, margin: '0 auto', flex: 1, display: 'flex', flexDirection: 'column', padding: 'calc(10px + var(--zona-arriba)) 20px 0', boxSizing: 'border-box' }}>
           <div style={{ minHeight: 44, display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
             {conCerrar && (
               <button type="button" onClick={() => termina('no')} aria-label="Cerrar" style={{ width: 40, height: 40, borderRadius: '50%', border: 'none', background: '#EBEDF1', color: KP.ink2, display: 'grid', placeItems: 'center', cursor: 'pointer' }}><X size={19} /></button>
             )}
           </div>
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>{cuerpo}</div>
-          {pie && <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '18px 0 calc(16px + env(safe-area-inset-bottom))' }}>{pie}</div>}
+          {pie && <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '18px 0 calc(16px + var(--zona-abajo))' }}>{pie}</div>}
         </div>
       </div>
       <style>{'.spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}'}</style>
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }

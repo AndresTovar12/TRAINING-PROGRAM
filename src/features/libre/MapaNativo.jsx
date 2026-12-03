@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Compass, Layers, Loader2, Navigation } from 'lucide-react';
+import { DENTRO } from '@/lib/capas';
 import {
   metrosEntre, ANGULO_3D, AVISO_TIPO_DE_MAPA, AZUL_DE_ACCION, ESPERA_MAXIMA_MS, TIPOS_DE_MAPA, ZOOM_INICIAL, ZOOM_SIGUE,
   adelgazaRuta, capasDeRuta, guardaTipoDeMapa, leeTipoDeMapa, claveDeRuta, rumboDeRuta, ponClase, quitaClase, conTiempoLimite, creaFila, encuadre, inicioDelMapa, leeUbicacionGuardada, planDeEnvio, puntosDeMuestras,
@@ -480,7 +481,7 @@ export default function MapaNativo({ muestras, sigue = true, interactivo = false
       <div ref={caja} style={{ position: 'absolute', inset: 0 }} />
       {foto && <img src={foto} alt="Tu ruta en el mapa" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
       {conBotones && cargandoTipo && (
-        <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 3, display: 'grid', placeItems: 'center', background: 'rgba(15,18,32,0.55)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', pointerEvents: 'none', color: '#fff', animation: 'tl-velo 1600ms ease both' }}>
+        <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: DENTRO.arriba, display: 'grid', placeItems: 'center', background: 'rgba(15,18,32,0.55)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', pointerEvents: 'none', color: '#fff', animation: 'tl-velo 1600ms ease both' }}>
           <Loader2 size={30} className="spin" />
         </div>
       )}
@@ -490,7 +491,7 @@ export default function MapaNativo({ muestras, sigue = true, interactivo = false
         <button
           type="button" data-map-overlay onClick={() => acciones.current.alternaNorte?.()} aria-pressed={!norteArriba}
           aria-label={norteArriba ? 'Norte arriba. Tocar para que el mapa gire hacia donde miras' : 'El mapa gira hacia donde miras. Tocar para dejar el norte arriba'}
-          style={{ ...botonDelMapa, position: 'absolute', zIndex: 5, top: 'calc(14px + env(safe-area-inset-top))', right: 16, color: norteArriba ? '#fff' : PRENDIDO }}
+          style={{ ...botonDelMapa, position: 'absolute', zIndex: DENTRO.tope, top: 'calc(14px + var(--zona-arriba))', right: 16, color: norteArriba ? '#fff' : PRENDIDO }}
         >
           <Compass size={22} style={{ transform: `rotate(${-rumboVisible}deg)`, transition: 'transform 200ms linear' }} />
         </button>
@@ -498,7 +499,7 @@ export default function MapaNativo({ muestras, sigue = true, interactivo = false
       {conBotones && (
         // Los botones del mapa, en columna a la derecha y a 12 px arriba del panel de abajo: tipo de mapa, 2D/3D y centrar.
         // `zIndex`: el degradado del panel de abajo sube por encima de esta zona y, aunque se vea transparente, se quedaba con el toque de la flecha (25 oct 2026).
-        <div style={{ position: 'absolute', zIndex: 5, right: 16, bottom: alturaPanel + ESPACIO, display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-end' }}>
+        <div style={{ position: 'absolute', zIndex: DENTRO.tope, right: 16, bottom: alturaPanel + ESPACIO, display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-end' }}>
           {abierto && (
             <div data-map-overlay role="menu" aria-label="Tipo de mapa" style={{ position: 'absolute', right: 54, bottom: 0, display: 'flex', flexDirection: 'column', gap: 6, padding: 8, borderRadius: 18, background: 'rgba(10,10,14,0.94)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}>
               {TIPOS_DE_MAPA.map(([tipo, nombre]) => (

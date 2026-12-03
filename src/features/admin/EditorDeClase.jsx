@@ -7,7 +7,7 @@ import { CamposDeVideo, Extra, SetsDeEjercicios, Seccion, Segmentos } from '@/fe
 import { claseDe, duracionTexto, modoDeClase } from '@/lib/clases';
 import { ligaExterna } from '@/lib/videos';
 import { usePoster } from '@/lib/posters';
-import { T, FONT, KP, UI } from '@/lib/theme';
+import { T, FONT, KP, UI, letraDeCampo } from '@/lib/theme';
 
 /**
  * EL EDITOR DE CLASE (acordado con Andrés en imágenes, 20 nov 2026: «en Clase, lo primero es el video»).
@@ -280,5 +280,5 @@ function Portada({ valor, onCambio }) {
   );
 }
 
-const CAMPO = { border: 'none', borderRadius: 12, background: UI.relleno, minHeight: 46, padding: '0 12px', fontFamily: FONT, fontWeight: 700, fontSize: 15.5, color: T.text, width: '100%', boxSizing: 'border-box' };
+const CAMPO = { border: 'none', borderRadius: 12, background: UI.relleno, minHeight: 46, padding: '0 12px', fontFamily: FONT, fontWeight: 700, fontSize: letraDeCampo(15.5), color: T.text, width: '100%', boxSizing: 'border-box' };
 const ENLACE = { display: 'inline-flex', alignItems: 'center', gap: 5, border: 'none', background: 'transparent', padding: 0, minHeight: 36, color: T.accent, fontFamily: FONT, fontWeight: 800, fontSize: 14.5, cursor: 'pointer' };

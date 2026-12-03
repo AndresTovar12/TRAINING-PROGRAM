@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
 import { Aperture, Asterisk, Check, Dumbbell, Lock, MousePointerClick, Plus, SquareTerminal } from 'lucide-react';
 import { FONT, KP, UI } from '@/lib/theme';
+import { DENTRO } from '@/lib/capas';
 
 /**
  * Las pantallas que la persona va a ver al conectar su IA, dibujadas en
@@ -39,7 +40,7 @@ export function Toca({ activo, children, etiqueta, lado = 'derecha' }) {
     <span className="tl-toca" style={{ position: 'relative', display: 'block' }}>
       {children}
       <span style={{
-        position: 'absolute', top: -11, [lado === 'derecha' ? 'right' : 'left']: -4, zIndex: 2,
+        position: 'absolute', top: -11, [lado === 'derecha' ? 'right' : 'left']: -4, zIndex: DENTRO.medio,
         display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 7px 2px 5px', borderRadius: 99,
         background: KP.blue, color: '#fff', fontSize: 9.5, fontWeight: 800, fontFamily: FONT,
         boxShadow: '0 4px 10px rgba(30,64,224,.35)', whiteSpace: 'nowrap',

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronLeft, ChevronRight, Loader2, MapPin, Pencil, Plus, Search, X } from 'lucide-react';
-import { FONT, KP, UI } from '@/lib/theme';
+import { FONT, KP, UI, letraDeCampo } from '@/lib/theme';
 import {
   COLORES_PARA_CREAR, GRUPOS_DE_ACTIVIDADES, ICONO_PROPIO, MAX_NOMBRE, buscaActividades, creaActividad, editaActividad, hayConNombre, propiasDe, tusActividades,
 } from '@/lib/actividades';
@@ -10,6 +10,7 @@ import { useCatalogoDeIconos } from '@/lib/useCatalogoDeIconos';
 import { IconoSvg } from '@/components/IconoDeTipo';
 import IconoDeActividad from './IconoDeActividad';
 import { useHojaDeslizable } from '@/lib/useHojaDeslizable';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /* ELIGE TU ACTIVIDAD (23 oct 2026, Activity Tracker; rehecha el 6 nov 2026, «Registrar: hoja clara», maquetas aprobadas: la propuesta 2 «Lista agrupada» en su versión B «Todo azul»).
    Se abre desde el botón de la izquierda de «listo para empezar» (el punto ● de la barra). Ya no es una pantalla negra con una lista larga: es una HOJA CLARA que sube
@@ -49,22 +50,22 @@ const botonAzul = { width: '100%', minHeight: 56, borderRadius: 20, border: 'non
 function Hoja({ etiqueta, alTocarFuera = null, completa = true, abierta = true, children }) {
   const { hoja, velo } = useHojaDeslizable({ abierta, alCerrar: alTocarFuera });
   return createPortal(
-    <div
+    <PantallaCompleta capa="ventana" zonas="ninguna"
       role="dialog" aria-modal="true" aria-label={etiqueta}
-      style={{ position: 'fixed', inset: 0, zIndex: 3300, fontFamily: FONT, color: C.texto, display: 'flex', alignItems: 'flex-end', ...(abierta ? {} : { pointerEvents: 'none' }) }}
+      style={{ fontFamily: FONT, color: C.texto, display: 'flex', alignItems: 'flex-end', ...(abierta ? {} : { pointerEvents: 'none' }) }}
     >
       <div ref={velo} aria-hidden="true" onClick={alTocarFuera ?? undefined} style={{ position: 'absolute', inset: 0, background: C.velo }} />
       <div
         ref={hoja} className="animate-sheet"
         style={{
           position: 'relative', width: '100%', boxSizing: 'border-box', background: C.fondo, borderRadius: '28px 28px 0 0', display: 'flex', flexDirection: 'column', overflow: 'hidden',
-          ...(completa ? { height: 'calc(100% - max(46px, env(safe-area-inset-top) + 12px))' } : { maxHeight: 'calc(100% - max(46px, env(safe-area-inset-top) + 12px))' }),
+          ...(completa ? { height: 'calc(100% - max(46px, var(--zona-arriba) + 12px))' } : { maxHeight: 'calc(100% - max(46px, var(--zona-arriba) + 12px))' }),
         }}
       >
         <div aria-hidden="true" style={{ width: 38, height: 5, borderRadius: 3, background: C.asa, margin: '8px auto 4px', flexShrink: 0 }} />
         {children}
       </div>
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }
@@ -146,7 +147,7 @@ export function HojaComoTeMueves({ actividad, alElegir, alCerrar, abierta = true
   const [valor, setValor] = useState('pie');
   return (
     <Hoja etiqueta="¿Cómo te mueves?" alTocarFuera={alCerrar} completa={false} abierta={abierta}>
-      <div style={{ padding: '6px 16px calc(16px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ padding: '6px 16px calc(16px + var(--zona-abajo))', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <IconoDeActividad actividad={actividad} size={44} />
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 13, fontWeight: 700, color: C.texto2 }}>Antes de empezar</div><div style={{ fontSize: 20, fontWeight: 800, overflowWrap: 'anywhere' }}>{actividad?.nombre}</div></div>
@@ -218,7 +219,7 @@ function Crear({ inicial, editando = null, propias, alGuardar, alVolver }) {
           <Search size={17} color={C.texto2} aria-hidden="true" />
           <input
             type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Busca: pelota, agua, montaña…" aria-label="Buscar ícono" autoComplete="off"
-            style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', color: C.texto, fontFamily: FONT, fontSize: 15.5, fontWeight: 600, padding: '12px 0', outline: 'none' }}
+            style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', color: C.texto, fontFamily: FONT, fontSize: letraDeCampo(15.5), fontWeight: 600, padding: '12px 0', outline: 'none' }}
           />
         </label>
         <div role="group" aria-label="Ícono" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(52px, 1fr))', gap: 8, marginTop: 10, maxHeight: 236, overflowY: 'auto' }}>
@@ -246,7 +247,7 @@ function Crear({ inicial, editando = null, propias, alGuardar, alVolver }) {
         </button>
         {gps && <div style={{ marginTop: 8 }}><ComoTeMueves valor={desplazamiento} alCambiar={setDesplazamiento} /></div>}
       </div>
-      <div style={{ padding: '10px 16px calc(14px + env(safe-area-inset-bottom))', flexShrink: 0 }}>
+      <div style={{ padding: '10px 16px calc(14px + var(--zona-abajo))', flexShrink: 0 }}>
         <button type="button" onClick={guardar} style={{ ...botonAzul, minHeight: 58 }}>
           {editando ? 'Guardar' : 'Guardar y empezar'}
         </button>
@@ -279,11 +280,11 @@ export default function ElegirActividad({ filas = [], propias = [], alElegir, al
             <Search size={18} color={C.texto3} aria-hidden="true" />
             <input
               type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Busca: correr, pádel, waterpolo…" aria-label="Buscar actividad" autoComplete="off"
-              style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', color: C.texto, fontFamily: FONT, fontSize: 15, fontWeight: 500, padding: '11px 0', outline: 'none' }}
+              style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', color: C.texto, fontFamily: FONT, fontSize: letraDeCampo(15), fontWeight: 500, padding: '11px 0', outline: 'none' }}
             />
           </label>
           {/* `overscrollBehavior`: al llegar a una orilla, la lista no arrastra lo de atrás. Hasta arriba y hacia abajo, el dedo jala la hoja (`useHojaDeslizable`). */}
-          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '0 16px calc(24px + env(safe-area-inset-bottom))' }}>
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '0 16px calc(24px + var(--zona-abajo))' }}>
             {!q ? (
               <>
                 <div style={{ ...rotulo, marginTop: 4 }}>Tus actividades</div>

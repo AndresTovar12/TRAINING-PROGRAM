@@ -11,7 +11,7 @@ import {
   segundosTotales, expande, pasoDeEscala, textoDeTiempo,
 } from '@/lib/formatos';
 import { perderiaCardio, perderiaLapsos, perderiaVueltas } from '@/lib/lapsos';
-import { T, FONT, UI, KP } from '@/lib/theme';
+import { T, FONT, UI, KP, letraDeCampo } from '@/lib/theme';
 import { ChipDeDescanso } from '@/features/admin/DescansoEntreSets';
 import { useSesionDelEditor } from '@/features/admin/sesionDelEditor';
 import { FAMILIAS } from '@/lib/fichaDelEjercicio';
@@ -397,7 +397,7 @@ function FranjaDeFormato({ formato, nEjercicios, onCambio, onTramos }) {
 }
 
 const CAMPO_DE_TEXTO = {
-  border: 'none', borderRadius: 11, padding: '9px 12px', fontFamily: FONT, fontSize: 14, fontWeight: 600,
+  border: 'none', borderRadius: 11, padding: '9px 12px', fontFamily: FONT, fontSize: letraDeCampo(14), fontWeight: 600,
   color: T.text, outline: 'none', background: UI.relleno, boxSizing: 'border-box', width: '100%',
 };
 
@@ -472,7 +472,7 @@ function VentanaDeTramos({ titulo, formato, nEjercicios, onCambio, onCerrar }) {
               <input
                 value={p.etiqueta ?? ''} maxLength={30} placeholder="Nombre (opcional)" aria-label="Nombre del tramo"
                 onChange={(e) => cambiaPaso(i, { etiqueta: e.target.value })}
-                style={{ ...CAMPO_DE_TEXTO, flex: '1 1 130px', width: 'auto', minWidth: 110, padding: '7px 10px', fontSize: 13 }}
+                style={{ ...CAMPO_DE_TEXTO, flex: '1 1 130px', width: 'auto', minWidth: 110, padding: '7px 10px', fontSize: letraDeCampo(13) }}
               />
               <IconBtn icon={Trash2} danger onClick={() => quita(i)} disabled={pasos.length <= 1} title="Quitar el tramo" />
             </div>

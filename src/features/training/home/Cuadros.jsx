@@ -3,6 +3,7 @@ import { FONT, NUM_STYLE } from '@/lib/theme';
 import { separaFoto } from '@/lib/fotoConFoco';
 import { NombreDeSesion } from '@/features/training/home/TextoDelNombre';
 import { pegaSeparadores } from '@/features/training/home/nombreDeSesion';
+import { DENTRO } from '@/lib/capas';
 
 /**
  * Los cuadros de Home (reestructura visual, 15 oct 2026): Salud, la fase, Entrenar libre y Stickers, de dos
@@ -39,11 +40,11 @@ export function Cuadro({ tono = 'azul', Icono, etiqueta, titulo, sub, onClick, a
     >
       {url && (
         <>
-          <img src={url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `${x}% ${y}%`, zIndex: -2 }} />
-          <span aria-hidden="true" style={{ /* estilo-ok: velo para leer sobre la foto */ position: 'absolute', inset: 0, zIndex: -1, background: 'linear-gradient(180deg, rgba(8,14,50,0.45) 0%, rgba(8,14,50,0.15) 40%, rgba(8,14,50,0.82) 100%)' }} />
+          <img src={url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `${x}% ${y}%`, zIndex: DENTRO.muyAtras }} />
+          <span aria-hidden="true" style={{ /* estilo-ok: velo para leer sobre la foto */ position: 'absolute', inset: 0, zIndex: DENTRO.atras, background: 'linear-gradient(180deg, rgba(8,14,50,0.45) 0%, rgba(8,14,50,0.15) 40%, rgba(8,14,50,0.82) 100%)' }} />
         </>
       )}
-      {!url && <span aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, background: 'radial-gradient(circle at 85% 8%, rgba(255,255,255,0.24), transparent 48%)' }} />}
+      {!url && <span aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: DENTRO.atras, background: 'radial-gradient(circle at 85% 8%, rgba(255,255,255,0.24), transparent 48%)' }} />}
       <span style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%' }}>
         <span aria-hidden="true" style={{ width: 40, height: 40, borderRadius: 13, display: 'grid', placeItems: 'center', background: 'rgba(255,255,255,0.18)', flexShrink: 0 }}>
           <Icono size={20} />

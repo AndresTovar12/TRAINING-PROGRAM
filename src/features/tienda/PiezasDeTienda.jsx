@@ -9,7 +9,7 @@ import { botonAzul } from './estilosDeTienda';
 export function Marco({ children, alVolver, ancho = 640 }) {
   return (
     <div style={{ minHeight: '100svh', background: UI.fondo, fontFamily: FONT, color: LT.text }}>
-      <div style={{ maxWidth: ancho, margin: '0 auto', padding: 'calc(14px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))' }}>
+      <div style={{ maxWidth: ancho, margin: '0 auto', padding: 'calc(14px + var(--zona-arriba)) 16px calc(28px + var(--zona-abajo))' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 42, marginBottom: 16 }}>
           {alVolver && (
             <button

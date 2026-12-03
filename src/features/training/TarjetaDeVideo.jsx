@@ -7,6 +7,8 @@ import { usePoster } from '@/lib/posters';
 import { useAppState, useStorage } from '@/contexts/AppStateContext';
 import CarruselDeVideos, { EtiquetaDeVideo, Puntos } from '@/features/training/CarruselDeVideos';
 import { VideoRecortado } from '@/features/training/VideoRecortado';
+import PantallaCompleta from '@/components/PantallaCompleta';
+import { DENTRO } from '@/lib/capas';
 
 // Lo más alto que puede ser la tarjeta: deja sitio abajo para anotar reps y peso sin tener que bajar
 // (con más, en un teléfono normal la segunda caja de anotar ya se queda detrás del botón de seguir).
@@ -163,7 +165,7 @@ export default function TarjetaDeVideo({ videos, portada, nombre, enCarta = fals
         {/* Cuál es, unos segundos al empezar y al cambiar (con `key` se reinicia): después se quita sola para no estorbar. */}
         {reproduciendo && videos.length > 1 && !conPestanas && (
           <>
-            <EtiquetaDeVideo key={video.id ?? angulo} video={video} style={{ zIndex: 4, animation: 'tl-etiqueta 3s ease forwards' }} />
+            <EtiquetaDeVideo key={video.id ?? angulo} video={video} style={{ zIndex: DENTRO.encima, animation: 'tl-etiqueta 3s ease forwards' }} />
             <style>{'@keyframes tl-etiqueta{0%,75%{opacity:1}100%{opacity:0}}'}</style>
           </>
         )}
@@ -171,14 +173,14 @@ export default function TarjetaDeVideo({ videos, portada, nombre, enCarta = fals
         {/* Agrandar: dentro del video, arriba a la izquierda (en el entreno no sobra alto para una fila más debajo). */}
         {liga?.vertical && (
           <button type="button" aria-label="Agrandar video" className="kp-press" onClick={() => agranda(true)} style={{
-            position: 'absolute', top: 10, left: 10, zIndex: 5, width: 38, height: 38, borderRadius: 999, border: 'none',
+            position: 'absolute', top: 10, left: 10, zIndex: DENTRO.tope, width: 38, height: 38, borderRadius: 999, border: 'none',
             background: 'rgba(8,10,14,.55)', color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer',
           }}>
             <Maximize2 size={18} strokeWidth={2.6} />
           </button>
         )}
         {!reproduciendo && (
-          <div style={{ position: 'absolute', inset: 0, zIndex: 2 }}>
+          <div style={{ position: 'absolute', inset: 0, zIndex: DENTRO.medio }}>
             <CarruselDeVideos
               videos={videos}
               portada={portada}
@@ -211,9 +213,9 @@ function VideoEnGrande({ video, desde, onTiempo, onCerrar }) {
     return () => window.removeEventListener('keydown', alTecla);
   }, []);
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="Video en grande" style={{
-      position: 'fixed', inset: 0, zIndex: 9500, background: '#000', display: 'flex', flexDirection: 'column',
-      paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)',
+    <PantallaCompleta capa="pantalla" zonas="ninguna" role="dialog" aria-modal="true" aria-label="Video en grande" style={{
+      background: '#000', display: 'flex', flexDirection: 'column',
+      paddingTop: 'var(--zona-arriba)', paddingBottom: 'var(--zona-abajo)',
     }}>
       <div style={{ flex: 'none', height: 54, display: 'flex', alignItems: 'center', padding: '0 12px' }}>
         <button type="button" aria-label="Cerrar" className="kp-press" onClick={onCerrar} style={{
@@ -226,7 +228,7 @@ function VideoEnGrande({ video, desde, onTiempo, onCerrar }) {
       <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
         <VideoRecortado key={video.url} video={video} llena arranca desde={desde} onTiempo={onTiempo} estilo={{ position: 'absolute', inset: 0 }} />
       </div>
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }

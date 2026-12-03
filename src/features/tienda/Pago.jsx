@@ -8,6 +8,7 @@ import { sugerenciaDeCorreo } from '@/lib/reclamo';
 import { correoValido } from '@/lib/compraLista';
 import { Avatar } from '@/components/ui';
 import { loQueIncluye, pesosMXN, textoDeCobro } from './piezasDelPlan';
+import { Fijo } from '@/components/PantallaCompleta';
 
 /* EL PAGO, DENTRO DE NUESTRA PÁGINA (encargo «Compra y dinero», 26 nov 2026; dibujos web-3-pago-telefono, web-3-pago-compu y web-cuenta-8-pago-con-sesion).
    Sigue siendo una Checkout Session de Stripe (el aviso `checkout.session.completed` no cambia), pero con `ui_mode: 'elements'`: los campos de Stripe van incrustados aquí
@@ -202,7 +203,7 @@ export default function Pago({ plan, usuario, slug, alVolver }) {
   );
   return (
     <div style={{ minHeight: '100svh', background: UI.fondo, fontFamily: FONT, color: KP.ink }}>
-      <div style={{ maxWidth: esCompu ? 1000 : 560, margin: '0 auto', padding: `calc(14px + env(safe-area-inset-top)) 16px ${esCompu ? 32 : 150}px` }}>
+      <div style={{ maxWidth: esCompu ? 1000 : 560, margin: '0 auto', padding: `calc(14px + var(--zona-arriba)) 16px ${esCompu ? 32 : 150}px` }}>
         {cabecera}
         {esCompu ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 440px', gap: 32, alignItems: 'start' }}>
@@ -217,9 +218,9 @@ export default function Pago({ plan, usuario, slug, alVolver }) {
         )}
       </div>
       {!esCompu && (
-        <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 20, background: 'rgba(242,243,247,0.94)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderTop: `1px solid ${UI.hilo}`, padding: '12px 16px calc(12px + env(safe-area-inset-bottom))' }}>
+        <Fijo capa="barra" style={{ left: 0, right: 0, bottom: 0, background: 'rgba(242,243,247,0.94)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderTop: `1px solid ${UI.hilo}`, padding: '12px 16px calc(12px + var(--zona-abajo))' }}>
           <div style={{ maxWidth: 560, margin: '0 auto' }}>{boton}</div>
-        </div>
+        </Fijo>
       )}
     </div>
   );

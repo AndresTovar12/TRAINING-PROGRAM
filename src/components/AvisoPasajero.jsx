@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { createPortal } from 'react-dom';
 import { AlertTriangle, Check, Loader2 } from 'lucide-react';
 import { FONT, KP } from '@/lib/theme';
+import { Fijo } from '@/components/PantallaCompleta';
 
 /**
  * El aviso chico que sale abajo un momento: «✓ Guardado en Mis planes».
@@ -81,11 +82,10 @@ export function AvisoProvider({ children }) {
     <Ctx.Provider value={valor}>
       {children}
       {aviso && createPortal(
-        <div
+        <Fijo capa="aviso"
           role="status" aria-live="polite"
           style={{
-            position: 'fixed', left: 0, right: 0, zIndex: 6100,
-            ...(aviso.arriba ? { top: 'calc(64px + env(safe-area-inset-top))' } : { bottom: 'calc(22px + env(safe-area-inset-bottom))' }),
+            left: 0, right: 0, ...(aviso.arriba ? { top: 'calc(64px + var(--zona-arriba))' } : { bottom: 'calc(22px + var(--zona-abajo))' }),
             display: 'flex', justifyContent: 'center', padding: '0 16px', pointerEvents: 'none',
           }}
         >
@@ -113,15 +113,14 @@ export function AvisoProvider({ children }) {
               </button>
             )}
           </div>
-        </div>,
+        </Fijo>,
         document.body,
       )}
       {fallo && createPortal(
-        <div
+        <Fijo capa="aviso"
           role="alert"
           style={{
-            position: 'fixed', left: 0, right: 0, bottom: 'calc(78px + env(safe-area-inset-bottom))', zIndex: 6101,
-            display: 'flex', justifyContent: 'center', padding: '0 16px', pointerEvents: 'none',
+            left: 0, right: 0, bottom: 'calc(78px + var(--zona-abajo))', display: 'flex', justifyContent: 'center', padding: '0 16px', pointerEvents: 'none',
           }}
         >
           <div
@@ -149,7 +148,7 @@ export function AvisoProvider({ children }) {
               Entendido
             </button>
           </div>
-        </div>,
+        </Fijo>,
         document.body,
       )}
     </Ctx.Provider>

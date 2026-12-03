@@ -3,6 +3,7 @@ import { FONT, KP } from '@/lib/theme';
 import fotoFuerza from '@/assets/landing/fuerza.webp';
 import fotoBosu from '@/assets/landing/bosu.webp';
 import fotoAgilidad from '@/assets/landing/agilidad.webp';
+import { DENTRO } from '@/lib/capas';
 
 /* LOS DIBUJOS DE LAS PREGUNTAS DE DOS RESPUESTAS (estilo C del inicio nuevo, 30 oct 2026). Son piezas de la app, no ilustraciones: el código con su QR que
    te da tu entrenador, el punto de «Registrar» de la barra de abajo, las caras de un equipo y los videos de los ejercicios. Así la persona ve lo que va a
@@ -52,7 +53,7 @@ function Cara({ texto, color, grande = false }) {
   return (
     <span style={{
       width: grande ? 62 : 48, height: grande ? 62 : 48, borderRadius: '50%', display: 'grid', placeItems: 'center', color: '#fff', background: color,
-      fontFamily: FONT, fontSize: grande ? 19 : 15, fontWeight: 800, boxShadow: '0 0 0 3px #fff', flex: 'none', position: 'relative', zIndex: grande ? 1 : 0,
+      fontFamily: FONT, fontSize: grande ? 19 : 15, fontWeight: 800, boxShadow: '0 0 0 3px #fff', flex: 'none', position: 'relative', zIndex: grande ? DENTRO.abajo : 0,
     }}>
       {texto}
     </span>

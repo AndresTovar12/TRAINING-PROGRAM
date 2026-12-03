@@ -10,9 +10,9 @@ import { CLAVE_EJERCICIOS, alPedirElRecorrido, claveDe, pasosDe } from '@/lib/re
  *   · Si la pantalla ya se vio y aparece el primer Set (`hayEjercicios`), solo el de los ejercicios, en cuanto el Set está a la vista.
  *   · `pide()` lo abre a mano («Ver el recorrido»), desde el paso 1; también lo pide el «Opciones» de la sesión en el teléfono.
  * Cerrar al final o con «Saltar» cuenta como visto; si al abrir no había ninguna pieza, no.
- * Devuelve `{ elemento, pide }`: `elemento` va en la pantalla (es una capa fija encima del editor, `nivel`).
+ * Devuelve `{ elemento, pide }`: `elemento` va en la pantalla (una capa «ventana» encima del editor).
  */
-export function useRecorridoDelEditor({ pantalla, variante, activo, hayEjercicios = false, prepara, contexto, franja, nivel = 2600 }) {
+export function useRecorridoDelEditor({ pantalla, variante, activo, hayEjercicios = false, prepara, contexto, franja }) {
   const { listo, visto, marcar } = useAvisosVistos();
   const [abierto, setAbierto] = useState(null); // { n, pasos, claves }
   const pedidos = useRef(new Set());
@@ -58,7 +58,7 @@ export function useRecorridoDelEditor({ pantalla, variante, activo, hayEjercicio
   const elemento = abierto ? (
     <RecorridoGuiado
       key={abierto.n} pasos={abierto.pasos} contexto={{ ...contexto, conEjercicios: abierto.claves.includes(CLAVE_EJERCICIOS) }}
-      franja={franja} mueve="pieza" nivel={nivel} alCerrar={cierra}
+      franja={franja} mueve="pieza" alCerrar={cierra}
     />
   ) : null;
   return { elemento, pide };

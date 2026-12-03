@@ -186,7 +186,7 @@ function EntraConUsuario({ compu, aviso, onVolver, onCrearCuenta }) {
       onSubmit={olvide ? pideEnlace : onSubmit} noValidate
       style={{
         display: 'flex', flexDirection: 'column', minHeight: compu ? 600 : '100svh', fontFamily: FONT,
-        padding: compu ? '22px 30px 26px' : 'calc(14px + env(safe-area-inset-top, 0px)) 22px calc(14px + env(safe-area-inset-bottom, 0px))',
+        padding: compu ? '22px 30px 26px' : 'calc(14px + var(--zona-arriba)) 22px calc(14px + var(--zona-abajo))',
       }}
     >
       <div style={{ minHeight: 40, display: 'flex', alignItems: 'center' }}>

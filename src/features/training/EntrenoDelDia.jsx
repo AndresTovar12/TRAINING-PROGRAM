@@ -44,6 +44,7 @@ import { useRecorrido } from '@/features/training/useRecorrido';
 import { cantidadEnUnidad, esPasoConGps, METROS_PARA_GPS, metrosDelPaso, pedidoEnUnaLinea } from '@/lib/recorrido';
 import { fuenteDeUbicacion } from '@/lib/ubicacion';
 import { claseDe } from '@/lib/clases';
+import PantallaCompleta from '@/components/PantallaCompleta';
 import {
   AvisoDeAvisosApagados, BarraDelEntreno, CronometroDelPaso, HojaDeAvisos, HojaDeCambiar, HojaDeLista, HojaDelRecorrido, HojaDeQueEs, HojaDeTecnica, PantallaAntesDeEmpezar, PantallaDeDescanso, PantallaDePaso,
   PantallaDeReloj,
@@ -945,12 +946,12 @@ export default function EntrenoDelDia({
   const gpsEnElReloj = fuenteDeUbicacion().disponible() && (recorrido.permiso !== null || !recorrido.disponible);
 
   return createPortal(
-    <div
+    <PantallaCompleta capa="ventana" zonas="ninguna" altoVisible
       style={{
-        position: 'fixed', top: 0, left: 0, right: 0, height: '100dvh', zIndex: 3000, background: oscuro ? NEGRO : fondo, display: 'flex', flexDirection: 'column', fontFamily: FONT,
+        background: oscuro ? NEGRO : fondo, display: 'flex', flexDirection: 'column', fontFamily: FONT,
         // El color de la sesión para las hojas de abajo («Lo que hiciste», «Tu resultado»): ver `circulo` en `PantallasDelEntreno`.
         '--acento': colorDelTipo ?? LT.blue,
-        ...(oscuro ? { color: '#fff', paddingTop: 'calc(10px + env(safe-area-inset-top))' } : null),
+        ...(oscuro ? { color: '#fff', paddingTop: 'calc(10px + var(--zona-arriba))' } : null),
       }}
     >
       {!oscuro && <BarraDelEntreno
@@ -1053,7 +1054,7 @@ export default function EntrenoDelDia({
           onCerrar={() => setAnotando(false)}
         />
       )}
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }

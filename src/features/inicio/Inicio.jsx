@@ -36,6 +36,7 @@ import { saludDisponible } from '@/lib/saludDelTelefono';
 import ConectaReloj, { CuerpoDeSalud } from '@/features/reloj/ConectaReloj';
 import TuReloj from '@/features/inicio/TuReloj';
 import AvisoDelReloj from '@/features/reloj/AvisoDelReloj';
+import { Fijo } from '@/components/PantallaCompleta';
 
 /**
  * El inicio: crear la cuenta y dejar la app armada, una pregunta por pantalla.
@@ -203,7 +204,7 @@ const marcoDeDentro = (compu) => (compu
     minHeight: 600, position: 'relative',
   }
   : {
-    width: '100%', display: 'flex', flexDirection: 'column', padding: 'calc(14px + env(safe-area-inset-top, 0px)) 22px calc(14px + env(safe-area-inset-bottom, 0px))',
+    width: '100%', display: 'flex', flexDirection: 'column', padding: 'calc(14px + var(--zona-arriba)) 22px calc(14px + var(--zona-abajo))',
     minHeight: '100svh', background: KP.surface, position: 'relative',
   });
 
@@ -1208,7 +1209,7 @@ export default function Inicio({ modo = 'nuevo', codigo = '', onVolver, onCodigo
         <div style={compu ? { width: '100%', maxWidth: 560, boxShadow: '0 24px 60px rgba(17,19,24,0.16)', borderRadius: 26 } : undefined}>{bienvenida}</div>
         {/* «Cambiar»: la misma hoja de Mi perfil. La bienvenida no se vuelve a animar al cerrarla (no se desmonta). */}
         {hojaUsuario && <HojaDeUsuario onCerrar={() => setHojaUsuario(false)} alGuardar={() => { setHojaUsuario(false); avisa('Usuario guardado.'); }} />}
-        {Error && <div style={{ position: 'fixed', left: 20, right: 20, bottom: 20 }}>{Error}</div>}
+        {Error && <Fijo capa="aviso" style={{ left: 20, right: 20, bottom: 'calc(20px + var(--zona-abajo))' }}>{Error}</Fijo>}
         <style>{'.spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}'}</style>
       </div>
     );

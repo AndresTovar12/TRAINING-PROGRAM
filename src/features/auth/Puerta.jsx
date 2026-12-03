@@ -9,6 +9,7 @@ import fotoPista from '@/assets/landing/pista.webp';
 import fotoYoga from '@/assets/landing/yoga.webp';
 import fotoAgilidad from '@/assets/landing/agilidad.webp';
 import fotoBosu from '@/assets/landing/bosu.webp';
+import { DENTRO } from '@/lib/capas';
 
 /* LA PUERTA (inicio nuevo, 30 oct 2026; prototipo HUZVXJGnGrGaZeBq4e3wrv). La primera pantalla de quien no tiene sesión, en el teléfono.
 
@@ -37,7 +38,7 @@ export function Marca({ tamano = 22, color = KP.ink, acento = KP.blue }) {
 function Mosaico() {
   return (
     <div aria-hidden="true" style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', left: -18, right: -18, top: 'calc(env(safe-area-inset-top, 0px) - 30px)', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
+      <div style={{ position: 'absolute', left: -18, right: -18, top: 'calc(var(--zona-arriba) - 30px)', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
         {COLUMNAS.map((fotos, c) => (
           <div key={c} className={`puerta-col puerta-col-${c}`} style={{ display: 'grid', gap: 10, marginTop: [0, -70, -22][c] }}>
             {fotos.map((f, k) => (
@@ -47,7 +48,7 @@ function Mosaico() {
         ))}
       </div>
       {/* estilo-ok: arriba el blanco tapa la barra del iPhone y abajo las fotos se desvanecen hacia el texto */}
-      <div style={{ position: 'absolute', inset: '0 0 auto 0', height: 'calc(env(safe-area-inset-top, 0px) + 40px)', background: 'linear-gradient(180deg, #fff 0, #fff calc(env(safe-area-inset-top, 0px) - 6px), rgba(255,255,255,0))' }} />
+      <div style={{ position: 'absolute', inset: '0 0 auto 0', height: 'calc(var(--zona-arriba) + 40px)', background: 'linear-gradient(180deg, #fff 0, #fff calc(var(--zona-arriba) - 6px), rgba(255,255,255,0))' }} />
       {/* estilo-ok: el mosaico se desvanece hacia el texto */}
       <div style={{ position: 'absolute', inset: 'auto 0 0 0', height: '46%', background: 'linear-gradient(180deg, rgba(255,255,255,0), #fff 92%)' }} />
     </div>
@@ -75,13 +76,13 @@ export default function Puerta({ invitacion = null, onUsuario, antes, onVolver, 
       {onVolver && (
         <button
           type="button" onClick={onVolver} aria-label="Volver" className="kp-press"
-          style={{ position: 'absolute', zIndex: 2, top: 'calc(10px + env(safe-area-inset-top, 0px))', left: 16, width: 40, height: 40, borderRadius: '50%', border: 'none', background: 'rgba(255,255,255,0.92)', color: KP.ink, display: 'grid', placeItems: 'center', cursor: 'pointer', boxShadow: '0 4px 14px rgba(17,19,24,0.12)' }}
+          style={{ position: 'absolute', zIndex: DENTRO.medio, top: 'calc(10px + var(--zona-arriba))', left: 16, width: 40, height: 40, borderRadius: '50%', border: 'none', background: 'rgba(255,255,255,0.92)', color: KP.ink, display: 'grid', placeItems: 'center', cursor: 'pointer', boxShadow: '0 4px 14px rgba(17,19,24,0.12)' }}
         >
           <ChevronLeft size={20} />
         </button>
       )}
 
-      <div style={{ flex: 'none', padding: '0 24px', marginTop: -58, position: 'relative', zIndex: 1 }}>
+      <div style={{ flex: 'none', padding: '0 24px', marginTop: -58, position: 'relative', zIndex: DENTRO.abajo }}>
         {aviso && (
           <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 14, background: KP.blueSoft, color: KP.blueDk, fontSize: 13.5, fontWeight: 700, lineHeight: 1.4 }}>{aviso}</div>
         )}
@@ -110,7 +111,7 @@ export default function Puerta({ invitacion = null, onUsuario, antes, onVolver, 
         )}
       </div>
 
-      <div style={{ flex: 'none', display: 'grid', gap: 10, padding: '20px 24px calc(16px + env(safe-area-inset-bottom, 0px))' }}>
+      <div style={{ flex: 'none', display: 'grid', gap: 10, padding: '20px 24px calc(16px + var(--zona-abajo))' }}>
         <BotonApple antes={antes} style={{ minHeight: 54, borderRadius: 17, fontSize: 16, fontWeight: 700, marginTop: 0 }} />
         {/* estilo-ok: el botón blanco de Google lleva su orilla fina (reglas de marca de Google) */}
         <BotonGoogle antes={antes} style={{ minHeight: 54, borderRadius: 17, fontSize: 16, background: '#fff', boxShadow: 'inset 0 0 0 1px #DADDE3' }} />

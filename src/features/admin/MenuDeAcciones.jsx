@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { T, FONT, KP, UI } from '@/lib/theme';
 import { useIsDesktop } from '@/lib/useViewport';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /**
  * Los menús del editor.
@@ -82,27 +83,26 @@ export function MenuEmergente({ ancla, titulo, etiqueta, tituloSoloEnCelular = f
   const conTitulo = !!titulo && (!esCompu || !tituloSoloEnCelular);
 
   return (
-    <div
+    // Capa «lista»: el menú queda encima del editor o la ventana que lo abre. En la compu es una capa invisible que cierra al tocar afuera; en el
+    // teléfono, una hoja que llega al borde de abajo (ella guarda la barrita).
+    <PantallaCompleta
+      capa="lista" zonas={esCompu ? 'ninguna' : 'arriba'}
       onMouseDown={cierra}
-      style={esCompu
-        ? { position: 'fixed', inset: 0, zIndex: 2700 }
-        : {
-          position: 'fixed', inset: 0, zIndex: 2700, background: 'rgba(17,19,24,0.45)',
-          display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
-        }}
+      style={esCompu ? undefined : { background: 'rgba(17,19,24,0.45)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
     >
       <div
         ref={caja} role="menu" aria-label={titulo ?? etiqueta} onMouseDown={(e) => e.stopPropagation()} onKeyDown={alTeclearEnMenu}
         className={esCompu ? undefined : 'animate-sheet'}
         style={esCompu
           ? {
-            position: 'fixed', top: 0, left: 0, visibility: 'hidden', minWidth: 232, maxWidth: 'calc(100% - 16px)',
+            // `absolute` dentro de la capa, que cubre la pantalla desde la esquina: es el mismo sitio que antes daba `fixed`.
+            position: 'absolute', top: 0, left: 0, visibility: 'hidden', minWidth: 232, maxWidth: 'calc(100% - 16px)',
             background: T.bg2, border: 'none', borderRadius: 14, boxShadow: KP.shPop, padding: 6,
             fontFamily: FONT, boxSizing: 'border-box',
           }
           : {
             width: '100%', background: T.bg, borderRadius: '22px 22px 0 0', boxShadow: KP.shPop, fontFamily: FONT,
-            padding: '10px 10px calc(14px + env(safe-area-inset-bottom))', boxSizing: 'border-box',
+            padding: '10px 10px calc(14px + var(--zona-abajo))', boxSizing: 'border-box',
           }}
       >
         {!esCompu && <div style={{ width: 38, height: 4, borderRadius: 999, background: T.borderHi, margin: '4px auto 8px' }} />}
@@ -131,7 +131,7 @@ export function MenuEmergente({ ancla, titulo, etiqueta, tituloSoloEnCelular = f
           </button>
         )}
       </div>
-    </div>
+    </PantallaCompleta>
   );
 }
 

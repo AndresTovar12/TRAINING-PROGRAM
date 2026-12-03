@@ -6,6 +6,7 @@ import { BotonDeMantener } from '@/features/training/PantallasDelEntreno';
 import { VideoRecortado } from '@/features/training/VideoRecortado';
 import { ligaExterna, avisaFin } from '@/lib/videos';
 import { EnQueVas } from '@/features/training/EnQueVas';
+import { DENTRO } from '@/lib/capas';
 
 /**
  * EL ENTRENO DE LA LISTA, PRIMERO LOS NÚMEROS (paso 4 del entreno del atleta, 22 nov 2026; dibujos aprobados en `pw/p3-correr2.html`,
@@ -472,8 +473,8 @@ export function PreguntaOscura({ titulo, texto, si, no, onSi, onNo, icono = fals
   const fondo = clara ? LT.surface : TARJETA;
   const letra = clara ? LT.text : '#fff';
   return (
-    <div role="dialog" aria-modal="true" aria-label={titulo} style={{ position: 'absolute', inset: 0, zIndex: 20, background: clara ? 'rgba(17,19,24,0.35)' : 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'flex-end', fontFamily: FONT }}>
-      <div style={{ width: '100%', background: fondo, color: letra, borderRadius: '26px 26px 0 0', padding: '18px 18px calc(18px + env(safe-area-inset-bottom))' }}>
+    <div role="dialog" aria-modal="true" aria-label={titulo} style={{ position: 'absolute', inset: 0, zIndex: DENTRO.sombra, background: clara ? 'rgba(17,19,24,0.35)' : 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'flex-end', fontFamily: FONT }}>
+      <div style={{ width: '100%', background: fondo, color: letra, borderRadius: '26px 26px 0 0', padding: '18px 18px calc(18px + var(--zona-abajo))' }}>
         {icono && (
           <span aria-hidden="true" style={{ width: 42, height: 42, borderRadius: 21, background: clara ? LT.surface2 : '#2A2B31', display: 'grid', placeItems: 'center', marginBottom: 10 }}>
             <Smartphone size={21} />
@@ -507,8 +508,8 @@ export function HojaDePausa({ titulo, tiempo, seguir = 'Seguir', onSeguir, opcio
     </button>
   );
   return (
-    <div role="dialog" aria-modal="true" aria-label={enPausa ? 'En pausa' : 'Más opciones'} style={{ position: 'absolute', inset: 0, zIndex: 25, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'flex-end', fontFamily: FONT }}>
-      <div style={{ width: '100%', background: TARJETA, color: '#fff', borderRadius: '26px 26px 0 0', padding: '14px 16px calc(16px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div role="dialog" aria-modal="true" aria-label={enPausa ? 'En pausa' : 'Más opciones'} style={{ position: 'absolute', inset: 0, zIndex: DENTRO.sobreSombra, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'flex-end', fontFamily: FONT }}>
+      <div style={{ width: '100%', background: TARJETA, color: '#fff', borderRadius: '26px 26px 0 0', padding: '14px 16px calc(16px + var(--zona-abajo))', display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div aria-hidden="true" style={{ width: 38, height: 5, borderRadius: 3, background: '#3A3C44', margin: '0 auto 4px' }} />
         <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: TENUE }}>{titulo}</div>
         {tiempo && <div style={{ textAlign: 'center', fontSize: 38, fontWeight: 800, color: ROJO, ...NUM_STYLE }}>{tiempo}</div>}

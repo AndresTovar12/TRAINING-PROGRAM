@@ -30,6 +30,7 @@ import SelectorDisciplinas from '@/components/SelectorDisciplinas';
 import HojaDeUsuario from '@/features/profile/HojaDeUsuario';
 import { FilaPorSubir } from '@/components/SinConexion';
 import { useCerrarSesion } from '@/lib/useCerrarSesion';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 function initialsFrom(name) {
   const parts = (name || '').trim().split(/\s+/).filter(Boolean);
@@ -303,8 +304,8 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
   return (
     /* En la compu se abre DENTRO del marco: deja ver la barra lateral azul (reestructura visual, 16 oct 2026, como «Mi perfil · Computadora»
        de las capturas). Quien dibuja la barra pone su ancho en `--ancho-barra-lateral`; tocar la barra cierra Mi perfil. */
-    <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: esCompu ? 'var(--ancho-barra-lateral, 0px)' : 0, zIndex: 3000, background: UI.fondo, fontFamily: FONT, display: 'flex', flexDirection: 'column' }}>
-      <header style={{ display: 'flex', alignItems: 'center', gap: 12, padding: esCompu ? '22px 28px 14px' : 'calc(12px + env(safe-area-inset-top)) 16px 8px', flexShrink: 0 }}>
+    <PantallaCompleta capa="ventana" zonas="abajo" style={{ top: 0, right: 0, bottom: 0, left: esCompu ? 'var(--ancho-barra-lateral, 0px)' : 0, background: UI.fondo, fontFamily: FONT, display: 'flex', flexDirection: 'column' }}>
+      <header style={{ display: 'flex', alignItems: 'center', gap: 12, padding: esCompu ? '22px 28px 14px' : 'calc(12px + var(--zona-arriba)) 16px 8px', flexShrink: 0 }}>
         {!esCompu && (
           <button
             type="button" onClick={actual ? () => setSeccion(null) : onClose} aria-label={actual ? 'Volver a Mi perfil' : 'Volver'}
@@ -363,6 +364,6 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
       )}
 
       <style>{`.spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-    </div>
+    </PantallaCompleta>
   );
 }

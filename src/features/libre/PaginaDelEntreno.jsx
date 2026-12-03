@@ -7,6 +7,8 @@ import HojaDeAcciones from '@/components/HojaDeAcciones';
 import '@/features/stickers/stickers.css';
 import MapaDeCarrera from './MapaDeCarrera';
 import { botonGrande } from './estilosLibre';
+import PantallaCompleta from '@/components/PantallaCompleta';
+import { DENTRO } from '@/lib/capas';
 
 /* LA PÁGINA DE UN ENTRENO (fase 7 de los stickers, 29 oct 2026; prototipo de caminos https://claude.ai/artifact/EFSp16EiF1rVYb5U7emtNE). La MISMA para un entreno libre
    (`ResumenLibre`) y para un workout del plan (`ResumenDeSesion`): cada una solo le dice qué números y qué secciones lleva.
@@ -164,7 +166,7 @@ function FilaDeRecord({ titulo, sub }) {
 
 /** Un botón redondo blanco sobre el mapa. Al bajar la página, pierde la sombra y queda gris. */
 const redondo = (lado, subio) => ({
-  position: 'absolute', top: 'calc(8px + env(safe-area-inset-top))', [lado]: 14, zIndex: 3, width: 44, height: 44, borderRadius: '50%', border: 'none',
+  position: 'absolute', top: 'calc(8px + var(--zona-arriba))', [lado]: 14, zIndex: DENTRO.arriba, width: 44, height: 44, borderRadius: '50%', border: 'none',
   background: subio ? UI.relleno : '#fff', color: LT.text, display: 'grid', placeItems: 'center', cursor: 'pointer', touchAction: 'manipulation',
   boxShadow: subio ? 'none' : '0 2px 10px rgba(17,19,24,0.16)', transition: 'background .2s ease, box-shadow .2s ease',
 });
@@ -186,10 +188,10 @@ export default function PaginaDelEntreno({
   const color = actividad?.color ?? KP.blue;
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={nombre} style={{ position: 'fixed', inset: 0, zIndex: 3200, background: LT.bg, fontFamily: FONT }}>
+    <PantallaCompleta capa="ventana" zonas="ninguna" role="dialog" aria-modal="true" aria-label={nombre} style={{ background: LT.bg, fontFamily: FONT }}>
       {/* La barra que aparece al bajar, con el nombre del entreno. */}
       <div aria-hidden="true" style={{
-        position: 'absolute', left: 0, right: 0, top: 0, zIndex: 2, height: 'calc(62px + env(safe-area-inset-top))', display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+        position: 'absolute', left: 0, right: 0, top: 0, zIndex: DENTRO.medio, height: 'calc(62px + var(--zona-arriba))', display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
         padding: '0 72px 19px', boxSizing: 'border-box', background: 'rgba(242,243,247,0.94)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)', borderBottom: `1px solid ${UI.hilo}`,
         fontSize: 16, fontWeight: 800, color: LT.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', opacity: subio ? 1 : 0, transition: 'opacity .2s ease', pointerEvents: 'none',
       }}>
@@ -201,14 +203,14 @@ export default function PaginaDelEntreno({
       )}
 
       <div ref={caja} style={{ position: 'absolute', inset: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
-        <div style={{ ...COLUMNA, paddingBottom: 'calc(110px + env(safe-area-inset-bottom))' }}>
+        <div style={{ ...COLUMNA, paddingBottom: 'calc(110px + var(--zona-abajo))' }}>
           {ruta ? (
             <div style={{ height: ALTO_MAPA, overflow: 'hidden', background: '#E7ECE6' }}>
               <MapaDeCarrera muestras={ruta} sigue={false} alto="100%" redondo={false} />
             </div>
           ) : (
             <div style={{ height: ALTO_FRANJA, background: '#fff' }}>
-              <div style={{ height: '100%', display: 'grid', placeItems: 'center', background: `${color}1F`, paddingTop: 'env(safe-area-inset-top)', boxSizing: 'border-box' }}>
+              <div style={{ height: '100%', display: 'grid', placeItems: 'center', background: `${color}1F`, paddingTop: 'var(--zona-arriba)', boxSizing: 'border-box' }}>
                 <span aria-hidden="true" style={{ width: 96, height: 96, borderRadius: 30, background: 'rgba(255,255,255,0.65)', color, display: 'grid', placeItems: 'center' }}>
                   <IconoDeTipo id={actividad?.icono ?? null} nombre={actividad?.nombre ?? ''} size={46} />
                 </span>
@@ -238,7 +240,7 @@ export default function PaginaDelEntreno({
       </div>
 
       {/* «Compartir» fijo abajo: siempre a la mano, por largo que sea el entreno. */}
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 2, padding: '14px 16px calc(10px + env(safe-area-inset-bottom))', background: `linear-gradient(180deg, rgba(244,245,248,0), ${LT.bg} 30%)` }}> {/* estilo-ok: el fondo se desvanece detrás del botón que flota, para que se vea que la página sigue */}
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: DENTRO.medio, padding: '14px 16px calc(10px + var(--zona-abajo))', background: `linear-gradient(180deg, rgba(244,245,248,0), ${LT.bg} 30%)` }}> {/* estilo-ok: el fondo se desvanece detrás del botón que flota, para que se vea que la página sigue */}
         <div style={COLUMNA}>
           <button type="button" onClick={alCompartir} className="kp-press" style={botonGrande()}><Upload size={19} /> Compartir</button>
         </div>
@@ -246,7 +248,7 @@ export default function PaginaDelEntreno({
 
       {menu && <HojaDeAcciones acciones={opciones} alCerrar={() => setMenu(false)} etiqueta="Opciones del entreno" />}
       {encima}
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }

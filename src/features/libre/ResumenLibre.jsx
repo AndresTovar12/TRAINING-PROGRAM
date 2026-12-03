@@ -168,7 +168,7 @@ export default function ResumenLibre({ fila: filaInicial, unidadPeso = 'kg', alC
         <>
           {menu === 'nombre' && (
             <CambiarNombre
-              nombre={nombre} capa={3260} alCancelar={() => setMenu(null)}
+              nombre={nombre} alCancelar={() => setMenu(null)}
               alGuardar={async (t) => { try { await renombra(t); setMenu(null); } catch { setError('No se pudo guardar el nombre. Inténtalo otra vez.'); setMenu(null); } }}
             />
           )}
@@ -178,7 +178,7 @@ export default function ResumenLibre({ fila: filaInicial, unidadPeso = 'kg', alC
           {verStickers && (
             <Suspense fallback={null}>
               <HojaDeStickers
-                entreno={entreno} titulo={tituloDeLaHoja({ deporte: fila.deporte })} nombre={nombre} capa={3300}
+                entreno={entreno} titulo={tituloDeLaHoja({ deporte: fila.deporte })} nombre={nombre}
                 alRenombrar={fila.id ? renombra : null} onCerrar={cierraStickers}
               />
             </Suspense>

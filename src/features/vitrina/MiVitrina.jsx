@@ -12,6 +12,7 @@ import { Avatar, useCabeceraDeSeccion, useEnBanda } from '@/components/ui';
 import { enLaApp } from '@/lib/nativo';
 import PaginaDelPlan from '@/features/tienda/PaginaDelPlan';
 import TuPagina from '@/features/vitrina/TuPagina';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /* MI VITRINA: los planes que un coach pone a la venta (nombre que decidió Andrés, 10 oct 2026; antes se llamaba «menú»).
 
@@ -184,9 +185,9 @@ export default function MiVitrina() {
       )}
       {tuPagina && <TuPagina alCerrar={() => setTuPagina(false)} />}
       {viendo && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 70, overflowY: 'auto', background: UI.fondo }}>
+        <PantallaCompleta capa="ventana" zonas="ninguna" franja enPortal style={{ overflowY: 'auto', background: UI.fondo }}>
           <PaginaDelPlan usuario={usuario} slug={viendo.slug} enLaApp alVolver={() => setViendo(null)} />
-        </div>
+        </PantallaCompleta>
       )}
       {editando !== undefined && (
         <FichaDelPlanEnVenta

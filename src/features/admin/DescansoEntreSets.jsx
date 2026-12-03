@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { ArrowRight, Plus, Timer } from 'lucide-react';
 import { Contador } from '@/features/admin/piezas';
 import { leeDescanso, componeDescanso } from '@/lib/medidas';
-import { T, FONT, KP } from '@/lib/theme';
+import { T, FONT, KP, letraDeCampo } from '@/lib/theme';
+import { Fijo } from '@/components/PantallaCompleta';
 
 /**
  * El descanso ENTRE dos Sets: lo que se descansa al terminar un Set, antes de empezar el siguiente.
@@ -77,10 +78,10 @@ function MenuDelDescanso({ ancla, titulo, valor, onCambio, onCerrar }) {
   );
 
   return createPortal(
-    <div
+    <Fijo capa="lista"
       data-menu-descanso-set role="dialog" aria-label={titulo}
       style={{
-        position: 'fixed', zIndex: 2900, top: sitio.top, left: sitio.left, width: 280, boxSizing: 'border-box', background: T.bg2,
+        top: sitio.top, left: sitio.left, width: 280, boxSizing: 'border-box', background: T.bg2,
         border: 'none', borderRadius: 14, padding: '10px 12px 8px', fontFamily: FONT,
         boxShadow: '0 16px 44px rgba(17,19,24,0.16)',
       }}
@@ -105,7 +106,7 @@ function MenuDelDescanso({ ancla, titulo, valor, onCambio, onCerrar }) {
           value={valor} onChange={(e) => onCambio(e.target.value)} aria-label={titulo}
           style={{
             width: '100%', boxSizing: 'border-box', border: 'none', borderRadius: 10, padding: '8px 10px',
-            fontFamily: FONT, fontSize: 14, fontWeight: 600, color: T.text, background: T.bg, outline: 'none',
+            fontFamily: FONT, fontSize: letraDeCampo(14), fontWeight: 600, color: T.text, background: T.bg, outline: 'none',
           }}
         />
       )}
@@ -115,7 +116,7 @@ function MenuDelDescanso({ ancla, titulo, valor, onCambio, onCerrar }) {
       >
         Quitar el descanso
       </button>
-    </div>,
+    </Fijo>,
     document.body,
   );
 }

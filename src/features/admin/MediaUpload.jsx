@@ -26,6 +26,7 @@ import { recortaImagen } from '@/features/admin/recorte';
 import { useCoarsePointer } from '@/lib/useViewport';
 import Portada from '@/components/Portada';
 import { T, FONT, UI } from '@/lib/theme';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 export default function MediaUpload({
   // `icon` lo siguen pasando los llamadores. Ya no se pinta —lo reemplazo la
@@ -482,10 +483,10 @@ export function PreguntaDeVideo({ nombre, onElige, onCancelar }) {
     { id: 'explicacion', texto: 'Explicación', Icono: IconoExplicacion },
   ];
   return createPortal((
-    <div
+    <PantallaCompleta capa="pantalla"
       onClick={(e) => { if (e.target === e.currentTarget) onCancelar(); }}
       style={{
-        position: 'fixed', inset: 0, zIndex: 6000, background: 'rgba(17,19,24,0.55)', display: 'flex',
+        background: 'rgba(17,19,24,0.55)', display: 'flex',
         alignItems: 'center', justifyContent: 'center', padding: 16, fontFamily: FONT,
       }}
     >
@@ -520,6 +521,6 @@ export function PreguntaDeVideo({ nombre, onElige, onCancelar }) {
           Cancelar
         </button>
       </div>
-    </div>
+    </PantallaCompleta>
   ), document.body);
 }

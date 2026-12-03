@@ -1,5 +1,5 @@
 import { ChevronDown, Ellipsis, Save } from 'lucide-react';
-import { T, FONT, UI } from '@/lib/theme';
+import { T, FONT, UI, letraDeCampo } from '@/lib/theme';
 
 /**
  * Lo del programa entero, arriba de la guía en el CELULAR (en la compu esto vive en la barra de arriba: ver
@@ -49,7 +49,7 @@ export default function BloqueDelPrograma({ titulo, rotuloTitulo, onTitulo, prog
           value={titulo} onChange={(e) => onTitulo(e.target.value)} aria-label={rotuloTitulo}
           style={{
             border: 'none', borderRadius: 11, padding: '10px 12px', width: '100%', boxSizing: 'border-box',
-            fontFamily: FONT, fontSize: 15, fontWeight: 800, color: T.text, outline: 'none', background: UI.relleno,
+            fontFamily: FONT, fontSize: letraDeCampo(15), fontWeight: 800, color: T.text, outline: 'none', background: UI.relleno,
           }}
           onFocus={(e) => { /* estilo-ok: aro de foco al escribir */ e.target.style.boxShadow = `inset 0 0 0 1.5px ${T.accent}`; }}
           onBlur={(e) => { e.target.style.boxShadow = 'none'; }}

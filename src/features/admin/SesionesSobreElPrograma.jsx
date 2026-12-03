@@ -20,6 +20,7 @@ import {
   textoDeCuantoOcupa,
 } from '@/lib/pegadas';
 import { colorDePrograma, nombreCorto, rolDeProfesion } from '@/lib/programas';
+import PantallaCompleta, { ZonaDeLaHora } from '@/components/PantallaCompleta';
 
 /* AGREGAR SESIONES AL PROGRAMA DEL COACH (la cuenta del fisio).
 
@@ -770,7 +771,8 @@ export default function SesionesSobreElPrograma({
   }
 
   return createPortal(
-    <div style={{ position: 'fixed', inset: 0, zIndex: 2400, background: T.bg, fontFamily: FONT, display: 'flex', flexDirection: 'column' }}>
+    <PantallaCompleta capa="ventana" zonas="abajo" style={{ background: T.bg, fontFamily: FONT, display: 'flex', flexDirection: 'column' }}>
+      <ZonaDeLaHora fondo="rgba(255,255,255,0.86)" />
       <header
         style={{
           background: 'rgba(255,255,255,0.86)', backdropFilter: 'saturate(180%) blur(16px)', WebkitBackdropFilter: 'saturate(180%) blur(16px)',
@@ -833,7 +835,7 @@ export default function SesionesSobreElPrograma({
         .kp-pill,.kp-ico{transition:background .12s}
         .kp-pill:hover:not(:disabled),.kp-ico:hover:not(:disabled){background:${T.bg3} !important}
       `}</style>
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }

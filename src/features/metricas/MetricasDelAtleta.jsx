@@ -15,6 +15,7 @@ import Recuperacion from './Recuperacion';
 import Resumen from './Resumen';
 import UmbralesDelAtleta from './UmbralesDelAtleta';
 import { useMetricas } from './useMetricas';
+import { DENTRO } from '@/lib/capas';
 
 /* LAS MÉTRICAS DE UN ATLETA: la pantalla que el coach abre desde su ficha (y el atleta desde su perfil) para ver cómo entrena de verdad, según su reloj.
    Cuatro pestañas (Resumen, Entrenos, Carga, Recuperación) y una quinta, Fuerza, cuando el atleta ha anotado series con peso en el entreno guiado; el detalle de
@@ -119,7 +120,7 @@ function Contenido({ atleta, esAtleta, abrirEn, onCerrar }) {
     cuerpo = (
       <>
         {/* Las pestañas se quedan arriba al desplazarse: el coach salta de una a otra sin volver a subir. */}
-        <div style={{ position: 'sticky', top: 'calc(var(--hoja-pt, 0px) * -1)', zIndex: 5, background: LT.bg, margin: 'calc(var(--hoja-pt, 0px) * -1) calc(var(--hoja-px, 18px) * -1) 0', padding: 'calc(var(--hoja-pt, 0px) + 2px) var(--hoja-px, 18px) 8px' }}>
+        <div style={{ position: 'sticky', top: 'calc(var(--hoja-pt, 0px) * -1)', zIndex: DENTRO.tope, background: LT.bg, margin: 'calc(var(--hoja-pt, 0px) * -1) calc(var(--hoja-px, 18px) * -1) 0', padding: 'calc(var(--hoja-pt, 0px) + 2px) var(--hoja-px, 18px) 8px' }}>
           <Pestanas items={pestanas} valor={vista} onChange={setVista} etiqueta="Métricas" />
         </div>
         {acciones}

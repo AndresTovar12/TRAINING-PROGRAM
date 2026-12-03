@@ -11,6 +11,8 @@ import { enviaAlReloj, terminaEnReloj } from '@/lib/relojApple';
 import { useBarraDeEstadoClara } from '@/lib/barraDeEstado';
 import { AvisoDeCorta, HojaDeAbajo, NumeroGrande, Pulso, TituloDePausa } from './PiezasDeCarrera';
 import { C, redondo, usePulsoDelReloj } from './carrera';
+import PantallaCompleta from '@/components/PantallaCompleta';
+import { DENTRO } from '@/lib/capas';
 
 /* LA PANTALLA DEL CRONÓMETRO (entreno libre sin mapa: pádel, gimnasio, o una salida «sin GPS»). Desde el 2 nov 2026 es la misma pantalla de números de la carrera
    (`PantallaDeCarrera`), sin mapa: fondo negro, arriba el nombre de la actividad, al centro el tiempo enorme y, con Apple Watch, el pulso. Abajo «Pausar»; en pausa,
@@ -89,10 +91,10 @@ export default function PantallaDelCronometro({ userId, crono, alMinimizar, alGu
   const botonDeLaForma = (fondo, color = '#fff') => ({ width: '100%', minHeight: 54, borderRadius: 99, border: 'none', background: fondo, color, fontFamily: FONT, fontSize: 16, fontWeight: 800, cursor: 'pointer', touchAction: 'manipulation' });
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={nombre} style={{ position: 'fixed', inset: 0, zIndex: 3200, background: C.negro, color: C.texto, fontFamily: FONT, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      <button type="button" onClick={alMinimizar} aria-label="Minimizar" style={{ ...redondo, position: 'absolute', zIndex: 3, top: 'calc(14px + env(safe-area-inset-top))', left: 16 }}><ChevronDown size={22} /></button>
+    <PantallaCompleta capa="ventana" zonas="ninguna" role="dialog" aria-modal="true" aria-label={nombre} style={{ background: C.negro, color: C.texto, fontFamily: FONT, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <button type="button" onClick={alMinimizar} aria-label="Minimizar" style={{ ...redondo, position: 'absolute', zIndex: DENTRO.arriba, top: 'calc(14px + var(--zona-arriba))', left: 16 }}><ChevronDown size={22} /></button>
       {/* Arriba: el nombre de la actividad; en pausa, «EN PAUSA». */}
-      <div style={{ minHeight: 44, margin: 'calc(14px + env(safe-area-inset-top)) 64px 0', display: 'grid', placeItems: 'center', textAlign: 'center' }}>
+      <div style={{ minHeight: 44, margin: 'calc(14px + var(--zona-arriba)) 64px 0', display: 'grid', placeItems: 'center', textAlign: 'center' }}>
         {pausado && fase === 'corre'
           ? <TituloDePausa automatica={!!cronometro?.automatica} />
           : <div style={{ fontSize: 19, fontWeight: 800, letterSpacing: -0.2, overflowWrap: 'anywhere' }}>{nombre}</div>}
@@ -101,7 +103,7 @@ export default function PantallaDelCronometro({ userId, crono, alMinimizar, alGu
       {fase === 'distancia' ? (
         <form
           onSubmit={(e) => { e.preventDefault(); guardar(distancia); }}
-          style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 14, padding: '16px 18px calc(18px + env(safe-area-inset-bottom))' }}
+          style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 14, padding: '16px 18px calc(18px + var(--zona-abajo))' }}
         >
           <div style={{ textAlign: 'center', fontSize: 22, fontWeight: 800 }}>¿Cuánto fue?</div>
           <label style={{ display: 'flex', alignItems: 'center', gap: 10, background: C.hoja, borderRadius: 18, padding: '0 18px' }}>
@@ -134,7 +136,7 @@ export default function PantallaDelCronometro({ userId, crono, alMinimizar, alGu
           onSeguir={() => { if (pausado) crono.reanuda(); setFase('corre'); }}
         />
       )}
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }

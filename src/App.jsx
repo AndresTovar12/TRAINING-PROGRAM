@@ -36,6 +36,7 @@ import { AvisoDeLaCola, AvisoSinConexion } from '@/components/SinConexion';
 const TiendaPublica = lazy(() => import('@/features/tienda/TiendaPublica'));
 const Catalogo = lazy(() => import('@/features/catalogo/Catalogo'));
 import { FONT, KP, UI, oficioCorto } from '@/lib/theme';
+import { Fijo } from '@/components/PantallaCompleta';
 
 function Splash({ label = 'Cargando…' }) {
   return (
@@ -146,7 +147,7 @@ function AccountMenu({ perfil, onPerfil }) {
 
   return (
     <>
-    <div ref={ref} style={{ position: 'fixed', top: 'calc(16px + env(safe-area-inset-top) + var(--aviso-vista, 0px))', right: 16, zIndex: 1000, fontFamily: FONT, opacity: seEsconde ? 0 : 1, pointerEvents: seEsconde ? 'none' : 'auto', transform: seEsconde ? 'translateY(-8px)' : 'none', transition: 'opacity .18s, transform .18s' }}>
+    <Fijo capa="barra" ref={ref} style={{ top: 'calc(16px + var(--zona-arriba) + var(--aviso-vista, 0px))', right: 16, fontFamily: FONT, opacity: seEsconde ? 0 : 1, pointerEvents: seEsconde ? 'none' : 'auto', transform: seEsconde ? 'translateY(-8px)' : 'none', transition: 'opacity .18s, transform .18s' }}>
       {/* REESTRUCTURA VISUAL (15 oct 2026): las iniciales en un cuadro azul claro de 52 px, como en las capturas de Andrés. Al atleta le
           queda a la altura del saludo de Home; al coach en el teléfono, sobre su banda azul. */}
       <button
@@ -219,7 +220,7 @@ function AccountMenu({ perfil, onPerfil }) {
           </button>
         </div>
       )}
-    </div>
+    </Fijo>
     {profileOpen && <ProfileScreen enfoque={typeof profileOpen === 'string' ? profileOpen : null} onClose={() => setProfileOpen(false)} />}
     </>
   );
@@ -230,11 +231,11 @@ function UpdateBanner() {
   const stale = useNewVersion();
   if (!stale) return null;
   return (
-    <div
+    <Fijo capa="aviso"
       className="animate-fade-in"
       style={{
-        position: 'fixed', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom))',
-        zIndex: 4000, display: 'flex', alignItems: 'center', gap: 12,
+        left: 12, right: 12, bottom: 'calc(12px + var(--zona-abajo))',
+        display: 'flex', alignItems: 'center', gap: 12,
         background: KP.surface, border: 'none', borderRadius: 16,
         padding: '12px 14px', boxShadow: KP.shPop, fontFamily: FONT,
         maxWidth: 520, marginInline: 'auto',
@@ -259,7 +260,7 @@ function UpdateBanner() {
       >
         Actualizar
       </button>
-    </div>
+    </Fijo>
   );
 }
 

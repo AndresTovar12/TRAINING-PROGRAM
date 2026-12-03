@@ -5,6 +5,7 @@ import { useIsDesktop } from '@/lib/useViewport';
 import { FONT, KP, UI } from '@/lib/theme';
 import Boton from '@/components/ui/Boton';
 import { Fila } from '@/components/ui/Grupo';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /**
  * Escoger de una lista (reestructura visual, 15 oct 2026): «Categoría → Fuerza ✓ / Velocidad / Core…».
@@ -47,10 +48,10 @@ export default function HojaDeOpciones({ abierta, titulo, opciones = [], valor, 
   };
 
   return createPortal(
-    <div
+    <PantallaCompleta capa="lista" zonas="arriba"
       onMouseDown={onCerrar}
       // 7000: por encima de cualquier ventana desde la que se abra (ver la lista de `ListaDesplegable`).
-      style={{ position: 'fixed', inset: 0, zIndex: 7000, background: 'rgba(17,19,24,0.42)', display: 'flex', alignItems: compu ? 'center' : 'flex-end', justifyContent: 'center', padding: compu ? 24 : 0, fontFamily: FONT }}
+      style={{ background: 'rgba(17,19,24,0.42)', display: 'flex', alignItems: compu ? 'center' : 'flex-end', justifyContent: 'center', padding: compu ? 24 : 0, fontFamily: FONT }}
     >
       <div
         ref={caja}
@@ -60,7 +61,7 @@ export default function HojaDeOpciones({ abierta, titulo, opciones = [], valor, 
         style={{
           width: '100%', maxWidth: compu ? 440 : undefined, maxHeight: compu ? '80vh' : '86svh', display: 'flex', flexDirection: 'column',
           background: UI.fondo, borderRadius: compu ? 22 : '24px 24px 0 0', boxShadow: KP.shPop,
-          paddingBottom: compu ? 16 : 'max(16px, env(safe-area-inset-bottom))',
+          paddingBottom: compu ? 16 : 'max(16px, var(--zona-abajo))',
         }}
       >
         {!compu && <div aria-hidden="true" style={{ width: 40, height: 5, borderRadius: 99, background: '#D4D7DE', margin: '8px auto 0' }} />}
@@ -99,7 +100,7 @@ export default function HojaDeOpciones({ abierta, titulo, opciones = [], valor, 
           </div>
         )}
       </div>
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }

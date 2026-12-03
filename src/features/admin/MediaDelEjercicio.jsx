@@ -67,6 +67,7 @@ import { T, FONT, UI } from '@/lib/theme';
 import { avisoDeLiga, ligaExterna } from '@/lib/videos';
 import { EJEMPLO, EXPLICACION, esExplicacion } from '@/lib/proposito';
 import Portada from '@/components/Portada';
+import { DENTRO } from '@/lib/capas';
 
 const GRUPOS = [
   { g: '', et: 'Para todos', corto: 'Todos', Icono: Users },
@@ -96,7 +97,7 @@ function Miniatura({ url, esVideo, desde, hasta, explicacion = false }) {
     }}>
       {explicacion && (
         <span aria-hidden="true" style={{
-          position: 'absolute', right: 3, bottom: 3, zIndex: 1, width: 18, height: 18, borderRadius: 6, background: '#fff',
+          position: 'absolute', right: 3, bottom: 3, zIndex: DENTRO.abajo, width: 18, height: 18, borderRadius: 6, background: '#fff',
           color: T.accent, display: 'grid', placeItems: 'center',
         }}>
           <IconoExplicacion size={12} />

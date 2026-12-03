@@ -3,6 +3,7 @@ import { ExternalLink, Loader2, Maximize2, Pause, Play } from 'lucide-react';
 import { ligaExterna, estiloDelEncuadre, srcDelPuente, avisaFin } from '@/lib/videos';
 import { usePoster } from '@/lib/posters';
 import { T, FONT } from '@/lib/theme';
+import { DENTRO } from '@/lib/capas';
 
 const RELLENO = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block' };
 const mmss = (s) => {
@@ -203,7 +204,7 @@ export function VideoRecortado({ video, estilo, reproduce = true, reproducirRef,
           rel="noopener noreferrer"
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 7,
-            ...(llena ? { position: 'absolute', top: 10, right: 10, zIndex: 2, boxShadow: '0 2px 10px rgba(0,0,0,.25)' } : { margin: '9px 0 0 12px' }),
+            ...(llena ? { position: 'absolute', top: 10, right: 10, zIndex: DENTRO.medio, boxShadow: '0 2px 10px rgba(0,0,0,.25)' } : { margin: '9px 0 0 12px' }),
             padding: '7px 12px', borderRadius: 999, background: '#FFFFFF',
             border: 'none',
             fontFamily: FONT, fontSize: 13, fontWeight: 800, color: T.accent, textDecoration: 'none',
@@ -284,7 +285,7 @@ export function VideoRecortado({ video, estilo, reproduce = true, reproducirRef,
     <div
       aria-hidden="true"
       style={{
-        position: 'absolute', inset: 0, pointerEvents: 'none', background: '#000', zIndex: 1,
+        position: 'absolute', inset: 0, pointerEvents: 'none', background: '#000', zIndex: DENTRO.abajo,
         opacity: sinFoto ? 0 : 1, transition: 'opacity .25s ease',
       }}
     >
@@ -364,7 +365,7 @@ export function VideoRecortado({ video, estilo, reproduce = true, reproducirRef,
           onPointerMove={alMover}
           onPointerUp={alSoltar}
           onPointerCancel={alSoltar}
-          style={{ position: 'absolute', inset: 0, zIndex: 3, cursor: 'pointer', touchAction: onDeslizar ? 'pan-y' : undefined }}
+          style={{ position: 'absolute', inset: 0, zIndex: DENTRO.arriba, cursor: 'pointer', touchAction: onDeslizar ? 'pan-y' : undefined }}
         >
           <div
             onClick={(e) => e.stopPropagation()}

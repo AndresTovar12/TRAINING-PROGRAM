@@ -3,6 +3,7 @@ import { ChevronsRight, Play } from 'lucide-react';
 import { FONT, LT } from '@/lib/theme';
 import Portada from '@/components/Portada';
 import IconoExplicacion from '@/components/IconoExplicacion';
+import { DENTRO } from '@/lib/capas';
 
 /**
  * Los videos de un ejercicio, uno al lado de otro, deslizando.
@@ -174,7 +175,7 @@ export function Puntos({ videos, activo, onIr, abajo = 2, arriba = null }) {
   const sitio = arriba === null ? { bottom: abajo } : { top: arriba };
   const sombra = '0 1px 5px rgba(0,0,0,0.45)';
   return (
-    <div style={{ position: 'absolute', left: 0, right: 0, ...sitio, display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: 4 }}>
+    <div style={{ position: 'absolute', left: 0, right: 0, ...sitio, display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: DENTRO.encima }}>
       {videos.map((v, i) => {
         const ahora = i === activo;
         const anillo = !!v.explicacion && !ahora;

@@ -8,6 +8,7 @@ import fotoYoga from '@/assets/landing/yoga.webp';
 import fotoFuerza from '@/assets/landing/fuerza.webp';
 import fotoAgilidad from '@/assets/landing/agilidad.webp';
 import fotoBosu from '@/assets/landing/bosu.webp';
+import { DENTRO } from '@/lib/capas';
 
 /**
  * Página de presentación (landing), SOLO en computadora.
@@ -320,7 +321,7 @@ export default function LandingPage({ onRegistrarse, onEntrar }) {
     <div style={{ minHeight: '100svh', background: KP.bg, fontFamily: FONT }}>
       {/* Barra superior */}
       <header style={{
-        position: 'sticky', top: 0, zIndex: 10, background: KP.surface,
+        position: 'sticky', top: 0, zIndex: DENTRO.cabecera, background: KP.surface,
         borderBottom: `1px solid ${KP.line}`,
       }}>
         <div style={{

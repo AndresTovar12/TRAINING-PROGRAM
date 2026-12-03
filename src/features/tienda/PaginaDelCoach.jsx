@@ -144,12 +144,13 @@ export default function PaginaDelCoach({ usuario, enLaApp = false, alAbrirPlan, 
   const planes = d.planes ?? [];
   const resultados = d.resultados ?? [];
 
+  // `data-hasta-arriba`: la foto llega detrás de la hora; la franja de la hora no le pone velo encima.
   const portada = (
-    <div style={{ position: 'relative', minHeight: esCompu ? 340 : 420, borderRadius: esCompu ? 24 : 0, overflow: 'hidden', background: UI.azul, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
+    <div data-hasta-arriba style={{ position: 'relative', minHeight: esCompu ? 340 : 420, borderRadius: esCompu ? 24 : 0, overflow: 'hidden', background: UI.azul, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
       {(d.portada || d.foto) && <img src={d.portada || d.foto} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
       {/* estilo-ok: oscurece la foto de abajo para que se lea el nombre */}
       <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0.08) 30%, rgba(0,0,0,0.62) 100%)' }} />
-      <div style={{ position: 'absolute', top: 'calc(12px + env(safe-area-inset-top))', left: 14, right: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div style={{ position: 'absolute', top: 'calc(12px + var(--zona-arriba))', left: 14, right: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         {alVolver
           ? <button type="button" onClick={alVolver} aria-label="Volver" style={{ width: 44, height: 44, borderRadius: 14, border: 'none', background: 'rgba(255,255,255,0.88)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}><ChevronLeft size={21} /></button>
           : <a href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '7px 12px 7px 7px', borderRadius: 14, background: 'rgba(255,255,255,0.88)', color: KP.ink, textDecoration: 'none', fontWeight: 800, fontSize: 15 }}><span style={{ width: 30, height: 30, borderRadius: 9, background: UI.azul, color: '#fff', display: 'grid', placeItems: 'center' }}><Dumbbell size={16} /></span>Training Lab</a>}
@@ -201,7 +202,7 @@ export default function PaginaDelCoach({ usuario, enLaApp = false, alAbrirPlan, 
     );
   }
   return (
-    <div style={{ minHeight: '100svh', background: UI.fondo, fontFamily: FONT, color: KP.ink, paddingBottom: 'calc(32px + env(safe-area-inset-bottom))' }}>
+    <div style={{ minHeight: '100svh', background: UI.fondo, fontFamily: FONT, color: KP.ink, paddingBottom: 'calc(32px + var(--zona-abajo))' }}>
       {portada}
       <div style={{ padding: '18px 16px 0', display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 640, margin: '0 auto' }}>{info}{lista}</div>
     </div>

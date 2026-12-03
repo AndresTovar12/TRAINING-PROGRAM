@@ -8,6 +8,8 @@ import { ConfirmacionProvider } from '@/components/Confirmacion'
 import { AvisoProvider } from '@/components/AvisoPasajero'
 import { iniciaNativo } from '@/lib/nativo'
 import { iniciaSinZoomAlEscribir } from '@/lib/sinZoomAlEscribir'
+import { iniciaTeclado } from '@/lib/teclado'
+import { iniciaFranjaDeLaHora } from '@/lib/franjaDeLaHora'
 import LimiteDeError from '@/components/LimiteDeError'
 import AvisoDeMudanza from '@/components/AvisoDeMudanza'
 // Cómo se sube cada cosa de la cola del teléfono (sin conexión, 1 nov 2026): antes de que entre la cuenta, para que lo que esperaba suba desde el primer momento.
@@ -16,6 +18,8 @@ import '@/lib/tiposDeLaCola'
 // Dentro de la app de iPhone: barra de estado, GPS del teléfono, links que abren la app… (en la web no hace nada).
 iniciaNativo()
 iniciaSinZoomAlEscribir() // el iPhone no hace zoom al tocar un campo con letra chica (p92)
+iniciaTeclado() // <html class="teclado-abierto"> mientras el teclado está abierto: la barra de abajo se esconde
+iniciaFranjaDeLaHora() // la franja difuminada detrás de la hora se pinta cuando la página ya bajó
 
 /* Se publicó una versión nueva con la app abierta: las piezas viejas ya no existen en el servidor y Vite avisa con este evento cuando una no baja. Se recarga UNA vez para
    traer la versión nueva sin que la persona haga nada (p86). El seguro evita un bucle si el fallo fuera otro (sin internet): la segunda vez se deja que `LimiteDeError` avise. */

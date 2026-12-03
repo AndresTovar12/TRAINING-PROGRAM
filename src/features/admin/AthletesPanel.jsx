@@ -47,6 +47,7 @@ import { useAviso } from '@/components/AvisoPasajero';
 import { esArranque, guardaLugar, leeLugar } from '@/lib/lugar';
 import { useLugar, useScrollLugar } from '@/lib/useLugar';
 import { cuandoDicho, diaDicho, pideConectarReloj, queConecto, useRelojDelAtleta } from '@/lib/relojConectado';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 function useIsNarrow(breakpoint = 880) {
   const [narrow, setNarrow] = useState(
@@ -453,9 +454,9 @@ function ConfirmarBorrado({ athlete, onCancelar, onConfirmado }) {
   ].filter(([n]) => n > 0) : [];
 
   return (
-    <div
+    <PantallaCompleta capa="aviso"
       style={{
-        position: 'fixed', inset: 0, zIndex: 5000, background: 'rgba(9,11,16,.55)',
+        background: 'rgba(9,11,16,.55)',
         display: 'grid', placeItems: 'center', padding: 18, fontFamily: FONT,
       }}
       onClick={(e) => { if (e.target === e.currentTarget && !borrando) onCancelar(); }}
@@ -561,7 +562,7 @@ function ConfirmarBorrado({ athlete, onCancelar, onConfirmado }) {
           </button>
         </div>
       </div>
-    </div>
+    </PantallaCompleta>
   );
 }
 

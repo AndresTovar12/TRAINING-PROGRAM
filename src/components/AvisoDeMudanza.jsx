@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FONT } from '@/lib/theme';
 import BotonEntendido from '@/components/BotonEntendido';
+import { CAPA } from '@/lib/capas';
 
 /**
  * El aviso de la mudanza (Andrés, 26 oct 2026): la app vivió primero en Vercel y ahora vive en app.traininglabapp.com.
@@ -25,8 +26,8 @@ export default function AvisoDeMudanza() {
     <div
       role="status"
       style={{
-        position: 'sticky', top: 0, zIndex: 9000, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
-        padding: 'calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px', background: '#1E40E0', color: '#fff', fontFamily: FONT,
+        position: 'sticky', top: 0, zIndex: CAPA.aviso, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
+        padding: 'calc(var(--zona-arriba) + 10px) 16px 10px', background: '#1E40E0', color: '#fff', fontFamily: FONT,
         boxShadow: '0 2px 12px rgba(0,0,0,.25)',
       }}
     >

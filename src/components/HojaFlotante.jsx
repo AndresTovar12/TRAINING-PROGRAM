@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { ChevronLeft, X } from 'lucide-react';
 import { useIsDesktop } from '@/lib/useViewport';
+import PantallaCompleta from '@/components/PantallaCompleta';
 import { LT, FONT, KP, NUM_STYLE, UI } from '@/lib/theme';
 
 /**
@@ -23,8 +23,8 @@ import { LT, FONT, KP, NUM_STYLE, UI } from '@/lib/theme';
  * `transform` o un `overflow` de cualquier antepasado la encerraría o la
  * recortaría. Ya pasó con la cámara y con las listas desplegables.
  */
-// `capa`: la altura (zIndex) por si se abre encima de otra pantalla completa que ya va más arriba (la página de una actividad).
-export default function HojaFlotante({ titulo, subtitulo, onCerrar, pie = null, ancho = 580, capa = 3000, children }) {
+// `capa`: su nivel en `lib/capas.js` («ventana»). Se cuelga de <body> al abrirse, así que queda encima de la pantalla que la abre aunque compartan nivel.
+export default function HojaFlotante({ titulo, subtitulo, onCerrar, pie = null, ancho = 580, capa = 'ventana', children }) {
   const esCompu = useIsDesktop();
 
   useEffect(() => {
@@ -33,27 +33,14 @@ export default function HojaFlotante({ titulo, subtitulo, onCerrar, pie = null, 
     return () => document.removeEventListener('keydown', alTeclear);
   }, [onCerrar]);
 
-  /* Con la hoja abierta, lo de atrás no se mueve. `overflow: hidden` no basta
-     en iPhone —Safari desplaza igual—; lo único que funciona es fijar el body
-     y devolverlo a su sitio al cerrar. */
-  useEffect(() => {
-    const y = window.scrollY;
-    const b = document.body;
-    const antes = {
-      position: b.style.position, top: b.style.top, left: b.style.left,
-      right: b.style.right, width: b.style.width, overflow: b.style.overflow,
-    };
-    Object.assign(b.style, {
-      position: 'fixed', top: `-${y}px`, left: '0', right: '0', width: '100%', overflow: 'hidden',
-    });
-    return () => { Object.assign(b.style, antes); window.scrollTo(0, y); };
-  }, []);
+  /* Con la hoja abierta, lo de atrás no se mueve (`quieta` de `PantallaCompleta`): `overflow: hidden` no basta en iPhone —Safari desplaza igual—;
+     lo único que funciona es fijar el body y devolverlo a su sitio al cerrar. */
 
   const cabecera = (
     <div style={{
       display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0,
       // Reestructura visual (15 oct 2026): sin raya abajo, flecha en un cuadro gris y título grande, como «Mi perfil» en las capturas de Andrés.
-      padding: esCompu ? '20px 20px 12px' : 'calc(12px + env(safe-area-inset-top)) 16px 10px',
+      padding: esCompu ? '20px 20px 12px' : 'calc(12px + var(--zona-arriba)) 16px 10px',
       background: esCompu ? 'transparent' : UI.fondo,
     }}>
       {!esCompu && (
@@ -95,11 +82,11 @@ export default function HojaFlotante({ titulo, subtitulo, onCerrar, pie = null, 
     <div data-hoja-cuerpo style={{
       flex: 1, minHeight: 0, overflowY: 'auto',
       // Con un pie fijo abajo, el margen de seguridad del iPhone lo pone el pie; el cuerpo no lo repite.
-      padding: esCompu ? (pie ? '4px 20px 14px' : '4px 20px 22px') : (pie ? '10px 16px 14px' : '10px 16px calc(24px + env(safe-area-inset-bottom))'),
+      padding: esCompu ? (pie ? '4px 20px 14px' : '4px 20px 22px') : (pie ? '10px 16px 14px' : '10px 16px calc(24px + var(--zona-abajo))'),
       // El relleno del cuerpo, a la mano de lo que va adentro: una barra pegada arriba o abajo (`position: sticky`) lo estira con margen negativo para llegar hasta el borde de la hoja.
       '--hoja-px': esCompu ? '20px' : '16px',
       '--hoja-pt': esCompu ? '4px' : '10px',
-      '--hoja-pb': esCompu ? (pie ? '14px' : '20px') : (pie ? '14px' : 'calc(24px + env(safe-area-inset-bottom))'),
+      '--hoja-pb': esCompu ? (pie ? '14px' : '20px') : (pie ? '14px' : 'calc(24px + var(--zona-abajo))'),
     }}>
       {children}
     </div>
@@ -109,36 +96,34 @@ export default function HojaFlotante({ titulo, subtitulo, onCerrar, pie = null, 
   const pieFijo = pie && (
     <div style={{
       flexShrink: 0, borderTop: `1px solid ${UI.hilo}`, background: UI.fondo,
-      padding: esCompu ? '12px 18px 16px' : '12px 14px calc(12px + env(safe-area-inset-bottom))',
+      padding: esCompu ? '12px 18px 16px' : '12px 14px calc(12px + var(--zona-abajo))',
     }}>
       {pie}
     </div>
   );
 
+  // Teléfono: la cabecera guarda la zona de la hora y el cuerpo (o el pie) la de abajo, así su fondo llega a los bordes; la capa no las repite.
   if (!esCompu) {
-    return createPortal(
-      <div
+    return (
+      <PantallaCompleta
+        capa={capa} zonas="ninguna" altoVisible quieta enPortal
         role="dialog" aria-modal="true" aria-label={titulo}
         className="animate-fade-in"
-        style={{
-          position: 'fixed', top: 0, left: 0, right: 0, height: '100dvh', zIndex: capa,
-          background: UI.fondo, display: 'flex', flexDirection: 'column', fontFamily: FONT,
-        }}
+        style={{ background: UI.fondo, display: 'flex', flexDirection: 'column', fontFamily: FONT }}
       >
         {cabecera}
         {cuerpo}
         {pieFijo}
-      </div>,
-      document.body,
+      </PantallaCompleta>
     );
   }
 
-  return createPortal(
-    <div
+  return (
+    <PantallaCompleta
+      capa={capa} quieta enPortal
       onClick={(e) => { if (e.target === e.currentTarget) onCerrar(); }}
       style={{
-        position: 'fixed', inset: 0, zIndex: capa, display: 'flex',
-        alignItems: 'center', justifyContent: 'center', padding: 24,
+        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24,
         background: 'rgba(17,19,24,0.45)', fontFamily: FONT,
       }}
     >
@@ -155,7 +140,6 @@ export default function HojaFlotante({ titulo, subtitulo, onCerrar, pie = null, 
         {cuerpo}
         {pieFijo}
       </div>
-    </div>,
-    document.body,
+    </PantallaCompleta>
   );
 }

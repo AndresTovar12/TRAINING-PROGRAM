@@ -68,14 +68,14 @@ export default function EditorFoto({ archivo, url, onCancelar, onListo, subiendo
   if (err && !local) {
     return (
       <PantallaDeEncuadre
-        medio={null} medidas={null} onCancelar={onCancelar} onListo={() => {}} ocupado={false} mensaje={err} zIndex={6000}
+        medio={null} medidas={null} onCancelar={onCancelar} onListo={() => {}} ocupado={false} mensaje={err}
       />
     );
   }
 
   return (
     <PantallaDeEncuadre
-      medio={local ? { tipo: 'foto', src: local } : null} medidas={medidas} zIndex={6000}
+      medio={local ? { tipo: 'foto', src: local } : null} medidas={medidas}
       ocupado={!!subiendo} avance={avance ?? 0}
       mensaje="Abriendo la foto…" onCancelar={onCancelar}
       onListo={(recorte) => onListo({ encuadre: recorte, archivo: archivoReal })}

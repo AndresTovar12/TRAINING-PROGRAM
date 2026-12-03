@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Pause, Play, X } from 'lucide-react';
 import { T, FONT } from '@/lib/theme';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /* LO QUE SE VE DENTRO DE UNA BURBUJA con archivo: la foto (se abre grande), el video (con sus controles) y la nota de voz (con su reproductor).
 
@@ -26,18 +27,18 @@ function Visor({ url, alCerrar }) {
     return () => document.removeEventListener('keydown', alTeclear);
   }, [alCerrar]);
   return createPortal(
-    <div
+    <PantallaCompleta capa="pantalla"
       role="dialog" aria-label="Foto" onClick={alCerrar}
-      style={{ position: 'fixed', inset: 0, zIndex: 3300, background: 'rgba(0,0,0,0.92)', display: 'grid', placeItems: 'center', padding: 16 }}
+      style={{ background: 'rgba(0,0,0,0.92)', display: 'grid', placeItems: 'center', padding: 16 }}
     >
       <img src={url} alt="Foto" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 8 }} />
       <button
         type="button" onClick={alCerrar} aria-label="Cerrar"
-        style={{ position: 'absolute', top: 'calc(14px + env(safe-area-inset-top))', right: 14, width: 44, height: 44, borderRadius: '50%', border: 'none', background: 'rgba(255,255,255,0.16)', color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer' }}
+        style={{ position: 'absolute', top: 'calc(14px + var(--zona-arriba))', right: 14, width: 44, height: 44, borderRadius: '50%', border: 'none', background: 'rgba(255,255,255,0.16)', color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer' }}
       >
         <X size={22} />
       </button>
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }

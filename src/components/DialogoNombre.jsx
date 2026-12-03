@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Loader2 } from 'lucide-react';
 import { FONT, KP, UI } from '@/lib/theme';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /**
  * Pide un nombre y crea algo con él: una categoría, un grupo muscular.
@@ -43,13 +44,13 @@ export default function DialogoNombre({
   }
 
   return createPortal(
-    <div
+    <PantallaCompleta capa="aviso"
       role="dialog"
       aria-modal="true"
       aria-label={titulo}
       onClick={(e) => { if (e.target === e.currentTarget && !guardando) onCancelar(); }}
       style={{
-        position: 'fixed', inset: 0, zIndex: 5000, display: 'grid', placeItems: 'center',
+        display: 'grid', placeItems: 'center',
         padding: 20, background: 'rgba(17, 19, 24, 0.45)', fontFamily: FONT,
       }}
     >
@@ -118,7 +119,7 @@ export default function DialogoNombre({
           </button>
         </div>
       </div>
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }

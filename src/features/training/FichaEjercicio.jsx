@@ -17,6 +17,8 @@ import Cronometro from '@/components/Cronometro';
 import { cargaPorPorcentaje } from '@/lib/cargaPorcentaje';
 import { useUnRM } from '@/lib/unRM';
 import { usePalabras } from '@/contexts/PalabrasContext';
+import PantallaCompleta from '@/components/PantallaCompleta';
+import { DENTRO } from '@/lib/capas';
 
 /**
  * La pantalla de UN ejercicio, mientras se entrena.
@@ -170,8 +172,8 @@ export default function FichaEjercicio({
   });
 
   return (
-    <div style={{
-      position: 'fixed', inset: 0, zIndex: 3000, background: LT.bg,
+    <PantallaCompleta capa="ventana" zonas="ninguna" style={{
+      background: LT.bg,
       display: 'flex', flexDirection: 'column', fontFamily: FONT,
     }}>
       {/* Lo de arriba —cabecera, nombre y video— y lo de abajo —lo que hay que
@@ -183,9 +185,9 @@ export default function FichaEjercicio({
         <div style={{ maxWidth: 520, margin: '0 auto' }}>
           {/* ---------- Cabecera, nombre y video ---------- */}
           <div style={{
-            position: 'sticky', top: 0, zIndex: 5, background: LT.bg,
+            position: 'sticky', top: 0, zIndex: DENTRO.tope, background: LT.bg,
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: 'calc(10px + env(safe-area-inset-top)) 18px 6px',
+            padding: 'calc(10px + var(--zona-arriba)) 18px 6px',
           }}>
             <button
               type="button" onClick={onCerrar} aria-label="Volver"
@@ -407,7 +409,7 @@ export default function FichaEjercicio({
       {/* Un solo botón (Andrés, 9 oct 2026, con la maqueta): «Omitir» y «Guardar y siguiente» hacían lo mismo —todo se guarda al tocar—, así que
           queda «Seguir»: al siguiente ejercicio, a la siguiente vuelta o, si no hay más, de vuelta a la lista. */}
       <div style={{ flexShrink: 0 }}>
-        <div style={{ maxWidth: 520, margin: '0 auto', padding: '10px 18px calc(14px + env(safe-area-inset-bottom))' }}>
+        <div style={{ maxWidth: 520, margin: '0 auto', padding: '10px 18px calc(14px + var(--zona-abajo))' }}>
           <button
             type="button" className="kp-press"
             onClick={quedanVueltas ? () => setVuelta(iv + 1) : esUltimo ? onCerrar : onSiguiente}
@@ -420,7 +422,7 @@ export default function FichaEjercicio({
           </button>
         </div>
       </div>
-    </div>
+    </PantallaCompleta>
   );
 }
 

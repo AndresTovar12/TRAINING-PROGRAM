@@ -21,6 +21,7 @@ import DialogoGuardar from '@/features/misplanes/DialogoGuardar';
 import { campo, etiquetaChica } from '@/features/misplanes/estilos';
 import { T, FONT, KP, UI } from '@/lib/theme';
 import { useRecorridoDelEditor } from '@/lib/useRecorridoDelEditor';
+import PantallaCompleta, { ZonaDeLaHora } from '@/components/PantallaCompleta';
 
 const clone = (o) => structuredClone(o);
 const sesionNueva = () => ({ day: 'Lun', name: 'Sesión', cat: 'gym', exercises: [] });
@@ -193,7 +194,9 @@ export default function EditorDeWorkout({ catalogo, onClose, onSaved, onDeleted 
   return createPortal(
     <HistorialContext.Provider value={ctxHistorial}>
     <PlegadasContext.Provider value={plegadas.valor}>
-    <div ref={raizRef} style={{ position: 'fixed', inset: 0, zIndex: 2400, background: T.bg, fontFamily: FONT, display: 'flex', flexDirection: 'column' }}>
+    <PantallaCompleta capa="ventana" zonas="abajo" ref={raizRef} style={{ background: T.bg, fontFamily: FONT, display: 'flex', flexDirection: 'column' }}>
+      {/* El color del encabezado sube detrás de la hora (antes la hora quedaba encima de «Workout»). */}
+      <ZonaDeLaHora fondo="rgba(255,255,255,0.86)" />
       <header
         style={{
           background: 'rgba(255,255,255,0.86)', backdropFilter: 'saturate(180%) blur(16px)', WebkitBackdropFilter: 'saturate(180%) blur(16px)', borderBottom: `1px solid ${T.border}`,
@@ -336,7 +339,7 @@ export default function EditorDeWorkout({ catalogo, onClose, onSaved, onDeleted 
         .kp-pill:hover:not(:disabled),.kp-ico:hover:not(:disabled){background:${T.bg3} !important}
       `}</style>
       {recorrido.elemento}
-    </div>
+    </PantallaCompleta>
     </PlegadasContext.Provider>
     </HistorialContext.Provider>,
     document.body,

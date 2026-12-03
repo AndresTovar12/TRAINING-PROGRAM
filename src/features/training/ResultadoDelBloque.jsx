@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Minus, Plus, X } from 'lucide-react';
 import { LT, FONT, NUM_STYLE } from '@/lib/theme';
 import { limpiaResultado, relojTexto } from '@/lib/formatos';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /**
  * Lo que el atleta anota al terminar un Set con formato: rondas, tiempo, repeticiones…
@@ -140,10 +141,10 @@ export default function ResultadoDelBloque({
   const lineaDelReloj = sugerido?.seg ? `Duró ${relojTexto(sugerido.seg)}` : null;
 
   return (
-    <div
+    <PantallaCompleta capa="ventana" zonas="arriba"
       onMouseDown={cierraAlTocarFuera ? onCerrar : undefined}
       style={{
-        position: 'fixed', inset: 0, zIndex: 3100, background: 'rgba(17,19,24,0.5)',
+        background: 'rgba(17,19,24,0.5)',
         display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
       }}
     >
@@ -151,7 +152,7 @@ export default function ResultadoDelBloque({
         onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label="Tu resultado" className="animate-sheet"
         style={{
           width: '100%', maxWidth: 520, background: LT.bg, borderRadius: '22px 22px 0 0', fontFamily: FONT,
-          padding: '16px 18px calc(16px + env(safe-area-inset-bottom))', maxHeight: '92svh', overflowY: 'auto',
+          padding: '16px 18px calc(16px + var(--zona-abajo))', maxHeight: '92svh', overflowY: 'auto',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 14 }}>
@@ -206,6 +207,6 @@ export default function ResultadoDelBloque({
           </div>
         </div>
       </div>
-    </div>
+    </PantallaCompleta>
   );
 }

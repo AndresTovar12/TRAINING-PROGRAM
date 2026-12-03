@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import PantallaCompleta from '@/components/PantallaCompleta';
 import { Check, Loader2, RotateCcw, Send, Video, X } from 'lucide-react';
 import { T, KP, FONT } from '@/lib/theme';
 import GrabadoraDeVideo from '@/features/admin/GrabadoraDeVideo';
@@ -25,9 +26,9 @@ const TOPE_DE_RITMO = 4_000_000;
 
 function Capa({ children }) {
   return createPortal(
-    <div style={{ position: 'fixed', inset: 0, zIndex: 5200, background: '#0B0E14', color: '#fff', fontFamily: FONT, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+    <PantallaCompleta capa="pantalla" zonas="ninguna" style={{ background: '#0B0E14', color: '#fff', fontFamily: FONT, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
       {children}
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }
@@ -116,7 +117,7 @@ export default function GrabaTecnica({ atletaId, destino, ejercicio, detalle = n
 
   return (
     <Capa>
-      <div style={{ width: '100%', maxWidth: 520, flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: 'calc(14px + env(safe-area-inset-top)) 18px calc(16px + env(safe-area-inset-bottom))' }}>
+      <div style={{ width: '100%', maxWidth: 520, flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: 'calc(14px + var(--zona-arriba)) 18px calc(16px + var(--zona-abajo))' }}>
         {etapa !== 'listo' && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <div style={{ minWidth: 0 }}>
@@ -138,11 +139,13 @@ export default function GrabaTecnica({ atletaId, destino, ejercicio, detalle = n
           </div>
         ) : (
           <>
-            <div style={{ flex: 1, minHeight: 0, display: 'grid', placeItems: 'center', padding: '14px 0' }}>
-              {url && <video src={url} controls playsInline autoPlay muted loop style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 18, background: '#000' }} />}
+            {/* El video se queda DENTRO de su caja (errores visuales, 3 dic 2026): antes `maxHeight: '100%'` no tenía contra qué medirse, el video crecía
+                y tapaba «Mandar a…». Ahora la caja toma lo que sobra y el video la llena sin salirse (`contain`: se ve completo, con franjas si hace falta). */}
+            <div style={{ flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden', margin: '14px 0', borderRadius: 18, background: '#000' }}>
+              {url && <video src={url} controls playsInline autoPlay muted loop style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }} />}
             </div>
             {error && <div role="alert" style={{ margin: '0 0 12px', padding: '10px 14px', borderRadius: 14, background: 'rgba(220,38,38,0.2)', color: '#FFB4B4', fontSize: 14, fontWeight: 700 }}>{error}</div>}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, flexShrink: 0 }}>
               <Boton principal onClick={manda} disabled={etapa === 'subiendo'}>
                 {etapa === 'subiendo' ? <><Loader2 size={20} className="spin" /> Mandando…</> : <><Send size={20} /> Mandar a {nombre}</>}
               </Boton>

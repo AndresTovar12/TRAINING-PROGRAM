@@ -1,3 +1,5 @@
+import { FUERA_DE_VISTA } from '@/lib/capas';
+
 /**
  * La FOTO de un video, sacada por la propia app en milisegundos.
  *
@@ -173,9 +175,7 @@ export async function fotoDeUrl(url, { desde, hasta } = {}) {
     video.preload = 'auto';
     video.setAttribute('aria-hidden', 'true');
     // En el documento y con tamaño: algunos navegadores no pintan un video que no está.
-    Object.assign(video.style, {
-      position: 'fixed', left: '-9999px', top: '0', width: '320px', height: '180px', opacity: '0', pointerEvents: 'none',
-    });
+    Object.assign(video.style, { ...FUERA_DE_VISTA, width: '320px', height: '180px', opacity: '0' });
     document.body.appendChild(video);
     const meta = esperaMetadatos(video, 15000);
     video.src = url;

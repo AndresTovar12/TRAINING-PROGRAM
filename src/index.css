@@ -163,6 +163,98 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* Sin el zoom del doble toque (errores visuales, 3 dic 2026): con varios toques seguidos «Mis planes» quedaba agrandada y corrida de lado. No se
+     hereda, pero en <html> aplica a toda la página (el navegador junta el de cada pieza con el de sus antepasados). */
+  touch-action: manipulation;
+}
+
+/* ============================================================
+   ZONA SEGURA, CAPAS Y TECLADO (errores visuales, 3 dic 2026)
+   ============================================================
+   · La zona de la hora y la de la barrita de abajo del iPhone, en UN solo lugar. Las medidas las da cada iPhone; nadie más escribe
+     `env(safe-area-inset-…)` (la regla de `eslint.config.js` lo marca). En la web de la compu valen 0.
+   · Las capas (quién tapa a quién), los mismos números que `src/lib/capas.js`.
+   · Con el teclado abierto (`html.teclado-abierto`, ver `lib/teclado.js`) la barrita queda tapada: su zona vale 0 y la barra azul de abajo se esconde. */
+:root {
+  --zona-arriba: env(safe-area-inset-top, 0px);
+  --zona-abajo: env(safe-area-inset-bottom, 0px);
+  --zona-izquierda: env(safe-area-inset-left, 0px);
+  --zona-derecha: env(safe-area-inset-right, 0px);
+
+  --capa-pagina: 10;
+  --capa-subpagina: 50;
+  --capa-barra: 100;
+  --capa-franja: 150;
+  --capa-ventana: 2000;
+  --capa-pantalla: 6000;
+  --capa-lista: 7000;
+  --capa-aviso: 9000;
+}
+html.teclado-abierto {
+  --zona-abajo: 0px;
+}
+html.teclado-abierto [data-barra-inferior] {
+  display: none !important;
+}
+
+/* La franja de la hora (`lib/franjaDeLaHora.js`): lo que se desliza pasa por detrás de la hora y la franja lo difumina para que la hora se lea.
+   Solo se pinta cuando debajo hay página (no sobre el azul del encabezado, que sigue llegando hasta arriba). */
+.franja-de-la-hora {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--zona-arriba);
+  z-index: var(--capa-franja);
+  pointer-events: none;
+  background: transparent;
+  transition: background-color 0.2s ease;
+}
+html.franja-con-velo .franja-de-la-hora {
+  background: rgba(242, 243, 247, 0.78);
+  -webkit-backdrop-filter: blur(14px) saturate(1.6);
+  backdrop-filter: blur(14px) saturate(1.6);
+}
+/* Sobre el azul o una foto: solo difumina (el color sigue llegando hasta arriba). */
+html.franja-borrosa .franja-de-la-hora {
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+/* La misma franja DENTRO de una pantalla completa que se desliza entera (`PantallaCompleta`): fija arriba de su capa. `--fondo-franja` es el fondo de esa
+   capa; sin él, el velo claro de la página. */
+.franja-de-capa {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--zona-arriba);
+  pointer-events: none;
+  background: transparent;
+  transition: background-color 0.2s ease;
+}
+.franja-de-capa[data-velo] {
+  background: var(--fondo-franja, rgba(242, 243, 247, 0.78));
+  -webkit-backdrop-filter: blur(14px) saturate(1.6);
+  backdrop-filter: blur(14px) saturate(1.6);
+}
+.franja-de-capa[data-velo='borroso'] {
+  background: transparent;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+/* Los campos de texto, en 16 px o más en el teléfono: con menos, el iPhone acerca la pantalla al escribir. En la compu (con mouse) se quedan como están.
+   Esta regla cubre los campos sin tamaño propio; los que lo traen en su estilo lo piden con `letraDeCampo(14)` (`lib/theme.js`). */
+@media (pointer: coarse) {
+  :root {
+    --letra-minima-campo: 16px;
+  }
+}
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']):not([type='button']):not([type='submit']),
+textarea,
+select {
+  font-size: max(1em, var(--letra-minima-campo, 0px));
 }
 
 body {
@@ -458,7 +550,7 @@ html.mapa-nativo-pantalla [data-mapa-portal] {
 button.ui-fila:hover { background: #F7F8FB; }
 /* Renglones envueltos (listas en forma de renglón dentro de un grupo blanco): un hilo fino entre cada uno. */
 .grupo-renglones > * + * { position: relative; }
-.grupo-renglones > * + *::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: #ECEEF2; z-index: 1; }
+.grupo-renglones > * + *::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: #ECEEF2; z-index: 1; /* dentro de la pieza */ }
 button.ui-fila:active { background: #F0F2F6; }
 button.ui-fila:focus-visible { outline: 2px solid #1E40E0; outline-offset: -2px; } /* estilo-ok: anillo de foco del teclado */
 
@@ -556,3 +648,9 @@ button.ui-fila:focus-visible { outline: 2px solid #1E40E0; outline-offset: -2px;
   .eqv-num-sale { display: none; }
   .eqv-marcador { transition: none; }
 }
+
+/* EL ARRASTRE (`lib/arrastrar.js`): el renglón que se arrastra sigue al dedo encima de todo, y la rayita azul marca dónde cae. Capa «lista»: encima de la ventana
+   o el editor donde se arrastra. */
+/* estilo-ok: el renglón que se arrastra */ .tl-fantasma{position:fixed;left:0;top:0;z-index:var(--capa-lista);pointer-events:none;display:flex;align-items:center;max-width:360px;padding:9px 14px;background:#fff;border:1.5px solid #1E40E0;border-radius:12px;box-shadow:0 16px 44px rgba(17,19,24,0.13);font:800 14px Inter,-apple-system,system-ui,sans-serif;color:#111318;transform:rotate(-.6deg)}
+.tl-fantasma span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-linea-ins{position:fixed;z-index:calc(var(--capa-lista) - 1);pointer-events:none;background:#1E40E0;border-radius:2px;box-shadow:0 0 0 3px rgba(30,64,224,0.16)}

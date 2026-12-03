@@ -10,6 +10,7 @@ import { relojDe } from '@/lib/entrenoDatos';
 import { vibra } from '@/lib/avisosNativos';
 import { pitido } from '@/lib/pitidos';
 import { useSenalGps, useUbicacionActual } from '@/features/libre/useEntrenoLibre';
+import { DENTRO } from '@/lib/capas';
 
 /* EL CARDIO DEL PLAN, CON GPS (23 oct 2026). Un paso de 200 m o más (un sprint, un kilómetro, ver `lib/recorrido.js`) se hace con esta pantalla: la de la captura
    «Cardio» de la reestructura visual (`REESTRUCTURA VISUAL/USUARIO:ATLETA/TELEFONO/WORKOUT`). Andrés eligió ESTA y no la oscura del registro libre: «ayuda más a una persona
@@ -461,11 +462,11 @@ export default function PasoConGps({
           {siguiente && <div style={{ fontSize: 14, fontWeight: 600, color: LT.text2, padding: '0 2px' }}>Siguiente: <b style={{ color: LT.text }}>{siguiente}</b></div>}
         </div>
       </div>
-      <div style={{ flexShrink: 0, padding: '8px 0 calc(12px + env(safe-area-inset-bottom))' }}>
+      <div style={{ flexShrink: 0, padding: '8px 0 calc(12px + var(--zona-abajo))' }}>
         <div style={{ maxWidth: 520, margin: '0 auto', padding: '0 18px', display: 'flex', flexWrap: 'wrap', gap: 10 }}>{pie}</div>
       </div>
       {fase === 'cuenta' && (
-        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: 'rgba(244,245,248,0.82)', zIndex: 2 }} aria-live="assertive">
+        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: 'rgba(244,245,248,0.82)', zIndex: DENTRO.medio }} aria-live="assertive">
           <div style={{ width: 190, height: 190, borderRadius: 95, background: colorDelTipo, color: BLANCO, display: 'grid', placeItems: 'center', fontSize: 104, fontWeight: 900, ...NUM_STYLE }}>{cuenta}</div>
         </div>
       )}

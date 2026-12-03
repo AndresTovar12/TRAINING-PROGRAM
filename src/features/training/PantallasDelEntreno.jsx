@@ -7,6 +7,8 @@ import { acomodaPaso } from '@/lib/acomodoDelPaso';
 import { useAviso } from '@/components/AvisoPasajero';
 import { vibra } from '@/lib/avisosNativos';
 import { IndicadorDeSeries, ListaDelPar, NotaDelCoach } from '@/features/training/IndicadorDeSeries';
+import PantallaCompleta, { Fijo } from '@/components/PantallaCompleta';
+import { DENTRO } from '@/lib/capas';
 
 /**
  * Las pantallas del modo entreno: lo que se DIBUJA. Qué paso toca, cuándo avisar y qué se guarda lo decide `EntrenoDelDia`; aquí no
@@ -188,7 +190,7 @@ export function SerieDelSet({ puntos, rotulo = 'Serie', cuenta = null, color = n
  */
 export function BarraDelEntreno({ segmentos, fondo, palabras, tiempo, onLista, color = LT.blue }) {
   return (
-    <div style={{ position: 'sticky', top: 0, zIndex: 5, background: fondo, padding: 'calc(10px + env(safe-area-inset-top)) 0 8px' }}>
+    <div style={{ position: 'sticky', top: 0, zIndex: DENTRO.tope, background: fondo, padding: 'calc(10px + var(--zona-arriba)) 0 8px' }}>
       <div style={{ ...COLUMNA, padding: '0 18px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           {onLista && (
@@ -308,7 +310,7 @@ function BarraRedonda({ izquierda, segundo, centro, cuarto, derecha, aviso = nul
   const lugar = (b) => b ?? <span aria-hidden="true" style={{ width: 56, height: 56, flexShrink: 0 }} />;
   const textoDelAviso = terminar ? (llevado > 0 ? 'Sigue presionando…' : 'Último ejercicio · mantén la bandera para terminar') : aviso;
   return (
-    <div style={{ position: 'relative', flexShrink: 0, padding: '8px 0 calc(12px + env(safe-area-inset-bottom))' }}>
+    <div style={{ position: 'relative', flexShrink: 0, padding: '8px 0 calc(12px + var(--zona-abajo))' }}>
       {terminar && <div aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, height: 4, width: `${llevado * 100}%`, background: LT.mint, pointerEvents: 'none' }} />}
       <div style={{ ...COLUMNA, padding: '0 18px', display: 'flex', flexDirection: 'column', gap: 8 }}>
         {extra}
@@ -666,7 +668,7 @@ export function PantallaAntesDeEmpezar({ nombre, notas, clase, onEmpezar, onSali
           )}
         </div>
       </div>
-      <div style={{ flexShrink: 0, padding: '10px 0 calc(10px + env(safe-area-inset-bottom))' }}>
+      <div style={{ flexShrink: 0, padding: '10px 0 calc(10px + var(--zona-abajo))' }}>
         <div style={{ ...COLUMNA, padding: '0 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <BotonGrande onClick={onEmpezar} color={color}><Play size={20} fill="#fff" /> Empezar</BotonGrande>
           <BotonDeTexto onClick={onSalir}>Salir</BotonDeTexto>
@@ -862,15 +864,15 @@ export function PantallaDeDescanso({ descanso, siguiente, video, sonido, puedeAn
 // La hoja que sube desde abajo, como la de «Tu resultado» del reloj.
 export function Hoja({ etiqueta, titulo, subtitulo, icono, conCierre = false, onCerrar, children }) {
   return (
-    <div
+    <PantallaCompleta capa="ventana" zonas="arriba"
       onMouseDown={onCerrar}
-      style={{ position: 'fixed', inset: 0, zIndex: 3100, background: 'rgba(17,19,24,0.5)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
+      style={{ background: 'rgba(17,19,24,0.5)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
     >
       <div
         onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label={etiqueta} className="animate-sheet"
         style={{
           width: '100%', maxWidth: 520, background: UI.fondo, borderRadius: '24px 24px 0 0', fontFamily: FONT, boxSizing: 'border-box',
-          padding: '10px 18px calc(16px + env(safe-area-inset-bottom))', maxHeight: '92svh', overflowY: 'auto',
+          padding: '10px 18px calc(16px + var(--zona-abajo))', maxHeight: '92svh', overflowY: 'auto',
         }}
       >
         <div aria-hidden="true" style={{ width: 38, height: 4, borderRadius: 2, background: LT.borderHi, margin: '0 auto 14px' }} />
@@ -886,7 +888,7 @@ export function Hoja({ etiqueta, titulo, subtitulo, icono, conCierre = false, on
         {subtitulo && <div style={{ fontSize: 14.5, fontWeight: 500, color: LT.text2, margin: '5px 0 0', lineHeight: 1.45 }}>{subtitulo}</div>}
         <div style={{ marginTop: 16 }}>{children}</div>
       </div>
-    </div>
+    </PantallaCompleta>
   );
 }
 
@@ -929,7 +931,7 @@ function FilaDeLaLista({ fila, n, miniatura, conLinea, onElegir }) {
         }}
       >
         {/* Reestructura visual (16 oct 2026), como «Tu entreno» de las capturas: lo hecho conserva su miniatura, apagada, con la palomita verde encima. */}
-        {hecho && <span style={{ /* estilo-ok: aro del palomeo */ position: 'absolute', right: -5, bottom: -5, width: 22, height: 22, borderRadius: 11, background: LT.mint, color: '#fff', display: 'grid', placeItems: 'center', border: '2px solid #fff', zIndex: 1 }}><Check size={12} strokeWidth={3.5} /></span>}
+        {hecho && <span style={{ /* estilo-ok: aro del palomeo */ position: 'absolute', right: -5, bottom: -5, width: 22, height: 22, borderRadius: 11, background: LT.mint, color: '#fff', display: 'grid', placeItems: 'center', border: '2px solid #fff', zIndex: DENTRO.abajo }}><Check size={12} strokeWidth={3.5} /></span>}
         {miniatura && (
           <>
             {miniatura.nodo}
@@ -1106,8 +1108,8 @@ export function HojaDeAvisos({ onSi, onNo }) {
 /** Los avisos están apagados en Ajustes (se negaron): solo desde ahí se prenden. Va arriba del entreno, con «Abrir Ajustes» y «Entendido». */
 export function AvisoDeAvisosApagados({ onAjustes, onCerrar, oscuro = false }) {
   return (
-    <div role="status" style={{
-      position: 'fixed', left: 12, right: 12, top: 'calc(env(safe-area-inset-top) + 64px)', zIndex: 3050, maxWidth: 496, margin: '0 auto', boxSizing: 'border-box',
+    <Fijo capa="ventana" role="status" style={{
+      left: 12, right: 12, top: 'calc(var(--zona-arriba) + 64px)', maxWidth: 496, margin: '0 auto', boxSizing: 'border-box',
       background: oscuro ? '#1C1E25' : '#fff', color: oscuro ? '#fff' : LT.text, borderRadius: 18, padding: '12px 14px', fontFamily: FONT,
       boxShadow: '0 10px 30px rgba(17,19,24,0.18)', display: 'flex', gap: 12, alignItems: 'flex-start',
     }}>
@@ -1121,7 +1123,7 @@ export function AvisoDeAvisosApagados({ onAjustes, onCerrar, oscuro = false }) {
           <button type="button" onClick={onCerrar} style={{ border: 'none', background: 'none', padding: 0, fontFamily: FONT, fontSize: 14, fontWeight: 700, color: oscuro ? 'rgba(255,255,255,0.6)' : LT.text2, cursor: 'pointer' }}>Entendido</button>
         </div>
       </div>
-    </div>
+    </Fijo>
   );
 }
 

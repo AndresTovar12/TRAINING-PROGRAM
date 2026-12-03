@@ -48,7 +48,7 @@ import { HistorialContext, enVentanaFlotante, useHistorial, useHistorialDelEdito
 import { mueveEn, propsDeArrastre } from '@/lib/arrastrar';
 import { PlegadasContext, usePlegadas } from '@/lib/usePlegadas';
 import { useGuiaAncha } from '@/lib/useGuiaAncha';
-import { T, FONT, KP, tipoDeSesion, UI } from '@/lib/theme';
+import { T, FONT, KP, tipoDeSesion, UI, letraDeCampo } from '@/lib/theme';
 import { CeldaDeReps, CeldaDeCarga, CeldaEnMenosDe, DebajoDeRepsYCarga } from '@/components/RepsYCarga';
 import { SesionDelEditor, useSesionDelEditor } from '@/features/admin/sesionDelEditor';
 import FilasDeLaFicha from '@/features/admin/FilasDeLaFicha';
@@ -88,6 +88,8 @@ import {
   sinNotas, tieneNotas, sesionTieneContenido, semanaTieneContenido, planTieneContenido,
 } from '@/lib/misPlanesDatos';
 import { conNombreDeSuFicha, fichaDeLista } from '@/lib/nombreDeLaFicha';
+import PantallaCompleta, { ZonaDeLaHora } from '@/components/PantallaCompleta';
+import { DENTRO } from '@/lib/capas';
 
 // `Pill` se sigue importando desde aquí (Mis planes); vive en `piezas.jsx`.
 export { Pill };
@@ -249,7 +251,7 @@ const normalize = (phases) => phases.map((p) => (p.mode === 'microcycle' ? p : {
 
 const inputStyle = {
   border: 'none', borderRadius: 11, padding: '10px 12px', width: '100%',
-  fontFamily: FONT, fontSize: 14, fontWeight: 500, color: T.text, outline: 'none',
+  fontFamily: FONT, fontSize: letraDeCampo(14), fontWeight: 500, color: T.text, outline: 'none',
   background: '#EBEDF1', boxSizing: 'border-box',
 };
 
@@ -308,7 +310,7 @@ function ExerciseCard({
   const { familia } = useSesionDelEditor();
   // Reps, carga, «Por lado» y «Por vuelta»: ver `useRepsYCarga`. La ficha y la familia deciden con qué arranca y qué se ofrece primero.
   const rc = useRepsYCarga({ ex, onPatch, rondas, abiertoDeEntrada: soloLectura, ficha: rep, familia });
-  const estiloCampo = { ...inputStyle, padding: '8px 10px', fontSize: 13 };
+  const estiloCampo = { ...inputStyle, padding: '8px 10px', fontSize: letraDeCampo(13) };
   /* El descanso lo escribe el COACH. Antes la app lo adivinaba leyendo el
      nombre del ejercicio y se lo enseñaba al atleta como si fuera una
      indicación suya. Si aquí se deja vacío, al atleta no le aparece nada:
@@ -431,7 +433,7 @@ function BotonVideoAtleta({ idEjercicio, atleta, onAbrir }) {
 /* `celda` y `encabezado` se fueron con la tabla: los ejercicios pasaron a ser
    tarjetas con sus propios rótulos, y el rótulo vive ahora en `RotuloCampo`. */
 const inputFila = {
-  ...inputStyle, padding: '7px 9px', fontSize: 13, borderRadius: 9, background: T.bg,
+  ...inputStyle, padding: '7px 9px', fontSize: letraDeCampo(13), borderRadius: 9, background: T.bg,
 };
 // Lo que miden las casillas de reps y de carga en la fila de la compu. Las vueltas de debajo usan los mismos.
 const ANCHO_REPS = 96;
@@ -657,10 +659,10 @@ function CrearEjercicioRapido({ categorias, onCancelar, onCreado, duenoId, maste
   }
 
   return (
-    <div
+    <PantallaCompleta capa="ventana"
       onClick={(e) => { if (e.target === e.currentTarget && !guardando) onCancelar(); }}
       style={{
-        position: 'fixed', inset: 0, zIndex: 5200, background: 'rgba(9,11,16,.55)',
+        background: 'rgba(9,11,16,.55)',
         display: 'grid', placeItems: 'center', padding: 16, fontFamily: FONT,
       }}
     >
@@ -757,7 +759,7 @@ function CrearEjercicioRapido({ categorias, onCancelar, onCreado, duenoId, maste
           </div>
         </div>
       </div>
-    </div>
+    </PantallaCompleta>
   );
 }
 
@@ -839,10 +841,10 @@ function MediaParaEsteAtleta({ ejercicio, atleta, onCerrar }) {
   const ocupado = !!guardando;
 
   return (
-    <div
+    <PantallaCompleta capa="ventana"
       onClick={(e) => { if (e.target === e.currentTarget && !ocupado) onCerrar(); }}
       style={{
-        position: 'fixed', inset: 0, zIndex: 5300, background: 'rgba(9,11,16,.55)',
+        background: 'rgba(9,11,16,.55)',
         display: 'grid', placeItems: 'center', padding: 16, fontFamily: FONT,
       }}
     >
@@ -912,7 +914,7 @@ function MediaParaEsteAtleta({ ejercicio, atleta, onCerrar }) {
           </div>
         )}
       </div>
-    </div>
+    </PantallaCompleta>
   );
 }
 
@@ -1142,7 +1144,7 @@ function CuerpoDeSets({
                   value={b.ex.text || ''}
                   onChange={(e) => writeBlocks((bs) => bs.map((x, k) => (k === bi ? { ...x, ex: { ...x.ex, text: e.target.value } } : x)))}
                   placeholder={t('Nota para el atleta…')}
-                  style={{ ...inputStyle, background: 'transparent', border: 'none', padding: '4px 0', color: T.accent, fontWeight: 700, fontSize: 13 }}
+                  style={{ ...inputStyle, background: 'transparent', border: 'none', padding: '4px 0', color: T.accent, fontWeight: 700, fontSize: letraDeCampo(13) }}
                 />
                 {soloLectura && <IconBtn icon={ChevronUp} onClick={() => moveBlock(bi, -1)} disabled={bi === 0} />}
                 {soloLectura && <IconBtn icon={ChevronDown} onClick={() => moveBlock(bi, 1)} disabled={bi === blocks.length - 1} />}
@@ -1550,10 +1552,10 @@ function NotasDelDiaEditables({ notas, soloLectura, onCambio }) {
 export function HojaAcciones({ acciones, onClose }) {
   const esCompu = useIsDesktop();
   return (
-    <div
+    <PantallaCompleta capa="ventana" zonas="arriba"
       onMouseDown={onClose}
       style={{
-        position: 'fixed', inset: 0, zIndex: 2700, background: 'rgba(17,19,24,0.45)',
+        background: 'rgba(17,19,24,0.45)',
         display: 'flex', alignItems: esCompu ? 'center' : 'flex-end', justifyContent: 'center',
         padding: esCompu ? 24 : 0,
       }}
@@ -1564,7 +1566,7 @@ export function HojaAcciones({ acciones, onClose }) {
         style={{
           width: '100%', maxWidth: esCompu ? 400 : undefined, background: T.bg,
           borderRadius: esCompu ? 20 : '22px 22px 0 0',
-          padding: esCompu ? 10 : '10px 10px calc(14px + env(safe-area-inset-bottom))',
+          padding: esCompu ? 10 : '10px 10px calc(14px + var(--zona-abajo))',
           fontFamily: FONT, boxShadow: KP.shPop,
         }}
       >
@@ -1603,7 +1605,7 @@ export function HojaAcciones({ acciones, onClose }) {
           Cancelar
         </button>
       </div>
-    </div>
+    </PantallaCompleta>
   );
 }
 
@@ -1613,10 +1615,10 @@ function HojaFormas({ actual, onElegir, onClose }) {
   const { t } = usePalabras();
   const esCompu = useIsDesktop();
   return (
-    <div
+    <PantallaCompleta capa="ventana" zonas="arriba"
       onMouseDown={onClose}
       style={{
-        position: 'fixed', inset: 0, zIndex: 2700, background: 'rgba(17,19,24,0.45)',
+        background: 'rgba(17,19,24,0.45)',
         display: 'flex', alignItems: esCompu ? 'center' : 'flex-end', justifyContent: 'center',
         padding: esCompu ? 24 : 0,
       }}
@@ -1627,7 +1629,7 @@ function HojaFormas({ actual, onElegir, onClose }) {
         style={{
           width: '100%', maxWidth: esCompu ? 460 : undefined, background: T.bg,
           borderRadius: esCompu ? 20 : '22px 22px 0 0',
-          padding: esCompu ? 12 : '10px 12px calc(14px + env(safe-area-inset-bottom))',
+          padding: esCompu ? 12 : '10px 12px calc(14px + var(--zona-abajo))',
           fontFamily: FONT, boxShadow: KP.shPop,
         }}
       >
@@ -1686,7 +1688,7 @@ function HojaFormas({ actual, onElegir, onClose }) {
           Cancelar
         </button>
       </div>
-    </div>
+    </PantallaCompleta>
   );
 }
 
@@ -2044,7 +2046,7 @@ function DivisorDeLaGuia({ ancho, min, max, borde }) {
       tabIndex={0} title="Arrastra para cambiar el ancho. Doble clic: tamaño original"
       onMouseEnter={() => setEncima(true)} onMouseLeave={() => setEncima(false)}
       {...borde}
-      style={{ position: 'absolute', top: 0, bottom: 0, right: -14, width: 12, cursor: 'col-resize', touchAction: 'none', zIndex: 6, outline: 'none' }}
+      style={{ position: 'absolute', top: 0, bottom: 0, right: -14, width: 12, cursor: 'col-resize', touchAction: 'none', zIndex: DENTRO.pegado, outline: 'none' }}
     >
       <i style={{ position: 'absolute', left: 4.5, top: 0, bottom: 0, width: 3, borderRadius: 2, background: encima ? T.accent : 'transparent', transition: 'background-color .12s' }} />
       <i style={{ position: 'absolute', left: 4, top: '50%', width: 4, height: 40, marginTop: -20, borderRadius: 3, background: encima ? T.accent : T.borderHi, transition: 'background-color .12s' }} />
@@ -3337,7 +3339,9 @@ export default function PlanBuilder({ athlete, planRow, onClose, onSaved, onDele
   return createPortal(
     <HistorialContext.Provider value={ctxHistorial}>
     <PlegadasContext.Provider value={plegadas.valor}>
-    <div ref={raizRef} style={{ position: 'fixed', inset: 0, zIndex: 2400, background: T.bg, fontFamily: FONT, display: 'flex', flexDirection: 'column' }}>
+    <PantallaCompleta capa="ventana" zonas="abajo" ref={raizRef} style={{ background: T.bg, fontFamily: FONT, display: 'flex', flexDirection: 'column' }}>
+      {/* El color de la barra de arriba sube detrás de la hora (antes la hora quedaba encima del título y de «Guardar»). */}
+      <ZonaDeLaHora fondo={barraNueva || (!esCompu && nav.level === 'phase') ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.86)'} />
       {barraNueva ? (
         <EditorBarra
           titulo={title} rotuloTitulo={isWeekly ? 'Título de la rutina' : t('Título del plan')}
@@ -3634,7 +3638,7 @@ export default function PlanBuilder({ athlete, planRow, onClose, onSaved, onDele
         .kp-pill,.kp-ico{transition:background .12s}
         .kp-pill:hover:not(:disabled),.kp-ico:hover:not(:disabled){background:${T.bg3} !important}
       `}</style>
-    </div>
+    </PantallaCompleta>
     </PlegadasContext.Provider>
     </HistorialContext.Provider>,
     document.body,

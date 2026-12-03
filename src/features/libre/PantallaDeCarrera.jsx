@@ -29,6 +29,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useReloj } from '@/lib/relojConectado';
 import { nombreDeTraza, ponTrazaEncendida, trazaEncendida, ultimaTraza } from '@/lib/trazaGps';
 import { entregaArchivo } from '@/lib/entregaArchivo';
+import PantallaCompleta from '@/components/PantallaCompleta';
+import { DENTRO } from '@/lib/capas';
 
 /* LA CARRERA CON GPS A PANTALLA COMPLETA. Desde el 2 nov 2026, la forma de las capturas que le gustaron a Andrés con los colores de Training Lab (maqueta
    WVcKiJ2JhyChJqLwP3bhHD, colores A, línea «con brillo»; spec `docs/superpowers/specs/2026-11-02-pantalla-de-carrera.md`):
@@ -200,7 +202,7 @@ export default function PantallaDeCarrera({ userId, crono, pendiente = null, act
   const fase = pendiente ? 'antes' : pausado ? 'pausa' : vista; // antes | numeros | mapa | pausa
   const enMapa = fase !== 'numeros';
   const pantalla = (hijos) => createPortal(
-    <div ref={raiz} role="dialog" aria-modal="true" aria-label={nombre} data-mapa-portal style={{ position: 'fixed', inset: 0, zIndex: 3200, background: C.negro, color: C.texto, fontFamily: FONT, overflow: 'hidden' }}>
+    <PantallaCompleta capa="ventana" zonas="ninguna" ref={raiz} role="dialog" aria-modal="true" aria-label={nombre} data-mapa-portal style={{ background: C.negro, color: C.texto, fontFamily: FONT, overflow: 'hidden' }}>
       {/* El mapa, siempre en el mismo lugar del árbol: el mismo desde «antes de salir» hasta finalizar. */}
       {conMapa && (
         <div style={{ position: 'absolute', inset: 0 }}>
@@ -208,7 +210,7 @@ export default function PantallaDeCarrera({ userId, crono, pendiente = null, act
         </div>
       )}
       {hijos}
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 
@@ -240,11 +242,11 @@ export default function PantallaDeCarrera({ userId, crono, pendiente = null, act
           </div>
         )}
         {/* Arriba a la izquierda, cerrar. La brújula la pone el mapa, arriba a la derecha. */}
-        <button type="button" onClick={alMinimizar} aria-label="Cerrar" style={{ ...sobreElMapa, position: 'absolute', zIndex: 2, top: 'calc(14px + env(safe-area-inset-top))', left: 16 }}><ChevronDown size={22} /></button>
+        <button type="button" onClick={alMinimizar} aria-label="Cerrar" style={{ ...sobreElMapa, position: 'absolute', zIndex: DENTRO.medio, top: 'calc(14px + var(--zona-arriba))', left: 16 }}><ChevronDown size={22} /></button>
         {/* Abajo, sin fondo (se ve el mapa): «GPS listo» y la fila de tres botones redondos. Los botones del mapa van 12 px arriba de esto (`data-mapa-panel`). */}
         <div
           data-map-overlay data-mapa-panel
-          style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18, padding: `0 16px ${altoBarra ? `${altoBarra + 30}px` : 'calc(26px + env(safe-area-inset-bottom))'}` }}
+          style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: DENTRO.medio, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18, padding: `0 16px ${altoBarra ? `${altoBarra + 30}px` : 'calc(26px + var(--zona-abajo))'}` }}
         >
           {conMapa && (
             <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '6px 12px', borderRadius: 99, background: 'rgba(10,10,14,0.85)', color: '#fff', fontSize: 12.5, fontWeight: 700 }}>
@@ -334,18 +336,18 @@ export default function PantallaDeCarrera({ userId, crono, pendiente = null, act
     />
   );
   const minimizar = (estilo) => (
-    <button type="button" onClick={alMinimizar} aria-label="Minimizar" style={{ ...estilo, position: 'absolute', zIndex: 3, top: 'calc(14px + env(safe-area-inset-top))', left: 16 }}><ChevronDown size={22} /></button>
+    <button type="button" onClick={alMinimizar} aria-label="Minimizar" style={{ ...estilo, position: 'absolute', zIndex: DENTRO.arriba, top: 'calc(14px + var(--zona-arriba))', left: 16 }}><ChevronDown size={22} /></button>
   );
 
   if (fase === 'numeros') {
     return pantalla(
       // Negro opaco encima del mapa (que sigue vivo detrás): así no se ve ni recibe toques.
-      <div style={{ position: 'absolute', inset: 0, zIndex: 2, background: C.negro, display: 'flex', flexDirection: 'column' }}>
+      <div style={{ position: 'absolute', inset: 0, zIndex: DENTRO.medio, background: C.negro, display: 'flex', flexDirection: 'column' }}>
         {minimizar(redondo)}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 44, margin: 'calc(14px + env(safe-area-inset-top)) 68px 0', position: 'relative' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 44, margin: 'calc(14px + var(--zona-arriba)) 68px 0', position: 'relative' }}>
           <div role="timer" aria-label="Tiempo" style={{ fontSize: 40, fontWeight: 800, lineHeight: 1, letterSpacing: -0.5, color: C.acento, ...NUM_STYLE }}>{tiempo}</div>
         </div>
-        <button type="button" onClick={() => ponVista('mapa')} aria-label="Ver el mapa" style={{ ...redondo, background: 'transparent', position: 'absolute', zIndex: 3, top: 'calc(14px + env(safe-area-inset-top))', right: 16 }}><Minimize2 size={22} /></button>
+        <button type="button" onClick={() => ponVista('mapa')} aria-label="Ver el mapa" style={{ ...redondo, background: 'transparent', position: 'absolute', zIndex: DENTRO.arriba, top: 'calc(14px + var(--zona-arriba))', right: 16 }}><Minimize2 size={22} /></button>
         {/* En medio, con el mismo espacio arriba y abajo: el ritmo y la distancia enormes y, con Apple Watch, el pulso. */}
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 'clamp(18px, 5svh, 40px)', padding: '12px 16px' }}>
           <NumeroGrande valor={ritmoAhora} etiqueta={etiquetaRitmo} />
@@ -359,13 +361,13 @@ export default function PantallaDeCarrera({ userId, crono, pendiente = null, act
 
   return pantalla(
     <>
-      {fase === 'pausa' && <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 1, backgroundImage: TINTE, pointerEvents: 'none' }} />}
+      {fase === 'pausa' && <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: DENTRO.abajo, backgroundImage: TINTE, pointerEvents: 'none' }} />}
       {minimizar(sobreElMapa)}
       {fase === 'pausa' && (
-        <div style={{ position: 'absolute', zIndex: 2, left: 64, right: 64, top: 'calc(14px + env(safe-area-inset-top))' }}><TituloDePausa automatica={automatica} /></div>
+        <div style={{ position: 'absolute', zIndex: DENTRO.medio, left: 64, right: 64, top: 'calc(14px + var(--zona-arriba))' }}><TituloDePausa automatica={automatica} /></div>
       )}
       {/* Abajo, en una columna con 12 px entre cada cosa: los botones del mapa (los pone el mapa, 12 px arriba de esto), la tarjeta y la hoja. */}
-      <div data-map-overlay data-mapa-panel style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 2, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div data-map-overlay data-mapa-panel style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: DENTRO.medio, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ margin: '0 16px', background: C.tarjeta, borderRadius: 22, padding: '12px 16px 14px' }}>
           <div style={{ display: 'grid', gridTemplateColumns: '40px 1fr 40px', alignItems: 'center' }}>
             <span aria-hidden="true" style={{ color: C.gris, display: 'grid' }}><IconoDeTipo id={icono?.icono ?? null} nombre={icono?.nombre ?? ''} size={22} /></span>

@@ -5,6 +5,7 @@ import { T, FONT, KP, UI } from '@/lib/theme';
 import { botonPrincipal, botonBlanco } from '@/features/misplanes/estilos';
 import { atletasGratisDeFabrica, paquetesDeLugares } from '@/lib/lugaresApi';
 import { paquetesQueAmplian, pesos, tituloSinLugares } from '@/lib/limiteDeAtletas';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /* «YA NO TIENES LUGARES» (14 oct 2026). Sale cuando un coach o fisio quiere agregar a mano un atleta más allá de su tope.
 
@@ -40,10 +41,10 @@ export default function SinLugares({ lugares, onCerrar, onIrA }) {
   const vitrina = () => { onCerrar?.(); onIrA?.('vitrina'); };
 
   return (
-    <div
+    <PantallaCompleta capa="ventana"
       onMouseDown={onCerrar}
       style={{
-        position: 'fixed', inset: 0, zIndex: 2700, background: 'rgba(17,19,24,0.5)',
+        background: 'rgba(17,19,24,0.5)',
         backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 18,
       }}
     >
@@ -113,6 +114,6 @@ export default function SinLugares({ lugares, onCerrar, onIrA }) {
           </div>
         </div>
       </div>
-    </div>
+    </PantallaCompleta>
   );
 }

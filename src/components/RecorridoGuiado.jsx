@@ -2,20 +2,21 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom';
 import { FONT, KP } from '@/lib/theme';
 import { colocaElGlobo, desplazamientoParaVer, mascaraDelHueco } from '@/lib/recorridoDelHome';
+import PantallaCompleta from '@/components/PantallaCompleta';
 
 /* UN RECORRIDO GUIADO (sacado del de Home el 9 nov 2026 para usarlo también en el editor; el de Home es `features/training/home/RecorridoDelHome.jsx`).
    El fondo se oscurece y se desenfoca, queda un hueco con esquinas redondas sobre la pieza que se explica (con un borde blanco que late)
    y un globo la señala con su flechita.
      · `pasos`: [{ id, titulo, texto(contexto), radio, margen, fijo?, buscar? }]. La pieza es la marcada con `data-recorrido="<id>"`, o la que devuelva `buscar()`.
      · `franja` { arriba, abajo }: lo que tapan las barras fijas de esa pantalla (la pieza se acomoda entre ellas).
-     · `nivel`: su z-index (el editor es una capa fija en 2400: ahí va en 2600, debajo de sus propias ventanas).
+     · Va en la capa «ventana» (`lib/capas.js`): encima de la página o del editor que lo abre (se cuelga de <body> después de ellos) y debajo de las ventanas que se abran luego.
      · `mueve`: 'pagina' (se mueve la ventana, como en Home) o 'pieza' (la pieza se trae sola, para pantallas que se desplazan por dentro, como el editor).
      · Una pieza que no existe se salta, y el «N de M» se ajusta. Tocar el fondo no hace nada: solo los botones del globo (y Escape en la web).
    `alCerrar(visto)`: `true` si llegó al final o lo saltó (cuenta como visto); `false` si no había nada que enseñar. */
 
 const piezaDe = (p) => (p.buscar ? p.buscar() : document.querySelector(`[data-recorrido="${p.id}"]`));
 
-export default function RecorridoGuiado({ pasos, contexto = {}, franja = { arriba: 16, abajo: 16 }, mueve = 'pagina', nivel = 2000, alAbrir, alCerrar }) {
+export default function RecorridoGuiado({ pasos, contexto = {}, franja = { arriba: 16, abajo: 16 }, mueve = 'pagina', alAbrir, alCerrar }) {
   const [ids, setIds] = useState(null); // los pasos que existen, en orden
   const [i, setI] = useState(0);
   const [geom, setGeom] = useState(null); // { hueco, mascara, globo }
@@ -137,8 +138,8 @@ export default function RecorridoGuiado({ pasos, contexto = {}, franja = { arrib
   const salir = ultimo ? cierra : sigue;
   const total = ids?.length ?? 0;
   return createPortal(
-    <div ref={raiz} style={{ position: 'fixed', inset: 0, zIndex: nivel, touchAction: 'none', fontFamily: FONT }}>
-      <div ref={seguro} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, width: 0, height: 0, paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)', visibility: 'hidden' }} />
+    <PantallaCompleta capa="ventana" zonas="ninguna" ref={raiz} style={{ touchAction: 'none', fontFamily: FONT }}>
+      <div ref={seguro} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, width: 0, height: 0, paddingTop: 'var(--zona-arriba)', paddingBottom: 'var(--zona-abajo)', visibility: 'hidden' }} />
       <div
         aria-hidden="true"
         style={{
@@ -196,7 +197,7 @@ export default function RecorridoGuiado({ pasos, contexto = {}, franja = { arrib
           </button>
         </div>
       </div>
-    </div>,
+    </PantallaCompleta>,
     document.body,
   );
 }
