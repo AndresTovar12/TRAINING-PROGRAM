@@ -78,7 +78,7 @@ function IconoDeSesion({ day, hecha = false, chico = false }) {
 }
 
 /**
- * «● Neural · 4 ejercicios · 60 min»: el punto va del color del tipo. Cada pedazo corto («4 ejercicios») es una unidad que no se parte; el punto viaja pegado
+ * «● Cancha · 4 ejercicios · 60 min»: el punto va del color del tipo. Cada pedazo corto («4 ejercicios») es una unidad que no se parte; el punto viaja pegado
  * a la primera unidad y el «·» a la última de su pedazo, así ningún renglón empieza con «·» ni se queda con el punto solo.
  */
 function Meta({ color, partes }) {
@@ -132,7 +132,7 @@ function BotonDeMas({ abierta, faltan, onClick }) {
 const Raya = () => <i aria-hidden="true" style={{ display: 'block', height: 1, background: 'rgba(255,255,255,0.16)' }} />;
 
 /**
- * Un programa. `sesiones`: [{ day, nombre, meta: ['Neural', '4 ejercicios', '60 min'] }] (una o las dos de un día con
+ * Un programa. `sesiones`: [{ day, nombre, meta: ['Cancha', '4 ejercicios', '60 min'] }] (una o las dos de un día con
  * mañana y tarde, o las que sean). `completada`: el día ya está hecho («Empezar» pasa a «Ver detalle»).
  *
  * Cada sesión: [ícono + nombre + meta] en una fila y, DEBAJO, su botón de ancho completo. El nombre nunca comparte renglón con un botón.

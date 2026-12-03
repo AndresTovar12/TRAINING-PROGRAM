@@ -113,14 +113,14 @@ const lower = {
 /* ---- Un sprint de «5-6 veces»: la vuelta 6 es opcional ---- */
 {
   const vel = {
-    day: 'Mié', name: 'Velocidad', cat: 'speed',
+    day: 'Mié', name: 'Velocidad', cat: 'otro', catNombre: 'speed', catColor: '#5DA0FF', disciplina: 'correr',
     exercises: [
       ex('Sprint 30 m', { sets: '5-6', reps: '30', unidad: 'm', intensity: 'Máximo', descanso: '90 seg' }),
       ex('Foam roller', { reps: '10', unidad: 'min' }),
     ],
   };
   const plan = pasosDeLaSesion(vel);
-  assert.equal(plan.deporte, 'velocidad');
+  assert.equal(plan.deporte, 'correr', 'la etiqueta propia «speed» en Running mide carrera (por su Disciplina, 3 dic 2026)');
   assert.equal(tipos(plan), 'E D90 E D90 E D90 E D90 E D90 E E');
   assert.equal(plan.total, 6, '5 sprints + el foam roller; la vuelta 6 no cuenta');
   const sprints = plan.pasos.filter((p) => p.nombre === 'Sprint 30 m');
@@ -145,7 +145,7 @@ const lower = {
   assert.equal(vistaDelEntreno(plan, av, t).actual.nombre, 'Foam roller');
   assert.equal(vistaDelEntreno(plan, av, t).hechos, 5, 'lo saltado y lo opcional no cuentan como hechos');
   // Con un día que acaba en la vuelta opcional sí queda «solo lo opcional».
-  const soloSprint = pasosDeLaSesion({ cat: 'speed', exercises: [vel.exercises[0]] });
+  const soloSprint = pasosDeLaSesion({ cat: 'otro', catNombre: 'speed', catColor: '#5DA0FF', disciplina: 'correr', exercises: [vel.exercises[0]] });
   av = undefined;
   t = 0;
   for (let k = 0; k < 9; k += 1) av = marcaListo(soloSprint, av, t += 1000); // 5 sprints + 4 descansos
@@ -298,7 +298,7 @@ const lower = {
 /* ---- Notas ---- */
 {
   // Un día de puras notas: cada una es un paso.
-  const notas = pasosDeLaSesion({ day: 'Sáb', cat: 'speed', exercises: [{ isNote: true, text: 'Sprint 6 x 30 yd' }, { isNote: true, text: 'Foam roller 10 min' }, { isNote: true, text: '  ' }] });
+  const notas = pasosDeLaSesion({ day: 'Sáb', cat: 'otro', catNombre: 'speed', catColor: '#5DA0FF', disciplina: 'correr', exercises: [{ isNote: true, text: 'Sprint 6 x 30 yd' }, { isNote: true, text: 'Foam roller 10 min' }, { isNote: true, text: '  ' }] });
   assert.equal(notas.soloNotas, true);
   assert.deepEqual(notas.pasos.map((p) => [p.tipo, p.nombre, p.clave]), [['nota', 'Sprint 6 x 30 yd', 'n.0'], ['nota', 'Foam roller 10 min', 'n.1']]);
   assert.equal(notas.total, 2);

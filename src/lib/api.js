@@ -1263,7 +1263,7 @@ export async function deleteSessionType(id) {
   if (error) throw error;
 }
 
-/* Los tipos de la APP que este coach quitó de su selector (`['neural', 'tests']`). Viven en su bloque de estado (`user_app_state.data`, llave
+/* Los tipos de la APP que este coach quitó de su selector (`['tests', 'team']`). Viven en su bloque de estado (`user_app_state.data`, llave
    `ui:tipos-quitados`) y se guardan con `mezclar_mi_estado`, igual que los avisos aceptados (`useAvisosVistos`): el editor del coach NO está
    dentro de `AppStateProvider` (solo la app del atleta), así que no puede usar `useStorage`. La lista se reemplaza entera en cada cambio. */
 const LLAVE_TIPOS_QUITADOS = 'ui:tipos-quitados';

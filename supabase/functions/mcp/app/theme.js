@@ -35,7 +35,7 @@ const DAY_FULL = { Lun: 'Lunes', Mar: 'Martes', 'Mié': 'Miércoles', Mie: 'Mié
    día (`cat: 'otro'` + `catNombre` + `catColor`), y se resuelven con
    `tipoDeSesion`. Así el atleta lee el nombre sin consultar nada. */
 const CAT_COLORS = {
-  gym: { c: '#A480FF', label: 'Gym' }, speed: { c: '#FFA047', label: 'Neural' },
+  gym: { c: '#A480FF', label: 'Gym' },
   recovery: { c: '#3DD9A0', label: 'Recovery' }, football: { c: '#FF7A52', label: 'Cancha' },
   tests: { c: '#5DA0FF', label: 'Tests' }, team: { c: '#9090A0', label: 'Equipo' },
   correr: { c: '#F2555A', label: 'Correr' }, bici: { c: '#00B3C7', label: 'Bici' },
@@ -60,12 +60,16 @@ const oficioCorto = (profesion) => {
 /** El tipo de UN día: de la lista de base, o el propio que escribió el coach.
  *  EDITAR ETIQUETAS (3 dic 2026): una de la app que el coach editó («Gym» → «Pesas») también viaja copiada en el día (`catNombre`, `catColor`), así su atleta la
  *  ve sin consultar nada. La copia gana cuando existe, en un tipo propio y en uno de la app. «OFF» no se edita. */
+/* «Neural» (`speed`) ya no es de la app (3 dic 2026): sus sesiones pasaron a la etiqueta propia «speed». Una que aún traiga `speed` sin copia (un teléfono
+   sin red, un borrador, una copia comprada en la vitrina) se ve como «speed» en azul, no como Gym. */
+const ETIQUETA_QUITADA = { speed: { c: '#5DA0FF', label: 'speed' } };
+
 const tipoDeSesion = (day) => {
   const copia = (day?.catNombre || '').trim();
   if (copia && (day?.cat === 'otro' || (day?.cat && day.cat !== 'off' && CAT_COLORS[day.cat]))) {
     return { c: day.catColor || (CAT_COLORS[day.cat]?.c ?? '#6B7280'), label: copia };
   }
-  return CAT_COLORS[day?.cat] || CAT_COLORS.gym;
+  return CAT_COLORS[day?.cat] || ETIQUETA_QUITADA[day?.cat] || CAT_COLORS.gym;
 };
 
 /** Los colores que se ofrecen al crear un tipo propio. */

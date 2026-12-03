@@ -35,7 +35,7 @@ export const fuenteDeTipos = {
 
 /* El orden de la lista, a mano y no el del objeto (Andrés, 18 sep 2026: «neural, recovery, equipo y test son las menos importantes, no las pongas
    primero»): primero lo que un coach usa casi a diario, al final lo suelto. Cambia solo lo que se ve; lo que se guarda sigue siendo el mismo slug. */
-const ORDEN = ['gym', 'correr', 'bici', 'natacion', 'yoga', 'movilidad', 'clase', 'football', 'terapia', 'off', 'speed', 'recovery', 'tests', 'team'];
+const ORDEN = ['gym', 'correr', 'bici', 'natacion', 'yoga', 'movilidad', 'clase', 'football', 'terapia', 'off', 'recovery', 'tests', 'team'];
 // Un tipo nuevo que alguien agregue a CAT_COLORS y olvide poner arriba cae al final, no en medio y al azar.
 const puesto = (slug) => { const i = ORDEN.indexOf(slug); return i === -1 ? ORDEN.length : i; };
 

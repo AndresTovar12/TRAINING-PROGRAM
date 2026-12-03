@@ -856,7 +856,7 @@ const DE_LA_APP = EJERCICIOS.map((e) => ({ ...e, created_by: 'otro-dueno' }))
 
 /* Punto 8: al leer, la sesión dice su Disciplina como en la app. */
 {
-  const dia = { day: 'Lun', name: 'S', cat: 'speed', disciplina: 'correr', tramos: [] }
+  const dia = { day: 'Lun', name: 'S', cat: 'otro', catNombre: 'speed', catColor: '#5DA0FF', disciplina: 'correr', tramos: [] }
   igual((palabrasDeSesion(dia) as any).disciplina, 'Running', 'la sesión dice Running, no «correr»')
   igual((palabrasDeSesion({ ...dia, disciplina: 'velocidad' }) as any).disciplina, 'Running', 'la vieja «velocidad» también')
   ok('sesión en palabras: la Disciplina con su nombre de la app')

@@ -37,7 +37,7 @@ puestas[0].exercises.push(ej('Otro'));
 assert.equal(w2.exercises.length, 3, 'asignar da una COPIA: no toca lo guardado');
 
 /* ---- Un día doble (la sesión de la mañana y la de la tarde: dos entradas del mismo día) también se guarda ---- */
-const am = { day: 'Jue', name: 'Velocidad', turno: 'AM', cat: 'speed', exercises: [ej('Sprint')] };
+const am = { day: 'Jue', name: 'Velocidad', turno: 'AM', cat: 'otro', catNombre: 'speed', catColor: '#5DA0FF', disciplina: 'correr', exercises: [ej('Sprint')] };
 const pm = { day: 'Jue', name: 'Fuerza', turno: 'PM', cat: 'gym', exercises: [ej('Press'), ej('Remo'), { isNote: true, text: 'Pausa' }] };
 const wd = workoutDeSesiones([am, pm]);
 assert.equal(wd.otras.length, 1, 'la de la tarde va en `otras`');

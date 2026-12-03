@@ -104,10 +104,10 @@ const lower = {
   const poca = aEntrenoCanonico(pasosDeLaSesion({ cat: 'gym', exercises: [ex('Sentadilla'), ex('Press')] }));
   assert.deepEqual(poca.pasos.map((p) => [p.nombre, p.termina.por, p.meta]), [['Sentadilla', 'boton', null], ['Press', 'boton', null]]);
   assert.deepEqual(poca.grupos, []);
-  const notas = aEntrenoCanonico(pasosDeLaSesion({ cat: 'speed', exercises: [{ isNote: true, text: 'Sprint 6 x 30 yd' }] }));
+  const notas = aEntrenoCanonico(pasosDeLaSesion({ cat: 'otro', catNombre: 'speed', catColor: '#5DA0FF', disciplina: 'correr', exercises: [{ isNote: true, text: 'Sprint 6 x 30 yd' }] }));
   assert.deepEqual(notas.pasos[0], { clave: 'n.0', tipo: 'nota', nombre: 'Sprint 6 x 30 yd', termina: { por: 'boton' }, meta: null, opcional: false });
-  assert.equal(notas.deporte, 'velocidad');
-  const vel = aEntrenoCanonico(pasosDeLaSesion({ cat: 'speed', exercises: [ex('Sprint', { sets: '5-6', reps: '30', unidad: 'yd', descanso: '90 seg' })] }));
+  assert.equal(notas.deporte, 'correr');
+  const vel = aEntrenoCanonico(pasosDeLaSesion({ cat: 'otro', catNombre: 'speed', catColor: '#5DA0FF', disciplina: 'correr', exercises: [ex('Sprint', { sets: '5-6', reps: '30', unidad: 'yd', descanso: '90 seg' })] }));
   assert.deepEqual(vel.grupos, [{ serie: 1, repeticiones: 5, opcionales: 1, desde: 0, hasta: 10 }]);
   assert.equal(vel.pasos.at(-1).opcional, true, 'la vuelta 6 viaja marcada como opcional');
   assert.deepEqual(vel.pasos[0].termina, { por: 'distancia', valor: 27.43 }, 'yardas ya en metros');
