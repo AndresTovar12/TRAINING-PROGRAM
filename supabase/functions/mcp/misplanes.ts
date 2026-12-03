@@ -7,7 +7,7 @@ import {
   armarFasesDeLaIA, avisosDeRespuestas, BORRA, ESCRIBE, ESTRUCTURA_OK, DECIDE_TU, FASE, FASES, planDe, SESION_CON_DIA, SIN_CANTIDAD_OK, SIN_FICHA_OK, SOLO_LEER,
 } from './coach.ts'
 import {
-  buscarFase, buscarSemana, describirDia, describirSemana, diaDesdeEntrada, fasesDe, guardarFases, normalizar, planQueEdito, repertorioVisible, tipoDePlan, vistaPreviaDelPlan,
+  buscarFase, buscarSemana, describirDia, describirSemana, diaDesdeEntrada, etiquetasDelCoach, fasesDe, guardarFases, normalizar, planQueEdito, repertorioVisible, tipoDePlan, vistaPreviaDelPlan,
 } from './plan.ts'
 import { anotarDia, exigirRespuestas, lineasDeRevision, nuevaRevision } from './preguntas.ts'
 import { claseDe } from './app/clases.js'
@@ -143,7 +143,7 @@ export function buscarItem(items: Item[], carpetas: any[], ref: string, tipo?: T
 
 /** ¿Esta sesión es de alguno de estos tipos? Se compara con el nombre del tipo («gym», «Correr», uno propio…). */
 function esDeTipo(dia: any, tipos: string[]) {
-  // Por su clave («speed», «football») o por el nombre que se ve en la app («Neural», «Cancha»): la IA dice el de la app (1 dic 2026).
+  // Por su clave («football») o por el nombre que se ve en la app («Cancha»): la IA dice el de la app (1 dic 2026).
   const nombres = [dia?.cat, dia?.catNombre, (CAT_COLORS as any)[dia?.cat]?.label].filter(Boolean).map((x: string) => sinAcentos(x))
   return tipos.some((t) => nombres.includes(sinAcentos(t)))
 }
@@ -405,7 +405,7 @@ export function herramientasDeMisPlanes(server: McpServer, quien: Quien) {
       semana: z.coerce.number().optional().describe('Camino 1: guarda esta semana como rutina semanal (o, con "dia", el día de esa semana).'),
       dia: z.string().optional().describe('Camino 1: guarda ese día (lunes … domingo) como workout.'),
       solo_tipos: z.array(z.string()).optional().describe('Camino 1: conserva solo las sesiones de estos TIPOS DE SESIÓN (la etiqueta de color, ej.: ["Gym"]).'),
-      sin_tipos: z.array(z.string()).optional().describe('Camino 1: quita las sesiones de estos TIPOS DE SESIÓN (la etiqueta de color, ej.: ["Correr", "Neural"]).'),
+      sin_tipos: z.array(z.string()).optional().describe('Camino 1: quita las sesiones de estos TIPOS DE SESIÓN (la etiqueta de color, ej.: ["Correr", "Cancha"]).'),
       tipo: z.enum(['programa', 'rutina', 'workout']).optional().describe('Camino 2: qué se arma.'),
       sesiones: z.array(SESION_CON_DIA).optional().describe('Camino 2, rutina o workout: las sesiones. En un workout "dia" no importa (se ignora); normalmente una sesión, dos si es mañana y tarde.'),
       fases: FASES,
@@ -459,7 +459,7 @@ export function herramientasDeMisPlanes(server: McpServer, quien: Quien) {
         data = workoutDeSesiones(dias)
         tipoFinal = 'workout'
       } else {
-        const { nuevas } = armarFasesDeLaIA({ tipo: tipo === 'rutina' ? 'rutina' : 'fases', sesiones, fases }, repertorio, rev, { decideTu: decide_tu === true })
+        const { nuevas } = armarFasesDeLaIA({ tipo: tipo === 'rutina' ? 'rutina' : 'fases', sesiones, fases }, repertorio, rev, { decideTu: decide_tu === true, etiquetas: await etiquetasDelCoach(quien) })
         aceptado = exigirRespuestas({ revision: rev, catalogo: repertorio, plan: null, respuestas: { sin_ficha_ok, sin_cantidad_ok, estructura_ok } })
         lineas = lineasDeRevision(rev)
         const normales = normalizar(nuevas)
@@ -739,7 +739,7 @@ export function herramientasDeMisPlanes(server: McpServer, quien: Quien) {
       desde_mis_planes: z.string().optional().describe('Copiar de un programa o una rutina guardados en Mis planes (nombre o id).'),
       fases_elegidas: z.array(z.coerce.string()).optional().describe('Solo estas fases (números o nombres). Sin esto, todas.'),
       solo_tipos: z.array(z.string()).optional().describe('Conserva solo las sesiones de estos TIPOS DE SESIÓN (la etiqueta de color, ej.: ["Gym"]).'),
-      sin_tipos: z.array(z.string()).optional().describe('Quita las sesiones de estos TIPOS DE SESIÓN (la etiqueta de color, ej.: ["Correr", "Neural"]).'),
+      sin_tipos: z.array(z.string()).optional().describe('Quita las sesiones de estos TIPOS DE SESIÓN (la etiqueta de color, ej.: ["Correr", "Cancha"]).'),
       reemplazar: z.boolean().optional().describe('true para reemplazar el plan que ya tenga (solo después de preguntarle a la persona).'),
       confirmado: z.boolean().optional().describe('true SOLO después de enseñarle a la persona la vista previa (la primera respuesta) y que diga que sí.'),
       ...(esMaster ? { de_origen: z.string().optional().describe('Solo con desde_atleta: de qué profesional es el programa que se copia. Sin esto, el del coach principal.') } : {}),

@@ -8,7 +8,7 @@ import { EtiquetaDeAutor } from '@/features/training/EquipoDelAtleta';
  * cuántos ejercicios y cuánto dura) y, abierta, su contenido.
  *
  * TOMA EL COLOR DEL TIPO DE LA SESIÓN (`aspecto`, de `aspectoDelTipo`): fondo muy clarito,
- * borde y un ícono propio —Gym morado con pesa, Neural naranja con rayo, Correr rojo…—, igual
+ * borde y un ícono propio —Gym morado con pesa, Cancha naranja con balón, Correr rojo…—, igual
  * que en el editor del coach. Andrés, 9 oct 2026: «las cards deberían tomar el color del tipo
  * de workout y quitar el AM/PM»; «le estoy dando demasiada importancia al horario». Antes la
  * mañana era naranja con un sol que sale y la tarde azul con uno que se pone: el horario

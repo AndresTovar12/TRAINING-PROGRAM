@@ -27,7 +27,7 @@ const PLAN_POR_FASES = () => ({
     kind: 'periodized', estructura: 'fases', foto: '/fotos/plan.jpg', ciencia: [{ id: 'c1', titulo: 'Por qué', texto: 'Progresión' }],
     phases: [
       { id: 'p-1', num: 1, name: 'Fuerza', weekData: [
-        semana(1, [dia('Lun', 'Piernas', 'gym'), dia('Mar', 'Velocidad', 'correr', [ex('Sprints')]), dia('Jue', 'Torso', 'gym', [ex('Pull Ups', 'id-pullups')]), dia('Vie', 'Neural', 'neural', [ex('Saltos')])]),
+        semana(1, [dia('Lun', 'Piernas', 'gym'), dia('Mar', 'Velocidad', 'correr', [ex('Sprints')]), dia('Jue', 'Torso', 'gym', [ex('Pull Ups', 'id-pullups')]), dia('Vie', 'Cancha', 'football', [ex('Saltos')])]),
         semana(2, [dia('Lun', 'Piernas', 'gym'), dia('Mar', 'Velocidad', 'correr', [ex('Sprints')])]),
       ] },
       { id: 'p-2', num: 2, name: 'Potencia', weekData: [semana(1, [dia('Lun', 'Potencia', 'gym')])] },
@@ -103,7 +103,7 @@ const SEMBRADO = () => ({ carpetas_planes: CARPETAS, routine_templates: PLANTILL
   const f1 = sc(await tools.abrir_de_mis_planes({ item: 'Fuerza 8 semanas', fase: '1' }))
   igual([f1.fase, f1.semanas.length, f1.semanas[0].dias.length], ['Fuerza', 2, 4], 'con una fase: sus semanas y días')
   const s1 = sc(await tools.abrir_de_mis_planes({ item: 'Fuerza 8 semanas', fase: 'Fuerza', semana: 1 }))
-  igual(s1.dias.map((d: any) => d.sesion), ['Piernas', 'Velocidad', 'Torso', 'Neural'], 'con una semana: sus días')
+  igual(s1.dias.map((d: any) => d.sesion), ['Piernas', 'Velocidad', 'Torso', 'Cancha'], 'con una semana: sus días')
   const d1 = sc(await tools.abrir_de_mis_planes({ item: 'Fuerza 8 semanas', fase: 1, semana: 1, dia: 'jueves' }))
   igual([d1.sesiones[0].sesion, d1.sesiones[0].ejercicios.map((e: any) => e.nombre)], ['Torso', ['Pull Ups']], 'con un día: sus ejercicios')
   cierto(/no tiene sesión/.test(await falla(tools.abrir_de_mis_planes({ item: 'Fuerza 8 semanas', fase: 1, semana: 1, dia: 'domingo' }))), 'un día sin sesión lo dice')
@@ -133,7 +133,7 @@ const SEMBRADO = () => ({ carpetas_planes: CARPETAS, routine_templates: PLANTILL
   igual([...new Set(tipos)], ['gym'], 'la copia solo trae sesiones de gimnasio')
   igual([guardado.data.kind, guardado.data.foto, guardado.data.ciencia?.length], ['periodized', '/fotos/plan.jpg', 1], 'conserva la foto y la ciencia del plan')
   const original = plan.datos.plans[0].data.phases[0].weekData[0].days.map((d: any) => d.cat)
-  igual(original, ['gym', 'correr', 'gym', 'neural'], 'el plan del atleta no se tocó')
+  igual(original, ['gym', 'correr', 'gym', 'football'], 'el plan del atleta no se tocó')
   cierto(plan.planesActualizados.length === 0, 'ni se actualizó nada de planes')
 
   // Con «sin_tipos» y fases elegidas.
@@ -144,7 +144,7 @@ const SEMBRADO = () => ({ carpetas_planes: CARPETAS, routine_templates: PLANTILL
 
   // Una semana → rutina; un día → workout.
   const p3 = armar({ ...SEMBRADO(), plans: [PLAN_POR_FASES()] })
-  const r = sc(await p3.tools.guardar_en_mis_planes({ nombre: 'Semana de fuerza', desde_atleta: 'zz_atleta', fase: 1, semana: 1, sin_tipos: ['correr', 'neural'] }))
+  const r = sc(await p3.tools.guardar_en_mis_planes({ nombre: 'Semana de fuerza', desde_atleta: 'zz_atleta', fase: 1, semana: 1, sin_tipos: ['correr', 'football'] }))
   igual([r.guardado.tipo, r.guardado.resumen], ['rutina', '2 días · 2 sesiones'], 'una semana se guarda como rutina semanal')
   const rf = p3.datos.routine_templates.at(-1)
   igual([rf.kind, rf.data.days.map((d: any) => d.day)], ['week', ['Lun', 'Jue']], 'en routine_templates, kind week')
@@ -390,7 +390,7 @@ const idsDeFases = (plan: any) => plan.data.phases.map((f: any) => f.id)
 
   // De Mis planes.
   const m2 = mundo()
-  const mp = sc(await m2.tools.copiar_plan_a_atleta({ confirmado: true, atleta: 'zz_tres', titulo: 'De mi catálogo', desde_mis_planes: 'Fuerza 8 semanas', sin_tipos: ['correr', 'neural'] }))
+  const mp = sc(await m2.tools.copiar_plan_a_atleta({ confirmado: true, atleta: 'zz_tres', titulo: 'De mi catálogo', desde_mis_planes: 'Fuerza 8 semanas', sin_tipos: ['correr', 'football'] }))
   igual([mp.listo, mp.copiado_de, mp.tamano], [true, 'De Mis planes: Fuerza 8 semanas', '2 fase(s), 3 semana(s)'], 'copia un programa guardado')
   igual(mp.sesiones_quitadas, '3 sesión(es) no entraron a la copia por el filtro de tipos.', 'con el filtro')
   igual(JSON.stringify(m2.datos.programas_guardados[0].data).includes('correr'), true, 'y lo guardado en Mis planes no se tocó')
@@ -473,10 +473,10 @@ const idsDeFases = (plan: any) => plan.data.phases.map((f: any) => f.id)
   ok('guardar_en_mis_planes con reemplazar_a: confirma, reemplaza el contenido y no crea copias')
 }
 
-/* El filtro de tipos de sesión entiende el nombre de la app («Neural» es la clave «neural»/«speed»). */
+/* El filtro de tipos de sesión entiende el nombre de la app («Cancha» es la clave «football»). */
 {
   const m = mundo()
-  const r = sc(await m.tools.copiar_plan_a_atleta({ confirmado: true, atleta: 'zz_tres', titulo: 'Sin velocidad', desde_atleta: 'zz_atleta', sin_tipos: ['Correr', 'Neural'] }))
+  const r = sc(await m.tools.copiar_plan_a_atleta({ confirmado: true, atleta: 'zz_tres', titulo: 'Sin velocidad', desde_atleta: 'zz_atleta', sin_tipos: ['Correr', 'Cancha'] }))
   cierto(/sesi/.test(r.sesiones_quitadas ?? ''), `quita por el nombre de la app (${JSON.stringify(r)})`)
   ok('tipos de sesión: el filtro entiende el nombre de la app')
 }

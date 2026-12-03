@@ -682,9 +682,18 @@ export function nombresDelDia(d: any): string[] {
 const UNIDADES_VALIDAS = new Set(MEDIDAS.map((m: any) => m.id))
 
 /** Un tipo de sesión escrito como sea ("gym", "Recovery", "Yoga") → los campos del día. */
-function tipoDesdeTexto(texto?: string) {
+/** Las etiquetas propias del coach (`session_types`): con ellas, «speed» o «Boxeo» se guardan con SU color, ícono e id (3 dic 2026), no en gris. */
+export async function etiquetasDelCoach(quien: Quien): Promise<{ id: string; nombre: string; color: string; icono: string | null }[]> {
+  const { data } = await quien.db.from('session_types').select('id, nombre, color, icono').eq('coach_id', quien.id)
+  return (data ?? []) as any
+}
+
+function tipoDesdeTexto(texto?: string, etiquetas: { id: string; nombre: string; color: string; icono: string | null }[] = []) {
   if (!texto) return { cat: 'gym' }
   const buscado = sinAcentos(texto)
+  // Una etiqueta propia del coach con ese nombre gana (así «speed», la que reemplazó a «Neural» el 3 dic 2026, sale azul y ligada a su fila).
+  const suya = etiquetas.find((t) => sinAcentos(t.nombre) === buscado)
+  if (suya) return { cat: 'otro', catNombre: suya.nombre, catColor: suya.color, catIcono: suya.icono ?? null, catTipoId: suya.id }
   for (const [slug, info] of Object.entries(CAT_COLORS) as [string, any][]) {
     if (buscado === slug || buscado === sinAcentos(info.label)) return { cat: slug }
   }
@@ -704,7 +713,7 @@ export function diaDesdeEntrada(
   diaSemana: Dia,
   sesion: SesionEntrada,
   repertorio: { id: string; name: string }[],
-  opciones: { decideTu?: boolean } = {},
+  opciones: { decideTu?: boolean; etiquetas?: { id: string; nombre: string; color: string; icono: string | null }[] } = {},
 ) {
   const sinFicha: string[] = []
   const supuestos: string[] = []
@@ -861,7 +870,7 @@ export function diaDesdeEntrada(
     const miembros = exercises.filter((ex: any) => ex.set === grupo)
     if (miembros.length) (miembros[miembros.length - 1] as any).descansoSet = descanso
   })
-  const tipo = tipoDesdeTexto(sesion.tipo)
+  const tipo = tipoDesdeTexto(sesion.tipo, opciones.etiquetas)
   const dia: Record<string, any> = {
     day: diaSemana,
     name: sesion.nombre?.trim() || 'Sesión',

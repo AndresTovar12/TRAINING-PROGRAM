@@ -195,16 +195,24 @@ function lecturaDeDescanso(escrito) {
 /* ------------------------------------------------------------------ */
 
 // Qué deporte mide un reloj en cada tipo de sesión de base (los tipos propios del coach no dicen: `null`).
+// «Neural» (`speed`) se quitó el 3 dic 2026: sus sesiones pasaron a la etiqueta propia «speed»; una que aún traiga `speed` mide por su Disciplina.
 const DEPORTE_DEL_TIPO = {
-  gym: 'fuerza', speed: 'velocidad', recovery: 'recuperacion', football: 'futbol', tests: 'pruebas', team: 'equipo',
+  gym: 'fuerza', recovery: 'recuperacion', football: 'futbol', tests: 'pruebas', team: 'equipo',
   correr: 'correr', bici: 'bici', natacion: 'natacion', yoga: 'yoga', movilidad: 'movilidad', terapia: 'terapia', clase: 'clase',
 };
 
-/** El deporte de un día según su tipo; un tipo desconocido se trata como gym, igual que `tipoDeSesion`. */
+/* Si la etiqueta no dice deporte (una propia del coach, o la vieja `speed`), lo dice la DISCIPLINA de la sesión (3 dic 2026): así «Velocidad · día 1»
+   (Running, etiqueta propia «speed») el reloj la sigue midiendo como carrera. Las claves viejas de Disciplina se leen como las de hoy. */
+const DEPORTE_DE_LA_DISCIPLINA = { correr: 'correr', velocidad: 'correr', bici: 'bici', nadar: 'natacion', pesas: 'fuerza', movilidad: 'movilidad', fisio: 'movilidad' };
+
+/** El deporte de un día según su tipo; sin uno que lo diga, según su Disciplina; un tipo desconocido sin Disciplina se trata como gym. */
 export function deporteDelTipo(day) {
   const cat = day?.cat;
-  if (cat === 'otro' || cat === 'off') return null;
-  return DEPORTE_DEL_TIPO[cat] ?? 'fuerza';
+  if (cat === 'off') return null;
+  if (cat !== 'otro' && DEPORTE_DEL_TIPO[cat]) return DEPORTE_DEL_TIPO[cat];
+  const porDisciplina = DEPORTE_DE_LA_DISCIPLINA[day?.disciplina] ?? null;
+  if (porDisciplina) return porDisciplina;
+  return cat === 'otro' ? null : 'fuerza';
 }
 
 const nombreDe = (ex) => texto(ex?.name) || 'Ejercicio';

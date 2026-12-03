@@ -9,8 +9,8 @@ import { FONT } from '@/lib/theme';
 import { HoyTeToca, HoyTeTocaEquipo, HoyDescansas, HoyEnPausa } from '@/features/training/home/HoyTeToca';
 import { CuadroDePrograma, CuadroDeSalud } from '@/features/training/home/Cuadros';
 
-const TIPOS = ['gym', 'speed', 'correr', 'recovery', 'bici', 'yoga'];
-const META = (i) => [['Gym', '8 ejercicios', '60 min'], ['Neural', '4 ejercicios', '45 min'], ['Correr', '1 ejercicio'], ['Recovery', '12 ejercicios', '90 min']][i % 4];
+const TIPOS = ['gym', 'football', 'correr', 'recovery', 'bici', 'yoga'];
+const META = (i) => [['Gym', '8 ejercicios', '60 min'], ['Cancha', '4 ejercicios', '45 min'], ['Correr', '1 ejercicio'], ['Recovery', '12 ejercicios', '90 min']][i % 4];
 window.__clics = [];
 
 /** Lo que dibuja cada variante. `nombres`: el de cada sesión (o uno solo para todas). */
@@ -25,7 +25,7 @@ function Variante({ v, nombres }) {
   if (v.tipo === 'equipo') {
     const programa = { id: 'p1', color: '#7C5CFF', profesional: { full_name: 'María de los Ángeles Hernández', profesion: 'fisioterapeuta' } };
     const entradas = [{ programa, day: { cat: 'gym' }, dayIdx: 0, partes: sesiones.slice(0, Math.max(1, Math.ceil(n / 2))).map((s, i) => ({ nombre: s.nombre, ejercicios: i + 3, minutos: '60 min', hecha: i === 1, bloque: i })) },
-      ...(n > 1 ? [{ programa: { ...programa, id: 'p2' }, day: { cat: 'speed' }, dayIdx: 1, partes: sesiones.slice(Math.ceil(n / 2)).map((s, i) => ({ nombre: s.nombre, ejercicios: 1, minutos: null, hecha: false, bloque: i })) }] : [])];
+      ...(n > 1 ? [{ programa: { ...programa, id: 'p2' }, day: { cat: 'football' }, dayIdx: 1, partes: sesiones.slice(Math.ceil(n / 2)).map((s, i) => ({ nombre: s.nombre, ejercicios: 1, minutos: null, hecha: false, bloque: i })) }] : [])];
     return <HoyTeTocaEquipo entradas={entradas.filter((e) => e.partes.length)} onAbrir={(e) => window.__clics.push(e.dayIdx)} conAutor={v.conAutor !== false} cuando={v.cuando} />;
   }
   if (v.tipo === 'descanso') return <HoyDescansas titulo={nombre(0)} siguiente={`Sigue: viernes · ${nombre(1)}`} boton="Ver mi plan" onVerPlan={() => {}} />;

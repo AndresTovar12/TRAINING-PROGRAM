@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, Plus, SlidersHorizontal } from 'lucide-react';
 import { useAviso } from '@/components/AvisoPasajero';
 import { aspectoDelTipo } from '@/lib/aspectoDelTipo';
-import { cargaCatalogo } from '@/lib/iconosDeTipo';
+import { cargaCatalogo, normaliza } from '@/lib/iconosDeTipo';
 import { FONT, KP, T, tipoDeSesion, UI } from '@/lib/theme';
 import HojaTipoNuevo from '@/features/admin/HojaTipoNuevo';
 import HojaTiposDeSesion from '@/features/admin/HojaTiposDeSesion';
@@ -70,6 +70,14 @@ export default function SelectorTipoSesion({ day, onPatch, coachId, puedeCrear =
   useEffect(() => {
     if (abierto) miraSiHayMas();
   }, [abierto, propios.length, base.length, miraSiHayMas]);
+
+  /* «NEURAL» SE QUITÓ (3 dic 2026). Una sesión que aún traiga `speed` (un borrador, un teléfono que estaba sin red) pasa, al abrirse en el editor, a la
+     etiqueta «speed» del coach si la tiene; si no, se queda como está (se ve como «speed» en azul). Así al guardar ningún editor vuelve a escribir `speed`. */
+  useEffect(() => {
+    if (day?.cat !== 'speed' || !puedeCrear) return;
+    const suya = propios.find((t) => normaliza(t.nombre) === 'speed');
+    if (suya) onPatch({ cat: 'otro', catNombre: suya.nombre, catColor: suya.color, catIcono: suya.icono ?? null, catTipoId: suya.id });
+  }, [day?.cat, propios, puedeCrear, onPatch]);
 
   const abre = () => {
     // Los íconos de la hoja de «Tipo nuevo» empiezan a bajar al abrir el menú, para que estén cuando se necesiten.

@@ -1,6 +1,8 @@
 // Editar etiquetas (3 dic 2026): los tonos de la tarjeta y el cambio de la copia en las sesiones. `node scripts/prueba-etiquetas.mjs`
 import assert from 'node:assert/strict';
 import { tonosDeEtiqueta, reetiqueta } from '../src/lib/etiquetas.js';
+import { CAT_COLORS, tipoDeSesion } from '../src/lib/theme.js';
+import { deporteDelTipo } from '../src/lib/entreno.js';
 
 const COLORES_TIPO = ['#A480FF', '#FFA047', '#3DD9A0', '#5DA0FF', '#F2555A', '#00B3C7', '#EC7FB0', '#22C08A', '#F0A81F', '#9090A0'];
 const calidos = new Set(['#FFA047', '#F0A81F']);
@@ -34,4 +36,11 @@ assert.deepEqual(original.phases[0].weekData[0].days[3], { day: 'Jue', name: 'D'
 // Un objeto que solo trae `cat` (no es una sesión) no se toca.
 const raro = { cat: 'gym', algo: 1 };
 assert.equal(reetiqueta(raro, { modo: 'app', slug: 'gym', nuevo }), raro);
+// «Neural» se quitó (3 dic 2026): ya no es de la app; una sesión vieja con `speed` se ve «speed» en azul (no Gym) y el reloj la mide por su Disciplina.
+assert.equal(CAT_COLORS.speed, undefined, 'Neural ya no es una etiqueta de la app');
+assert.deepEqual(tipoDeSesion({ cat: 'speed' }), { c: '#5DA0FF', label: 'speed' });
+assert.equal(deporteDelTipo({ cat: 'speed', disciplina: 'correr' }), 'correr');
+assert.equal(deporteDelTipo({ cat: 'otro', catNombre: 'speed', disciplina: 'correr' }), 'correr', '«Velocidad · día 1» sigue midiendo carrera');
+assert.equal(deporteDelTipo({ cat: 'otro', catNombre: 'Boxeo' }), null, 'una propia sin Disciplina que diga deporte: como antes');
+assert.equal(deporteDelTipo({ cat: 'gym', disciplina: 'correr' }), 'fuerza', 'una etiqueta de la app que dice deporte manda');
 console.log('Todo bien: etiquetas (10 colores, propias por id y por nombre, de la app y su original)');

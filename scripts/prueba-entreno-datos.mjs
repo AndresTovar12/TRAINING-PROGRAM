@@ -71,7 +71,7 @@ const lower = {
   assert.deepEqual(puntosDeVueltas(solo, vistaDelEntreno(solo, undefined, 0).estados, 1, '0.1.0'), []);
   assert.equal(puntosDeVueltas(solo, vistaDelEntreno(solo, undefined, 0).estados, 2, '1.1.0').length, 2);
   // Un rango de vueltas: las de más son opcionales (punteadas).
-  const vel = pasosDeLaSesion({ cat: 'speed', exercises: [ex('Sprint', { sets: '5-6', reps: '30', unidad: 'yd' })] });
+  const vel = pasosDeLaSesion({ cat: 'otro', catNombre: 'speed', catColor: '#5DA0FF', disciplina: 'correr', exercises: [ex('Sprint', { sets: '5-6', reps: '30', unidad: 'yd' })] });
   const pv = puntosDeVueltas(vel, vistaDelEntreno(vel, undefined, 0).estados, 1, '0.1.0');
   assert.equal(pv.length, 6);
   assert.deepEqual(pv.map((p) => p.opcional), [false, false, false, false, false, true]);
@@ -187,10 +187,10 @@ const lower = {
   av = saltaPaso(plan, av, 3000); // se salta la vuelta 3: cuenta como pasado
   assert.deepEqual(segmentosDeAvance(plan, vistaDelEntreno(plan, av, 3500).estados), [3 / 5, 0, 0]);
   // Lo opcional no cuenta para el total del Set.
-  const vel = pasosDeLaSesion({ cat: 'speed', exercises: [ex('Sprint', { sets: '3-4', reps: '30', unidad: 'm' })] });
+  const vel = pasosDeLaSesion({ cat: 'otro', catNombre: 'speed', catColor: '#5DA0FF', disciplina: 'correr', exercises: [ex('Sprint', { sets: '3-4', reps: '30', unidad: 'm' })] });
   assert.deepEqual(segmentosDeAvance(vel, vistaDelEntreno(vel, marcaListo(vel, undefined, 1), 2).estados), [1 / 3]);
   // Sin Sets (puras notas): una sola pieza.
-  const notas = pasosDeLaSesion({ cat: 'speed', exercises: [{ isNote: true, text: 'A' }, { isNote: true, text: 'B' }] });
+  const notas = pasosDeLaSesion({ cat: 'otro', catNombre: 'speed', catColor: '#5DA0FF', disciplina: 'correr', exercises: [{ isNote: true, text: 'A' }, { isNote: true, text: 'B' }] });
   assert.deepEqual(segmentosDeAvance(notas, vistaDelEntreno(notas, marcaListo(notas, undefined, 1), 2).estados), [0.5]);
 }
 
@@ -229,7 +229,7 @@ const lower = {
   const nombres = pasosDeLaSesion({ cat: 'gym', exercises: [ex('A'), ex('B')] });
   assert.deepEqual(tarjetasDeLaLista(nombres, vistaDelEntreno(nombres, undefined, 0).estados, '0.1.0').map((t) => [t.titulo, t.filas.map((f) => f.nombre)]), [['Set 1', ['A']], ['Set 2', ['B']]]);
   // Un día de puras notas: sin título de serie, una fila por nota.
-  const notas = pasosDeLaSesion({ cat: 'speed', exercises: [{ isNote: true, text: 'A' }, { isNote: true, text: 'B' }] });
+  const notas = pasosDeLaSesion({ cat: 'otro', catNombre: 'speed', catColor: '#5DA0FF', disciplina: 'correr', exercises: [{ isNote: true, text: 'A' }, { isNote: true, text: 'B' }] });
   const tn = tarjetasDeLaLista(notas, vistaDelEntreno(notas, undefined, 0).estados, 'n.0');
   assert.equal(tn.length, 1, 'todas las notas en una sola tarjeta');
   assert.deepEqual(tn[0].filas.map((f) => [tn[0].titulo, f.nombre, f.estado]), [[null, 'A', 'actual'], [null, 'B', 'pendiente']]);

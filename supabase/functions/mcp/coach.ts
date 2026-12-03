@@ -9,7 +9,7 @@ import {
   sinConfirmarBorrado, TEXTO_CONFIRMADO_BORRAR,
 } from './util.ts'
 import {
-  buscarFase, buscarSemana, conEquipo, describirDia, describirSemana, diaDesdeEntrada,
+  buscarFase, buscarSemana, conEquipo, describirDia, describirSemana, diaDesdeEntrada, etiquetasDelCoach,
   elegirPrograma, equipoDe, faseNueva,
   fasesDe, firmasDeGrupos, guardarFases, idDeSesion, miProgramaCon, nombreDelDia, nombresDeEjercicios, planesActivos, programaQueEdito, planQueEdito,
   repertorioVisible, resumenDelPlan, semanaNueva, siguienteNumFase, siguienteNumSemana, tipoDePlan, normalizar, claveDeRegistro, vistaPreviaDelPlan,
@@ -111,7 +111,7 @@ const QUE_ARMA: Record<string, string> = {
   deporte: 'lista de drills de cancha y juego del repertorio (con su Ejemplo y Explicación), en minutos y esfuerzo, con distancia, tiempo y descanso; calentamiento y enfriamiento propios. No tiene las herramientas de sprints de Running',
 }
 const GUIA_DE_DISCIPLINAS = ORDEN_DE_FAMILIAS.map((d: string) => `${(FAMILIAS as any)[d].nombre}: ${QUE_ARMA[d] ?? (FAMILIAS as any)[d].detalle}`)
-const DISCIPLINA_VS_TIPO = 'DISCIPLINA y TIPO DE SESIÓN son dos cosas distintas, aunque compartan palabras (Gym, Movilidad y Clase están en las dos listas; Correr y Running, Bici y Cycling se parecen). La DISCIPLINA decide el editor y cómo ve el atleta el entreno (qué anota, si va al reloj); también la lleva cada ficha de ejercicio. El TIPO DE SESIÓN es solo la etiqueta de color del calendario (Gym, Neural, Cancha, Correr…). Di siempre cuál de las dos es. Ejemplo: sprints y técnica de carrera = Disciplina Running (tipo de sesión, el que quiera el coach, ej. Neural).'
+const DISCIPLINA_VS_TIPO = 'DISCIPLINA y TIPO DE SESIÓN son dos cosas distintas, aunque compartan palabras (Gym, Movilidad y Clase están en las dos listas; Correr y Running, Bici y Cycling se parecen). La DISCIPLINA decide el editor y cómo ve el atleta el entreno (qué anota, si va al reloj); también la lleva cada ficha de ejercicio. El TIPO DE SESIÓN es solo la etiqueta de color del calendario (Gym, Cancha, Correr…). Di siempre cuál de las dos es. Ejemplo: sprints y técnica de carrera = Disciplina Running (tipo de sesión, el que quiera el coach, ej. Cancha).'
 const TEXTO = z.union([z.string(), z.number()]).transform(String)
 const EJ_DE_SET = z.object({
   nombre: z.string(), cuanto: z.string().optional().describe('«30 m», «10 reps», «20 seg».'), descanso: z.string().optional().describe('«regreso caminando», «30 seg», «sin descanso».'),
@@ -162,7 +162,7 @@ const CALENTAMIENTO = z.object({ forma: z.string().optional().describe('guiado o
 
 export const SESION = {
   nombre: z.string().optional().describe('Nombre de la sesión, ej.: "Tren inferior — fuerza".'),
-  tipo: z.string().optional().describe('El TIPO DE SESIÓN: solo la etiqueta de color del calendario, NO decide el editor (eso es la Disciplina). Los de la app: Gym, Neural, Recovery, Cancha, Tests, Equipo (sesión con el equipo deportivo), Correr, Bici, Natación, Yoga, Movilidad, Terapia, Clase, OFF (descanso), o uno propio. Sin él, sale de la Disciplina.'),
+  tipo: z.string().optional().describe('El TIPO DE SESIÓN: solo la etiqueta de color del calendario, NO decide el editor (eso es la Disciplina). Los de la app: Gym, Recovery, Cancha, Tests, Equipo (sesión con el equipo deportivo), Correr, Bici, Natación, Yoga, Movilidad, Terapia, Clase, OFF (descanso), o uno propio. Sin él, sale de la Disciplina.'),
   disciplina: z.string().optional().describe(`La DISCIPLINA: decide el editor y cómo ve el atleta el entreno (no es el tipo de sesión). Una de: ${GUIA.disciplinas}. Qué arma cada una: ver_catalogos. Running, Cycling, Swimming y Triatlón van en "piezas"; Híbrido en "sets"; Deporte en "deporte"; Gym, Libre, Movilidad y Clase en "ejercicios".`),
   lugar: z.string().optional().describe('Solo Cycling: "ruta" o "estatica" (por defecto estática).'),
   piezas: z.array(PIEZA).optional(),
@@ -238,7 +238,7 @@ function programaParaLeer(quien: Quien, persona: Persona, programas: Programa[],
 const SIN_PROGRAMA = { plan: null, profesionalId: null, de: '', rol: 'coach', nombre: '', usuario: '', esPrincipal: true, altaEn: null } as unknown as Programa
 
 /** Arma los días de una semana a partir de sesiones con su día; lo que falta preguntar queda anotado en `rev`. */
-export function diasDesde(sesiones: any[], repertorio: any[], rev: Revision, donde = '', opciones: { decideTu?: boolean } = {}) {
+export function diasDesde(sesiones: any[], repertorio: any[], rev: Revision, donde = '', opciones: { decideTu?: boolean; etiquetas?: any[] } = {}) {
   return (sesiones ?? []).map((s) => {
     const clave = diaDesdeTexto(s.dia)
     const armado = diaDesdeEntrada(clave, s as SesionEntrada, repertorio, opciones)
@@ -291,7 +291,7 @@ export function armarFasesDeLaIA(
   entrada: { tipo: 'rutina' | 'fases'; sesiones?: any[]; fases?: any[] },
   repertorio: any[],
   rev: Revision,
-  opciones: { decideTu?: boolean } = {},
+  opciones: { decideTu?: boolean; etiquetas?: any[] } = {},
 ) {
   let nuevas: any[]
   if (entrada.tipo === 'rutina') {
@@ -758,7 +758,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     const persona = await buscarPersona(quien, atleta)
     const repertorio = await repertorioVisible(quien)
     const rev = nuevaRevision()
-    const { nuevas } = armarFasesDeLaIA({ tipo, sesiones, fases }, repertorio, rev, { decideTu: decide_tu === true })
+    const { nuevas } = armarFasesDeLaIA({ tipo, sesiones, fases }, repertorio, rev, { decideTu: decide_tu === true, etiquetas: await etiquetasDelCoach(quien) })
     const kind = tipo === 'rutina' ? 'weekly' : 'periodized'
     // El programa de ESTA persona con este atleta: su coach principal, el principal; un profesional del equipo, el suyo.
     const { plan: existente, profesionalId, de: deProfesional } = await planQueEdito(quien, persona, de)
@@ -854,10 +854,11 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     const clave: Dia = diaDesdeTexto(dia)
     const repertorio = await repertorioVisible(quien)
     const rev = nuevaRevision()
+    const etiquetas = await etiquetasDelCoach(quien)
     // La clase en video de una sesión no viaja en lo que manda la IA: se toma de la sesión que ya estaba (la del mismo nombre, o la que ocupaba ese lugar).
     const antes = (fases[fIdx].weekData[sIdx]?.days ?? []).filter((d: any) => d.day === clave)
     const nuevos = sesiones.map((s: any, i: number) => {
-      const armado = diaDesdeEntrada(clave, s, repertorio, { decideTu: decide_tu === true })
+      const armado = diaDesdeEntrada(clave, s, repertorio, { decideTu: decide_tu === true, etiquetas })
       const previa = antes.find((d: any) => s.nombre && d.name && mismoTexto(d.name, s.nombre)) ?? antes[i]
       if (claseDe(previa) && s.quitar_clase !== true && s.clase === undefined) (armado.dia as any).clase = structuredClone(previa.clase)
       /* Lo de un editor nuevo (piezas de Running, sets del Híbrido, drills de Deporte, calentamiento) tampoco se pierde si la IA reescribe la
