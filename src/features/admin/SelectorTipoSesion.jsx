@@ -37,7 +37,9 @@ import { TIPO_FIJO, copiaDeBase, useTiposDeSesion } from '@/features/admin/useTi
  * (quitar los suyos y los de la app, y volver a ponerlos). Ver `HojaTipoNuevo`
  * y `HojaTiposDeSesion`.
  */
-export default function SelectorTipoSesion({ day, onPatch, coachId, puedeCrear = true }) {
+/* `acabado` (3 dic 2026, «Encabezado de sesión · acabado»): el campo blanco del encabezado del editor, de 44 de alto, con el ícono de la etiqueta en su
+   tinta (sin cuadrito). `etiquetaId`: el letrero «Etiqueta» que lo nombra (aria-labelledby). */
+export default function SelectorTipoSesion({ day, onPatch, coachId, puedeCrear = true, acabado = false, etiquetaId = undefined }) {
   const [abierto, setAbierto] = useState(false);
   const [escena, setEscena] = useState(null); // null | 'admin' | 'nuevo' | 'editar'
   const [editando, setEditando] = useState(null); // { propio } o { base }: la etiqueta que se edita
@@ -161,16 +163,22 @@ export default function SelectorTipoSesion({ day, onPatch, coachId, puedeCrear =
   return (
     <div ref={caja} style={{ position: 'relative' }}>
       <button
-        type="button" onClick={abre} aria-haspopup="true" aria-expanded={abierto}
-        style={{
+        type="button" onClick={abre} aria-haspopup="true" aria-expanded={abierto} aria-labelledby={etiquetaId ? `${etiquetaId} ${etiquetaId}-v` : undefined}
+        className={acabado ? 'tl-campo' : undefined}
+        style={acabado ? {
+          width: '100%', height: 44, display: 'flex', alignItems: 'center', gap: 9, padding: '0 12px', borderRadius: 12, border: 'none', boxSizing: 'border-box',
+          background: 'rgba(255,255,255,0.92)', cursor: 'pointer', fontFamily: FONT, fontSize: 15, fontWeight: 600, color: T.text, textAlign: 'left',
+        } : {
           width: '100%', display: 'flex', alignItems: 'center', gap: 10,
           padding: '8px 12px 8px 8px', borderRadius: 12, border: 'none',
           background: UI.relleno, cursor: 'pointer', fontFamily: FONT, fontSize: 14,
           fontWeight: 700, color: T.text, textAlign: 'left',
         }}
       >
-        <MosaicoDeTipo aspecto={aspectoActual} tam={28} />
-        <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {acabado
+          ? <aspectoActual.Icono size={19} strokeWidth={2} style={{ flexShrink: 0, color: aspectoActual.tinta ?? T.accent }} />
+          : <MosaicoDeTipo aspecto={aspectoActual} tam={28} />}
+        <span id={etiquetaId ? `${etiquetaId}-v` : undefined} style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {actual.label}
         </span>
         <ChevronDown size={16} color={T.text3} style={{ flexShrink: 0 }} />

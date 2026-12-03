@@ -300,16 +300,46 @@ html.mapa-nativo-pantalla [data-mapa-portal] {
 @property --sh { syntax: '<color>'; inherits: false; initial-value: rgba(0, 0, 0, 0.4); }
 .tl-tarjeta-etiqueta { transition: --c1 0.28s cubic-bezier(0.23, 1, 0.32, 1), --c2 0.28s cubic-bezier(0.23, 1, 0.32, 1), --c3 0.28s cubic-bezier(0.23, 1, 0.32, 1), --sh 0.28s cubic-bezier(0.23, 1, 0.32, 1); }
 @media (prefers-reduced-motion: reduce) { .tl-tarjeta-etiqueta { transition: none; } }
-/* El editor del coach (3 dic 2026): la flecha de plegar y la tira de la sesión. Se hunden al tocarse, con foco visible; la flecha gira (sin giro con «reducir movimiento»). */
-.tl-plegar, .tl-tira { transition: transform 0.12s ease-out; }
-.tl-plegar:active { transform: scale(0.95); }
-.tl-tira:active { transform: scale(0.99); }
+/* El editor del coach, ENCABEZADO DE LA SESIÓN (3 dic 2026, «Despliegue de rutinas» + «acabado», vista previa https://claude.ai/artifact/FFCc4J1628K8KTT6smdWWv).
+   La flecha va en un degradado del color de la etiqueta (`--b1`, `--b2`, `--bsh` los pone `BotonDePlegar`) y su sombra crece al pasar el mouse; los campos
+   blancos llevan un borde de luz por dentro; los botones de la barra solo se tiñen al pasar el mouse; la tira tiene su sombra en capas. Todo se hunde un
+   poco al tocarse y tiene foco visible. Con «reducir movimiento», nada gira ni se mueve. */
+.tl-plegar {
+  background: linear-gradient(160deg, var(--b2), var(--b1)); /* estilo-ok: degradado del botón aprobado (3 dic 2026) */
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(0, 0, 0, 0.12), 0 4px 10px -3px var(--bsh);
+  transition: transform 0.16s ease-out, box-shadow 0.16s ease-out;
+}
+.tl-plegar:active { transform: scale(0.94); }
+.tl-tira {
+  box-shadow: 0 0 0 1px rgba(17, 19, 24, 0.05), 0 1px 2px rgba(17, 19, 24, 0.04), 0 4px 12px -6px rgba(17, 19, 24, 0.1);
+  transition: transform 0.12s ease-out, box-shadow 0.16s ease-out;
+}
+.tl-tira:active { transform: scale(0.995); }
+/* estilo-ok: borde de luz de los campos blancos (vista previa aprobada, 3 dic 2026) */
+.tl-campo { box-shadow: inset 0 0 0 1px rgba(17, 19, 24, 0.07); transition: box-shadow 0.15s ease; }
+.tl-barra-btn { transition: background 0.15s ease, transform 0.12s ease-out; }
+.tl-barra-btn:active { transform: scale(0.97); }
+.tl-agregar-sesion { background: rgba(37, 69, 229, 0.03); transition: background 0.15s ease, transform 0.12s ease-out; }
+.tl-agregar-sesion:active { transform: scale(0.99); }
+@media (hover: hover) and (pointer: fine) {
+  .tl-plegar:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(0, 0, 0, 0.12), 0 6px 14px -3px var(--bsh); }
+  .tl-tira:hover { box-shadow: 0 0 0 1px rgba(17, 19, 24, 0.07), 0 2px 4px rgba(17, 19, 24, 0.05), 0 8px 20px -8px rgba(17, 19, 24, 0.16); }
+  /* estilo-ok: el mismo borde de luz, más marcado al pasar el mouse */
+  .tl-campo:hover { box-shadow: inset 0 0 0 1px rgba(17, 19, 24, 0.13); }
+  .tl-barra-btn:hover { background: rgba(17, 19, 24, 0.045); }
+  .tl-barra-peligro:hover { background: rgba(220, 38, 38, 0.07); }
+  .tl-agregar-sesion:hover { background: rgba(37, 69, 229, 0.06); }
+}
 /* estilo-ok: el foco visible es de accesibilidad (spec D, 3 dic 2026) */
-.tl-plegar:focus-visible, .tl-tira:focus-visible { outline: 3px solid #1E40E0; outline-offset: 2px; }
-.tl-gira { transition: transform 0.22s cubic-bezier(0.23, 1, 0.32, 1); }
+.tl-plegar:focus-visible, .tl-tira:focus-visible, .tl-barra-btn:focus-visible, .tl-agregar-sesion:focus-visible, .tl-foco:focus-visible, .tl-campo:focus-within { outline: 3px solid #1E40E0; outline-offset: 2px; }
+.tl-gira { transition: transform 0.24s cubic-bezier(0.23, 1, 0.32, 1); }
+/* Al abrir la sesión, lo de adentro entra (280 ms, sin rebote); al cerrar se va al instante. */
+.tl-tarjeta-sesion > .tl-tira[aria-expanded="true"] ~ * { animation: tl-cuerpo-entra 0.28s cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes tl-cuerpo-entra { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .tl-gira { transition: none; }
-  .tl-plegar:active, .tl-tira:active { transform: none; }
+  .tl-gira, .tl-plegar, .tl-tira, .tl-campo, .tl-barra-btn, .tl-agregar-sesion { transition: none; }
+  .tl-plegar:active, .tl-tira:active, .tl-barra-btn:active, .tl-agregar-sesion:active { transform: none; }
+  .tl-tarjeta-sesion > .tl-tira[aria-expanded="true"] ~ * { animation: none; }
 }
 /* Un botón que aparece en lugar de otro («Volver a A» en vez de ✓): entra con un fundido corto, sin salir de la nada. `backwards` para no pisar el :active. */
 .kp-entra { animation: kp-entra 0.18s cubic-bezier(0.23, 1, 0.32, 1) backwards; }
