@@ -984,16 +984,29 @@ struct ControlesDeLaSesion: View {
         .buttonStyle(.plain)
     }
 
+    /// Acompañando al iPhone (4 dic 2026, fila 15 del plan): los mismos cuatro controles, pero cada uno se lo pide al iPhone, que es quien guía.
+    @State private var confirmaTerminarGuiado = false
+
     var body: some View {
         let e = modelo.entreno
-        let pausado = e?.pausadoEn != nil
+        let guiado = modelo.activo && e == nil
+        let pausado = guiado ? (modelo.tipo == "pausa" || (modelo.tramo?.pausado ?? false)) : e?.pausadoEn != nil
         VStack(spacing: 5) {
-            Text(e?.sesion?.nombre ?? "Entreno").font(.system(size: 12, weight: .bold)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            Text(guiado ? modelo.titulo : (e?.sesion?.nombre ?? "Entreno")).font(.system(size: 12, weight: .bold)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 5), GridItem(.flexible(), spacing: 5)], spacing: 5) {
-                control(pausado ? "Seguir" : "Pausa", pausado ? "play.fill" : "pause.fill", ColorDelReloj.ambar, Color(red: 0.23, green: 0.18, blue: 0.06)) { modelo.pausaOSigue() }
-                control("Saltar ejercicio", "forward.end.fill", ColorDelReloj.azul, Color(red: 0.12, green: 0.16, blue: 0.33)) { modelo.saltaEjercicio() }
-                control("Terminar", "xmark", ColorDelReloj.rojo, Color(red: 0.23, green: 0.08, blue: 0.09)) { modelo.pideTerminar() }
+                control(pausado ? "Seguir" : "Pausa", pausado ? "play.fill" : "pause.fill", ColorDelReloj.ambar, Color(red: 0.23, green: 0.18, blue: 0.06)) {
+                    if guiado { modelo.enviaAccion(pausado ? "seguir" : "pausa"); modelo.pagina = 1 } else { modelo.pausaOSigue() }
+                }
+                control("Saltar ejercicio", "forward.end.fill", ColorDelReloj.azul, Color(red: 0.12, green: 0.16, blue: 0.33)) {
+                    if guiado { modelo.enviaAccion("siguiente"); modelo.pagina = 1 } else { modelo.saltaEjercicio() }
+                }
+                control("Terminar", "xmark", ColorDelReloj.rojo, Color(red: 0.23, green: 0.08, blue: 0.09)) {
+                    if guiado { confirmaTerminarGuiado = true } else { modelo.pideTerminar() }
+                }
                 control("Volver", "chevron.left", ColorDelReloj.verde, Color(red: 0.09, green: 0.23, blue: 0.17)) { modelo.pagina = 1 }
+            }
+            .confirmationDialog("¿Terminar el entreno?", isPresented: $confirmaTerminarGuiado) {
+                Button("Terminar", role: .destructive) { modelo.enviaAccion("terminar"); modelo.pagina = 1 }
             }
             if let e = e {
                 Text("\(max(0, e.total - e.hechas)) series por hacer").font(.system(size: 9.5)).foregroundStyle(Color(white: 0.48))
