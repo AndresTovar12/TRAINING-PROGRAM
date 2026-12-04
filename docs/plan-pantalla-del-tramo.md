@@ -75,7 +75,7 @@ Cada punto: se construye, se le enseña a Andrés, y solo entonces se marca ✅.
 4. ✅ Intervalos · reloj apagado a mitad. Punto 20.
 5. ✅ Carrera 400 m después de las pesas → misma regla. Punto 24.
 6. ✅ Set con reloj: lapsos de 400 m → misma regla, seguidos. Punto 25.
-7. 400 m con video de técnica: video antes y en el descanso. Punto 4.
+7. ✅ 400 m con video de técnica: video antes y en el descanso. Punto 4.
 8. Carrera continua 5 km → registro libre. Punto 13.
 9. Sprints 4 × 60 m (Running, Gym, Híbrido). Puntos 8, 9, 10, 11.
 10. Técnica: skipping 3 × 30 m. Punto 11.

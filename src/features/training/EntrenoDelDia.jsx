@@ -875,6 +875,7 @@ export default function EntrenoDelDia({
         descanso={vista.descanso} ahora={ahora} siguiente={sigueDe(vista.siguiente)} pulso={pulsoDelReloj} tiempo={tiempo || null}
         onLista={() => { setLlegando(false); setHoja('lista'); }} onSeguir={seguirDelDescanso} onMas={masDescanso} onPausa={pausarDescanso}
         anotable={anotable} onAnota={anotaTiempo} tardo={tardo} opciones={opcionesOscuras}
+        video={videoDe(delSiguiente.ex, delSiguiente.m, { altoMaximo: '26vh', solo: true })}
       />
     );
   } else if (queSeVe === 'numeros' || (queSeVe === 'guiado' && paso.video?.url)) {
