@@ -1,7 +1,7 @@
 /* El GPS dentro del entreno guiado: qué paso lleva mapa, la ruta que se guarda y el avance del paso. `node scripts/prueba-recorrido.mjs`. */
 import assert from 'node:assert/strict';
 import { pasosDeLaSesion } from '../src/lib/entreno.js';
-import { esPasoConGps, metrosDelPaso, rutaParaGuardar, muestrasDeRuta, avanceDelPaso, sinSenal, ritmoObjetivo, estadoDeRitmo, pedidoEnUnaLinea, MAX_PUNTOS } from '../src/lib/recorrido.js';
+import { esPasoConGps, metrosDelPaso, rutaParaGuardar, rutaDelEntreno, largoDeMuestras, muestrasDeRuta, avanceDelPaso, sinSenal, ritmoObjetivo, estadoDeRitmo, pedidoEnUnaLinea, MAX_PUNTOS } from '../src/lib/recorrido.js';
 
 const ex = (name, extra) => ({ name, sets: '2', set: 1, ...extra });
 const pasoDe = (e) => pasosDeLaSesion({ day: 'Lun', cat: 'gym', name: 'S', exercises: [e] }).pasos.find((p) => p.tipo === 'ejercicio');
@@ -20,7 +20,17 @@ assert.equal(esPasoConGps(null), false);
 
 // La ruta que se guarda: la forma de la activity card, con un tope de puntos y siempre el último.
 assert.equal(rutaParaGuardar([]), null);
-assert.equal(rutaParaGuardar([{ t: 0, lat: 19.4, lon: -99.1 }]), null, 'un punto no es línea');
+assert.deepEqual(rutaParaGuardar([{ t: 0, lat: 19.4, lon: -99.1 }]), { lat: [19.4], lon: [-99.1] }, 'un punto se guarda: el sticker pinta el puntito');
+// La línea del entreno, sin preguntar (3 dic 2026): 200 m o más siempre; menos, solo si la sesión trae cardio.
+{
+  const norte = (m) => ({ t: 0, lat: 19.4 + m / 111320, lon: -99.1 });
+  assert.ok(Math.abs(largoDeMuestras([norte(0), norte(250)]) - 250) < 1);
+  assert.ok(rutaDelEntreno([norte(0), norte(250)]), '250 m: la línea en cualquier entreno');
+  assert.equal(rutaDelEntreno([norte(0), norte(40)]), null, '40 m sin cardio: nada');
+  assert.ok(rutaDelEntreno([norte(0), norte(40)], { conCardio: true }), '40 m con cardio: la línea chiquita');
+  assert.deepEqual(rutaDelEntreno([norte(0)], { conCardio: true }), { lat: [19.4], lon: [-99.1], cardio: true }, 'sin moverse con cardio: el puntito');
+  assert.equal(rutaDelEntreno([], { conCardio: true }), null);
+}
 const muchas = Array.from({ length: 1001 }, (_, i) => ({ t: i * 2, lat: 19.4 + i * 1e-5, lon: -99.1 - i * 1e-5 }));
 const r = rutaParaGuardar(muchas);
 assert.ok(r.lat.length <= MAX_PUNTOS + 1, `con muchos puntos se adelgaza (${r.lat.length})`);

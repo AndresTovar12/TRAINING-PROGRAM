@@ -5,6 +5,8 @@ import { NombreDeSesion } from '@/features/training/home/TextoDelNombre';
 import { pegaSeparadores } from '@/features/training/home/nombreDeSesion';
 import { aspectoDelTipo } from '@/lib/aspectoDelTipo';
 import { etiquetaDePrograma } from '@/lib/programas';
+import { useRelojEmparejado } from '@/lib/entrenasCon';
+import EntrenasCon from '@/features/training/home/EntrenasCon';
 
 /**
  * La tarjeta azul «Hoy te toca» de Home (reestructura visual, 15 oct 2026). Sustituye al «cartel» del 9 oct
@@ -132,13 +134,15 @@ function BotonDeMas({ abierta, faltan, onClick }) {
 const Raya = () => <i aria-hidden="true" style={{ display: 'block', height: 1, background: 'rgba(255,255,255,0.16)' }} />;
 
 /**
- * Un programa. `sesiones`: [{ day, nombre, meta: ['Cancha', '4 ejercicios', '60 min'] }] (una o las dos de un día con
+ * Un programa. `sesiones`: [{ id, day, nombre, meta: ['Cancha', '4 ejercicios', '60 min'] }] (`id`: la llave de la sesión, para «Entrenas con»; una o las dos de un día con
  * mañana y tarde, o las que sean). `completada`: el día ya está hecho («Empezar» pasa a «Ver detalle»).
  *
  * Cada sesión: [ícono + nombre + meta] en una fila y, DEBAJO, su botón de ancho completo. El nombre nunca comparte renglón con un botón.
  */
 export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAbrir, cuando, estilo }) {
   const [abierta, setAbierta] = useState(false);
+  // «Entrenas con» (3 dic 2026, `EntrenasCon`): junto a «Empezar», en cada workout sin hacer, si hay un Apple Watch emparejado.
+  const conReloj = useRelojEmparejado();
   // Con dos sesiones el día, cada una lleva SU botón y su estado: la de la mañana puede estar terminada y la de la tarde sin empezar.
   const cadaUna = sesiones.length > 1 && sesiones.every((s) => typeof s.onAbrir === 'function');
   const todas = cadaUna ? sesiones.every((s) => s.hecha) : completada;
@@ -166,12 +170,15 @@ export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAb
                 </div>
               </div>
               {cadaUna && (
-                <button
-                  type="button" className="kp-press" onClick={s.onAbrir} aria-label={`${verbo(s.hecha, s.enMarcha)}: ${s.nombre ?? ''}`} title={s.nombre}
-                  style={{ ...botonBlanco, flex: '0 0 auto', width: '100%', minHeight: 46, fontSize: 15 }}
-                >
-                  {textoDe(s.hecha, s.enMarcha)}
-                </button>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    type="button" className="kp-press" onClick={s.onAbrir} aria-label={`${verbo(s.hecha, s.enMarcha)}: ${s.nombre ?? ''}`} title={s.nombre}
+                    style={{ ...botonBlanco, minHeight: 46, fontSize: 15 }}
+                  >
+                    {textoDe(s.hecha, s.enMarcha)}
+                  </button>
+                  {conReloj && !s.hecha && s.id && <EntrenasCon sesionId={s.id} nombre={s.nombre} />}
+                </div>
               )}
             </div>
           </Fragment>
@@ -183,6 +190,7 @@ export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAb
           <button type="button" className="kp-press" onClick={onAbrir} aria-label={nombres ? `${verbo(completada, enMarcha)}: ${nombres}` : undefined} title={nombres || undefined} style={botonBlanco}>
             {textoDe(completada, enMarcha)}
           </button>
+          {conReloj && !completada && sesiones.length === 1 && sesiones[0].id && <EntrenasCon sesionId={sesiones[0].id} nombre={sesiones[0].nombre} unSolo alto={54} radio={18} />}
         </div>
       )}
     </Marco>
@@ -199,6 +207,7 @@ export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAb
  */
 export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, estilo }) {
   const [abierta, setAbierta] = useState(false);
+  const conReloj = useRelojEmparejado();
   const filas = entradas.flatMap((e) => e.partes.map((p) => ({ e, p })));
   const todas = filas.length > 0 && filas.every(({ p }) => p.hecha);
   const visibles = abierta ? filas : filas.slice(0, VISIBLES);
@@ -211,8 +220,9 @@ export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, es
           const meta = [p.minutos || null].filter(Boolean);
           const autor = conAutor ? etiquetaDePrograma(e.programa) : null;
           return (
+            <div key={`${e.programa.id}-${e.dayIdx}-${p.bloque ?? 'dia'}`} style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
             <button
-              key={`${e.programa.id}-${e.dayIdx}-${p.bloque ?? 'dia'}`} type="button" onClick={() => onAbrir(e)} className="kp-press"
+              type="button" onClick={() => onAbrir(e)} className="kp-press"
               aria-label={`${autor ? `${autor}: ` : ''}${p.nombre ?? ''}. ${p.hecha ? 'Terminada' : 'Empezar'}`} title={p.nombre}
               style={{
                 display: 'flex', flexDirection: 'column', gap: 8, width: '100%', minWidth: 0, textAlign: 'left', padding: 12, borderRadius: 20, cursor: 'pointer',
@@ -241,6 +251,9 @@ export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, es
                 <Meta color={null} partes={meta} />
               </span>
             </button>
+            {/* «Entrenas con», a un lado de la fila (la fila entera ya es un botón: no puede llevar otro adentro). */}
+            {conReloj && !p.hecha && e.id && <EntrenasCon sesionId={e.id} nombre={p.nombre} unSolo={filas.length === 1} radio={20} />}
+            </div>
           );
         })}
         {faltan > 0 && <BotonDeMas abierta={abierta} faltan={faltan} onClick={() => setAbierta((a) => !a)} />}

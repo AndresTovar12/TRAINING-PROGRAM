@@ -5,7 +5,8 @@ import { agregaPunto, enVivo, fuenteDeUbicacion, textoDeRitmo } from '@/lib/ubic
 import { avanceDelPaso, estadoDeRitmo, pedidoEnUnaLinea, ritmoObjetivo, sinSenal } from '@/lib/recorrido';
 import { relojDeCronometro } from '@/lib/entrenoLibre';
 import MapaDeCarrera from '@/features/libre/MapaDeCarrera';
-import { AMBAR as AMBAR_OSCURO, BarraOscura, BotonOscuro, EnQueVa, HojaDePausa, NEGRO, NotaOscura, Numero, PreguntaOscura, Sigue, TENUE, VERDE as VERDE_OSCURO } from '@/features/training/PantallaDeCardio';
+import { AMBAR as AMBAR_OSCURO, BarraOscura, BotonOscuro, EnQueVa, HojaDePausa, NEGRO, NotaOscura, Numero, PastillaDelTramo, Sigue, TENUE, VERDE as VERDE_OSCURO } from '@/features/training/PantallaDeCardio';
+import { AUTOMATICO, MANUAL, textoDelFinAutomatico } from '@/lib/finDeTramo';
 import { relojDe } from '@/lib/entrenoDatos';
 import { vibra } from '@/lib/avisosNativos';
 import { pitido } from '@/lib/pitidos';
@@ -114,8 +115,10 @@ export default function PasoConGps({
   // LA VERSIÓN NEGRA (22 nov 2026, la de la lista: Running, Cycling…): primero los números, el mapa en la esquina. `tiempoTotal`, `onLista`, `enQueVa`
   // y `sigue` ({ nombre, detalle }) son de la barra y del pie; `limiteSeg` el límite del sprint (regla 11).
   oscura = false, tiempoTotal = null, onLista = null, enQueVa = null, sigue = null, limiteSeg = null, kmTotalesAntes = 0,
-  // Regla 13: dijo que lleva el teléfono, pero lleva 30 seg sin moverse en un tramo por metros: se le pregunta si lo dejó apoyado.
-  onApoyado = null, sonido = false,
+  /* FIN DE CADA TRAMO (3 dic 2026, `lib/finDeTramo.js`). `fin`: 'manual' (toca «Llegué»; si se mide, ve «Llevas / Faltan») o 'auto' (sin «Llegué»: termina
+     solo al completar y dice «Completado»); `null` = como antes. Siempre «Arranco» para salir. `pastilla`: { texto, onClick, gris } la de arriba.
+     `alReloj(fn)`: aquí se registra lo que hace el «Listo» del reloj («Arranco» antes de salir, «Llegué» corriendo en manual). Reemplaza la regla 13 (el teléfono apoyado). */
+  fin = null, pastilla = null, alReloj = null, sonido = false,
   // La hoja de pausa (23 nov 2026): tramo anterior, saltar, sonido, el teléfono y terminar. Ver `HojaDePausa`.
   opciones = null,
 }) {
@@ -206,7 +209,7 @@ export default function PasoConGps({
     setFase('llego');
   };
   useEffect(() => {
-    if (fase === 'corriendo' && !pausadoDesde && avance.llego) termina(vivo.distanciaM);
+    if (fase === 'corriendo' && !pausadoDesde && avance.llego && fin !== MANUAL) termina(vivo.distanciaM);
   });
 
   const alternaPausa = () => {
@@ -224,6 +227,23 @@ export default function PasoConGps({
     setAhora(t);
   };
 
+  // «Arranco»: sale YA (quien toca «Arranco» ya va saliendo). Tras un descanso sigue el 3, 2, 1 solo (`arrancaSolo`).
+  const arranca = () => { const t0 = Date.now(); setDesde(t0); setUltimoPunto(t0); setAhora(t0); setFase('corriendo'); };
+  const llegue = () => termina(vivo.distanciaM);
+  // El «Listo» del reloj, aquí: «Arranco» antes de salir y «Llegué» corriendo (en manual).
+  useEffect(() => {
+    if (!alReloj) return undefined;
+    // El texto del botón del reloj: el mismo que aquí. En automático, corriendo, no hay «Llegué» (vacío: el reloj no enseña el botón).
+    const etiqueta = fase === 'antes' || fase === 'cuenta' ? 'Arranco' : fase === 'llego' ? 'Seguir' : (fin === AUTOMATICO ? '' : 'Llegué');
+    alReloj(() => {
+      if (fase === 'antes' || fase === 'cuenta') { if (senal !== 'no_hay' && senal !== 'negado') arranca(); return; }
+      if (fase === 'corriendo' && fin !== AUTOMATICO) llegue();
+      if (fase === 'llego' && final) onTermina(final);
+    }, etiqueta);
+    return () => alReloj(null);
+  });
+  // «Llevas / Faltan» en manual solo si de verdad se está midiendo (un teléfono que se quedó en la banca no mide nada).
+  const midiendo = fin !== MANUAL || (vivo.distanciaM || 0) >= 15;
   const lleno = fase === 'llego' && !!final;
   const nSeg = paso.vueltas > 1 ? paso.vueltas : 1;
   const parteDeSeg = (i) => {
@@ -248,7 +268,7 @@ export default function PasoConGps({
       </div>
       <div style={{ position: 'relative', fontSize: 15, fontWeight: 600, opacity: 0.9, marginTop: 6 }}>
         {lleno
-          ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Check size={16} strokeWidth={3} /> Vuelta lista</span>
+          ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Check size={16} strokeWidth={3} /> {fin ? 'Completado' : 'Vuelta lista'}</span>
           : (antesDeSalir ? 'Lo que pidió tu coach' : (pausadoDesde ? 'En pausa' : 'Te faltan'))}
       </div>
       <div style={{ position: 'relative', display: 'flex', alignItems: 'baseline', gap: 6, lineHeight: 1 }}>
@@ -304,8 +324,8 @@ export default function PasoConGps({
     pie = (
       <>
         {onSinGps && <Boton variante="claro" onClick={onSinGps}><MapPin size={18} /> Sin GPS</Boton>}
-        <Boton variante="oscuro" disabled={sinGps} onClick={() => { setCuenta(3); setFase('cuenta'); }}>
-          <span aria-hidden="true" style={{ width: 30, height: 30, borderRadius: '50%', background: colorDelTipo, display: 'grid', placeItems: 'center' }}><Play size={15} fill="#fff" /></span> Iniciar
+        <Boton variante="oscuro" disabled={sinGps} onClick={arranca}>
+          <span aria-hidden="true" style={{ width: 30, height: 30, borderRadius: '50%', background: colorDelTipo, display: 'grid', placeItems: 'center' }}><Play size={15} fill="#fff" /></span> Arranco
         </Boton>
       </>
     );
@@ -326,9 +346,11 @@ export default function PasoConGps({
     pie = (
       <>
         <Boton variante="claro" onClick={alternaPausa}>{pausadoDesde ? <><Play size={18} fill="currentColor" /> Seguir</> : <><Pause size={18} fill="currentColor" /> Pausar</>}</Boton>
-        <Boton variante="oscuro" onClick={() => termina(vivo.distanciaM)}>
+        {fin === MANUAL && <Boton variante="oscuro" onClick={llegue}><Check size={18} strokeWidth={3} /> Llegué</Boton>}
+        {fin === AUTOMATICO && <div style={{ flex: '1 1 100%', textAlign: 'center', fontSize: 14, fontWeight: 600, color: LT.text2 }}>{textoDelFinAutomatico(paso.termina ? paso : { termina: { cantidad: meta, unidad: 'm' } })}</div>}
+        {!fin && <Boton variante="oscuro" onClick={() => termina(vivo.distanciaM)}>
           <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: '50%', background: colorDelTipo, display: 'grid', placeItems: 'center' }}><span style={{ width: 8, height: 8, borderRadius: 4, background: BLANCO }} /></span> Próxima vuelta
-        </Boton>
+        </Boton>}
       </>
     );
   }
@@ -336,8 +358,6 @@ export default function PasoConGps({
   /* ---------- LA VERSIÓN NEGRA ---------- */
   const [verMapa, setVerMapa] = useState(false);
   const [hojaPausa, setHojaPausa] = useState(false);
-  const [noEstaApoyado, setNoEstaApoyado] = useState(false);
-  const quieto = oscura && !!onApoyado && !noEstaApoyado && fase === 'corriendo' && !pausadoDesde && seg >= 30 && (vivo.distanciaM || 0) < 10;
   const fueraAntes = useRef(false);
   const fuera = !!estado && estado.estado !== 'bien' && fase === 'corriendo' && !pausadoDesde;
   // Fuera de ritmo vibra al salirse (regla 5); se calla al volver.
@@ -367,7 +387,7 @@ export default function PasoConGps({
       if (fase === 'llego') return (<><BotonOscuro onClick={() => onAnotar?.(final)}>Cambiar</BotonOscuro><BotonOscuro azul ancho onClick={() => onTermina(final)}>Seguir</BotonOscuro></>);
       if (fase === 'antes') {
         const sinGps = senal === 'no_hay' || senal === 'negado';
-        return (<>{onSinGps && <BotonOscuro onClick={onSinGps}><MapPin size={17} /> Sin GPS</BotonOscuro>}<BotonOscuro azul ancho onClick={() => { if (!sinGps) { setCuenta(3); setFase('cuenta'); } }}><Play size={17} fill="#fff" /> {sinGps ? 'Sin señal' : 'Iniciar'}</BotonOscuro></>);
+        return (<>{onSinGps && <BotonOscuro onClick={onSinGps}><MapPin size={17} /> Sin GPS</BotonOscuro>}<BotonOscuro azul ancho onClick={() => { if (!sinGps) arranca(); }}><Play size={17} fill="#fff" /> {sinGps ? 'Sin señal' : 'Arranco'}</BotonOscuro></>);
       }
       if (perdido) return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
@@ -377,7 +397,7 @@ export default function PasoConGps({
         </div>
       );
       if (fase === 'cuenta') return (<BotonOscuro onClick={() => setFase('antes')}>Cancelar</BotonOscuro>);
-      return (<><BotonOscuro azul ancho onClick={() => { if (!pausadoDesde) alternaPausa(); setHojaPausa(true); }}>{pausadoDesde ? <><Play size={17} fill="#fff" /> Seguir</> : <><Pause size={17} fill="#fff" /> Pausar</>}</BotonOscuro><BotonOscuro onClick={() => termina(vivo.distanciaM)} label="Terminar este tramo y pasar al siguiente">Siguiente</BotonOscuro></>);
+      return (<><BotonOscuro azul ancho onClick={() => { if (!pausadoDesde) alternaPausa(); setHojaPausa(true); }}>{pausadoDesde ? <><Play size={17} fill="#fff" /> Seguir</> : <><Pause size={17} fill="#fff" /> Pausar</>}</BotonOscuro>{fin === MANUAL && <BotonOscuro azul ancho onClick={llegue}><Check size={17} strokeWidth={3} /> Llegué</BotonOscuro>}{!fin && <BotonOscuro onClick={() => termina(vivo.distanciaM)} label="Terminar este tramo y pasar al siguiente">Siguiente</BotonOscuro>}</>);
     })();
     if (verMapa) {
       return (
@@ -401,12 +421,9 @@ export default function PasoConGps({
           <HojaDePausa enPausa={!!pausadoDesde} seguir={pausadoDesde ? 'Seguir' : 'Volver'} titulo={pausadoDesde ? `En pausa · ${enQueVa?.titulo ?? paso.nombre}` : (enQueVa?.titulo ?? paso.nombre)} tiempo={tiempoTotal} onSeguir={() => { if (pausadoDesde) alternaPausa(); setHojaPausa(false); }}
             opciones={{ ...opciones, onSaltar: () => { setHojaPausa(false); termina(vivo.distanciaM); }, onAnterior: () => { setHojaPausa(false); opciones.onAnterior?.(); }, onTerminar: () => { setHojaPausa(false); opciones.onTerminar?.(); }, telefono: opciones.telefono ? { ...opciones.telefono, onCambia: () => { setHojaPausa(false); opciones.telefono.onCambia(); } } : null }} />
         )}
-        {quieto && (
-          <PreguntaOscura titulo="Tu teléfono no se está moviendo" texto="¿Lo dejaste apoyado? Así no puede medir tus metros."
-            si="Sí, lo dejé apoyado" no="No, voy corriendo" onSi={onApoyado} onNo={() => setNoEstaApoyado(true)} />
-        )}
         {/* «···» (23 nov 2026): las opciones sin parar el tramo. «Pausar» sigue parándolo. */}
         <BarraOscura tiempo={tiempoTotal} onLista={onLista} onMapa={() => setVerMapa(true)} onMas={opciones ? () => setHojaPausa(true) : null} />
+        {pastilla && <PastillaDelTramo {...pastilla} />}
         {fuera && estadoTxt && (
           <div role="alert" style={{ marginTop: 12, background: AMBAR_OSCURO, color: '#111318', borderRadius: 16, padding: '10px 12px', fontWeight: 800, fontSize: 15 }}>{estadoTxt}</div>
         )}
@@ -414,19 +431,24 @@ export default function PasoConGps({
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 18 }}>
           {fase === 'cuenta' ? <Numero valor={cuenta} etiqueta="Prepárate" tam={140} /> : lleno ? (
             <>
+              {fin && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 17, fontWeight: 800, color: VERDE_OSCURO }}><Check size={18} strokeWidth={3} /> Completado</span>}
               <Numero valor={enSeg(segFinal)} etiqueta={limiteSeg ? `Límite: ${enSeg(limiteSeg)}` : `${final.metros} m`} tam={76} color={logro === false ? AMBAR_OSCURO : logro ? VERDE_OSCURO : '#fff'} />
               {logro !== null && <span style={{ fontSize: 13.5, fontWeight: 800, borderRadius: 99, padding: '6px 12px', background: logro ? 'rgba(43,214,154,.16)' : 'rgba(255,176,32,.16)', color: logro ? VERDE_OSCURO : AMBAR_OSCURO }}>{logro ? `Lo lograste · ${enSeg(limiteSeg - segFinal)} abajo` : `${enSeg(segFinal - limiteSeg)} arriba del límite`}</span>}
               {sigueSolo && segResultado > 0 && <span style={{ fontSize: 13, color: TENUE, fontWeight: 700 }}>Sigue solo en unos segundos</span>}
             </>
           ) : (
             <>
-              <Numero valor={`${faltan} m`} etiqueta={antesDeSalir ? `${senalTxt ?? ''} · la meta` : (pausadoDesde ? 'En pausa · te faltan' : 'Te faltan')} tam={faltan >= 1000 ? 64 : 76} />
+              {fin && !antesDeSalir && !midiendo
+                ? <Numero valor={`${meta} m`} etiqueta={pausadoDesde ? 'En pausa · la meta' : 'La meta · toca «Llegué» al terminar'} tam={meta >= 1000 ? 64 : 76} />
+                : <Numero valor={`${faltan} m`} etiqueta={antesDeSalir ? `${senalTxt ?? ''} · la meta` : (pausadoDesde ? 'En pausa · faltan' : fin ? 'Faltan' : 'Te faltan')} tam={faltan >= 1000 ? 64 : 76} />}
+              {fin === AUTOMATICO && !antesDeSalir && <span style={{ fontSize: 13.5, color: TENUE, fontWeight: 700 }}>{textoDelFinAutomatico(paso.termina ? paso : { termina: { cantidad: meta, unidad: 'm' } })}</span>}
               {!antesDeSalir && (
                 <Numero valor={ritmoTxt} etiqueta={objetivo ? `Ritmo (/km) · pedido ${textoDeRitmo(objetivo.min)}–${textoDeRitmo(objetivo.max)}` : 'Ritmo (/km)'} tam={54} color={colorRitmo}>
                   {estado && <span style={{ display: 'inline-block', marginTop: 7, fontSize: 12.5, fontWeight: 800, borderRadius: 99, padding: '4px 10px', background: estado.estado === 'bien' ? 'rgba(43,214,154,.16)' : 'rgba(255,176,32,.16)', color: colorRitmo }}>{estado.estado === 'bien' ? '✓ En tu ritmo' : estado.estado === 'lento' ? 'Más lento' : 'Más rápido'}</span>}
                 </Numero>
               )}
               <div style={{ display: 'flex', gap: 26, justifyContent: 'center' }}>
+                {fin && midiendo && !antesDeSalir && <Numero valor={`${Math.round(vivo.distanciaM || 0)} m`} etiqueta="llevas" tam={28} />}
                 <Numero valor={enKm(kmTotalesAntes + (vivo.distanciaM || 0))} etiqueta="total" tam={28} />
                 <Numero valor={relojDe(seg)} etiqueta="este tramo" tam={28} />
                 {pulso != null && <Numero valor={pulso} etiqueta="pulso" tam={28} />}

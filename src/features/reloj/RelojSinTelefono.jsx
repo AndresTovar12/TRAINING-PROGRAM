@@ -20,7 +20,6 @@ import { deporteDelTipo } from '@/lib/entreno';
 import { propiasDe, tusActividades } from '@/lib/actividades';
 import { useDiaDeHoy } from '@/lib/useDiaDeHoy';
 import { useEntrenosRecientes } from '@/features/libre/useEntrenoLibre';
-import { permisoDelRecorrido } from '@/features/training/useRecorrido';
 
 /* EL APPLE WATCH SIN EL IPHONE, en la app (1 nov 2026, encargo «inicio, sin conexión y reloj», parte 3; ver `lib/relojSinTelefono.js` y `docs/entreno-y-reloj.md`).
    Dos piezas que no dibujan nada y una tarjeta:
@@ -115,7 +114,7 @@ export function PlanAlReloj({ oneRMs = {}, unidad = 'kg' }) {
           usuario: userId,
           unidad,
           sinPlan: !conPlan,
-          recorrido: permisoDelRecorrido() === 'si',
+          recorrido: true, // sin preguntar desde el 3 dic 2026
           dias: fechasDelReloj(hoy).map(({ fecha, clave }) => ({ fecha: clave, sesiones: conPlan ? sesionesDelDia(programas, store, fecha, opciones) : [] })),
           actividades: tusActividades(filas ?? [], propias),
           catalogo: catalogoParaElReloj(propias),
