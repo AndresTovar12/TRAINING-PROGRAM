@@ -169,6 +169,8 @@ export default function EntrenoDelDia({
   const [relojApagado, setRelojApagado] = useState(false);
   // El paso de cardio por tiempo al que se le quitó el tiempo desde «···»: vuelve a la pantalla de Gym y se marca con «Listo».
   const [sinTiempoDe, setSinTiempoDe] = useState(null);
+  // Fila 14: un tramo automático se cerró con «Llegué» (se atoró): en esta sesión los siguientes traen «Llegué» desde el inicio.
+  const [llegueSiempre, setLlegueSiempre] = useState(false);
   const noticiaDelReloj = useRef(0);
   const eligioReloj = entrenasCon(sesionId) !== SOLO_TELEFONO && relojEmparejado;
   const aparato = !eligioReloj || relojApagado ? 'telefono' : 'ambos';
@@ -871,6 +873,9 @@ export default function EntrenoDelDia({
     saltarTexto: enDescanso ? 'Saltar el descanso' : paso?.tramos > 1 ? 'Saltar este tramo' : paso?.sprints > 0 ? `Saltar este ${paso.pieza === 'int:series' ? 'tramo' : 'sprint'}` : 'Saltar este ejercicio',
     anteriorTexto: paso?.tramos > 1 && paso.tramo > 1 ? 'Tramo anterior' : 'Volver al anterior',
   };
+  // Fila 12: el cardio de máquina por tiempo (marcado por el Híbrido) va en la interactiva. Si quitó el tiempo, vuelve a la pantalla de Gym con «Listo».
+  const cardioPorTiempo = !antes && !enDescanso && paso?.tipo === 'ejercicio' && !!paso.sinGps && paso.termina?.por === 'tiempo' && caraDelPaso(paso) === 'gym'
+    && sinTiempoDe !== paso.clave;
   let pantalla;
   if (queSeVe === 'descansoNegro') {
     pantalla = (
@@ -1018,9 +1023,6 @@ export default function EntrenoDelDia({
   const conGps = conRelojEnTramo || (!antes && !enDescanso && !!paso && esPasoConGps(paso) && fuenteDeUbicacion().disponible())
     && cerradoGps !== paso.clave && !sinGps[paso.nombre];
   const negraDelTramo = conGps && !interactiva && !!finDelPaso;
-  // Fila 12: el cardio de máquina por tiempo (marcado por el Híbrido) va en la interactiva. Si quitó el tiempo, vuelve a la pantalla de Gym con «Listo».
-  const cardioPorTiempo = !antes && !enDescanso && !conGps && paso?.tipo === 'ejercicio' && !!paso.sinGps && paso.termina?.por === 'tiempo' && caraDelPaso(paso) === 'gym'
-    && sinTiempoDe !== paso.clave;
   const claraPropia = (conGps && interactiva) || cardioPorTiempo;
 
   // «Sin GPS» para un ejercicio: se recuerda en este teléfono. Lo usan el sprint y los lapsos por distancia del reloj.
@@ -1065,7 +1067,8 @@ export default function EntrenoDelDia({
           onCerrar={() => setCerradoGps(paso.clave)}
           sonido={sonido} opciones={opcionesOscuras}
           fin={finDelPaso} pastilla={pastillaDelPaso} alReloj={finDelPaso ? registraAccionDelTramo : null} {...(finDelPaso === AUTOMATICO ? { segResultado: 1 } : null)}
-          interactiva={interactiva} continua={paso.pieza === 'tr:continua'} metrosDelReloj={metrosDelReloj} encabezado={paso.nombreDeLaPieza && paso.nombreDeLaPieza !== paso.nombre ? paso.nombreDeLaPieza : ''}
+          interactiva={interactiva} continua={paso.pieza === 'tr:continua'} metrosDelReloj={metrosDelReloj}
+          llegueDesdeElInicio={llegueSiempre} alCerrarConLlegue={() => setLlegueSiempre(true)} encabezado={paso.nombreDeLaPieza && paso.nombreDeLaPieza !== paso.nombre ? paso.nombreDeLaPieza : ''}
           titulo={paso.nombre} notaCoach={paso.nota ?? null} sigueTexto={siguienteDeGps ?? ''}
           videoAntes={videoDe(ejercicioDe(paso), mediosDelPaso, { altoMaximo: '120px', solo: true })}
           oscura={(oscuro || negraDelTramo) && !interactiva} tiempoTotal={tiempo || null} onLista={() => { setLlegando(false); setHoja('lista'); }} enQueVa={enQueVaDe(paso)}

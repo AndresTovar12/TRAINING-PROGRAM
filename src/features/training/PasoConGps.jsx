@@ -126,6 +126,11 @@ export default function PasoConGps({
      `encabezado`, `titulo`, `notaCoach`, `sigueTexto`, `videoAntes` (un nodo): lo de antes de salir. */
   // `continua` (4 dic 2026, fila 8): la carrera continua se ve como el registro libre (tiempo de ESTA carrera, ritmo, kilómetros).
   continua = false,
+  /* QUE NUNCA SE ATORE (4 dic 2026, fila 14; regla de Fable aprobada por Andrés). En Automático, si en 15 s seguidos sin pausa la distancia sube menos de
+     10 m (caminadora, bici fija, teléfono en la banca, señal perdida), aparece «Llegué» en el teléfono y el reloj y se queda hasta acabar el tramo. El
+     cierre automático sigue activo. Si el tramo se cerró con «Llegué», `alCerrarConLlegue()` avisa y los siguientes lo traen desde el inicio
+     (`llegueDesdeElInicio`). Se guardan los metros medidos, no los planeados. 10 m y 15 s: por ajustar en campo. */
+  llegueDesdeElInicio = false, alCerrarConLlegue = null,
   interactiva = false, metrosDelReloj = null, encabezado = '', titulo = '', notaCoach = null, sigueTexto = '', videoAntes = null,
   // La hoja de pausa (23 nov 2026): tramo anterior, saltar, sonido, el teléfono y terminar. Ver `HojaDePausa`.
   opciones = null,
@@ -255,14 +260,26 @@ export default function PasoConGps({
 
   // «Empezar»: sale YA (quien lo toca ya va saliendo). Tras un descanso sigue el 3, 2, 1 solo (`arrancaSolo`).
   const arranca = () => { const t0 = Date.now(); setDesde(t0); setUltimoPunto(t0); setAhora(t0); setFase('corriendo'); };
-  const llegue = () => termina(distancia);
+  const [atorado, setAtorado] = useState(llegueDesdeElInicio);
+  const marcas = useRef([]);
+  useEffect(() => {
+    if (fin !== AUTOMATICO || fase !== 'corriendo' || atorado) return;
+    if (pausadoDesde) { marcas.current = []; return; }
+    const t = Date.now();
+    marcas.current = [...marcas.current.filter((m) => t - m.t <= 16000), { t, d: distancia }];
+    const primero = marcas.current[0];
+    if (t - primero.t >= 15000 && distancia - primero.d < 10) setAtorado(true);
+  }, [ahora, fin, fase, atorado, pausadoDesde, distancia]);
+  const llegue = () => { if (fin === AUTOMATICO) alCerrarConLlegue?.(); termina(distancia); };
+  // En Automático sin «Llegué» (lo normal) o con él (se atoró): los botones de Manual.
+  const autoPuro = fin === AUTOMATICO && !atorado;
   // El «Listo» del reloj, aquí: «Empezar» antes de salir y «Llegué» corriendo (en manual).
   useEffect(() => {
     if (!alReloj) return undefined;
     // El texto del botón del reloj: el mismo que aquí. En automático, corriendo, no hay «Llegué» (vacío: el reloj no enseña el botón).
     // En la interactiva el reloj nunca se queda sin botón: «Empezar», «Llegué», o «Pausa» en Automático (y «Seguir» en pausa).
     const etiqueta = fase === 'antes' || fase === 'cuenta' ? 'Empezar' : fase === 'llego' ? 'Seguir'
-      : interactiva && pausadoDesde ? 'Seguir' : (fin === AUTOMATICO ? (interactiva ? 'Pausa' : '') : 'Llegué');
+      : interactiva && pausadoDesde ? 'Seguir' : (autoPuro ? (interactiva ? 'Pausa' : '') : 'Llegué');
     // Lo que el reloj enseña del tramo (solo la interactiva): «2/4», el tiempo contra la meta, la barra y lo que falta. Texto, para no redibujar de más.
     const delTramo = interactiva ? JSON.stringify({
       n: paso.vuelta ?? 1, de: paso.vueltas ?? 1, metaM: meta, metaS, fase, desdeMs: desde ? desde + pausaAcum : null, pausado: !!pausadoDesde,
@@ -270,8 +287,8 @@ export default function PasoConGps({
     }) : null;
     alReloj(() => {
       if (fase === 'antes' || fase === 'cuenta') { if (interactiva || (senal !== 'no_hay' && senal !== 'negado')) arranca(); return; }
-      if (fase === 'corriendo' && interactiva && (pausadoDesde || fin === AUTOMATICO)) { alternaPausa(); return; }
-      if (fase === 'corriendo' && fin !== AUTOMATICO) llegue();
+      if (fase === 'corriendo' && interactiva && (pausadoDesde || autoPuro)) { alternaPausa(); return; }
+      if (fase === 'corriendo' && !autoPuro) llegue();
       if (fase === 'llego' && final) onTermina(final);
     }, etiqueta, delTramo);
     return () => alReloj(null);
@@ -428,7 +445,7 @@ export default function PasoConGps({
     let botonesC;
     if (antesC) botonesC = [{ t: '▶ Empezar', bg: '#2F5BFF', flex: 1, on: arranca }];
     else if (lleno) botonesC = [{ t: 'Seguir', bg: '#2F5BFF', flex: 1, on: () => onTermina(final) }];
-    else if (auto) botonesC = [{ t: pausadoDesde ? '▶ Seguir' : '❚❚ Pausar', bg: '#1C1D22', flex: 1, on: abrePausa }];
+    else if (auto && !atorado) botonesC = [{ t: pausadoDesde ? '▶ Seguir' : '❚❚ Pausar', bg: '#1C1D22', flex: 1, on: abrePausa }];
     else botonesC = [{ t: '❚❚ Pausar', bg: '#1C1D22', flex: 1, on: abrePausa }, { t: '✓ Llegué', bg: '#2F5BFF', flex: 1.5, on: llegue }];
     return (
       <div role="group" aria-label={paso.nombre} style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '0 18px 20px', color: '#fff', background: '#000', fontFamily: FONT }}>
@@ -514,9 +531,9 @@ export default function PasoConGps({
     if (antesI) { grande = '▶ Empezar'; ayuda = interactiva ? 'aquí o en tu reloj' : ''; alTocar = arranca; }
     else if (fase === 'cuenta') { grande = 'Cancelar'; fondoG = T.gris; tintaG = T.tinta; alTocar = () => setFase('antes'); }
     else if (lleno) { grande = 'Seguir'; alTocar = () => onTermina(final); }
-    else if (auto) { grande = '❚❚ Pausar'; fondoG = T.gris; tintaG = os ? '#fff' : '#111318'; sombraG = os ? 'none' : '0 1px 3px rgba(17,19,24,.08)'; alTocar = abrePausa; }
+    else if (auto && !atorado) { grande = '❚❚ Pausar'; fondoG = T.gris; tintaG = os ? '#fff' : '#111318'; sombraG = os ? 'none' : '0 1px 3px rgba(17,19,24,.08)'; alTocar = abrePausa; }
     else { grande = '✓ Llegué'; alTocar = llegue; }
-    const pausaAparte = fase === 'corriendo' && !auto && !lleno;
+    const pausaAparte = fase === 'corriendo' && (!auto || atorado) && !lleno;
     return (
       <div role="group" aria-label={paso.nombre} style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12, padding: '0 18px 20px', background: T.fondo, color: T.tinta, fontFamily: FONT }}>
         {(hojaPausa || (pausadoDesde && fase === 'corriendo')) && opciones && (
