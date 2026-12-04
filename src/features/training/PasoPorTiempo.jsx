@@ -29,7 +29,7 @@ export default function PasoPorTiempo({
   const texto = antes ? 'Empezar' : pausado ? 'Seguir' : 'Pausa';
   useEffect(() => {
     if (!alReloj) return undefined;
-    alReloj(toca, texto);
+    alReloj(toca, texto, null, antes ? null : onPausa);
     return () => alReloj(null);
   });
   const blanco = { background: '#fff', boxShadow: '0 1px 3px rgba(17,19,24,.06)' };

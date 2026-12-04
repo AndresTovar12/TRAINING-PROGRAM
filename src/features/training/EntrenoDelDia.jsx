@@ -318,7 +318,8 @@ export default function EntrenoDelDia({
   const [botonDelReloj, setBotonDelReloj] = useState(null);
   // Lo que el reloj enseña del tramo en la interactiva (texto JSON: «2/4», tiempo contra la meta, lo que falta). Ver `PasoConGps`.
   const [tramoDelReloj, setTramoDelReloj] = useState(null);
-  const registraAccionDelTramo = useCallback((fn, etiqueta, tramo) => { accionDelTramo.current = fn; setBotonDelReloj(fn ? (etiqueta ?? 'Listo') : null); setTramoDelReloj(fn ? (tramo ?? null) : null); }, []);
+  const pausaDelTramo = useRef(null);
+  const registraAccionDelTramo = useCallback((fn, etiqueta, tramo, pausa) => { accionDelTramo.current = fn; pausaDelTramo.current = fn ? (pausa ?? null) : null; setBotonDelReloj(fn ? (etiqueta ?? 'Listo') : null); setTramoDelReloj(fn ? (tramo ?? null) : null); }, []);
   /* CON QUÉ ENTRENA (3 dic 2026, `lib/entrenasCon.js`): lo eligió en Home, junto a «Empezar». Con «Solo teléfono» el reloj no se abre ni recibe nada.
      Con «Teléfono y reloj» el reloj se abre EN CUANTO se abre el entreno (al tocar «Empezar»), no hasta el primer «Listo»: así la primera serie también
      se mide. Antes de empezar recibe el primer paso, sin tiempo. */
@@ -714,7 +715,10 @@ export default function EntrenoDelDia({
   useEffect(() => { accionesDelReloj.current = {
     listo: () => (accionDelTramo.current ? accionDelTramo.current() : listo()), siguiente: () => saltar(),
     // «Seguir» en el reloj quita la pausa que se puso en el teléfono.
-    seguir: () => { if (enDescanso && vista.descanso?.pausado) pausarDescanso(); else if (!enDescanso && cuenta?.pausado) pausarPaso(); else accionDelTramo.current?.(); },
+    seguir: () => { if (enDescanso && vista.descanso?.pausado) pausarDescanso(); else if (!enDescanso && cuenta?.pausado) pausarPaso(); else if (pausaDelTramo.current) pausaDelTramo.current(); else accionDelTramo.current?.(); },
+    // Los controles del reloj al deslizar (fila 15): pausa y terminar.
+    pausa: () => { if (enDescanso) pausarDescanso(); else if (pausaDelTramo.current) pausaDelTramo.current(); else if (cuenta) pausarPaso(); },
+    terminar: () => terminarSesion(),
   }; });
   // En qué va: «Tramo 3 de 8 · 1 km · 4:20–4:30 min/km», «Sprint 2 de 4 · Al máximo», o el nombre de la parte con su intensidad.
   const enQueVaDe = (p) => {

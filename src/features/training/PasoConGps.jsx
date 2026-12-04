@@ -290,7 +290,7 @@ export default function PasoConGps({
       if (fase === 'corriendo' && interactiva && (pausadoDesde || autoPuro)) { alternaPausa(); return; }
       if (fase === 'corriendo' && !autoPuro) llegue();
       if (fase === 'llego' && final) onTermina(final);
-    }, etiqueta, delTramo);
+    }, etiqueta, delTramo, fase === 'corriendo' ? alternaPausa : null);
     return () => alReloj(null);
   });
   // «Llevas / Faltan» en manual solo si de verdad se está midiendo (un teléfono que se quedó en la banca no mide nada).

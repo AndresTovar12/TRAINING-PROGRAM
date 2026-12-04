@@ -75,12 +75,20 @@ struct VistaDelEntreno: View {
         }
     }
 
+    // Fila 15 del plan (4 dic 2026): al deslizar a la derecha, los controles de siempre (Pausa, Saltar, Terminar, Volver), también acompañando al iPhone.
     var body: some View {
-        if modelo.activo, modelo.tipo == "tramo", let t = modelo.tramo {
-            vistaDelTramo(t).padding(.horizontal, 4)
-        } else {
-            cuerpoDeSiempre
+        TabView(selection: $modelo.pagina) {
+            ControlesDeLaSesion().tag(0)
+            Group {
+                if modelo.activo, modelo.tipo == "tramo", let t = modelo.tramo {
+                    vistaDelTramo(t).padding(.horizontal, 4)
+                } else {
+                    cuerpoDeSiempre
+                }
+            }
+            .tag(1)
         }
+        .tabViewStyle(.page)
     }
 
     private var cuerpoDeSiempre: some View {
