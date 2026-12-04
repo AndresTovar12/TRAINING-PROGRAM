@@ -7,6 +7,7 @@ import {
   nuevoReloj, inicia, pausa, avanza, listo, listoConTiempo, termina, vista, sugerido as sugeridoDe,
 } from '@/lib/relojDeFormato';
 import { METROS_PARA_GPS, pedidoEnUnaLinea } from '@/lib/recorrido';
+import { AUTOMATICO } from '@/lib/finDeTramo';
 import PasoConGps from '@/features/training/PasoConGps';
 import { leeRelojGuardado, guardaReloj, borraReloj } from '@/lib/relojGuardado';
 import { preparaAudio, pitido } from '@/lib/pitidos';
@@ -109,7 +110,8 @@ function BotonChico({ children, onClick, peligro = false }) {
 const SEG_POR_VIDEO = 8;
 const SEG_DEL_FIN = 1.6; // lo que se ve el «Terminaste» antes de cerrar solo
 
-export default function RelojDelBloque({ formato, plan: planDado = null, ejercicios, serie, clave, resumen, empezarYa = false, arrancaSolo = false, barra = null, conGps = false, sinGps = null, alElegirSinGps = null, colorDelTipo = null, fondo = null, onGuardar, onCerrar, videoDe = null, miniaturaDe = null }) {
+// `conReloj` y `metrosDelReloj` (4 dic 2026, fila 6 del plan): con reloj, el lapso por distancia va en la interactiva y lo mide el reloj; sin reloj, en la negra.
+export default function RelojDelBloque({ formato, plan: planDado = null, ejercicios, serie, clave, resumen, empezarYa = false, arrancaSolo = false, barra = null, conGps = false, sinGps = null, colorDelTipo = null, fondo = null, onGuardar, onCerrar, videoDe = null, miniaturaDe = null, conReloj = false, metrosDelReloj = null }) {
   const pregunta = useConfirmacion();
   const nEj = ejercicios.length;
   // El ejercicio cuyo video se abrió tocándolo en la lista (`null` = ninguno).
@@ -481,21 +483,18 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
         </div>
       )}
 
-      {/* El lapso por distancia con mapa, encima del reloj (que sigue debajo contando: es el que guarda el tiempo y pasa al descanso). Misma pantalla del sprint. */}
+      {/* EL LAPSO POR DISTANCIA (4 dic 2026, filas 6 y 16 del plan): encima del reloj (que sigue debajo contando: guarda el tiempo y pasa al descanso). Ya no la
+          pantalla vieja con el mapa grande: la del tramo, negra sin reloj o la interactiva con reloj. Como hoy, los lapsos van seguidos: cada uno sale y termina
+          solo (Automático), sin «Empezar». */}
       {gpsDelLapso && (
-        <PantallaCompleta capa="ventana" zonas="ninguna" style={{ background: fondo ?? LT.bg, display: 'flex', flexDirection: 'column', fontFamily: FONT }}>
+        <PantallaCompleta capa="ventana" zonas="ninguna" style={{ background: conReloj ? '#F4F5F8' : '#000', display: 'flex', flexDirection: 'column', fontFamily: FONT, paddingTop: 'calc(10px + var(--zona-arriba))' }}>
           <PasoConGps
             key={`${clave}:${est.i}`}
             paso={{ clave: `${clave}:${est.i}`, nombre: tramo.etiqueta, serieTexto: textoDeAvance(id, formato, v, nEj, rondas) || tramo.etiqueta, vuelta: tramo.lapso + 1, vueltas: tramo.de }}
             meta={tramo.metros} carga={tramo.carga ?? ''} sinCuenta segResultado={0} color={colorDelTipo ?? undefined} siguiente={siguienteDelLapso}
-            cabecera={(
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: 'calc(10px + var(--zona-arriba)) 18px 6px', maxWidth: 520, width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
-                <span style={{ fontSize: 15, fontWeight: 800, color: LT.text }}>Set {serie}</span>
-                <span role="timer" style={{ fontSize: 16, fontWeight: 800, color: LT.text, ...NUM_STYLE }}>{relojTexto(v.totalSeg + v.transcurridoSeg)}</span>
-              </div>
-            )}
+            fin={AUTOMATICO} interactiva={conReloj} oscura={!conReloj} metrosDelReloj={metrosDelReloj}
+            titulo={tramo.etiqueta} encabezado={`Set ${serie} · lapsos`} tiempoTotal={relojTexto(v.totalSeg + v.transcurridoSeg)}
             onTermina={({ seg }) => hechoConTiempo(seg)}
-            onSinGps={() => { alElegirSinGps?.(tramo.etiqueta); setGpsCerrado((c) => new Set(c).add(est.i)); }}
             onCerrar={() => setGpsCerrado((c) => new Set(c).add(est.i))}
           />
         </PantallaCompleta>

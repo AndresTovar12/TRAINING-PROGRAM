@@ -164,7 +164,11 @@ export default function EntrenoDelDia({
      Una sesión con tramos de 200 m o más pregunta UNA vez, al empezar, si cada tramo termina Manual («Llegué») o Automático. Se recuerda en el teléfono;
      se cambia con la pastilla de arriba. Las líneas grises dependen de con qué entrena (`entrenasCon`). */
   const relojEmparejado = useRelojEmparejado();
-  const aparato = entrenasCon(sesionId) === SOLO_TELEFONO || !relojEmparejado ? 'telefono' : 'ambos';
+  /* RELOJ APAGADO A MITAD (4 dic 2026, fila 4): si el reloj mandaba pulso o metros y deja de hacerlo 30 s, se sigue «Solo teléfono» y en Manual, con aviso. */
+  const [relojApagado, setRelojApagado] = useState(false);
+  const noticiaDelReloj = useRef(0);
+  const eligioReloj = entrenasCon(sesionId) !== SOLO_TELEFONO && relojEmparejado;
+  const aparato = !eligioReloj || relojApagado ? 'telefono' : 'ambos';
   const finSesion = useMemo(() => finDeTramoDeLaSesion(plan, aparato), [plan, aparato]);
   const [finElegido, setFinElegido] = useState(finDeTramoGuardado);
   const elegido = finElegido ?? MANUAL;
@@ -548,7 +552,20 @@ export default function EntrenoDelDia({
   // Los metros de todo el entreno del reloj (le llegan cada 2 s): la interactiva los resta por tramo.
   const [metrosDelReloj, setMetrosDelReloj] = useState(null);
   const accionesDelReloj = useRef({});
-  useEffect(() => escuchaReloj({ alAccion: (a) => accionesDelReloj.current[a]?.(), alPulso: setPulsoDelReloj, alMetros: setMetrosDelReloj }), []);
+  useEffect(() => escuchaReloj({ alAccion: (a) => accionesDelReloj.current[a]?.(),
+    alPulso: (b) => { noticiaDelReloj.current = Date.now(); setPulsoDelReloj(b); },
+    alMetros: (m) => { noticiaDelReloj.current = Date.now(); setMetrosDelReloj(m); },
+  }), []);
+  useEffect(() => {
+    if (!eligioReloj || relojApagado) return undefined;
+    const id = setInterval(() => {
+      if (noticiaDelReloj.current > 0 && Date.now() - noticiaDelReloj.current > 30000) {
+        setRelojApagado(true);
+        avisa('Tu reloj se apagó. Sigues solo con el teléfono, en Manual.');
+      }
+    }, 5000);
+    return () => clearInterval(id);
+  }, [eligioReloj, relojApagado, avisa]);
 
   /* UN DESCANSO QUE LLEGA A CERO TERMINA SOLO: el pitido avisa y la app pasa a lo que sigue (un instante después, para que se oiga). Andrés (9 oct 2026,
      «Experiencia de workout 2.0»): el «+0:09» que seguía contando de más «podría perder el punto de que la app guíe en el entrenamiento y podría ser
@@ -767,9 +784,10 @@ export default function EntrenoDelDia({
   }, 0) : 0;
 
   // Cómo termina el tramo que toca ('manual' | 'auto'), o `null` (no es un tramo por distancia, o la sesión no los tiene: como siempre).
-  const finDelPaso = (finSesion.pregunta || finSesion.fija) && paso && !enDescanso ? finDelTramo(paso, { elegido, aparato }) : null;
+  const finDelPaso = (finSesion.pregunta || finSesion.fija) && paso && !enDescanso ? finDelTramo(paso, { elegido: relojApagado ? MANUAL : elegido, aparato }) : null;
   const pastillaDelPaso = finSesion.pregunta && finDelPaso
-    ? (pastillaDelTramo(paso, elegido) ? { gris: pastillaDelTramo(paso, elegido) } : { texto: elegido === AUTOMATICO ? 'Automático' : 'Manual', onClick: abreHojaFin })
+    ? (relojApagado && esTramoLargo(paso) ? { gris: 'Reloj apagado: manual' }
+      : pastillaDelTramo(paso, elegido) ? { gris: pastillaDelTramo(paso, elegido) } : { texto: elegido === AUTOMATICO ? 'Automático' : 'Manual', onClick: abreHojaFin })
     : null;
 
   // LOS AVISOS QUE SE OYEN (la lista): al empezar otro tramo, dos pitidos y vibra; a 10 seg de acabar un tramo por tiempo, uno corto.
@@ -1083,7 +1101,8 @@ export default function EntrenoDelDia({
           formato={paso.formato} plan={paso.tramos ?? null} ejercicios={ejerciciosDelReloj} serie={paso.serie} resumen={nombreDelReloj}
           clave={`${userId}:${sesionId}:${paso.claveFormato}`} empezarYa={reloj} arrancaSolo={!reloj && arrancaSoloElReloj} onGuardar={guardaResultado} onCerrar={cierraReloj}
           barra={<BarraDelEntreno segmentos={segmentos} fondo={fondo} palabras={palabras} tiempo={tiempo || null} color={colorDelTipo ?? undefined} onLista={() => { setLlegando(false); setHoja('lista'); }} />}
-          conGps={gpsEnElReloj} sinGps={sinGps} alElegirSinGps={eligeSinGps} colorDelTipo={colorDelTipo ?? undefined} fondo={fondo}
+          conGps={gpsEnElReloj || aparato === 'ambos'} sinGps={sinGps} colorDelTipo={colorDelTipo ?? undefined} fondo={fondo}
+          conReloj={aparato === 'ambos'} metrosDelReloj={metrosDelReloj}
           videoDe={(ex) => videoDe(ex, medios?.(ex) ?? null, { altoMaximo: '30vh', solo: true })}
           miniaturaDe={(ex) => { const m = medios?.(ex); return m && (m.portada || m.videos?.[0]) ? <Portada foto={m.portada} video={m.videos?.[0]?.url} desde={m.videos?.[0]?.inicio} hasta={m.videos?.[0]?.fin} style={{ position: 'absolute', inset: 0 }} /> : null; }}
         />

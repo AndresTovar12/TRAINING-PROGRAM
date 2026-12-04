@@ -144,8 +144,8 @@ export default function PasoConGps({
   const senal = useSenalGps(fase === 'antes' || (sinCuenta && fase === 'corriendo' && muestras.length === 0));
   const aqui = useUbicacionActual(fase === 'antes');
   useEffect(() => {
-    if (sinCuenta && (senal === 'negado' || senal === 'no_hay')) onCerrar();
-  }, [sinCuenta, senal, onCerrar]);
+    if (sinCuenta && !interactiva && (senal === 'negado' || senal === 'no_hay')) onCerrar();
+  }, [sinCuenta, senal, onCerrar, interactiva]);
   // El tiempo cuenta lo corrido: lo pausado no suma.
   const segDe = (hasta) => Math.max(0, (hasta - desde - pausaAcum - (pausadoDesde ? hasta - pausadoDesde : 0)) / 1000);
   const seg = desde ? (final ? final.seg : segDe(ahora)) : 0;
