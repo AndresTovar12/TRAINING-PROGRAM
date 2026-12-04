@@ -233,11 +233,13 @@ export default function PasoConGps({
   // El «Listo» del reloj, aquí: «Arranco» antes de salir y «Llegué» corriendo (en manual).
   useEffect(() => {
     if (!alReloj) return undefined;
+    // El texto del botón del reloj: el mismo que aquí. En automático, corriendo, no hay «Llegué» (vacío: el reloj no enseña el botón).
+    const etiqueta = fase === 'antes' || fase === 'cuenta' ? 'Arranco' : fase === 'llego' ? 'Seguir' : (fin === AUTOMATICO ? '' : 'Llegué');
     alReloj(() => {
       if (fase === 'antes' || fase === 'cuenta') { if (senal !== 'no_hay' && senal !== 'negado') arranca(); return; }
       if (fase === 'corriendo' && fin !== AUTOMATICO) llegue();
       if (fase === 'llego' && final) onTermina(final);
-    });
+    }, etiqueta);
     return () => alReloj(null);
   });
   // «Llevas / Faltan» en manual solo si de verdad se está midiendo (un teléfono que se quedó en la banca no mide nada).

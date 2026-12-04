@@ -53,10 +53,13 @@ struct VistaDelEntreno: View {
                     }
                     .tint(color)
                 } else if modelo.activo {
-                    Button(action: { modelo.enviaAccion("listo") }) {
-                        Text("Listo").frame(maxWidth: .infinity)
+                    // Lo mismo que dice el iPhone: «Arranco», «Llegué» o «Listo». Vacío (fin automático): sin botón, el tramo termina solo.
+                    if modelo.boton != "" {
+                        Button(action: { modelo.enviaAccion("listo") }) {
+                            Text(modelo.boton ?? "Listo").frame(maxWidth: .infinity)
+                        }
+                        .tint(color)
                     }
-                    .tint(color)
                     Button(action: { modelo.enviaAccion("siguiente") }) {
                         Text("Siguiente").frame(maxWidth: .infinity)
                     }
