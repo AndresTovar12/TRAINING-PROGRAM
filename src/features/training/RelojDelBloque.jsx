@@ -111,7 +111,7 @@ const SEG_POR_VIDEO = 8;
 const SEG_DEL_FIN = 1.6; // lo que se ve el «Terminaste» antes de cerrar solo
 
 // `conReloj` y `metrosDelReloj` (4 dic 2026, fila 6 del plan): con reloj, el lapso por distancia va en la interactiva y lo mide el reloj; sin reloj, en la negra.
-export default function RelojDelBloque({ formato, plan: planDado = null, ejercicios, serie, clave, resumen, empezarYa = false, arrancaSolo = false, barra = null, conGps = false, sinGps = null, colorDelTipo = null, fondo = null, onGuardar, onCerrar, videoDe = null, miniaturaDe = null, conReloj = false, metrosDelReloj = null }) {
+export default function RelojDelBloque({ formato, plan: planDado = null, ejercicios, serie, clave, resumen, empezarYa = false, arrancaSolo = false, barra = null, conGps = false, sinGps = null, colorDelTipo = null, fondo = null, onGuardar, onCerrar, videoDe = null, miniaturaDe = null, conReloj = false, metrosDelReloj = null, alReloj = null }) {
   const pregunta = useConfirmacion();
   const nEj = ejercicios.length;
   // El ejercicio cuyo video se abrió tocándolo en la lista (`null` = ninguno).
@@ -492,7 +492,7 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
             key={`${clave}:${est.i}`}
             paso={{ clave: `${clave}:${est.i}`, nombre: tramo.etiqueta, serieTexto: textoDeAvance(id, formato, v, nEj, rondas) || tramo.etiqueta, vuelta: tramo.lapso + 1, vueltas: tramo.de }}
             meta={tramo.metros} carga={tramo.carga ?? ''} sinCuenta segResultado={0} color={colorDelTipo ?? undefined} siguiente={siguienteDelLapso}
-            fin={AUTOMATICO} interactiva={conReloj} oscura={!conReloj} metrosDelReloj={metrosDelReloj}
+            fin={AUTOMATICO} interactiva={conReloj} oscura={!conReloj} metrosDelReloj={metrosDelReloj} alReloj={alReloj}
             titulo={tramo.etiqueta} encabezado={`Set ${serie} · lapsos`} tiempoTotal={relojTexto(v.totalSeg + v.transcurridoSeg)}
             onTermina={({ seg }) => hechoConTiempo(seg)}
             onCerrar={() => setGpsCerrado((c) => new Set(c).add(est.i))}
