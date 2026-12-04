@@ -116,8 +116,8 @@ export default function PasoConGps({
   // y `sigue` ({ nombre, detalle }) son de la barra y del pie; `limiteSeg` el límite del sprint (regla 11).
   oscura = false, tiempoTotal = null, onLista = null, enQueVa = null, sigue = null, limiteSeg = null, kmTotalesAntes = 0,
   /* FIN DE CADA TRAMO (3 dic 2026, `lib/finDeTramo.js`). `fin`: 'manual' (toca «Llegué»; si se mide, ve «Llevas / Faltan») o 'auto' (sin «Llegué»: termina
-     solo al completar y dice «Completado»); `null` = como antes. Siempre «Arranco» para salir. `pastilla`: { texto, onClick, gris } la de arriba.
-     `alReloj(fn)`: aquí se registra lo que hace el «Listo» del reloj («Arranco» antes de salir, «Llegué» corriendo en manual). Reemplaza la regla 13 (el teléfono apoyado). */
+     solo al completar y dice «Completado»); `null` = como antes. Para salir, «Empezar» (4 dic 2026: ya no «Arranco»). `pastilla`: { texto, onClick, gris } la de arriba.
+     `alReloj(fn)`: aquí se registra lo que hace el «Listo» del reloj («Empezar» antes de salir, «Llegué» corriendo en manual). Reemplaza la regla 13 (el teléfono apoyado). */
   fin = null, pastilla = null, alReloj = null, sonido = false,
   /* LA INTERACTIVA (4 dic 2026, dibujo «Trabajos», `docs/plan-pantalla-del-tramo.md`): la pantalla clara del tramo cuando mide el reloj. Antes de salir:
      título, tramos, la meta en un círculo, la nota del coach y «Sigue»; en el tramo, solo el círculo con lo que falta (Automático) o el tiempo (Manual), tres
@@ -251,15 +251,15 @@ export default function PasoConGps({
     setAhora(t);
   };
 
-  // «Arranco»: sale YA (quien toca «Arranco» ya va saliendo). Tras un descanso sigue el 3, 2, 1 solo (`arrancaSolo`).
+  // «Empezar»: sale YA (quien lo toca ya va saliendo). Tras un descanso sigue el 3, 2, 1 solo (`arrancaSolo`).
   const arranca = () => { const t0 = Date.now(); setDesde(t0); setUltimoPunto(t0); setAhora(t0); setFase('corriendo'); };
   const llegue = () => termina(distancia);
-  // El «Listo» del reloj, aquí: «Arranco» antes de salir y «Llegué» corriendo (en manual).
+  // El «Listo» del reloj, aquí: «Empezar» antes de salir y «Llegué» corriendo (en manual).
   useEffect(() => {
     if (!alReloj) return undefined;
     // El texto del botón del reloj: el mismo que aquí. En automático, corriendo, no hay «Llegué» (vacío: el reloj no enseña el botón).
     // En la interactiva el reloj nunca se queda sin botón: «Empezar», «Llegué», o «Pausa» en Automático (y «Seguir» en pausa).
-    const etiqueta = fase === 'antes' || fase === 'cuenta' ? (interactiva ? 'Empezar' : 'Arranco') : fase === 'llego' ? 'Seguir'
+    const etiqueta = fase === 'antes' || fase === 'cuenta' ? 'Empezar' : fase === 'llego' ? 'Seguir'
       : interactiva && pausadoDesde ? 'Seguir' : (fin === AUTOMATICO ? (interactiva ? 'Pausa' : '') : 'Llegué');
     // Lo que el reloj enseña del tramo (solo la interactiva): «2/4», el tiempo contra la meta, la barra y lo que falta. Texto, para no redibujar de más.
     const delTramo = interactiva ? JSON.stringify({
@@ -357,7 +357,7 @@ export default function PasoConGps({
       <>
         {onSinGps && <Boton variante="claro" onClick={onSinGps}><MapPin size={18} /> Sin GPS</Boton>}
         <Boton variante="oscuro" disabled={sinGps} onClick={arranca}>
-          <span aria-hidden="true" style={{ width: 30, height: 30, borderRadius: '50%', background: colorDelTipo, display: 'grid', placeItems: 'center' }}><Play size={15} fill="#fff" /></span> Arranco
+          <span aria-hidden="true" style={{ width: 30, height: 30, borderRadius: '50%', background: colorDelTipo, display: 'grid', placeItems: 'center' }}><Play size={15} fill="#fff" /></span> Empezar
         </Boton>
       </>
     );
@@ -405,107 +405,122 @@ export default function PasoConGps({
     if (sonido) pitido('pronto');
     vibra('toque');
   }, [oscura, fase, meta, avance.faltan, sonido]);
-  /* ---------- LA INTERACTIVA (4 dic 2026, tablero «Trabajos»; pendiente de revisión) ---------- */
-  if (interactiva) {
+  /* ---------- LA PANTALLA DEL TRAMO (4 dic 2026, tablero «Trabajos») ----------
+     Una sola pieza, dos colores: la INTERACTIVA (clara; mide el reloj; pendiente de revisión) y la NEGRA (mide el teléfono). Antes de salir: título,
+     tramos, la meta en un círculo, nota del coach y «Sigue». En el tramo, poca cosa: lo que falta (Automático, el círculo se llena) o el tiempo (Manual),
+     tres datos chicos y los botones. La negra conserva el botón del mapa de la barra. */
+  if ((interactiva || (oscura && fin)) && !verMapa) {
+    const os = !interactiva;
+    const T = os
+      ? { fondo: 'transparent', tinta: '#fff', tenue: '#8A8F9C', caja: '#1C1D22', sombra: 'none', pista: '#24262D', pistaLlena: '#24262D', arco: '#FF4D6A', rotulo: '#8A8F9C',
+        hecho: '#FF4D6A', actualBg: 'rgba(255,77,106,.20)', actualAro: '0 0 0 3px #FF4D6A, 0 0 0 7px rgba(255,77,106,.20)', falta: 'inset 0 0 0 2px rgba(255,255,255,.22)', // estilo-ok: el anillo de un tramo que falta, como en el dibujo
+        azul: '#2F5BFF', gris: '#1C1D22', verde: '#2BD69A', ambar: '#FFB020', pulso: '#FF4D6A', pastilla: '#fff' }
+      : { fondo: '#F4F5F8', tinta: '#111318', tenue: '#6B7280', caja: '#fff', sombra: '0 1px 3px rgba(17,19,24,.06)', pista: '#E5E7EB', pistaLlena: '#E8ECFD', arco: '#1E40E0', rotulo: '#6B6585',
+        hecho: '#1E40E0', actualBg: '#E8ECFD', actualAro: '0 0 0 3px #1E40E0, 0 0 0 7px rgba(30,64,224,.14)', falta: 'inset 0 0 0 2px rgba(17,19,24,.16)', // estilo-ok: el anillo de un tramo que falta, como en el dibujo
+        azul: LT.blue, gris: '#fff', verde: '#00A372', ambar: '#E07B00', pulso: '#DC2626', pastilla: '#1733B8' };
     const antesI = fase === 'antes';
     const auto = fin === AUTOMATICO;
-    const blanco = { background: '#fff', boxShadow: '0 1px 3px rgba(17,19,24,.06)' };
+    const caja = { background: T.caja, boxShadow: T.sombra };
     const tam = antesI ? (videoAntes ? 160 : notaCoach ? 190 : 224) : 288;
     const pct = lleno ? 100 : Math.round(avance.parte * 100);
     const llena = !antesI && auto;
+    // En Manual sin nada que mida (el teléfono se quedó quieto), lo grande es el tiempo; con algo midiendo también se ve «llevas».
     let etiqueta; let numero; let unidad = '';
     if (fase === 'cuenta') { etiqueta = 'Prepárate'; numero = String(cuenta); }
     else if (antesI) { etiqueta = 'Tu meta'; numero = String(meta); unidad = 'm'; }
     else if (lleno) { etiqueta = 'Completado'; numero = relojDe(final.seg); }
     else if (auto) { etiqueta = pausadoDesde ? 'En pausa · faltan' : 'Faltan'; numero = String(avance.faltan); unidad = 'm'; }
     else { etiqueta = pausadoDesde ? 'En pausa · tiempo' : 'Tiempo'; numero = relojDe(Math.floor(seg)); }
-    const cTramo = vaTarde ? '#E07B00' : (metaS && distancia >= 20 ? '#00A372' : '#111318');
-    const datoRitmo = { v: textoDeRitmo(ritmoDelTramo), l: 'ritmo /km', c: '#111318' };
-    const datoMeta = metaS ? { v: relojDe(metaS), l: 'meta', c: '#6B7280' } : datoRitmo;
+    const cTramo = vaTarde ? T.ambar : (metaS && distancia >= 20 ? T.verde : T.tinta);
+    const datoRitmo = { v: textoDeRitmo(ritmoDelTramo), l: 'ritmo /km', c: T.tinta };
+    const datoMeta = metaS ? { v: relojDe(metaS), l: 'meta', c: T.tenue } : datoRitmo;
     const datos = antesI || fase === 'cuenta' ? [] : [
-      auto ? { v: relojDe(Math.floor(seg)), l: 'este tramo', c: cTramo } : { v: `${Math.round(distancia)} m`, l: 'llevas', c: '#111318' },
+      auto ? { v: relojDe(Math.floor(seg)), l: 'este tramo', c: cTramo } : { v: `${Math.round(distancia)} m`, l: 'llevas', c: T.tinta },
       datoMeta,
-      ...(pulso != null ? [{ v: `♥ ${pulso}`, l: 'pulso', c: '#DC2626' }] : []),
+      ...(pulso != null ? [{ v: `♥ ${pulso}`, l: 'pulso', c: T.pulso }] : []),
     ];
     const nAhora = paso.vuelta ?? 1; const deN = paso.vueltas ?? 1;
     const rotulo = paso.sprints ? 'Sprint' : 'Tramo';
-    const circulos = Array.from({ length: deN }, (_, i) => {
-      const hecho = i < nAhora - 1 || (i === nAhora - 1 && lleno);
-      const actual = i === nAhora - 1 && !lleno;
-      return { hecho, actual };
-    });
+    const circulos = Array.from({ length: deN }, (_, i) => ({ hecho: i < nAhora - 1 || (i === nAhora - 1 && lleno), actual: i === nAhora - 1 && !lleno }));
     const abrePausa = () => { if (!pausadoDesde) alternaPausa(); setHojaPausa(true); };
-    let grande; let ayuda = ''; let fondoG = LT.blue; let tintaG = '#fff'; let sombraG = 'none'; let alTocar;
-    if (antesI) { grande = '▶ Empezar'; ayuda = 'aquí o en tu reloj'; alTocar = arranca; }
-    else if (fase === 'cuenta') { grande = 'Cancelar'; fondoG = '#fff'; tintaG = '#111318'; sombraG = '0 1px 3px rgba(17,19,24,.08)'; alTocar = () => setFase('antes'); }
+    // Los botones. Negra: redondos de 72 px (azul y gris). Clara: el grande y, en Manual, la pausa cuadrada.
+    let grande; let ayuda = ''; let fondoG = T.azul; let tintaG = '#fff'; let sombraG = 'none'; let alTocar;
+    if (antesI) { grande = '▶ Empezar'; ayuda = interactiva ? 'aquí o en tu reloj' : ''; alTocar = arranca; }
+    else if (fase === 'cuenta') { grande = 'Cancelar'; fondoG = T.gris; tintaG = T.tinta; alTocar = () => setFase('antes'); }
     else if (lleno) { grande = 'Seguir'; alTocar = () => onTermina(final); }
-    else if (auto) { grande = '❚❚ Pausar'; fondoG = '#fff'; tintaG = '#111318'; sombraG = '0 1px 3px rgba(17,19,24,.08)'; alTocar = abrePausa; }
+    else if (auto) { grande = '❚❚ Pausar'; fondoG = T.gris; tintaG = os ? '#fff' : '#111318'; sombraG = os ? 'none' : '0 1px 3px rgba(17,19,24,.08)'; alTocar = abrePausa; }
     else { grande = '✓ Llegué'; alTocar = llegue; }
-    const pausaRedonda = fase === 'corriendo' && !auto && !lleno;
+    const pausaAparte = fase === 'corriendo' && !auto && !lleno;
     return (
-      <div role="group" aria-label={paso.nombre} style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12, padding: '0 18px 20px', background: '#F4F5F8', color: '#111318', fontFamily: FONT }}>
+      <div role="group" aria-label={paso.nombre} style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12, padding: '0 18px 20px', background: T.fondo, color: T.tinta, fontFamily: FONT }}>
         {(hojaPausa || (pausadoDesde && fase === 'corriendo')) && opciones && (
-          <HojaDePausa clara enPausa={!!pausadoDesde} seguir={pausadoDesde ? '▶ Seguir' : 'Volver'}
+          <HojaDePausa clara={!os} enPausa={!!pausadoDesde} seguir={pausadoDesde ? '▶ Seguir' : 'Volver'}
             titulo={`${pausadoDesde ? 'En pausa · ' : ''}${titulo || paso.nombre}${deN > 1 ? ` · ${rotulo} ${nAhora} de ${deN}` : ''}`} tiempo={tiempoTotal}
             onSeguir={() => { if (pausadoDesde) alternaPausa(); setHojaPausa(false); }}
             opciones={{ ...opciones, onSaltar: () => { setHojaPausa(false); termina(distancia); }, onAnterior: () => { setHojaPausa(false); opciones.onAnterior?.(); }, onTerminar: () => { setHojaPausa(false); opciones.onTerminar?.(); } }} />
         )}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <button type="button" onClick={onLista} className="kp-press" style={{ height: 36, padding: '0 12px', borderRadius: 12, border: 'none', ...blanco, display: 'inline-flex', alignItems: 'center', gap: 7, fontFamily: FONT, fontSize: 14, fontWeight: 800, color: '#111318', cursor: 'pointer' }}>☰ Workout</button>
-          {antesI && tiempoTotal ? <span style={{ fontSize: 20, fontWeight: 800, whiteSpace: 'nowrap', ...NUM_STYLE }}>{tiempoTotal}</span> : <span />}
-          {opciones && <button type="button" onClick={() => setHojaPausa(true)} aria-label="Más opciones" className="kp-press" style={{ width: 38, height: 38, borderRadius: 19, border: 'none', ...blanco, display: 'grid', placeItems: 'center', fontSize: 16, fontWeight: 900, color: '#111318', cursor: 'pointer' }}>···</button>}
+          <button type="button" onClick={onLista} className="kp-press" style={{ height: 36, padding: '0 12px', borderRadius: 12, border: 'none', ...caja, display: 'inline-flex', alignItems: 'center', gap: 7, fontFamily: FONT, fontSize: 14, fontWeight: 800, color: T.tinta, cursor: 'pointer' }}>☰ Workout</button>
+          {antesI && tiempoTotal ? <span style={{ fontSize: os ? 16 : 20, fontWeight: os ? 700 : 800, color: os ? T.tenue : T.tinta, whiteSpace: 'nowrap', ...NUM_STYLE }}>{os ? `Sesión ${tiempoTotal}` : tiempoTotal}</span> : <span />}
+          <span style={{ display: 'flex', gap: 8 }}>
+            {os && <button type="button" onClick={() => setVerMapa(true)} aria-label="Ver el mapa" className="kp-press" style={{ width: 38, height: 38, borderRadius: 19, border: 'none', background: T.caja, color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer' }}><MapPin size={17} /></button>}
+            {opciones && <button type="button" onClick={() => setHojaPausa(true)} aria-label="Más opciones" className="kp-press" style={{ width: 38, height: 38, borderRadius: 19, border: 'none', ...caja, display: 'grid', placeItems: 'center', fontSize: 16, fontWeight: 900, color: T.tinta, cursor: 'pointer' }}>···</button>}
+          </span>
         </div>
         {antesI && (
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-              {encabezado && <span style={{ fontSize: 13.5, fontWeight: 700, color: '#6B7280' }}>{encabezado}</span>}
+              {encabezado && <span style={{ fontSize: 13.5, fontWeight: 700, color: T.tenue }}>{encabezado}</span>}
               <span style={{ fontSize: 30, fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.05, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{titulo || paso.nombre}</span>
             </div>
             {pastilla && (pastilla.texto || pastilla.gris) && (
               <button type="button" onClick={pastilla.onClick ?? undefined} disabled={!pastilla.onClick} className="kp-press"
-                style={{ flexShrink: 0, height: 30, padding: '0 11px', borderRadius: 999, border: 'none', ...blanco, display: 'inline-flex', alignItems: 'center', color: pastilla.gris ? '#9AA0AD' : '#1733B8', fontFamily: FONT, fontSize: 12.5, fontWeight: 800, whiteSpace: 'nowrap', cursor: pastilla.onClick ? 'pointer' : 'default' }}>
+                style={{ flexShrink: 0, height: 30, padding: '0 11px', borderRadius: 999, border: 'none', ...caja, display: 'inline-flex', alignItems: 'center', color: pastilla.gris ? '#9AA0AD' : T.pastilla, fontFamily: FONT, fontSize: 12.5, fontWeight: 800, whiteSpace: 'nowrap', cursor: pastilla.onClick ? 'pointer' : 'default' }}>
                 {pastilla.gris ?? `${pastilla.texto} ›`}
               </button>
             )}
           </div>
         )}
         {vaTarde && <div role="alert" style={{ padding: '11px 13px', borderRadius: 16, background: '#FFB020', color: '#111318', fontSize: 15, fontWeight: 800 }}>Vas tarde para {relojDe(metaS)} · sube</div>}
+        {perdido && os && (
+          <div role="alert" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ background: 'rgba(255,176,32,.14)', color: T.ambar, borderRadius: 14, padding: '10px 12px', fontSize: 14, fontWeight: 700, lineHeight: 1.35 }}>Perdimos la señal. Llevas unos {Math.round(distancia)} m de {meta}.</div>
+            <div style={{ display: 'flex', gap: 8 }}><BotonOscuro onClick={() => setEsperando(true)}>Esperar señal</BotonOscuro><BotonOscuro azul ancho onClick={() => termina(distancia)}>Terminar el tramo</BotonOscuro></div>
+            {onAnotar && <BotonOscuro onClick={() => onAnotar({ metros: distancia, seg: Math.round(seg) })}>Anotar a mano</BotonOscuro>}
+          </div>
+        )}
         {deN > 1 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: antesI ? 'flex-start' : 'center' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
-              <span style={{ fontSize: 14, fontWeight: 700, color: '#6B6585' }}>{rotulo}</span>
+              <span style={{ fontSize: 14, fontWeight: 700, color: T.rotulo }}>{rotulo}</span>
               <span style={{ fontSize: 30, fontWeight: 900, letterSpacing: -0.6, lineHeight: 1, ...NUM_STYLE }}>{nAhora}</span>
-              <span style={{ fontSize: 15, fontWeight: 700, color: '#6B6585' }}>de {deN}</span>
+              <span style={{ fontSize: 15, fontWeight: 700, color: T.rotulo }}>de {deN}</span>
             </div>
             <div aria-hidden="true" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 4 }}>
               {circulos.map((c, i) => (
-                <span key={i} style={{
-                  width: 26, height: 26, borderRadius: '50%', display: 'grid', placeItems: 'center', color: '#fff', fontSize: 13, fontWeight: 900,
-                  background: c.hecho ? '#1E40E0' : c.actual ? '#E8ECFD' : 'transparent',
-                  boxShadow: c.hecho ? 'none' : c.actual ? '0 0 0 3px #1E40E0, 0 0 0 7px rgba(30,64,224,.14)' : 'inset 0 0 0 2px rgba(17,19,24,.16)', // estilo-ok: el anillo de un tramo que falta, como en el dibujo
-                }}>{c.hecho ? '✓' : ''}</span>
+                <span key={i} style={{ width: 26, height: 26, borderRadius: '50%', display: 'grid', placeItems: 'center', color: '#fff', fontSize: 13, fontWeight: 900, background: c.hecho ? T.hecho : c.actual ? T.actualBg : 'transparent', boxShadow: c.hecho ? 'none' : c.actual ? T.actualAro : T.falta }}>{c.hecho ? '✓' : ''}</span>
               ))}
             </div>
           </div>
         )}
         {antesI && videoAntes && <div style={{ borderRadius: 18, overflow: 'hidden', maxHeight: 120 }}>{videoAntes}</div>}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '4px 0 2px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '4px 0 2px', ...(os ? { flex: 1, justifyContent: 'center' } : null) }}>
           <div style={{ position: 'relative', width: tam, height: tam, maxWidth: '78vw', maxHeight: '78vw' }}>
             <svg viewBox="0 0 100 100" width="100%" height="100%" style={{ transform: 'rotate(-90deg)' }} aria-hidden="true">
-              <circle cx="50" cy="50" r="45" fill="none" stroke={llena ? '#E8ECFD' : '#E5E7EB'} strokeWidth={antesI ? 6 : 5} />
-              {(llena || lleno) && pct > 0 && <circle cx="50" cy="50" r="45" fill="none" stroke="#1E40E0" strokeWidth={antesI ? 6 : 5} strokeLinecap="round" pathLength="100" strokeDasharray={`${pct} 100`} style={{ transition: 'stroke-dasharray .4s' }} />}
+              <circle cx="50" cy="50" r="45" fill="none" stroke={llena ? T.pistaLlena : T.pista} strokeWidth={antesI ? 6 : 5} />
+              {(llena || lleno) && pct > 0 && <circle cx="50" cy="50" r="45" fill="none" stroke={T.arco} strokeWidth={antesI ? 6 : 5} strokeLinecap="round" pathLength="100" strokeDasharray={`${pct} 100`} style={{ transition: 'stroke-dasharray .4s' }} />}
             </svg>
             <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-              <span style={{ fontSize: antesI ? 14 : 17, fontWeight: 700, color: '#6B7280' }}>{etiqueta}</span>
+              <span style={{ fontSize: antesI ? 14 : 17, fontWeight: 700, color: T.tenue }}>{etiqueta}</span>
               <span style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
                 <span style={{ fontSize: antesI ? (videoAntes ? 48 : notaCoach ? 56 : 66) : 92, fontWeight: 800, letterSpacing: '-0.045em', lineHeight: 1, ...NUM_STYLE }}>{numero}</span>
-                {unidad && <span style={{ fontSize: antesI ? 22 : 28, fontWeight: 700, color: '#6B7280' }}>{unidad}</span>}
+                {unidad && <span style={{ fontSize: antesI ? 22 : 28, fontWeight: 700, color: T.tenue }}>{unidad}</span>}
               </span>
             </div>
           </div>
           {antesI && (
-            <span style={{ fontSize: 15, fontWeight: 600, color: '#6B7280' }}>
-              {auto ? <>Termina <b style={{ color: '#111318', fontWeight: 800 }}>solo</b></> : <>Termina cuando toques <b style={{ color: '#111318', fontWeight: 800 }}>«Llegué»</b></>}
+            <span style={{ fontSize: os ? 16 : 15, fontWeight: 600, color: T.tenue }}>
+              {auto ? <>Termina <b style={{ color: T.tinta, fontWeight: 800 }}>solo</b></> : <>Termina cuando toques <b style={{ color: T.tinta, fontWeight: 800 }}>«Llegué»</b></>}
             </span>
           )}
           {datos.length > 0 && (
@@ -513,30 +528,32 @@ export default function PasoConGps({
               {datos.map((d) => (
                 <div key={d.l} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
                   <span style={{ fontSize: 30, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1, color: d.c, ...NUM_STYLE }}>{d.v}</span>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: '#6B7280', whiteSpace: 'nowrap' }}>{d.l}</span>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: T.tenue, whiteSpace: 'nowrap' }}>{d.l}</span>
                 </div>
               ))}
             </div>
           )}
         </div>
         {antesI && notaCoach && (
-          <div style={{ padding: '10px 13px', borderRadius: 16, background: '#fff', fontSize: 14.5, fontWeight: 700, lineHeight: 1.35, boxShadow: '0 1px 2px rgba(17,19,24,.04)' }}>
+          <div style={{ padding: '10px 13px', borderRadius: 16, background: T.caja, fontSize: 14.5, fontWeight: 700, lineHeight: 1.35, boxShadow: os ? 'none' : '0 1px 2px rgba(17,19,24,.04)' }}>
             <span style={{ fontSize: 12, fontWeight: 800, opacity: 0.6 }}>Tu coach · </span>{notaCoach}
           </div>
         )}
-        {antesI && sigueTexto && (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '12px 16px', borderRadius: 18, background: '#fff', boxShadow: '0 1px 2px rgba(17,19,24,.04)' }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: '#6B7280' }}>Sigue</span>
-            <span style={{ fontSize: 15, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sigueTexto}</span>
-          </div>
-        )}
-        <div style={{ flex: 1 }} />
+        {antesI && sigueTexto && (os
+          ? <span style={{ fontSize: 14, fontWeight: 600, color: T.tenue }}>Sigue: <b style={{ color: '#fff' }}>{sigueTexto}</b></span>
+          : (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '12px 16px', borderRadius: 18, background: '#fff', boxShadow: '0 1px 2px rgba(17,19,24,.04)' }}>
+              <span style={{ fontSize: 13, fontWeight: 700, color: T.tenue }}>Sigue</span>
+              <span style={{ fontSize: 15, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sigueTexto}</span>
+            </div>
+          ))}
+        {!os && <div style={{ flex: 1 }} />}
         <div style={{ display: 'flex', gap: 10, alignItems: 'stretch', paddingBottom: 'var(--zona-abajo)' }}>
-          {pausaRedonda && (
-            <button type="button" onClick={abrePausa} aria-label="Pausar" className="kp-press" style={{ width: 72, height: 72, flex: 'none', borderRadius: 26, border: 'none', background: '#fff', display: 'grid', placeItems: 'center', fontFamily: FONT, fontSize: 18, fontWeight: 800, color: '#111318', boxShadow: '0 1px 3px rgba(17,19,24,.08)', cursor: 'pointer' }}>❚❚</button>
-          )}
-          <button type="button" onClick={alTocar} className="kp-press" style={{ flex: 1, minHeight: 72, borderRadius: 26, border: 'none', background: fondoG, color: tintaG, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, boxShadow: sombraG, fontFamily: FONT, cursor: 'pointer' }}>
-            <span style={{ fontSize: 23, fontWeight: 800 }}>{grande}</span>
+          {pausaAparte && (os
+            ? <button type="button" onClick={abrePausa} className="kp-press" style={{ flex: 1, height: 72, borderRadius: 36, border: 'none', background: T.gris, color: '#fff', fontFamily: FONT, fontSize: 20, fontWeight: 800, cursor: 'pointer' }}>❚❚ Pausar</button>
+            : <button type="button" onClick={abrePausa} aria-label="Pausar" className="kp-press" style={{ width: 72, height: 72, flex: 'none', borderRadius: 26, border: 'none', background: '#fff', display: 'grid', placeItems: 'center', fontFamily: FONT, fontSize: 18, fontWeight: 800, color: '#111318', boxShadow: '0 1px 3px rgba(17,19,24,.08)', cursor: 'pointer' }}>❚❚</button>)}
+          <button type="button" onClick={alTocar} className="kp-press" style={{ flex: pausaAparte && os ? 1.5 : 1, minHeight: 72, borderRadius: os ? 36 : 26, border: 'none', background: fondoG, color: tintaG, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, boxShadow: sombraG, fontFamily: FONT, cursor: 'pointer' }}>
+            <span style={{ fontSize: os ? 20 : 23, fontWeight: 800 }}>{grande}</span>
             {ayuda && <span style={{ fontSize: 12.5, fontWeight: 700, opacity: 0.85 }}>{ayuda}</span>}
           </button>
         </div>
@@ -557,7 +574,7 @@ export default function PasoConGps({
       if (fase === 'llego') return (<><BotonOscuro onClick={() => onAnotar?.(final)}>Cambiar</BotonOscuro><BotonOscuro azul ancho onClick={() => onTermina(final)}>Seguir</BotonOscuro></>);
       if (fase === 'antes') {
         const sinGps = senal === 'no_hay' || senal === 'negado';
-        return (<>{onSinGps && <BotonOscuro onClick={onSinGps}><MapPin size={17} /> Sin GPS</BotonOscuro>}<BotonOscuro azul ancho onClick={() => { if (!sinGps) arranca(); }}><Play size={17} fill="#fff" /> {sinGps ? 'Sin señal' : 'Arranco'}</BotonOscuro></>);
+        return (<>{onSinGps && <BotonOscuro onClick={onSinGps}><MapPin size={17} /> Sin GPS</BotonOscuro>}<BotonOscuro azul ancho onClick={() => { if (!sinGps) arranca(); }}><Play size={17} fill="#fff" /> {sinGps ? 'Sin señal' : 'Empezar'}</BotonOscuro></>);
       }
       if (perdido) return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>

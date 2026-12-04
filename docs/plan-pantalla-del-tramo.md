@@ -70,10 +70,10 @@ Cada punto: se construye, se le enseña a Andrés, y solo entonces se marca ✅.
 
 ## ORDEN DE CONSTRUCCIÓN (el del cuadro; una fila a la vez, enseñarla antes de seguir)
 1. ✅ Intervalos · Teléfono y reloj · antes y en el tramo, Manual y Automático → interactiva. Puntos 16, 17, 18, 21, 22 (+ 2, 4, 5). (Hecho 4 dic; la pantalla interactiva queda pendiente de revisión.)
-2. Intervalos · Solo teléfono · Automático · antes y en el tramo → negra. Puntos 1, 2, 3, 4, 5, 6.
-3. Intervalos · Solo teléfono · Manual → negra que mide si va contigo. Punto 7.
+2. ✅ Intervalos · Solo teléfono · Automático · antes y en el tramo → negra. Puntos 1, 2, 3, 4, 5, 6.
+3. ✅ Intervalos · Solo teléfono · Manual → negra que mide si va contigo. Punto 7.
 4. Intervalos · reloj apagado a mitad. Punto 20.
-5. Carrera 400 m después de las pesas → misma regla. Punto 24.
+5. ✅ Carrera 400 m después de las pesas → misma regla. Punto 24.
 6. Set con reloj: lapsos de 400 m → misma regla, seguidos. Punto 25.
 7. 400 m con video de técnica: video antes y en el descanso. Punto 4.
 8. Carrera continua 5 km → registro libre. Punto 13.
