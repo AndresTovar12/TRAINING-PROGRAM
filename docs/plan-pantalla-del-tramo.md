@@ -80,7 +80,7 @@ Cada punto: se construye, se le enseña a Andrés, y solo entonces se marca ✅.
 9. ✅ Sprints 4 × 60 m (Running, Gym, Híbrido). Puntos 8, 9, 10, 11.
 10. ✅ Técnica: skipping 3 × 30 m. Punto 11.
 11. ✅ Remo 500 m. Puntos 12, 22.
-12. Bici fija 10 min. Punto 23.
+12. ✅ Bici fija 10 min. Punto 23.
 13. Se quita: «Sin GPS» y la ✕; fila y pastilla de caminadora (la marca se queda). Puntos 1, 14.
 14. Regla anti-atoro. Punto 15.
 15. Página de controles del reloj. Punto 19.
