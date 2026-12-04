@@ -517,22 +517,26 @@ export function AnotaTiempo({ titulo, inicial, onAnota, clara = false }) {
  * lo demás, ya parado y con calma: tramo anterior, saltar, sonido, el teléfono (llevarlo o dejarlo apoyado) y terminar. Nada de lo que Gym tiene
  * se pierde.
  * `opciones`: { puedeAnterior, onAnterior, onSaltar, sonido, onSonido, onTerminar }.
+ * `clara` (4 dic 2026): la misma hoja en blanco, para la pantalla interactiva del tramo (la del dibujo «Trabajos»).
  */
-export function HojaDePausa({ titulo, tiempo, seguir = 'Seguir', onSeguir, opciones = {}, enPausa = true }) {
+export function HojaDePausa({ titulo, tiempo, seguir = 'Seguir', onSeguir, opciones = {}, enPausa = true, clara = false }) {
   const o = opciones;
+  const c = clara
+    ? { fondo: '#FFFFFF', texto: '#111318', asa: '#D5D8E0', tenue: '#6B7280', tiempo: '#111318', azul: LT.blue, fila: '#EDEFF3', rojo: '#DC2626' }
+    : { fondo: TARJETA, texto: '#fff', asa: '#3A3C44', tenue: TENUE, tiempo: ROJO, azul: AZUL, fila: '#1F2026', rojo: '#FF6B78' };
   const fila = (icono, texto, onClick, extra = null, rojo = false) => (
     <button type="button" onClick={onClick} className="kp-press"
-      style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 52, borderRadius: 14, border: 'none', background: '#1F2026', color: rojo ? '#FF6B78' : '#fff', padding: '0 14px', fontFamily: FONT, fontSize: 15.5, fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}>
-      {icono}<span style={{ flex: 1 }}>{texto}</span>{extra && <span style={{ fontSize: 13, color: TENUE, fontWeight: 700 }}>{extra}</span>}
+      style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 52, borderRadius: 14, border: 'none', background: c.fila, color: rojo ? c.rojo : c.texto, padding: '0 14px', fontFamily: FONT, fontSize: 15.5, fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}>
+      {icono}<span style={{ flex: 1 }}>{texto}</span>{extra && <span style={{ fontSize: 13, color: c.tenue, fontWeight: 700 }}>{extra}</span>}
     </button>
   );
   return (
     <div role="dialog" aria-modal="true" aria-label={enPausa ? 'En pausa' : 'Más opciones'} style={{ position: 'absolute', inset: 0, zIndex: DENTRO.sobreSombra, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'flex-end', fontFamily: FONT }}>
-      <div style={{ width: '100%', background: TARJETA, color: '#fff', borderRadius: '26px 26px 0 0', padding: '14px 16px calc(16px + var(--zona-abajo))', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div aria-hidden="true" style={{ width: 38, height: 5, borderRadius: 3, background: '#3A3C44', margin: '0 auto 4px' }} />
-        <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: TENUE }}>{titulo}</div>
-        {tiempo && <div style={{ textAlign: 'center', fontSize: 38, fontWeight: 800, color: ROJO, ...NUM_STYLE }}>{tiempo}</div>}
-        <button type="button" onClick={onSeguir} className="kp-press" style={{ minHeight: 54, borderRadius: 27, border: 'none', background: AZUL, color: '#fff', fontFamily: FONT, fontSize: 17, fontWeight: 800, cursor: 'pointer', marginBottom: 4 }}>{seguir}</button>
+      <div style={{ width: '100%', background: c.fondo, color: c.texto, borderRadius: '26px 26px 0 0', padding: '14px 16px calc(16px + var(--zona-abajo))', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div aria-hidden="true" style={{ width: 38, height: 5, borderRadius: 3, background: c.asa, margin: '0 auto 4px' }} />
+        <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: c.tenue }}>{titulo}</div>
+        {tiempo && <div style={{ textAlign: 'center', fontSize: 38, fontWeight: 800, color: c.tiempo, ...NUM_STYLE }}>{tiempo}</div>}
+        <button type="button" onClick={onSeguir} className="kp-press" style={{ minHeight: 54, borderRadius: 27, border: 'none', background: c.azul, color: '#fff', fontFamily: FONT, fontSize: 17, fontWeight: 800, cursor: 'pointer', marginBottom: 4 }}>{seguir}</button>
         {o.puedeAnterior && fila(<ChevronLeft size={19} />, o.anteriorTexto ?? 'Volver al anterior', o.onAnterior)}
         {o.onSaltar && fila(<ChevronRight size={19} />, o.saltarTexto ?? 'Saltar', o.onSaltar)}
         {o.onSonido && fila(o.sonido ? <Volume2 size={19} /> : <VolumeX size={19} />, 'Sonido y voz', o.onSonido, o.sonido ? 'Encendido' : 'Apagado')}

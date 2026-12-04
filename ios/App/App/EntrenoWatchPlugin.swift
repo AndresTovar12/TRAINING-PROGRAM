@@ -141,6 +141,7 @@ final class ReceptorDelReloj: NSObject, WCSessionDelegate {
     func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
         if let accion = message["accion"] as? String { plugin?.avisa("accion", ["accion": accion]) }
         if let bpm = message["pulso"] as? Int { plugin?.avisa("pulso", ["bpm": bpm]) }
+        if let m = message["metros"] as? Double { plugin?.avisa("metros", ["metros": m]) }
     }
 
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
@@ -225,7 +226,7 @@ public class EntrenoWatchPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func envia(_ call: CAPPluginCall) {
         var datos: [String: Any] = ["orden": "estado"]
-        for clave in ["titulo", "detalle", "tipo", "deporte", "boton"] {
+        for clave in ["titulo", "detalle", "tipo", "deporte", "boton", "tramo"] {
             if let v = call.getString(clave) { datos[clave] = v }
         }
         for clave in ["finMs", "inicioMs", "fijoS"] {
