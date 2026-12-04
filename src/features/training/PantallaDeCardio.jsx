@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Check, ChevronLeft, ChevronRight, List, Map as IconoMapa, Minimize2, MoreHorizontal, Pause, Play, Smartphone, Volume2, VolumeX, X } from 'lucide-react';
+import { Camera, Check, ChevronLeft, ChevronRight, List, Map as IconoMapa, Minimize2, MoreHorizontal, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
 import { FONT, LT, NUM_STYLE } from '@/lib/theme';
 import { relojDe } from '@/lib/entrenoDatos';
 import { BotonDeMantener } from '@/features/training/PantallasDelEntreno';
@@ -31,6 +31,25 @@ export const AMBAR = '#FFB020';
 export const ROJO = '#FF4D5E';
 
 /** La barra de arriba: «Workout», el tiempo total y (si hay) el botón del mapa. */
+/**
+ * LA PASTILLA DE «FIN DE CADA TRAMO» (3 dic 2026, ver `lib/finDeTramo.js`): arriba, mientras corre, «Manual ›» o «Automático ›»; al tocarla se abre la
+ * misma hoja del principio. `gris` («Menos de 200 m: manual») solo dice, no se toca.
+ */
+export function PastillaDelTramo({ texto, onClick = null, gris = null }) {
+  if (!texto && !gris) return null;
+  return (
+    <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap', marginTop: 8 }}>
+      {texto && (
+        <button type="button" onClick={onClick} className="kp-press" aria-label={`Fin de cada tramo: ${texto}. Cambiar`}
+          style={{ height: 32, padding: '0 10px 0 12px', borderRadius: 99, border: 'none', background: GRIS, color: '#fff', display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: FONT, fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>
+          {texto} <ChevronRight size={15} aria-hidden="true" />
+        </button>
+      )}
+      {gris && <span style={{ height: 32, display: 'inline-flex', alignItems: 'center', padding: '0 12px', borderRadius: 99, background: GRIS, color: '#9AA0AE', fontSize: 13, fontWeight: 800 }}>{gris}</span>}
+    </div>
+  );
+}
+
 export function BarraOscura({ tiempo, onLista, onMapa = null, chip = null, mapaAbierto = false, onMas = null }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 40 }}>
@@ -301,16 +320,39 @@ function PasoGuiadoOscuro({ paso, siguiente, tiempo, enQueVa, esUltimo, onLista,
   );
 }
 
-function PasoDeCardio({ paso, cuenta, siguiente, video, pulso, tiempo, enQueVa, esUltimo, onLista, onListo, onSaltar, onPausa, onTerminar, opciones, tecnica }) {
+function PasoDeCardio({
+  paso, cuenta, siguiente, video, pulso, tiempo, enQueVa, esUltimo, onLista, onListo, onSaltar, onPausa, onTerminar, opciones, tecnica,
+  // FIN DE CADA TRAMO (3 dic 2026, `lib/finDeTramo.js`): un tramo por distancia que no se mide aquí (caminadora, menos de 200 m, sin GPS) es manual:
+  // primero «Arranco» y luego «Llegué». Tras un descanso con tiempo arranca solo (`arrancaSolo`), como siempre. `onArranco(t)`: la hora en que salió.
+  // `alReloj(fn)`: lo que hace el «Listo» del reloj aquí. `pastilla`: la de arriba («Manual ›», «Menos de 200 m: manual»).
+  fin = null, arrancaSolo = false, onArranco = null, alReloj = null, pastilla = null,
+}) {
   const [hoja, setHoja] = useState(false);
+  const conArranco = !!fin && paso.termina?.por === 'distancia' && !paso.transicion;
+  const [arranco, setArranco] = useState(() => (conArranco && arrancaSolo ? Date.now() : null));
+  // El «llevas 0:42» del botón: un tic por segundo mientras corre el tramo.
+  const [ahoraTramo, setAhoraTramo] = useState(() => Date.now());
+  const arranca = () => { const t = Date.now(); setArranco(t); setAhoraTramo(t); onArranco?.(t); };
+  useEffect(() => {
+    if (!arranco) return undefined;
+    const id = setInterval(() => setAhoraTramo(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [arranco]);
+  const llegue = () => onListo(arranco ? { seg: Math.max(1, Math.round((Date.now() - arranco) / 1000)) } : undefined);
+  useEffect(() => {
+    if (!alReloj) return undefined;
+    alReloj(conArranco && !arranco ? arranca : (conArranco ? llegue : () => onListo()));
+    return () => alReloj(null);
+  });
   const porTiempo = paso.termina?.por === 'tiempo' && !!paso.pasaSola;
   const nado = paso.deporteDeLaParte === 'nado';
   /* EL SPRINT CORTO (menos de 200 m, sin GPS; 23 nov 2026). El teléfono se queda en la salida. Andrés: «nadie va a tocar un botón en el teléfono antes
      de hacer un sprint, chance después sí». Se toca «Listo» AL VOLVER y el descanso cuenta desde ahí: la caminata de regreso suma unos segundos de
      descanso, y en un sprint al máximo descansar de más no estorba. */
   const salida = !paso.transicion && !nado && paso.sprints > 0 && paso.termina?.por === 'distancia' && Number(paso.termina.min) > 0 && Number(paso.termina.min) < 200;
-  const textoGrande = paso.transicion ? (DE_DEPORTE[siguiente?.deporteDeLaParte] ?? 'Listo') : nado ? 'Llegué' : 'Listo';
-  const ayuda = paso.transicion ? 'toca al arrancar' : salida ? 'tócalo al volver · ahí empieza tu descanso' : 'toca en cualquier parte';
+  const textoGrande = conArranco ? (arranco ? 'Llegué' : 'Arranco') : paso.transicion ? (DE_DEPORTE[siguiente?.deporteDeLaParte] ?? 'Listo') : nado ? 'Llegué' : 'Listo';
+  const ayuda = conArranco ? (arranco ? `llevas ${relojDe(Math.max(0, Math.round((ahoraTramo - arranco) / 1000)))}` : null)
+    : paso.transicion ? 'toca al arrancar' : salida ? 'tócalo al volver · ahí empieza tu descanso' : 'toca en cualquier parte';
   const meta = paso.meta;
   const cuanto = paso.termina?.texto || (paso.termina?.cantidad ? `${paso.termina.cantidad} ${paso.termina.unidad === 'seg' ? 'seg' : paso.termina.unidad}` : '');
   // El límite («en menos de 15 seg»): en un sprint de 200 m o más lo cuenta el GPS (`PasoConGps`); aquí, sin GPS, se dice (doble revisión, 23 nov 2026).
@@ -358,6 +400,7 @@ function PasoDeCardio({ paso, cuenta, siguiente, video, pulso, tiempo, enQueVa, 
   return (
     <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '0 16px 14px' }}>
       <BarraOscura tiempo={tiempo} onLista={onLista} chip={paso.sinGps && !porTiempo ? (nado ? 'Alberca' : 'Sin GPS') : null} onMas={() => setHoja(true)} />
+      {pastilla && <PastillaDelTramo {...pastilla} />}
       <EnQueVa {...enQueVa} parte={porTiempo && cuenta ? Math.min(1, Math.max(0, 1 - cuenta.restan / cuenta.seg)) : null} />
       {video && <div style={{ marginTop: 12, borderRadius: 18, overflow: 'hidden', maxHeight: '26vh' }}>{video}</div>}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 14, padding: '12px 0' }}>{centro}</div>
@@ -372,7 +415,7 @@ function PasoDeCardio({ paso, cuenta, siguiente, video, pulso, tiempo, enQueVa, 
         ) : (
           <>
             {(paso.pieza === 'tec' || (paso.exercise_id && !paso.sprints)) && <BotonDeTecnica tecnica={tecnica} />}
-            <BotonGrande texto={textoGrande} ayuda={ayuda} onClick={onListo} esUltimo={esUltimo} onTerminar={onTerminar} />
+            <BotonGrande texto={textoGrande} ayuda={ayuda} onClick={conArranco ? (arranco ? llegue : arranca) : onListo} esUltimo={esUltimo && (!conArranco || !!arranco)} onTerminar={onTerminar} />
           </>
         )}
       </div>
@@ -468,36 +511,12 @@ export function AnotaTiempo({ titulo, inicial, onAnota, clara = false }) {
  * Una pregunta abajo, en negro (regla 13: «¿Llevas el teléfono contigo?» y sus dos avisos). Los botones dicen la acción completa: se entienden
  * sin leer la pregunta. `icono`: el dibujo del teléfono, solo en la primera.
  */
-/** Una pregunta en hoja, de abajo. `clara`: sobre una pantalla clara (Técnica, calentamiento con ejercicios) la hoja también va clara (regla 18). */
-export function PreguntaOscura({ titulo, texto, si, no, onSi, onNo, icono = false, clara = false }) {
-  const fondo = clara ? LT.surface : TARJETA;
-  const letra = clara ? LT.text : '#fff';
-  return (
-    <div role="dialog" aria-modal="true" aria-label={titulo} style={{ position: 'absolute', inset: 0, zIndex: DENTRO.sombra, background: clara ? 'rgba(17,19,24,0.35)' : 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'flex-end', fontFamily: FONT }}>
-      <div style={{ width: '100%', background: fondo, color: letra, borderRadius: '26px 26px 0 0', padding: '18px 18px calc(18px + var(--zona-abajo))' }}>
-        {icono && (
-          <span aria-hidden="true" style={{ width: 42, height: 42, borderRadius: 21, background: clara ? LT.surface2 : '#2A2B31', display: 'grid', placeItems: 'center', marginBottom: 10 }}>
-            <Smartphone size={21} />
-          </span>
-        )}
-        <div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.2 }}>{titulo}</div>
-        <div style={{ fontSize: 14.5, color: clara ? LT.text2 : '#A3A9B6', marginTop: 7, lineHeight: 1.45 }}>{texto}</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginTop: 14 }}>
-          <button type="button" onClick={onSi} className="kp-press" style={{ minHeight: 54, borderRadius: 27, border: 'none', background: AZUL, color: '#fff', fontFamily: FONT, fontSize: 16, fontWeight: 800, cursor: 'pointer' }}>{si}</button>
-          <button type="button" onClick={onNo} className="kp-press" style={{ minHeight: 54, borderRadius: 27, border: 'none', background: clara ? LT.surface2 : '#24252B', color: letra, fontFamily: FONT, fontSize: 16, fontWeight: 800, cursor: 'pointer' }}>{no}</button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-
 /**
  * LA HOJA DE PAUSA (23 nov 2026, Andrés: «me preocupa que solamente con la opción de pausar lo limitas demasiado»). Mientras corre hay pocos
  * botones (con el teléfono rebotando, cada botón de más es un toque por accidente); al pausar, o con «···» en una pantalla de «Listo», sale todo
  * lo demás, ya parado y con calma: tramo anterior, saltar, sonido, el teléfono (llevarlo o dejarlo apoyado) y terminar. Nada de lo que Gym tiene
  * se pierde.
- * `opciones`: { puedeAnterior, onAnterior, onSaltar, sonido, onSonido, telefono: { apoyado, onCambia } | null, onTerminar }.
+ * `opciones`: { puedeAnterior, onAnterior, onSaltar, sonido, onSonido, onTerminar }.
  */
 export function HojaDePausa({ titulo, tiempo, seguir = 'Seguir', onSeguir, opciones = {}, enPausa = true }) {
   const o = opciones;
@@ -517,7 +536,6 @@ export function HojaDePausa({ titulo, tiempo, seguir = 'Seguir', onSeguir, opcio
         {o.puedeAnterior && fila(<ChevronLeft size={19} />, o.anteriorTexto ?? 'Volver al anterior', o.onAnterior)}
         {o.onSaltar && fila(<ChevronRight size={19} />, o.saltarTexto ?? 'Saltar', o.onSaltar)}
         {o.onSonido && fila(o.sonido ? <Volume2 size={19} /> : <VolumeX size={19} />, 'Sonido y voz', o.onSonido, o.sonido ? 'Encendido' : 'Apagado')}
-        {o.telefono && fila(<Smartphone size={19} />, 'El teléfono', o.telefono.onCambia, o.telefono.apoyado ? 'Lo dejo apoyado' : 'Lo llevo conmigo')}
         {o.onTerminar && fila(<X size={19} />, 'Terminar entreno', o.onTerminar, null, true)}
       </div>
     </div>

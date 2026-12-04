@@ -3,8 +3,8 @@
    Un grado de longitud mide menos que uno de latitud conforme se aleja del ecuador (cos de la latitud): sin esa corrección una ruta de Monterrey se ve aplastada.
    La ruta se centra y se ajusta al lado que más pida. Un entreno que no se movió (un solo punto, o todos iguales: caminadora, bici fija, alberca) es un
    PUNTITO al centro: dos puntos iguales, que con puntas redondas se pintan como un punto (3 dic 2026).
-   MENOS DE 200 m, A SU TAMAÑO (3 dic 2026): no se agranda para llenar el cuadro. El cuadro vale 200 m de lado; así el temblor del GPS en una ruta corta
-   se ve como lo que es (chiquito) y no como un garabato.
+   MENOS DE 200 m, A SU TAMAÑO (3 dic 2026): una ruta que abarca menos de 200 m no se agranda para llenar el cuadro. El cuadro vale 200 m de lado; así
+   el temblor del GPS en una ruta corta se ve como lo que es (chiquito) y no como un garabato.
 
    Este archivo no importa nada de la app (ni `@/`): lo cargan tal cual las pruebas de Node. */
 
@@ -37,10 +37,9 @@ export function ajustaRuta(lat, lon, ancho, alto, margen = 0, maximo = 400) {
   const libreX = Math.max(1, ancho - 2 * margen);
   const libreY = Math.max(1, alto - 2 * margen);
   let escala = Math.min(w > 0 ? libreX / w : Infinity, h > 0 ? libreY / h : Infinity);
-  // Lo recorrido, en metros (un grado de latitud ≈ 111 320 m; `xs` ya trae la corrección de la longitud).
-  let largo = 0;
-  for (let i = 1; i < xs.length; i += 1) largo += Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]) * METROS_POR_GRADO;
-  if (largo < METROS_A_TAMANO_REAL) escala = Math.min(escala, Math.min(libreX, libreY) / (METROS_A_TAMANO_REAL / METROS_POR_GRADO));
+  // Lo que abarca, en metros (un grado de latitud ≈ 111 320 m; `xs` ya trae la corrección de la longitud). Si abarca menos de 200 m, a su tamaño: así
+  // un pádel que suma 300 m yendo y viniendo en su cancha se ve como lo que es, chiquito, y no como un garabato que llena el cuadro.
+  if (Math.max(w, h) * METROS_POR_GRADO < METROS_A_TAMANO_REAL) escala = Math.min(escala, Math.min(libreX, libreY) / (METROS_A_TAMANO_REAL / METROS_POR_GRADO));
   const ox = margen + (libreX - w * escala) / 2;
   const oy = margen + (libreY - h * escala) / 2;
   return xs.map((x, i) => [ox + (x - x0) * escala, oy + (ys[i] - y0) * escala]);

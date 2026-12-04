@@ -6,6 +6,7 @@ import { usePerfilDeLaVista } from '@/contexts/VistaContext';
 import { usePalabras } from '@/contexts/PalabrasContext';
 import { portadaParaAtleta, videosParaAtleta } from '@/lib/videos';
 import { pasosDeLaSesion, sesionEnBlanco, terminaSesion, vistaDelEntreno } from '@/lib/entreno';
+import FilaFinDeTramo from '@/features/training/FilaFinDeTramo';
 import { tiempoTotal } from '@/lib/entrenoDatos';
 import { recogeEntrenoPendiente } from '@/lib/entrenoPendiente';
 import { palabrasDelEntreno } from '@/lib/entrenoPalabras';
@@ -276,6 +277,8 @@ export function useBotonesDeLaSesion({ dia, ejercicios, aspecto = null, registro
             {menuEnLaFila && <BotonMasDeLaSesion alTocar={abreMenu} />}
           </div>
         )}
+        {/* «Fin de cada tramo · Manual ›» (3 dic 2026): solo antes de empezar y en sesiones con distancias. */}
+        {estado === 'sin' && !soloLectura && <FilaFinDeTramo plan={plan} sesionId={sesionId} />}
         <button
           type="button" onClick={abre} className="kp-press"
           style={{
