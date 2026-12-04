@@ -26,7 +26,7 @@ import { entrenoLibre, MINIMO_DE_SEGUNDOS } from './entrenoLibre.js';
 import { preparaEntreno } from './metricas/construye.js';
 import { DEPORTES } from './metricas/deportes.js';
 import { sinNumerosDeLaRuta } from './rutaSilenciosa.js';
-import { rutaParaGuardar } from './recorrido.js';
+import { rutaDelEntreno } from './recorrido.js';
 import { cargaPorPorcentaje } from './cargaPorcentaje.js';
 import { aKilos, desdeKilos, normalizaUnidad } from './unidades.js';
 import { GRUPOS_DE_ACTIVIDADES, propiasDe } from './actividades.js';
@@ -296,7 +296,7 @@ const bytes = (x) => new TextEncoder().encode(JSON.stringify(x)).length;
 
 /**
  * EL PLAN QUE VIAJA AL RELOJ. `dias`: `[{ fecha: 'AAAA-MM-DD', sesiones: [lo de `sesionParaElReloj`] }]` (hoy primero). `actividades`: «Tus actividades».
- * `fcMax`: su pulso máximo (`umbralesDe`), para las zonas. `recorrido`: dijo que sí a «¿Guardamos tu recorrido?» (sin eso el reloj no sigue la ubicación en silencio). `sinPlan`: no tiene plan (el reloj ofrece
+ * `fcMax`: su pulso máximo (`umbralesDe`), para las zonas. `recorrido`: el reloj sigue la ubicación en silencio (siempre `true` desde el 3 dic 2026: ya no se pregunta). `sinPlan`: no tiene plan (el reloj ofrece
  * «Entreno libre» como lo principal, no «Tu plan de hoy no está en el reloj»).
  * Si no cabe (`MAX_BYTES_DEL_PLAN`), los días de después pierden sus pasos (se ven, pero se empiezan como cronómetro) y al final se quitan.
  */
@@ -585,7 +585,9 @@ export function aplicaSesionDelReloj(store, r) {
     if (dato) exercises = { ...exercises, [p.i]: dato };
   });
   // La línea del recorrido (la del GPS o la de la ubicación en silencio), en la forma de siempre (`registro.ruta`): la usan los stickers de la sesión.
-  const ruta = rutaParaGuardar(r.ruta.filter((f) => !(f[4] > 50)).map(([t, lat, lon]) => ({ t, lat, lon })));
+  // Sin preguntar (3 dic 2026): 200 m o más siempre; menos, solo si la sesión es de un deporte con distancia (`rutaDelEntreno`).
+  const conCardio = !!DEPORTES[s.deporte ?? r.deporte]?.distancia || s.pasos.some((p) => p.t === 'e' && p.tm?.por === 'distancia');
+  const ruta = rutaDelEntreno(r.ruta.filter((f) => !(f[4] > 50)).map(([t, lat, lon]) => ({ t, lat, lon })), { conCardio });
   const formatos = Object.keys(s.formatos ?? {}).length ? { ...(esObjeto(base.formatos) ? base.formatos : {}), ...s.formatos } : base.formatos;
   const registro = {
     ...base,

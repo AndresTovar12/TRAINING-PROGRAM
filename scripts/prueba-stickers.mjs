@@ -88,15 +88,19 @@ const rutaRecta = (m) => Array.from({ length: Math.round(m / 10) + 1 }, (_, i) =
   assert.equal(ficha(entrenoDeActividad({ fila: { ...base, deporte: 'natacion', duracion_s: 1800, distancia_m: 1500 }, muestras: rutaRecta(1500) })).datos.largos, undefined, 'nadar en el iPhone con mapa: sin largos');
 }
 
-// La ruta: solo si recorrió más de 300 m o se alejó más de 150 m del inicio. Un pádel en una cancha no dibuja nada.
+// La ruta (3 dic 2026): 200 m o más en total, en cualquier entreno. Menos, solo con cardio (lo que haya; sin moverse, el puntito). Un pádel en su cancha no dibuja nada.
 {
-  assert.equal(rutaDe(rutaRecta(120)), null, 'menos de 300 m y cerca del inicio: sin ruta');
-  assert.ok(rutaDe(rutaRecta(400)), 'más de 300 m: con ruta');
-  // Ir y volver muchas veces dentro de una cancha (suma > 300 m pero nunca a más de 20 m) cuenta como recorrido: la regla dice «o».
+  assert.equal(rutaDe(rutaRecta(120)), null, 'menos de 200 m sin cardio: sin ruta');
+  assert.ok(rutaDe(rutaRecta(250)), '200 m o más: con ruta');
+  assert.ok(rutaDe(rutaRecta(120), { conCardio: true }), 'menos de 200 m con cardio: la línea chiquita');
+  assert.ok(rutaDe({ lat: [19.4], lon: [-99.1], cardio: true }), 'la marca del guiado: el puntito');
+  assert.equal(rutaDe({ lat: [19.4], lon: [-99.1] }), null, 'un punto sin cardio: nada');
+  assert.equal(rutaDe(rutaRecta(120), { conCardio: true, soloLarga: true }), null, 'soloLarga: de verdad se movió');
+  // Ir y volver muchas veces dentro de una cancha (suma más de 200 m) cuenta como recorrido.
   const cancha = Array.from({ length: 60 }, (_, i) => ({ lat: 19.4 + ((i % 2) * 18) / 111195, lon: -99.1 }));
-  assert.ok(rutaDe(cancha), 'suma más de 300 m');
+  assert.ok(rutaDe(cancha), 'suma más de 200 m');
   const quieto = Array.from({ length: 60 }, (_, i) => ({ lat: 19.4 + ((i % 2) * 2) / 111195, lon: -99.1 }));
-  assert.equal(rutaDe(quieto), null, '118 m en total y a 2 m del inicio: sin ruta');
+  assert.equal(rutaDe(quieto), null, '118 m en total sin cardio: sin ruta');
   const f = ficha(entrenoDeActividad({ fila: { ...base, deporte: 'otro', titulo: 'Fútbol', duracion_s: 5400, kcal_activas: 820, fc_media: 152 }, muestras: rutaRecta(2000) }));
   assert.equal(f.datos.dist, undefined, 'la ruta no se vuelve «Distance»');
   assert.ok(ids(f).includes('ruta-dato'), 'pero sí sale la línea');
@@ -108,11 +112,20 @@ const rutaRecta = (m) => Array.from({ length: Math.round(m / 10) + 1 }, (_, i) =
   assert.deepEqual([f.datos.dist.v, f.datos.tiempo.v, f.datos.min.v], ['42.20', '3:58:41', '3h 59']);
 }
 
-// La ruta cabe en su cuadro sin deformarse; un entreno que no se movió no tiene forma.
+// La ruta cabe en su cuadro sin deformarse; un entreno que no se movió es un puntito al centro (3 dic 2026).
 {
   const pts = ajustaRuta([19.4, 19.41, 19.42], [-99.1, -99.1, -99.09], 248, 150, 10);
   assert.ok(pts.every(([x, y]) => x >= 10 - 1e-6 && x <= 238 + 1e-6 && y >= 10 - 1e-6 && y <= 140 + 1e-6));
-  assert.equal(ajustaRuta([19.4, 19.4], [-99.1, -99.1], 248, 150), null);
+  // Una ruta larga sí llena el cuadro (por lo alto, que es el lado que más pide).
+  const ys = pts.map((p) => p[1]);
+  assert.ok(Math.max(...ys) - Math.min(...ys) > 129);
+  assert.deepEqual(ajustaRuta([19.4, 19.4], [-99.1, -99.1], 248, 150), [[124, 75], [124, 75]], 'sin moverse: el puntito');
+  assert.deepEqual(ajustaRuta([19.4], [-99.1], 248, 150), [[124, 75], [124, 75]], 'un punto: el puntito');
+  assert.equal(ajustaRuta([], [], 248, 150), null);
+  // 50 m al norte: menos de 200 m, a su tamaño. El cuadro (130 de alto libre) vale 200 m: la línea mide ~1/4.
+  const corta = ajustaRuta([19.4, 19.4 + 50 / 111320], [-99.1, -99.1], 248, 150, 10);
+  const alto = Math.abs(corta[1][1] - corta[0][1]);
+  assert.ok(alto > 30 && alto < 35, `la ruta corta no se agranda (${alto})`);
 }
 
 // El título de la hoja: carrera, workout (del plan) o entreno.

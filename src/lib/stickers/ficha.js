@@ -9,6 +9,7 @@
    Este archivo no importa nada de la app (ni `@/`): lo cargan tal cual las pruebas de Node (`scripts/prueba-stickers.mjs`). */
 import { miles, relojTexto, ritmoTexto } from '../metricas/formato.js';
 import { filasPorSerie } from '../metricas/porSerie.js';
+import { DEPORTES } from '../metricas/deportes.js';
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const dos = (n) => String(n).padStart(2, '0');
@@ -48,10 +49,13 @@ const A_PIE = new Set(['correr', 'caminar', 'senderismo', 'trail']);
 /** Un largo de alberca, si no se sabe otro (un entreno sin `natacion`: de antes del 6 nov 2026, o escrito a mano). */
 export const LARGO_DE_ALBERCA_M = 25;
 
-/* ¿HAY RUTA? (sección 8b de la especificación). La línea sale solo si el recorrido suma más de 300 m o el punto más lejano queda a más de 150 m del inicio:
-   un gym, un pádel o un yoga no dibujan un garabato. La ruta NO se vuelve dato: no da «Distance» ni «Pace» (esos salen de la distancia del entreno). */
-export const RUTA_MINIMA_M = 300;
-export const ALEJAMIENTO_MINIMO_M = 150;
+/* ¿HAY RUTA? (sección 8b; reglas nuevas del 3 dic 2026, se guarda siempre sin preguntar):
+     · el recorrido suma 200 m o más: la línea, en cualquier entreno;
+     · menos de 200 m y SIN cardio: nada (un gym, un pádel o un yoga no dibujan un garabato);
+     · menos de 200 m y CON cardio (de cualquier tipo): lo que haya. Sin moverse (caminadora, bici fija, alberca), un solo punto: el puntito.
+   «Con cardio» lo dice quien llama (`conCardio`: el deporte es de distancia) o la ruta misma (`cardio: true`, la marca que le pone el entreno guiado al
+   guardarla, ver `rutaDelEntreno`). La ruta NO se vuelve dato: no da «Distance» ni «Pace» (esos salen de la distancia del entreno). */
+export const RUTA_MINIMA_M = 200;
 
 function metros(a, b) {
   const rad = Math.PI / 180;
@@ -60,8 +64,9 @@ function metros(a, b) {
   return Math.sqrt(x * x + y * y) * 6371000;
 }
 
-/** La ruta como `{ lat: [], lon: [] }` desde cualquiera de sus formas (la de las series del reloj, `[{lat, lon}]` del entreno libre). `null` si no alcanza. */
-export function rutaDe(origen) {
+/** La ruta como `{ lat: [], lon: [] }` desde cualquiera de sus formas (la de las series del reloj, `[{lat, lon}]` del entreno libre). `null` si no alcanza
+ * (ver «¿Hay ruta?» arriba). `soloLarga`: solo una ruta de 200 m o más, aunque sea de cardio (para saber si de verdad se movió). */
+export function rutaDe(origen, { conCardio = false, soloLarga = false } = {}) {
   const lat = [];
   const lon = [];
   if (Array.isArray(origen)) {
@@ -70,17 +75,12 @@ export function rutaDe(origen) {
     const n = Math.min(origen.lat.length, origen.lon.length);
     for (let i = 0; i < n; i += 1) if (num(origen.lat[i]) !== null && num(origen.lon[i]) !== null) { lat.push(origen.lat[i]); lon.push(origen.lon[i]); }
   }
-  if (lat.length < 2) return null;
+  if (lat.length < 1) return null;
   let total = 0;
-  let lejos = 0;
-  const inicio = { lat: lat[0], lon: lon[0] };
-  for (let i = 1; i < lat.length; i += 1) {
-    const p = { lat: lat[i], lon: lon[i] };
-    total += metros({ lat: lat[i - 1], lon: lon[i - 1] }, p);
-    lejos = Math.max(lejos, metros(inicio, p));
-  }
-  if (total <= RUTA_MINIMA_M && lejos <= ALEJAMIENTO_MINIMO_M) return null;
-  return { lat, lon };
+  for (let i = 1; i < lat.length; i += 1) total += metros({ lat: lat[i - 1], lon: lon[i - 1] }, { lat: lat[i], lon: lon[i] });
+  if (total >= RUTA_MINIMA_M) return { lat, lon };
+  const cardio = !soloLarga && (conCardio || origen?.cardio === true);
+  return cardio ? { lat, lon } : null;
 }
 
 /** Lo que el entreno guiado midió solo: series hechas, ejercicios, volumen (Σ series × reps × kg) y la lista de ejercicios. `null` si no hizo nada. */
@@ -150,7 +150,7 @@ export function ficha(entreno, ahora = Date.now()) {
   if (g?.volumen > 0) d('volumen', miles(g.volumen), e.unidadPeso === 'lb' ? 'lb' : 'kg', 'Volume');
   // Los largos: los que contó el reloj en la alberca. En aguas abiertas o con ruta (el iPhone con mapa) no hay largos.
   const lugar = e.natacion?.lugar;
-  if (nado && dist !== null && dist >= 100 && lugar !== 'aguas-abiertas' && (lugar === 'alberca' || !rutaDe(e.ruta))) {
+  if (nado && dist !== null && dist >= 100 && lugar !== 'aguas-abiertas' && (lugar === 'alberca' || !rutaDe(e.ruta, { soloLarga: true }))) {
     d('largos', num(e.natacion?.largos) > 0 ? e.natacion.largos : Math.round(dist / LARGO_DE_ALBERCA_M), '', 'Lengths');
   }
 
@@ -167,7 +167,7 @@ export function ficha(entreno, ahora = Date.now()) {
 
   const nombre = String(e.nombre ?? '').trim() || 'Workout';
   const en = e.nombreEn || EN[dep] || nombre;
-  const ruta = rutaDe(e.ruta);
+  const ruta = rutaDe(e.ruta, { conCardio: !!DEPORTES[dep]?.distancia });
   const tipo = e.tipo?.nombre ? { nombre: String(e.tipo.nombre), icono: e.tipo.icono ?? null } : { nombre, icono: null };
   const hist = historialDe(e, inicio, tipo);
   const perfil = (Array.isArray(e.perfil) ? e.perfil : []).filter((v) => num(v) !== null);
