@@ -24,15 +24,41 @@ const cinco = (v) => Math.round(v * 1e5) / 1e5;
 
 /**
  * La ruta lista para guardarse en el entreno (`entreno.ruta`), con la forma que ya usan los stickers (`{ lat: [], lon: [] }`), o `null` si no hay
- * al menos dos puntos. Si son muchos, se toma uno de cada N y SIEMPRE el último (la línea termina donde terminó).
+ * ningún punto. Un solo punto también se guarda (3 dic 2026): el sticker lo pinta como un puntito (caminadora, bici fija, alberca).
+ * Si son muchos, se toma uno de cada N y SIEMPRE el último (la línea termina donde terminó).
  */
 export function rutaParaGuardar(muestras, max = MAX_PUNTOS) {
   const pts = (muestras ?? []).filter((m) => typeof m?.lat === 'number' && typeof m?.lon === 'number');
-  if (pts.length < 2) return null;
+  if (pts.length < 1) return null;
   const paso = Math.max(1, Math.ceil(pts.length / max));
   const elegidos = pts.filter((_, i) => i % paso === 0);
   if (elegidos[elegidos.length - 1] !== pts[pts.length - 1]) elegidos.push(pts[pts.length - 1]);
   return { lat: elegidos.map((p) => cinco(p.lat)), lon: elegidos.map((p) => cinco(p.lon)) };
+}
+
+/** Los metros entre los puntos de `muestras` (`[{ lat, lon }]`), en línea recta de uno a otro. */
+export function largoDeMuestras(muestras) {
+  const pts = (muestras ?? []).filter((m) => typeof m?.lat === 'number' && typeof m?.lon === 'number');
+  let m = 0;
+  for (let i = 1; i < pts.length; i += 1) {
+    const k = Math.cos(((pts[i].lat + pts[i - 1].lat) / 2) * (Math.PI / 180));
+    m += Math.hypot(pts[i].lat - pts[i - 1].lat, (pts[i].lon - pts[i - 1].lon) * k) * 111320;
+  }
+  return m;
+}
+
+/**
+ * LA LÍNEA DEL ENTRENO, SIEMPRE SIN PREGUNTAR (3 dic 2026). Lo que se guarda en `registro.ruta`, o `null`:
+ *   · 200 m o más EN TOTAL: la línea, en cualquier entreno.
+ *   · Menos de 200 m y la sesión NO trae cardio: nada (es el temblor del GPS dentro de un gimnasio).
+ *   · Menos de 200 m y SÍ trae cardio (de cualquier tipo): lo que haya; sin moverse (caminadora, bici fija, alberca), un solo punto: el puntito.
+ */
+export function rutaDelEntreno(muestras, { conCardio = false } = {}) {
+  const ruta = rutaParaGuardar(muestras);
+  if (!ruta) return null;
+  if (largoDeMuestras(muestras) >= METROS_PARA_GPS) return ruta;
+  // La marca `cardio` le dice a los stickers que esta línea corta (o el puntito) sí va (`rutaDe` en `lib/stickers/ficha.js`).
+  return conCardio ? { ...ruta, cardio: true } : null;
 }
 
 /** La ruta guardada, en muestras otra vez (`[{ t, lat, lon }]`), para seguir sumándole puntos si el entreno se retoma. */

@@ -19,7 +19,6 @@ import { guardaEnElTelefono, leeDelTelefono } from '@/lib/almacenDelTelefono';
 import { alVolverLaSenal, haySenalAhora } from '@/lib/senal';
 import { AVISO_ENTRENO_BORRADO, mezclaEntrenos, sesionesDelPlan } from '@/lib/entrenosDelPlan';
 import { useRutaEnSilencio } from '@/lib/useRutaEnSilencio';
-import { permisoDelRecorrido } from '@/features/training/useRecorrido';
 
 /* El estado del entreno libre. El cronómetro vive en `localStorage` (por persona): así sobrevive a cerrar la hoja, a cambiar de pestaña y a recargar la página; se cuenta con fechas
    (no con «ticks»), así que con la pantalla bloqueada el tiempo sigue corriendo bien. Lo guardado en la base lo piden `entrenosRecientes` y el resumen. */
@@ -191,11 +190,11 @@ export function useCronometroLibre(userId) {
   }, [conGps, userId]);
   const cambiaRuta = useCallback((r) => { ruta.current = r; setMuestras(r); if (userId) escribeRuta(userId, r); }, [userId]);
 
-  /* LA RUTA EN SILENCIO (sección 8b, 28 oct 2026): un entreno SIN mapa (`silencio`: pádel, gimnasio, fútbol) también guarda por dónde se movió, si la persona
-     dijo que sí a su recorrido (se pregunta una vez, ver `HojaDelRecorrido`). Precisión baja hasta que se mueve de verdad (`useRutaEnSilencio`). En pausa no se mide.
+  /* LA RUTA EN SILENCIO (sección 8b, 28 oct 2026): un entreno SIN mapa (`silencio`: pádel, gimnasio, fútbol) también guarda por dónde se movió:
+     siempre, sin preguntar (3 dic 2026). Precisión baja hasta que se mueve de verdad (`useRutaEnSilencio`). En pausa no se mide.
      Al guardar, la línea va a los stickers de ruta, pero nunca a la distancia ni al ritmo (`rutaSilenciosa` en `guardaEntrenoLibre`). */
   const [silenciosas, setSilenciosas] = useState(() => (userId ? leeRuta(userId, llaveDeSilencio) : []));
-  const conSilencio = !!cronometro?.silencio && pausadoEn == null && permisoDelRecorrido() === 'si';
+  const conSilencio = !!cronometro?.silencio && pausadoEn == null;
   useRutaEnSilencio(conSilencio, (p) => {
     const c = vivo.current;
     if (!c || c.pausadoEn != null) return;

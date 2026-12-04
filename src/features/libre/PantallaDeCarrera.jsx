@@ -6,7 +6,7 @@ import { MINIMO_DE_SEGUNDOS, relojDeCronometro } from '@/lib/entrenoLibre';
 import { guardaEntrenoLibre } from '@/lib/entrenoLibreApi';
 import { nombreDelDeporte } from '@/lib/metricas/deportes';
 import { miles } from '@/lib/metricas/formato';
-import { enVivo, fuenteDeUbicacion, textoDeRitmo } from '@/lib/ubicacion';
+import { enVivo, textoDeRitmo } from '@/lib/ubicacion';
 import { escuchaPantallaBloqueada, muestraEnPantallaBloqueada, quitaDePantallaBloqueada } from '@/lib/pantallaBloqueada';
 import { enviaAlReloj, terminaEnReloj } from '@/lib/relojApple';
 import { useAviso } from '@/components/AvisoPasajero';
@@ -19,8 +19,7 @@ import { LLAVE_PAUSA_AUTOMATICA, useSenalGps, useUbicacionActual } from './useEn
 import { TIPOS_DE_MAPA, guardaTipoDeMapa, leeTipoDeMapa, usaMapaNativo } from '@/lib/mapaNativo';
 import { useBarraDeEstadoClara } from '@/lib/barraDeEstado';
 import { abrePerfil } from '@/lib/abrePerfil';
-import { Hoja, HojaDelRecorrido } from '@/features/training/PantallasDelEntreno';
-import { guardaPermisoDelRecorrido, permisoDelRecorrido } from '@/features/training/useRecorrido';
+import { Hoja } from '@/features/training/PantallasDelEntreno';
 import { saludDisponible } from '@/lib/saludDelTelefono';
 import { AvisoDeCorta, HojaDeAbajo, NumeroGrande, Pulso, TituloDePausa } from './PiezasDeCarrera';
 import { C, redondo, usePulsoDelReloj } from './carrera';
@@ -66,14 +65,9 @@ export default function PantallaDeCarrera({ userId, crono, pendiente = null, act
   const { cronometro, segundos, muestras } = crono;
   const { avisa } = useAviso();
   const barra = useBarraDeLaApp();
-  /* EMPEZAR. Una actividad sin mapa (pádel, gimnasio) también se sigue en silencio para la línea de los stickers (sección 8b): la primera vez se pregunta UNA vez
-     «¿Guardamos tu recorrido?» (la misma pregunta del entreno guiado) y después ya no. Con «Ahora no» todo funciona igual, sin línea. «Sin GPS» en cardio no se sigue. */
-  const [preguntaRuta, setPreguntaRuta] = useState(null); // lo que se iba a empezar, mientras contesta
-  const empieza = (opciones) => {
-    if (opciones.silencio && fuenteDeUbicacion().disponible() && permisoDelRecorrido() === null) { setPreguntaRuta(opciones); return; }
-    alEmpezar(opciones);
-  };
-  const contesta = (v) => { guardaPermisoDelRecorrido(v); const o = preguntaRuta; setPreguntaRuta(null); alEmpezar(o); };
+  /* EMPEZAR. Una actividad sin mapa (pádel, gimnasio) también se sigue en silencio para la línea de los stickers (sección 8b). Sin preguntar desde el 3 dic 2026:
+     se quitó «¿Guardamos tu recorrido?». «Sin GPS» en cardio no se sigue. */
+  const empieza = (opciones) => alEmpezar(opciones);
   // «Reloj»: en la app del iPhone lleva a Mi perfil → Dispositivos (la carrera se minimiza para que se vea); en la web solo lo dice.
   const conectaReloj = () => {
     if (!saludDisponible()) { avisa('Con la app descargable, tu Apple Watch manda el pulso y las calorías mientras entrenas'); return; }
@@ -318,7 +312,6 @@ export default function PantallaDeCarrera({ userId, crono, pendiente = null, act
             </div>
           </Hoja>
         )}
-        {preguntaRuta && <HojaDelRecorrido onSi={() => contesta('si')} onNo={() => contesta('no')} />}
       </>,
     );
   }

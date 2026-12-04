@@ -368,8 +368,9 @@ assert.equal(reanuda(cp, 3000).pausas, 2000);
   const f = ficha(entrenoDeActividad({ fila: { ...fila, id: 'fut', duracion_s: 3000, kcal_activas: 700 }, series }));
   assert.equal(f.datos.dist, undefined);
   assert.ok(catalogo(f).some((x) => x.id === 'ruta-dato'), 'pero sí sale la línea en Ruta y dato');
-  // Un pádel en su cancha (menos de 300 m de recorrido y a menos de 150 m del inicio): ningún sticker de ruta (prueba de aceptación 11).
-  const cancha = Array.from({ length: 30 }, (_, i) => ({ t: i * 10, lat: 19.4 + ((i % 2) * 8) / 111195, lon: -99.1 }));
+  // Un pádel en su cancha que suma menos de 200 m (3 dic 2026: la regla es el total): ningún sticker de ruta (prueba de aceptación 11).
+  // Si sumara 200 m o más, sí sale la línea, pero a su tamaño (ver `ajustaRuta`).
+  const cancha = Array.from({ length: 20 }, (_, i) => ({ t: i * 10, lat: 19.4 + ((i % 2) * 8) / 111195, lon: -99.1 }));
   const padel = construyeActividad(sinNumerosDeLaRuta(preparaEntreno({ ...entrenoLibre({ deporte: 'raqueta', inicioMs: 0, duracionS: 3600, titulo: 'Pádel' }), muestras: cancha })), { umbrales: { fc_max: 190, fc_reposo: 55, fc_umbral: 170, metodo: 'estimado' }, origen: 'manual' });
   const fp = ficha(entrenoDeActividad({ fila: { ...padel.fila, id: 'pad', duracion_s: 3600 }, series: padel.series }));
   assert.equal(fp.ruta, null);

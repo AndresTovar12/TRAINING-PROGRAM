@@ -48,7 +48,7 @@ export function ponPruebaDelReloj(si) {
 
 let ultima = '';
 
-/** `datos`: `{ deporte, titulo, detalle, tipo, finMs?, inicioMs? }`. Solo se manda cuando algo cambia. */
+/** `datos`: `{ deporte, titulo, detalle, tipo, finMs?, inicioMs?, fijoS? }` (`fijoS`: en pausa, los segundos que faltaban, quietos). Solo se manda cuando algo cambia. */
 export async function enviaAlReloj(datos) {
   if (!enLaApp()) return;
   const llave = JSON.stringify(datos);
@@ -65,7 +65,7 @@ export async function terminaEnReloj() {
   window.dispatchEvent(new CustomEvent(AVISO_RELOJ_TERMINO, { detail: { fin: Date.now() } }));
 }
 
-/** Escucha lo que llega del reloj: `alAccion('listo' | 'siguiente')` y `alPulso(latidos)`. Devuelve cómo dejar de escuchar. */
+/** Escucha lo que llega del reloj: `alAccion('listo' | 'siguiente' | 'seguir')` y `alPulso(latidos)`. Devuelve cómo dejar de escuchar. */
 export function escuchaReloj({ alAccion, alPulso }) {
   if (!enLaApp()) return () => {};
   const manejadores = [];

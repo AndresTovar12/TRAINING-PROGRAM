@@ -19,8 +19,10 @@ import PantallaCompleta from '@/components/PantallaCompleta';
  *
  * `opciones`: [{ valor, texto, detalle? }]. `acciones`: filas azules con «+» al final
  * («Agregar categoría»): no se eligen, se ejecutan.
+ * `boton` (3 dic 2026, «Entrenas con» y «Fin de cada tramo»): una opción que se elige con calma y se confirma abajo («Listo», «Iniciar entreno»).
+ * Con él, tocar una opción solo la marca; el botón llama `onBoton` (o cierra).
  */
-export default function HojaDeOpciones({ abierta, titulo, opciones = [], valor, multiple = false, onCambio, onCerrar, acciones = [] }) {
+export default function HojaDeOpciones({ abierta, titulo, opciones = [], valor, multiple = false, onCambio, onCerrar, acciones = [], boton = null, onBoton = null }) {
   const compu = useIsDesktop();
   const caja = useRef(null);
   const elegidos = multiple ? (Array.isArray(valor) ? valor : []) : [valor];
@@ -43,7 +45,7 @@ export default function HojaDeOpciones({ abierta, titulo, opciones = [], valor, 
   if (!abierta) return null;
 
   const toca = (v) => {
-    if (!multiple) { onCambio?.(v); onCerrar?.(); return; }
+    if (!multiple) { onCambio?.(v); if (!boton) onCerrar?.(); return; }
     onCambio?.(elegidos.includes(v) ? elegidos.filter((x) => x !== v) : [...elegidos, v]);
   };
 
@@ -94,9 +96,9 @@ export default function HojaDeOpciones({ abierta, titulo, opciones = [], valor, 
             ))}
           </div>
         </div>
-        {multiple && (
+        {(multiple || boton) && (
           <div style={{ padding: '14px 16px 0' }}>
-            <Boton ancho onClick={onCerrar}>Listo</Boton>
+            <Boton ancho onClick={onBoton ?? onCerrar}>{boton ?? 'Listo'}</Boton>
           </div>
         )}
       </div>
