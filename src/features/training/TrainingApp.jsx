@@ -1645,14 +1645,14 @@ const HomeView = ({
         const id = sessionIdFor(kind, next.phase.id, next.week.num, h.idx);
         const reg = sessionsData[id];
         return {
-          day: h.day, nombre: sesionesDelCartel[i]?.nombre,
+          id, day: h.day, nombre: sesionesDelCartel[i]?.nombre,
           meta: [tipoDeSesion(h.day).label, minutosDelNombre(h.day.name || '') || null].filter(Boolean),
           hecha: !!reg?.completed,
           enMarcha: !reg?.completed && Object.keys(reg?.entreno?.hechos ?? {}).length > 0,
           onAbrir: () => { preparaAudio(); pideAbrirEntreno(id); onStartSession(next.phase, next.week, h.idx, true); },
         };
       })
-      : [{ day: next.day, nombre: sessionTitle, meta: [tipoHoy, ...metaDelCartel.map((m) => m.texto).filter((x) => x !== tipoHoy)] }])
+      : [{ id: sessionIdFor(kind, next.phase.id, next.week.num, next.dayIdx), day: next.day, nombre: sessionTitle, meta: [tipoHoy, ...metaDelCartel.map((m) => m.texto).filter((x) => x !== tipoHoy)] }])
     : [];
   // Dar play a una sesión de otro día (o de otra semana) la abre ahí mismo: se hace y se marca en SU día; el plan no se mueve.
   // «Empezar» abre el ENTRENO de esa sesión (si hoy toca otro día, ese día): el botón de la sesión lo recoge al aparecer.
