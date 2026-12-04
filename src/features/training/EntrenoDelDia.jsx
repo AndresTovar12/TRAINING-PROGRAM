@@ -174,7 +174,7 @@ export default function EntrenoDelDia({
   const noticiaDelReloj = useRef(0);
   const eligioReloj = entrenasCon(sesionId) !== SOLO_TELEFONO && relojEmparejado;
   const aparato = !eligioReloj || relojApagado ? 'telefono' : 'ambos';
-  const finSesion = useMemo(() => finDeTramoDeLaSesion(plan, aparato), [plan, aparato]);
+  const finSesion = useMemo(() => finDeTramoDeLaSesion(plan), [plan]);
   const [finElegido, setFinElegido] = useState(finDeTramoGuardado);
   const elegido = finElegido ?? MANUAL;
   // La hoja: 'inicio' (la primera vez, con «Iniciar entreno») o 'cambiar' (desde la pastilla, con «Listo»). `marcado`: lo que lleva marcado mientras elige.

@@ -39,10 +39,10 @@ export const esTramoLargo = (p) => porDistancia(p) && Number(p.termina.min) >= M
 const lapsosLargos = (p) => p?.tipo === 'reloj' && p.deLapsos && (p.tramos ?? []).some((t) => t.tipo === 'trabajo' && t.seg == null && Number(t.metros) >= METROS_DEL_TRAMO);
 
 /**
- * Lo que la sesión pide, según con qué entrena (`aparato`: 'ambos' | 'telefono' | 'reloj'):
+ * Lo que la sesión pide (desde el 4 dic 2026 ya no depende de con qué entrena: la caminadora no cambia nada):
  *   `{ pregunta, fija }`: `pregunta` si se pregunta Manual / Automático; `fija`: `{ sub }` la fila fija «Fin de cada tramo · Manual» con su porqué, o `null`.
  */
-export function finDeTramoDeLaSesion(plan, _aparato = 'ambos') {
+export function finDeTramoDeLaSesion(plan) {
   const pasos = plan?.pasos ?? [];
   const largos = pasos.filter(esTramoLargo);
   const conLargos = largos.length > 0 || pasos.some(lapsosLargos);

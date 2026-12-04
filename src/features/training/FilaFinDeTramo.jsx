@@ -12,7 +12,7 @@ export default function FilaFinDeTramo({ plan, sesionId }) {
   const relojEmparejado = useRelojEmparejado();
   const conQue = useEntrenasCon(sesionId);
   const aparato = conQue === SOLO_TELEFONO || !relojEmparejado ? 'telefono' : 'ambos';
-  const { pregunta, fija } = finDeTramoDeLaSesion(plan, aparato);
+  const { pregunta, fija } = finDeTramoDeLaSesion(plan);
   const [elegido, setElegido] = useState(() => finDeTramoGuardado() ?? MANUAL);
   const [abierta, setAbierta] = useState(false);
   const [marcado, setMarcado] = useState(elegido);
