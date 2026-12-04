@@ -52,6 +52,9 @@ function textoDePeso(peso, comoCargaExtra) {
 const MATERIAL = { trineo: 'con trineo', paracaidas: 'con paracaídas', vallas: 'con vallas', cuesta: 'en cuesta' };
 const MAQUINA = /\b(remo|row|erg|ski|esqu[ií]|bici|bike|assault|airbike|el[ií]ptica|caminadora|treadmill)\b/i;
 const DE_MAQUINA = ['remo', 'ski', 'bici'];
+const CAMINADORA = /\b(caminadora|treadmill)\b/i;
+/** ¿Es caminadora? Lo dice su nombre, o la marca del coach en algo que no es otra máquina. */
+const esCaminadora = (it) => CAMINADORA.test(String(it.name ?? '')) || (it.maq !== null && it.maq !== undefined && !it.tipo && !MAQUINA.test(String(it.name ?? '')));
 
 /** ¿Es cardio (lleva lo de «Cómo se corre»)? Lo dice el tipo que guardó el editor o, en datos viejos, lo que trae el renglón. */
 const esCardio = (it) => (it.tipo ? ['correr', 'remo', 'ski', 'bici', 'cardio'].includes(it.tipo)
@@ -81,6 +84,8 @@ function ejerciciosDelRenglon(it) {
     ...(it.lado ? { porLado: true } : null),
     ...(it.limite && lleno(it.limite.q) ? { enMenosDe: String((num(it.limite.q) ?? 0) * (it.limite.u === 'seg' ? 1 : 60)) } : null),
     ...(cardio && sinGpsDe(it) ? { _sinGps: true } : null),
+    // La caminadora (no el remo ni la bici): con solo teléfono va en la negra y Automático es Automático (auditoría del 4 dic).
+    ...(cardio && esCaminadora(it) ? { _caminadora: true } : null),
   };
   const intensidad = (int) => (cardio
     ? [textoDeIntensidad(int), ...extrasDeCardio(it)].filter(Boolean).join(' · ')

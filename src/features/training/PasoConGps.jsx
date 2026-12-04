@@ -236,11 +236,18 @@ export default function PasoConGps({
   const [hojaPausa, setHojaPausa] = useState(false);
   const fueraAntes = useRef(false);
   const fuera = !!estado && estado.estado !== 'bien' && fase === 'corriendo' && !pausadoDesde;
-  // Fuera de ritmo vibra al salirse (regla 5); se calla al volver.
+  /* Fuera de ritmo vibra al salirse (regla 5); se calla al volver. Solo donde se ve el ritmo: la carrera continua y la negra de antes (ciclismo). En los
+     intervalos el aviso es por TIEMPO (auditoría del 4 dic): vibra y pita cuando empieza a ir tarde para su meta («Vas tarde para 1:48 · sube»). */
+  const avisaPorRitmo = continua || deAntes;
   useEffect(() => {
-    if (oscura && fuera && !fueraAntes.current) { vibra('toque'); setTimeout(() => vibra('toque'), 250); if (sonido) pitido(estado?.estado === 'rapido' ? 'rapido' : 'lento'); }
+    if ((oscura || continua) && avisaPorRitmo && fuera && !fueraAntes.current) { vibra('toque'); setTimeout(() => vibra('toque'), 250); if (sonido) pitido(estado?.estado === 'rapido' ? 'rapido' : 'lento'); }
     fueraAntes.current = fuera;
-  }, [oscura, fuera, sonido, estado?.estado]);
+  }, [oscura, continua, avisaPorRitmo, fuera, sonido, estado?.estado]);
+  const tardeAntes = useRef(false);
+  useEffect(() => {
+    if (!avisaPorRitmo && vaTarde && !tardeAntes.current) { vibra('toque'); setTimeout(() => vibra('toque'), 250); if (sonido) pitido('lento'); }
+    tardeAntes.current = vaTarde;
+  }, [avisaPorRitmo, vaTarde, sonido]);
   // Faltan 100 m (en tramos de 300 m o más): un pitido corto, para que no lo agarre de sorpresa.
   const prontoAvisado = useRef(false);
   useEffect(() => {
@@ -254,7 +261,7 @@ export default function PasoConGps({
      chica abajo. Aquí sí va el ritmo, y avisa si vas lento contra lo que pidió el coach. */
   // Los botones (falla 1 de la auditoría del 4 dic): la regla vive en `lib/botonesDelTramo.js`; aquí solo se hace lo que dice cada uno.
   const conHoja = !!opciones;
-  const botones = botonesDelTramo({ fase, fin, atorado, pausado: !!pausadoDesde, lleno: fase === 'llego' && !!final, conHoja });
+  const botones = botonesDelTramo({ fase, fin, atorado, pausado: !!pausadoDesde, lleno: fase === 'llego' && !!final, conHoja, conCambiar: !!onAnotar });
   const hazAccion = (accion) => ({
     empezar: arranca,
     cancelar: () => setFase('antes'),
@@ -262,6 +269,7 @@ export default function PasoConGps({
     pausa: () => { if (!pausadoDesde) alternaPausa(); if (conHoja) setHojaPausa(true); },
     reanudar: alternaPausa,
     llegue,
+    cambiar: () => onAnotar?.(final),
   })[accion]?.();
   const esGris = (accion) => ['pausa', 'reanudar', 'cancelar'].includes(accion);
   if (continua && fin && !verMapa) {
@@ -465,10 +473,10 @@ export default function PasoConGps({
           ))}
         {!os && <div style={{ flex: 1 }} />}
         <div style={{ display: 'flex', gap: 10, alignItems: 'stretch', paddingBottom: 'var(--zona-abajo)' }}>
-          {pausaAparte && (os
-            ? <button type="button" onClick={() => hazAccion(botones.aparte.accion)} className="kp-press" style={{ flex: 1, height: 72, borderRadius: 36, border: 'none', background: T.gris, color: '#fff', fontFamily: FONT, fontSize: 20, fontWeight: 800, cursor: 'pointer' }}>{botones.aparte.texto}</button>
+          {pausaAparte && (os || botones.aparte.accion === 'cambiar'
+            ? <button type="button" onClick={() => hazAccion(botones.aparte.accion)} className="kp-press" style={{ flex: 1, height: 72, borderRadius: os ? 36 : 26, border: 'none', background: T.gris, color: os ? '#fff' : '#111318', boxShadow: os ? 'none' : '0 1px 3px rgba(17,19,24,.08)', fontFamily: FONT, fontSize: 20, fontWeight: 800, cursor: 'pointer' }}>{botones.aparte.texto}</button>
             : <button type="button" onClick={() => hazAccion(botones.aparte.accion)} aria-label={botones.aparte.accion === 'reanudar' ? 'Seguir' : 'Pausar'} className="kp-press" style={{ width: 72, height: 72, flex: 'none', borderRadius: 26, border: 'none', background: '#fff', display: 'grid', placeItems: 'center', fontFamily: FONT, fontSize: 18, fontWeight: 800, color: '#111318', boxShadow: '0 1px 3px rgba(17,19,24,.08)', cursor: 'pointer' }}>{botones.aparte.accion === 'reanudar' ? '▶' : '❚❚'}</button>)}
-          <button type="button" onClick={alTocar} className="kp-press" style={{ flex: pausaAparte && os ? 1.5 : 1, minHeight: 72, borderRadius: os ? 36 : 26, border: 'none', background: fondoG, color: tintaG, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, boxShadow: sombraG, fontFamily: FONT, cursor: 'pointer' }}>
+          <button type="button" onClick={alTocar} className="kp-press" style={{ flex: pausaAparte && (os || botones.aparte.accion === 'cambiar') ? 1.5 : 1, minHeight: 72, borderRadius: os ? 36 : 26, border: 'none', background: fondoG, color: tintaG, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, boxShadow: sombraG, fontFamily: FONT, cursor: 'pointer' }}>
             <span style={{ fontSize: os ? 20 : 23, fontWeight: 800 }}>{grande}</span>
             {ayuda && <span style={{ fontSize: 12.5, fontWeight: 700, opacity: 0.85 }}>{ayuda}</span>}
           </button>
@@ -483,15 +491,10 @@ export default function PasoConGps({
     const enKm = (m) => (m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`);
     const segFinal = lleno ? final.seg : null;
     const enSeg = (x) => (x < 60 ? `${Math.round(x * 10) / 10} seg` : relojDe(x));
-    const senalTxt = { lista: 'GPS listo', buscando: 'Buscando GPS…', negado: 'Sin permiso de ubicación', sin_senal: 'Sin señal de GPS', no_hay: 'Sin GPS' }[senal];
-    const logro = lleno && limiteSeg ? segFinal <= limiteSeg : null;
     const estadoTxt = { bien: '✓ En tu ritmo', lento: `Vas lento · sube a ${objetivo ? `${textoDeRitmo(objetivo.min)}–${textoDeRitmo(objetivo.max)}` : ''}`, rapido: `Vas rápido · baja a ${objetivo ? `${textoDeRitmo(objetivo.min)}–${textoDeRitmo(objetivo.max)}` : ''}` }[estado?.estado];
     const botones = (() => {
       if (fase === 'llego') return (<><BotonOscuro onClick={() => onAnotar?.(final)}>Cambiar</BotonOscuro><BotonOscuro azul ancho onClick={() => onTermina(final)}>Seguir</BotonOscuro></>);
-      if (fase === 'antes') {
-        const sinGps = senal === 'no_hay' || senal === 'negado';
-        return (<><BotonOscuro azul ancho onClick={() => { if (!sinGps) arranca(); }}><Play size={17} fill="#fff" /> {sinGps ? 'Sin señal' : 'Empezar'}</BotonOscuro></>);
-      }
+      if (fase === 'antes') return (<BotonOscuro azul ancho onClick={arranca}><Play size={17} fill="#fff" /> Empezar</BotonOscuro>);
       if (perdido) return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
           <div role="alert" style={{ background: 'rgba(255,176,32,.14)', color: AMBAR_OSCURO, borderRadius: 14, padding: '10px 12px', fontSize: 14, fontWeight: 700, lineHeight: 1.35 }}>Perdimos la señal. Llevas unos {Math.round(vivo.distanciaM)} m de {meta}. Lo recorrido se guardó.</div>
@@ -535,15 +538,14 @@ export default function PasoConGps({
           {fase === 'cuenta' ? <Numero valor={cuenta} etiqueta="Prepárate" tam={140} /> : lleno ? (
             <>
               {fin && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 17, fontWeight: 800, color: VERDE_OSCURO }}><Check size={18} strokeWidth={3} /> Completado</span>}
-              <Numero valor={enSeg(segFinal)} etiqueta={limiteSeg ? `Límite: ${enSeg(limiteSeg)}` : `${final.metros} m`} tam={76} color={logro === false ? AMBAR_OSCURO : logro ? VERDE_OSCURO : '#fff'} />
-              {logro !== null && <span style={{ fontSize: 13.5, fontWeight: 800, borderRadius: 99, padding: '6px 12px', background: logro ? 'rgba(43,214,154,.16)' : 'rgba(255,176,32,.16)', color: logro ? VERDE_OSCURO : AMBAR_OSCURO }}>{logro ? `Lo lograste · ${enSeg(limiteSeg - segFinal)} abajo` : `${enSeg(segFinal - limiteSeg)} arriba del límite`}</span>}
+              <Numero valor={enSeg(segFinal)} etiqueta={`${final.metros} m`} tam={76} />
               {sigueSolo && segResultado > 0 && <span style={{ fontSize: 13, color: TENUE, fontWeight: 700 }}>Sigue solo en unos segundos</span>}
             </>
           ) : (
             <>
               {fin && !antesDeSalir && !midiendo
                 ? <Numero valor={`${meta} m`} etiqueta={pausadoDesde ? 'En pausa · la meta' : 'La meta · toca «Llegué» al terminar'} tam={meta >= 1000 ? 64 : 76} />
-                : <Numero valor={`${faltan} m`} etiqueta={antesDeSalir ? `${senalTxt ?? ''} · la meta` : (pausadoDesde ? 'En pausa · faltan' : fin ? 'Faltan' : 'Te faltan')} tam={faltan >= 1000 ? 64 : 76} />}
+                : <Numero valor={`${faltan} m`} etiqueta={antesDeSalir ? 'la meta' : (pausadoDesde ? 'En pausa · faltan' : fin ? 'Faltan' : 'Te faltan')} tam={faltan >= 1000 ? 64 : 76} />}
               {fin === AUTOMATICO && !antesDeSalir && <span style={{ fontSize: 13.5, color: TENUE, fontWeight: 700 }}>{textoDelFinAutomatico(paso.termina ? paso : { termina: { cantidad: meta, unidad: 'm' } })}</span>}
               {!antesDeSalir && (
                 <Numero valor={ritmoTxt} etiqueta={objetivo ? `Ritmo (/km) · pedido ${textoDeRitmo(objetivo.min)}–${textoDeRitmo(objetivo.max)}` : 'Ritmo (/km)'} tam={54} color={colorRitmo}>

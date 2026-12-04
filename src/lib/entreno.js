@@ -478,6 +478,7 @@ export function pasosDeLaSesion(day, { deporte } = {}) {
               // un trineo, la zancada que el coach marcó con carga) se queda en Gym (auditoría del 4 dic, falla 4; regla de Andrés).
               ...(!ex._cara && terminaDe(ef)?.por === 'distancia' && !llevaKilos(ex, ef) ? { cara: 'lejos' } : null),
               ...(ex._sinGps ? { sinGps: true } : null),
+              ...(ex._caminadora ? { caminadora: true } : null),
               ...(ex._sprint ? { sprint: ex._sprint.k, sprints: ex._sprint.n } : null),
               intensidad: 'trabajo',
             });

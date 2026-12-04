@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { botonesDelTramo } from '../src/lib/botonesDelTramo.js';
 
-const ACCIONES = ['empezar', 'cancelar', 'seguirResultado', 'pausa', 'reanudar', 'llegue'];
+const ACCIONES = ['empezar', 'cancelar', 'seguirResultado', 'pausa', 'reanudar', 'llegue', 'cambiar'];
 const todos = (b) => [b.aparte, b.grande].filter(Boolean);
 const valida = (b, caso) => todos(b).forEach((x) => assert.ok(ACCIONES.includes(x.accion), `${caso}: «${x.texto}» no hace nada`));
 
@@ -24,6 +24,9 @@ assert.deepEqual(todos(botonesDelTramo({ fase: 'corriendo', fin: 'auto', atorado
 assert.equal(botonesDelTramo({ fase: 'antes', fin: 'manual' }).grande.accion, 'empezar');
 assert.equal(botonesDelTramo({ fase: 'cuenta', fin: 'manual' }).grande.accion, 'cancelar');
 assert.equal(botonesDelTramo({ fase: 'llego', fin: 'auto', lleno: true }).grande.accion, 'seguirResultado');
+// Al llegar, «Cambiar» el resultado vuelve (Andrés, 4 dic), si se puede anotar.
+assert.equal(botonesDelTramo({ fase: 'llego', fin: 'auto', lleno: true, conCambiar: true }).aparte?.accion, 'cambiar');
+assert.equal(botonesDelTramo({ fase: 'llego', fin: 'auto', lleno: true, conCambiar: false }).aparte, null);
 // Todas las combinaciones: ningún botón sin acción.
 for (const fase of ['antes', 'cuenta', 'corriendo', 'llego']) for (const fin of ['auto', 'manual', null]) for (const pausado of [false, true]) for (const conHoja of [false, true]) for (const atorado of [false, true]) {
   valida(botonesDelTramo({ fase, fin, pausado, conHoja, atorado, lleno: fase === 'llego' }), `${fase}/${fin}/${pausado}/${conHoja}/${atorado}`);
