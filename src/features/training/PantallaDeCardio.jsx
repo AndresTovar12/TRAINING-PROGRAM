@@ -323,7 +323,7 @@ function PasoGuiadoOscuro({ paso, siguiente, tiempo, enQueVa, esUltimo, onLista,
 function PasoDeCardio({
   paso, cuenta, siguiente, video, pulso, tiempo, enQueVa, esUltimo, onLista, onListo, onSaltar, onPausa, onTerminar, opciones, tecnica,
   // FIN DE CADA TRAMO (3 dic 2026, `lib/finDeTramo.js`): un tramo por distancia que no se mide aquí (caminadora, menos de 200 m, sin GPS) es manual:
-  // primero «Arranco» y luego «Llegué». Tras un descanso con tiempo arranca solo (`arrancaSolo`), como siempre. `onArranco(t)`: la hora en que salió.
+  // primero «Empezar» (antes «Arranco»; 4 dic 2026) y luego «Llegué». Tras un descanso con tiempo arranca solo (`arrancaSolo`), como siempre. `onArranco(t)`: la hora en que salió.
   // `alReloj(fn)`: lo que hace el «Listo» del reloj aquí. `pastilla`: la de arriba («Manual ›», «Menos de 200 m: manual»).
   fin = null, arrancaSolo = false, onArranco = null, alReloj = null, pastilla = null,
 }) {
@@ -341,7 +341,7 @@ function PasoDeCardio({
   const llegue = () => onListo(arranco ? { seg: Math.max(1, Math.round((Date.now() - arranco) / 1000)) } : undefined);
   useEffect(() => {
     if (!alReloj) return undefined;
-    alReloj(conArranco && !arranco ? arranca : (conArranco ? llegue : () => onListo()), conArranco ? (arranco ? 'Llegué' : 'Arranco') : 'Listo');
+    alReloj(conArranco && !arranco ? arranca : (conArranco ? llegue : () => onListo()), conArranco ? (arranco ? 'Llegué' : 'Empezar') : 'Listo');
     return () => alReloj(null);
   });
   const porTiempo = paso.termina?.por === 'tiempo' && !!paso.pasaSola;
@@ -350,7 +350,7 @@ function PasoDeCardio({
      de hacer un sprint, chance después sí». Se toca «Listo» AL VOLVER y el descanso cuenta desde ahí: la caminata de regreso suma unos segundos de
      descanso, y en un sprint al máximo descansar de más no estorba. */
   const salida = !paso.transicion && !nado && paso.sprints > 0 && paso.termina?.por === 'distancia' && Number(paso.termina.min) > 0 && Number(paso.termina.min) < 200;
-  const textoGrande = conArranco ? (arranco ? 'Llegué' : 'Arranco') : paso.transicion ? (DE_DEPORTE[siguiente?.deporteDeLaParte] ?? 'Listo') : nado ? 'Llegué' : 'Listo';
+  const textoGrande = conArranco ? (arranco ? 'Llegué' : 'Empezar') : paso.transicion ? (DE_DEPORTE[siguiente?.deporteDeLaParte] ?? 'Listo') : nado ? 'Llegué' : 'Listo';
   const ayuda = conArranco ? (arranco ? `llevas ${relojDe(Math.max(0, Math.round((ahoraTramo - arranco) / 1000)))}` : null)
     : paso.transicion ? 'toca al arrancar' : salida ? 'tócalo al volver · ahí empieza tu descanso' : 'toca en cualquier parte';
   const meta = paso.meta;

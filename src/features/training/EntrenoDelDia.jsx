@@ -303,8 +303,8 @@ export default function EntrenoDelDia({
   const serieTexto = paso?.vueltas > 1 ? `Serie ${paso.vuelta} de ${paso.vueltas}` : '';
   const ultimoAhora = !!paso && paso.tipo !== 'descanso' && esElUltimoPaso(plan, entreno, paso);
   const nombreDelEntreno = plan?.nombre || dia?.name || 'Entreno';
-  // El «Listo» del reloj dentro de un tramo: «Arranco» o «Llegué», lo que toque en la pantalla (la registra `PasoConGps` o `PantallaDeCardio`).
-  // Con la acción llega el texto que debe llevar el botón del reloj («Arranco», «Llegué»; vacío en automático: sin botón).
+  // El «Listo» del reloj dentro de un tramo: «Empezar» o «Llegué», lo que toque en la pantalla (la registra `PasoConGps` o `PantallaDeCardio`).
+  // Con la acción llega el texto que debe llevar el botón del reloj («Empezar», «Llegué», «Pausa» o «Seguir»).
   const accionDelTramo = useRef(null);
   const [botonDelReloj, setBotonDelReloj] = useState(null);
   // Lo que el reloj enseña del tramo en la interactiva (texto JSON: «2/4», tiempo contra la meta, lo que falta). Ver `PasoConGps`.
@@ -973,8 +973,11 @@ export default function EntrenoDelDia({
   /* LA INTERACTIVA (4 dic 2026, fila 1 del plan): con «Teléfono y reloj» un tramo de 200 m o más lo mide el reloj, en la calle o en caminadora, y va en
      la pantalla clara nueva. Sin reloj, como antes (la negra con el GPS del teléfono). */
   const interactiva = !antes && !enDescanso && !!paso && aparato === 'ambos' && esTramoLargo(paso);
+  /* Y SIN RELOJ, LA NEGRA (filas 2 y 5): todo tramo de 200 m o más con «Fin de cada tramo», venga de Running, de Gym o del Híbrido, va en la pantalla negra
+     del tramo (antes, fuera de Running salía la clara vieja con el mapa grande). */
   const conGps = interactiva || (!antes && !enDescanso && !!paso && esPasoConGps(paso) && fuenteDeUbicacion().disponible())
     && cerradoGps !== paso.clave && !sinGps[paso.nombre];
+  const negraDelTramo = conGps && !interactiva && !!finDelPaso;
 
   // «Sin GPS» para un ejercicio: se recuerda en este teléfono. Lo usan el sprint y los lapsos por distancia del reloj.
   const eligeSinGps = (nombre) => {
@@ -993,13 +996,13 @@ export default function EntrenoDelDia({
   return createPortal(
     <PantallaCompleta capa="ventana" zonas="ninguna" altoVisible
       style={{
-        background: conGps && interactiva ? '#F4F5F8' : oscuro ? NEGRO : fondo, display: 'flex', flexDirection: 'column', fontFamily: FONT,
+        background: conGps && interactiva ? '#F4F5F8' : oscuro || negraDelTramo ? NEGRO : fondo, display: 'flex', flexDirection: 'column', fontFamily: FONT,
         // El color de la sesión para las hojas de abajo («Lo que hiciste», «Tu resultado»): ver `circulo` en `PantallasDelEntreno`.
         '--acento': colorDelTipo ?? LT.blue,
-        ...(conGps && interactiva ? { paddingTop: 'calc(10px + var(--zona-arriba))' } : oscuro ? { color: '#fff', paddingTop: 'calc(10px + var(--zona-arriba))' } : null),
+        ...(conGps && interactiva ? { paddingTop: 'calc(10px + var(--zona-arriba))' } : oscuro || negraDelTramo ? { color: '#fff', paddingTop: 'calc(10px + var(--zona-arriba))' } : null),
       }}
     >
-      {!oscuro && !(conGps && interactiva) && <BarraDelEntreno
+      {!oscuro && !(conGps && interactiva) && !negraDelTramo && <BarraDelEntreno
         segmentos={segmentos} fondo={fondo} palabras={palabras} tiempo={tiempo || null} color={colorDelTipo ?? undefined}
         onLista={() => { setLlegando(false); setHoja('lista'); }}
       />}
@@ -1012,7 +1015,7 @@ export default function EntrenoDelDia({
             escribe((prev) => ({ ...prev, entreno: iniciaEntreno(prev?.entreno, fin - seg * 1000, plan) }));
             listo({ reps: cantidadEnUnidad(metros, paso.termina.unidad), seg });
           }}
-          arrancaSolo={interactiva ? llegando && trasDescansoConTiempo : llegando}
+          arrancaSolo={interactiva || finDelPaso ? llegando && trasDescansoConTiempo : llegando}
           onSinGps={() => eligeSinGps(paso.nombre)}
           onAnotar={({ metros }) => { setMedidoGps({ clave: paso.clave, reps: cantidadEnUnidad(metros, paso.termina.unidad) }); setCerradoGps(paso.clave); setHoja('cambiar'); }}
           onCerrar={() => setCerradoGps(paso.clave)}
@@ -1020,8 +1023,8 @@ export default function EntrenoDelDia({
           fin={finDelPaso} pastilla={pastillaDelPaso} alReloj={finDelPaso ? registraAccionDelTramo : null} {...(finDelPaso === AUTOMATICO ? { segResultado: 1 } : null)}
           interactiva={interactiva} metrosDelReloj={metrosDelReloj} encabezado={paso.nombreDeLaPieza && paso.nombreDeLaPieza !== paso.nombre ? paso.nombreDeLaPieza : ''}
           titulo={paso.nombre} notaCoach={paso.nota ?? null} sigueTexto={siguienteDeGps ?? ''}
-          videoAntes={interactiva ? videoDe(ejercicioDe(paso), mediosDelPaso, { altoMaximo: '120px', solo: true }) : null}
-          oscura={oscuro && !interactiva} tiempoTotal={tiempo || null} onLista={() => { setLlegando(false); setHoja('lista'); }} enQueVa={enQueVaDe(paso)}
+          videoAntes={videoDe(ejercicioDe(paso), mediosDelPaso, { altoMaximo: '120px', solo: true })}
+          oscura={(oscuro || negraDelTramo) && !interactiva} tiempoTotal={tiempo || null} onLista={() => { setLlegando(false); setHoja('lista'); }} enQueVa={enQueVaDe(paso)}
           sigue={sigueDelPaso} limiteSeg={paso.limiteSeg ?? null} kmTotalesAntes={metrosAntes}
         />
       ) : pantalla}

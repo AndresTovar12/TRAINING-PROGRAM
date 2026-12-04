@@ -123,7 +123,7 @@ struct VistaDelEntreno: View {
                     }
                     .tint(color)
                 } else if modelo.activo {
-                    // Lo mismo que dice el iPhone: «Arranco», «Llegué» o «Listo». Vacío (fin automático): sin botón, el tramo termina solo.
+                    // Lo mismo que dice el iPhone: «Empezar», «Llegué» o «Listo». Vacío (fin automático): sin botón, el tramo termina solo.
                     if modelo.boton != "" {
                         Button(action: { modelo.enviaAccion("listo") }) {
                             Text(modelo.boton ?? "Listo").frame(maxWidth: .infinity)

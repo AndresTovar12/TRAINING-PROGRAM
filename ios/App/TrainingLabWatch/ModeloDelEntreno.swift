@@ -175,7 +175,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     @Published var inicioMs: Double?
     /// En pausa (3 dic 2026): los segundos que faltaban al pausar en el iPhone. Se ven fijos, sin correr.
     @Published var fijoS: Double?
-    /// El texto del botón principal (3 dic 2026): el mismo que el iPhone, «Arranco» o «Llegué» en un tramo. `nil`: «Listo». Vacío: sin botón (fin automático).
+    /// El texto del botón principal (3 dic 2026): el mismo que el iPhone, «Empezar» o «Llegué» en un tramo. `nil`: «Listo». Vacío: sin botón (fin automático).
     @Published var boton: String?
     /// El tramo de la pantalla interactiva del iPhone (4 dic 2026): «2/4», el tiempo contra la meta, la barra y lo que falta. `nil` fuera de un tramo.
     @Published var tramo: TramoDelIphone?
