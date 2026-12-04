@@ -303,6 +303,11 @@ export default function EntrenoDelDia({
   const serieTexto = paso?.vueltas > 1 ? `Serie ${paso.vuelta} de ${paso.vueltas}` : '';
   const ultimoAhora = !!paso && paso.tipo !== 'descanso' && esElUltimoPaso(plan, entreno, paso);
   const nombreDelEntreno = plan?.nombre || dia?.name || 'Entreno';
+  // El «Listo» del reloj dentro de un tramo: «Arranco» o «Llegué», lo que toque en la pantalla (la registra `PasoConGps` o `PantallaDeCardio`).
+  // Con la acción llega el texto que debe llevar el botón del reloj («Arranco», «Llegué»; vacío en automático: sin botón).
+  const accionDelTramo = useRef(null);
+  const [botonDelReloj, setBotonDelReloj] = useState(null);
+  const registraAccionDelTramo = useCallback((fn, etiqueta) => { accionDelTramo.current = fn; setBotonDelReloj(fn ? (etiqueta ?? 'Listo') : null); }, []);
   /* CON QUÉ ENTRENA (3 dic 2026, `lib/entrenasCon.js`): lo eligió en Home, junto a «Empezar». Con «Solo teléfono» el reloj no se abre ni recibe nada.
      Con «Teléfono y reloj» el reloj se abre EN CUANTO se abre el entreno (al tocar «Empezar»), no hasta el primer «Listo»: así la primera serie también
      se mide. Antes de empezar recibe el primer paso, sin tiempo. */
@@ -310,7 +315,7 @@ export default function EntrenoDelDia({
   useEffect(() => {
     if (!paso || vista.completo) return;
     if (!hayEntreno) {
-      if (conElReloj && !enDescanso) enviaAlReloj({ nombre: nombreDelEntreno, tipo: 'trabajo', titulo: nombreDePaso, detalle: serieTexto, deporte: plan?.deporte ?? 'otro' });
+      if (conElReloj && !enDescanso) enviaAlReloj({ nombre: nombreDelEntreno, tipo: 'trabajo', titulo: nombreDePaso, detalle: serieTexto, ...(botonDelReloj !== null ? { boton: botonDelReloj } : null), deporte: plan?.deporte ?? 'otro' });
       return;
     }
     const nombre = nombreDelEntreno;
@@ -359,7 +364,7 @@ export default function EntrenoDelDia({
     // Un paso con tiempo en pausa (una plancha de 60 s): igual que el descanso, el reloj se queda quieto con lo que faltaba.
     if (!enDescanso && cuenta?.pausado) datos = { ...datos, tipo: 'pausa', detalle: datos.detalle ? `En pausa · ${datos.detalle}` : 'En pausa', finMs: undefined, inicioMs: undefined, fijoS: Math.max(0, cuenta.restan) };
     // El reloj recibe lo de siempre, más el deporte (para medir el pulso con el tipo de entreno correcto).
-    if (conElReloj) enviaAlReloj({ ...datos, deporte: plan?.deporte ?? 'otro' });
+    if (conElReloj) enviaAlReloj({ ...datos, ...(botonDelReloj !== null && !enDescanso ? { boton: botonDelReloj } : null), deporte: plan?.deporte ?? 'otro' });
     if (tarjeta && tarjeta.estado === 'serie' && !tarjeta.finMs) tarjeta.inicioMs = entreno.inicio; // la isla chica cuenta el tiempo del entreno
     const iActual = enDescanso ? vista.descanso.paso.i : paso.i;
     const hechas = plan.pasos.filter((p) => p.tipo === 'ejercicio' && vista.estados[p.i] === 'hecho').length;
@@ -370,7 +375,7 @@ export default function EntrenoDelDia({
     muestraEnPantallaBloqueada(tarjeta ? { ...datos, ...tarjeta, cola, inicioEntrenoMs: entreno.inicio, sesion: String(sesionId ?? '') } : datos);
     // Solo cuando cambia algo de lo que se ve; el resto (el entreno entero, el plan) cambia en cada tic y no debe mandar una actualización por segundo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hayEntreno, enDescanso, claveDePaso, nombreDePaso, serieTexto, siguienteNombre, finDelDescanso, finDeLaCuenta, ultimoAhora, cuerpoDescanso, enPausaAhora]);
+  }, [hayEntreno, enDescanso, claveDePaso, nombreDePaso, serieTexto, siguienteNombre, finDelDescanso, finDeLaCuenta, ultimoAhora, cuerpoDescanso, enPausaAhora, botonDelReloj]);
   // Al terminar, la del final la deja `terminarSesion`; aquí solo se quita al cerrar sin terminar.
   // Solo cuando el entreno DEJA de estar en marcha (se deshizo); al abrirlo sin empezar, el reloj ya está abierto con el primer paso y no se cierra.
   const habiaEntreno = useRef(hayEntreno);
@@ -755,10 +760,6 @@ export default function EntrenoDelDia({
   const pastillaDelPaso = finSesion.pregunta && finDelPaso
     ? (pastillaDelTramo(paso, elegido) ? { gris: pastillaDelTramo(paso, elegido) } : { texto: elegido === AUTOMATICO ? 'Automático' : 'Manual', onClick: abreHojaFin })
     : null;
-  // El «Listo» del reloj dentro de un tramo: «Arranco» o «Llegué», lo que toque en la pantalla (la registra `PasoConGps` o `PantallaDeCardio`).
-  const accionDelTramo = useRef(null);
-  // eslint-disable-next-line react-hooks/immutability -- la registran los hijos en un efecto (nunca al dibujar); es una referencia, no estado.
-  const registraAccionDelTramo = useCallback((fn) => { accionDelTramo.current = fn; }, []);
 
   // LOS AVISOS QUE SE OYEN (la lista): al empezar otro tramo, dos pitidos y vibra; a 10 seg de acabar un tramo por tiempo, uno corto.
   const avisoDeTramo = useRef({ clave: null, pronto: null });

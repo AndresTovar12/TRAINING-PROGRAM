@@ -225,7 +225,7 @@ public class EntrenoWatchPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func envia(_ call: CAPPluginCall) {
         var datos: [String: Any] = ["orden": "estado"]
-        for clave in ["titulo", "detalle", "tipo", "deporte"] {
+        for clave in ["titulo", "detalle", "tipo", "deporte", "boton"] {
             if let v = call.getString(clave) { datos[clave] = v }
         }
         for clave in ["finMs", "inicioMs", "fijoS"] {

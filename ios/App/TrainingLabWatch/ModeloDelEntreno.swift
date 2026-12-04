@@ -160,6 +160,8 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     @Published var inicioMs: Double?
     /// En pausa (3 dic 2026): los segundos que faltaban al pausar en el iPhone. Se ven fijos, sin correr.
     @Published var fijoS: Double?
+    /// El texto del botón principal (3 dic 2026): el mismo que el iPhone, «Arranco» o «Llegué» en un tramo. `nil`: «Listo». Vacío: sin botón (fin automático).
+    @Published var boton: String?
     @Published var pulso = 0
     private var ultimaNoticia = Date()
     private var hapticoDe: Double?
@@ -756,6 +758,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             self.finMs = datos["finMs"] as? Double
             self.inicioMs = datos["inicioMs"] as? Double
             self.fijoS = datos["fijoS"] as? Double
+            self.boton = datos["boton"] as? String
             if !self.activo {
                 self.empiezaGuiado(configuracionDeApple(deporte: datos["deporte"] as? String ?? "otro", gps: ["correr", "caminar", "bici"].contains(datos["deporte"] as? String ?? "")),
                                    deporte: datos["deporte"] as? String ?? "otro")
@@ -807,6 +810,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
         finMs = nil
         inicioMs = nil
         fijoS = nil
+        boton = nil
         titulo = "Training Lab"
         detalle = ""
         pulsoGuiado = []

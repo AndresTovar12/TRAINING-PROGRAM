@@ -341,7 +341,7 @@ function PasoDeCardio({
   const llegue = () => onListo(arranco ? { seg: Math.max(1, Math.round((Date.now() - arranco) / 1000)) } : undefined);
   useEffect(() => {
     if (!alReloj) return undefined;
-    alReloj(conArranco && !arranco ? arranca : (conArranco ? llegue : () => onListo()));
+    alReloj(conArranco && !arranco ? arranca : (conArranco ? llegue : () => onListo()), conArranco ? (arranco ? 'Llegué' : 'Arranco') : 'Listo');
     return () => alReloj(null);
   });
   const porTiempo = paso.termina?.por === 'tiempo' && !!paso.pasaSola;
