@@ -240,8 +240,10 @@ public class EntrenoWatchPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// «Seguirlo aquí» (4 dic 2026): le pide al reloj que cierre la sesión que entrena solo y la mande a medias.
     @objc func pasaAlTelefono(_ call: CAPPluginCall) {
-        receptor.mandaGuiado(["orden": "pasa"])
-        call.resolve()
+        // Solo si el reloj está cerca: si no, el iPhone lo dice y el botón vuelve (auditoría 4 dic, falla 2).
+        let cerca = WCSession.isSupported() && WCSession.default.activationState == .activated && WCSession.default.isReachable
+        if cerca { receptor.mandaGuiado(["orden": "pasa"]) }
+        call.resolve(["enviado": cerca])
     }
 
     @objc func termina(_ call: CAPPluginCall) {
