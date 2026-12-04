@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Check, ChevronLeft, ChevronRight, List, Map as IconoMapa, Minimize2, MoreHorizontal, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
+import { Camera, Check, ChevronLeft, ChevronRight, List, Timer, Map as IconoMapa, Minimize2, MoreHorizontal, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
 import { FONT, LT, NUM_STYLE } from '@/lib/theme';
 import { relojDe } from '@/lib/entrenoDatos';
 import { BotonDeMantener } from '@/features/training/PantallasDelEntreno';
@@ -323,7 +323,7 @@ function PasoGuiadoOscuro({ paso, siguiente, tiempo, enQueVa, esUltimo, onLista,
 function PasoDeCardio({
   paso, cuenta, siguiente, video, pulso, tiempo, enQueVa, esUltimo, onLista, onListo, onSaltar, onPausa, onTerminar, opciones, tecnica,
   // FIN DE CADA TRAMO (3 dic 2026, `lib/finDeTramo.js`): un tramo por distancia que no se mide aquí (caminadora, menos de 200 m, sin GPS) es manual:
-  // primero «Arranco» y luego «Llegué». Tras un descanso con tiempo arranca solo (`arrancaSolo`), como siempre. `onArranco(t)`: la hora en que salió.
+  // primero «Empezar» (antes «Arranco»; 4 dic 2026) y luego «Llegué». Tras un descanso con tiempo arranca solo (`arrancaSolo`), como siempre. `onArranco(t)`: la hora en que salió.
   // `alReloj(fn)`: lo que hace el «Listo» del reloj aquí. `pastilla`: la de arriba («Manual ›», «Menos de 200 m: manual»).
   fin = null, arrancaSolo = false, onArranco = null, alReloj = null, pastilla = null,
 }) {
@@ -341,7 +341,7 @@ function PasoDeCardio({
   const llegue = () => onListo(arranco ? { seg: Math.max(1, Math.round((Date.now() - arranco) / 1000)) } : undefined);
   useEffect(() => {
     if (!alReloj) return undefined;
-    alReloj(conArranco && !arranco ? arranca : (conArranco ? llegue : () => onListo()), conArranco ? (arranco ? 'Llegué' : 'Arranco') : 'Listo');
+    alReloj(conArranco && !arranco ? arranca : (conArranco ? llegue : () => onListo()), conArranco ? (arranco ? 'Llegué' : 'Empezar') : 'Listo');
     return () => alReloj(null);
   });
   const porTiempo = paso.termina?.por === 'tiempo' && !!paso.pasaSola;
@@ -350,7 +350,7 @@ function PasoDeCardio({
      de hacer un sprint, chance después sí». Se toca «Listo» AL VOLVER y el descanso cuenta desde ahí: la caminata de regreso suma unos segundos de
      descanso, y en un sprint al máximo descansar de más no estorba. */
   const salida = !paso.transicion && !nado && paso.sprints > 0 && paso.termina?.por === 'distancia' && Number(paso.termina.min) > 0 && Number(paso.termina.min) < 200;
-  const textoGrande = conArranco ? (arranco ? 'Llegué' : 'Arranco') : paso.transicion ? (DE_DEPORTE[siguiente?.deporteDeLaParte] ?? 'Listo') : nado ? 'Llegué' : 'Listo';
+  const textoGrande = conArranco ? (arranco ? 'Llegué' : 'Empezar') : paso.transicion ? (DE_DEPORTE[siguiente?.deporteDeLaParte] ?? 'Listo') : nado ? 'Llegué' : 'Listo';
   const ayuda = conArranco ? (arranco ? `llevas ${relojDe(Math.max(0, Math.round((ahoraTramo - arranco) / 1000)))}` : null)
     : paso.transicion ? 'toca al arrancar' : salida ? 'tócalo al volver · ahí empieza tu descanso' : 'toca en cualquier parte';
   const meta = paso.meta;
@@ -435,7 +435,8 @@ function PasoDeCardio({
  * Un descanso de la lista: con tiempo cuenta y pasa solo; «hasta recuperarte» sube y espera «Seguir», con el pulso si hay reloj (regla 10).
  * Después de un sprint corto se puede anotar el tiempo, si alguien lo midió (regla 9). Después de una serie de nado, cuánto tardó (regla 7).
  */
-export function DescansoOscuro({ descanso, ahora, siguiente, pulso, tiempo, onLista, onSeguir, onMas, onPausa, anotable, onAnota, tardo, opciones }) {
+// `video` (4 dic 2026, fila 7): el video de lo que sigue, para verlo en el descanso (en el tramo no se ve: ahí se mide).
+export function DescansoOscuro({ descanso, ahora, siguiente, pulso, tiempo, onLista, onSeguir, onMas, onPausa, anotable, onAnota, tardo, opciones, video = null }) {
   const [hoja, setHoja] = useState(false);
   const recuperar = descanso.seg === null;
   const llevas = Math.max(0, Math.round((ahora - descanso.desde) / 1000));
@@ -445,6 +446,7 @@ export function DescansoOscuro({ descanso, ahora, siguiente, pulso, tiempo, onLi
           descanso. Ahora se abren sin pausarlo. */}
       <BarraOscura tiempo={tiempo} onLista={onLista} onMas={() => setHoja(true)} />
       <EnQueVa titulo="Descanso" detalle={recuperar ? 'hasta recuperarte' : (siguiente ? `antes de: ${siguiente.nombre.charAt(0).toLowerCase()}${siguiente.nombre.slice(1)}` : null)} />
+      {video && <div style={{ marginTop: 12, borderRadius: 18, overflow: 'hidden', maxHeight: '26vh' }}>{video}</div>}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 16 }}>
         {recuperar
           ? <Numero valor={relojDe(llevas)} etiqueta="Llevas descansando" tam={84} />
@@ -517,24 +519,29 @@ export function AnotaTiempo({ titulo, inicial, onAnota, clara = false }) {
  * lo demás, ya parado y con calma: tramo anterior, saltar, sonido, el teléfono (llevarlo o dejarlo apoyado) y terminar. Nada de lo que Gym tiene
  * se pierde.
  * `opciones`: { puedeAnterior, onAnterior, onSaltar, sonido, onSonido, onTerminar }.
+ * `clara` (4 dic 2026): la misma hoja en blanco, para la pantalla interactiva del tramo (la del dibujo «Trabajos»).
  */
-export function HojaDePausa({ titulo, tiempo, seguir = 'Seguir', onSeguir, opciones = {}, enPausa = true }) {
+export function HojaDePausa({ titulo, tiempo, seguir = 'Seguir', onSeguir, opciones = {}, enPausa = true, clara = false }) {
   const o = opciones;
+  const c = clara
+    ? { fondo: '#FFFFFF', texto: '#111318', asa: '#D5D8E0', tenue: '#6B7280', tiempo: '#111318', azul: LT.blue, fila: '#EDEFF3', rojo: '#DC2626' }
+    : { fondo: TARJETA, texto: '#fff', asa: '#3A3C44', tenue: TENUE, tiempo: ROJO, azul: AZUL, fila: '#1F2026', rojo: '#FF6B78' };
   const fila = (icono, texto, onClick, extra = null, rojo = false) => (
     <button type="button" onClick={onClick} className="kp-press"
-      style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 52, borderRadius: 14, border: 'none', background: '#1F2026', color: rojo ? '#FF6B78' : '#fff', padding: '0 14px', fontFamily: FONT, fontSize: 15.5, fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}>
-      {icono}<span style={{ flex: 1 }}>{texto}</span>{extra && <span style={{ fontSize: 13, color: TENUE, fontWeight: 700 }}>{extra}</span>}
+      style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 52, borderRadius: 14, border: 'none', background: c.fila, color: rojo ? c.rojo : c.texto, padding: '0 14px', fontFamily: FONT, fontSize: 15.5, fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}>
+      {icono}<span style={{ flex: 1 }}>{texto}</span>{extra && <span style={{ fontSize: 13, color: c.tenue, fontWeight: 700 }}>{extra}</span>}
     </button>
   );
   return (
     <div role="dialog" aria-modal="true" aria-label={enPausa ? 'En pausa' : 'Más opciones'} style={{ position: 'absolute', inset: 0, zIndex: DENTRO.sobreSombra, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'flex-end', fontFamily: FONT }}>
-      <div style={{ width: '100%', background: TARJETA, color: '#fff', borderRadius: '26px 26px 0 0', padding: '14px 16px calc(16px + var(--zona-abajo))', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div aria-hidden="true" style={{ width: 38, height: 5, borderRadius: 3, background: '#3A3C44', margin: '0 auto 4px' }} />
-        <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: TENUE }}>{titulo}</div>
-        {tiempo && <div style={{ textAlign: 'center', fontSize: 38, fontWeight: 800, color: ROJO, ...NUM_STYLE }}>{tiempo}</div>}
-        <button type="button" onClick={onSeguir} className="kp-press" style={{ minHeight: 54, borderRadius: 27, border: 'none', background: AZUL, color: '#fff', fontFamily: FONT, fontSize: 17, fontWeight: 800, cursor: 'pointer', marginBottom: 4 }}>{seguir}</button>
+      <div style={{ width: '100%', background: c.fondo, color: c.texto, borderRadius: '26px 26px 0 0', padding: '14px 16px calc(16px + var(--zona-abajo))', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div aria-hidden="true" style={{ width: 38, height: 5, borderRadius: 3, background: c.asa, margin: '0 auto 4px' }} />
+        <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: c.tenue }}>{titulo}</div>
+        {tiempo && <div style={{ textAlign: 'center', fontSize: 38, fontWeight: 800, color: c.tiempo, ...NUM_STYLE }}>{tiempo}</div>}
+        <button type="button" onClick={onSeguir} className="kp-press" style={{ minHeight: 54, borderRadius: 27, border: 'none', background: c.azul, color: '#fff', fontFamily: FONT, fontSize: 17, fontWeight: 800, cursor: 'pointer', marginBottom: 4 }}>{seguir}</button>
         {o.puedeAnterior && fila(<ChevronLeft size={19} />, o.anteriorTexto ?? 'Volver al anterior', o.onAnterior)}
         {o.onSaltar && fila(<ChevronRight size={19} />, o.saltarTexto ?? 'Saltar', o.onSaltar)}
+        {o.onQuitarTiempo && fila(<Timer size={19} />, 'Quitar el tiempo', o.onQuitarTiempo)}
         {o.onSonido && fila(o.sonido ? <Volume2 size={19} /> : <VolumeX size={19} />, 'Sonido y voz', o.onSonido, o.sonido ? 'Encendido' : 'Apagado')}
         {o.onTerminar && fila(<X size={19} />, 'Terminar entreno', o.onTerminar, null, true)}
       </div>

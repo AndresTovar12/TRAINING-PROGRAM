@@ -466,6 +466,9 @@ export function pasosDeLaSesion(day, { deporte } = {}) {
               ...(limiteDe(ef) ? { limiteSeg: limiteDe(ef) } : null),
               // Del Híbrido: un sprint corto va «de lejos»; una máquina o la caminadora, sin GPS (ver `lib/hibridoAlAtleta.js`).
               ...(ex._cara ? { cara: ex._cara } : null),
+              // Un tramo por distancia de Gym (un sprint, el remo, una carrera) va «de lejos», como en Running (4 dic 2026, fila 9). Si es de 200 m o más y se
+              // puede medir, el entreno lo pone en la pantalla del tramo (negra o interactiva) antes de llegar aquí.
+              ...(!ex._cara && terminaDe(ef)?.por === 'distancia' ? { cara: 'lejos' } : null),
               ...(ex._sinGps ? { sinGps: true } : null),
               ...(ex._sprint ? { sprint: ex._sprint.k, sprints: ex._sprint.n } : null),
               intensidad: 'trabajo',
