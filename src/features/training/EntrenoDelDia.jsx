@@ -927,10 +927,16 @@ export default function EntrenoDelDia({
         key={paso.clave} paso={paso} nota={paso.nota ?? null} descanso={descansoDelPaso(plan, paso)} tecnica={tecnicaDelPaso} color={colorDelTipo}
         video={videoDe(ejercicioDe(paso), mediosDelPaso, { altoMaximo: 'var(--vh, 34vh)', solo: true })}
         sigue={sigueDelPaso ? [sigueDelPaso.nombre, sigueDelPaso.detalle].filter(Boolean).join(' · ') : null}
-        puedeAnterior={vista.puedeAnterior || mirandoOtro} onAnterior={anterior} onAnotar={cambiar ? () => setHoja('cambiar') : null} onListo={() => listo()} onSaltar={saltar}
+        puedeAnterior={vista.puedeAnterior || mirandoOtro} onAnterior={anterior} onAnotar={cambiar ? () => setHoja('cambiar') : null} onSaltar={saltar}
         esUltimo={esUltimo} onTerminar={() => terminarManteniendo()}
-        boton={paso.deporteDeLaParte === 'nado' ? 'Llegué' : 'Listo'}
-        ayuda={paso.sprints && paso.termina?.por === 'distancia' ? (paso.deporteDeLaParte === 'nado' ? 'tócalo al llegar a la orilla' : 'tócalo al volver · ahí empieza tu descanso') : null}
+        boton={paso.termina?.por === 'distancia' && !paso.transicion ? 'Llegué' : 'Listo'}
+        ayuda={paso.termina?.por !== 'distancia' || paso.transicion ? null
+          : paso.deporteDeLaParte === 'nado' ? 'tócalo al llegar a la orilla' : paso.sprints ? 'tócalo al volver · ahí empieza tu descanso' : 'tócalo al terminar'}
+        // De 100 m en adelante, «Empezar» y «Llegué» (menos de 100 m: un solo toque al terminar). La alberca sigue con su toque en la orilla.
+        dosToques={paso.termina?.por === 'distancia' && !paso.transicion && paso.deporteDeLaParte !== 'nado' && Number(paso.termina.min) >= 100}
+        arrancaSolo={llegando && trasDescansoConTiempo} onArranco={(t) => escribe((prev) => ({ ...prev, entreno: iniciaEntreno(prev?.entreno, t, plan) }))}
+        onListo={(r) => listo(r)} alReloj={paso.termina?.por === 'distancia' ? registraAccionDelTramo : null}
+        pastilla={finDelPaso && esTramoLargo(paso) && elegido === AUTOMATICO && aparato === 'telefono' ? `${paso.nombre}: manual` : null}
       />
     );
   } else {

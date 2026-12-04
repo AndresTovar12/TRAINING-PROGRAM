@@ -77,9 +77,9 @@ Cada punto: se construye, se le enseña a Andrés, y solo entonces se marca ✅.
 6. ✅ Set con reloj: lapsos de 400 m → misma regla, seguidos. Punto 25.
 7. ✅ 400 m con video de técnica: video antes y en el descanso. Punto 4.
 8. ✅ Carrera continua 5 km → registro libre. Punto 13.
-9. Sprints 4 × 60 m (Running, Gym, Híbrido). Puntos 8, 9, 10, 11.
-10. Técnica: skipping 3 × 30 m. Punto 11.
-11. Remo 500 m. Puntos 12, 22.
+9. ✅ Sprints 4 × 60 m (Running, Gym, Híbrido). Puntos 8, 9, 10, 11.
+10. ✅ Técnica: skipping 3 × 30 m. Punto 11.
+11. ✅ Remo 500 m. Puntos 12, 22.
 12. Bici fija 10 min. Punto 23.
 13. Se quita: «Sin GPS» y la ✕; fila y pastilla de caminadora (la marca se queda). Puntos 1, 14.
 14. Regla anti-atoro. Punto 15.

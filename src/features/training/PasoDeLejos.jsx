@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef } from 'react';
-import { Camera, Check, ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Camera, Check, ChevronLeft, ChevronRight, Pencil, Play } from 'lucide-react';
 import { acomodaPantalla } from '@/lib/acomodoDelPaso';
 import { FONT, LT, NUM_STYLE } from '@/lib/theme';
 import { BotonDeMantener } from '@/features/training/PantallasDelEntreno';
@@ -17,8 +17,30 @@ import { cuentaDelPaso } from '@/lib/enQueVas';
  *   · «Listo» es un botón grande, de todo el ancho, fácil de atinar al regresar;
  *   · lo demás (anterior, anotar, grabar técnica, saltar) va en botones chicos encima: se usan pocas veces. Son los mismos que en Gym; no se pierde nada.
  */
-export function PasoDeLejos({ paso, video, sigue, nota, descanso = null, tecnica, puedeAnterior, onAnterior, onAnotar = null, onListo, onSaltar, esUltimo, onTerminar, color, boton = 'Listo', ayuda = null }) {
+/* LOS TRAMOS POR DISTANCIA AQUÍ (4 dic 2026, filas 9-12 del plan). `dosToques`: de 100 m en adelante (o una máquina sin reloj) primero «Empezar» y al
+   llegar «Llegué», que guarda los segundos; tras un descanso con tiempo sale solo (`arrancaSolo`). Menos de 100 m es un solo toque al terminar (lo dice
+   quien llama con `boton`). `alReloj(fn, texto)`: el botón del reloj hace lo mismo que el de aquí. `pastilla`: la gris («Remo: manual»). */
+export function PasoDeLejos({ paso, video, sigue, nota, descanso = null, tecnica, puedeAnterior, onAnterior, onAnotar = null, onListo, onSaltar, esUltimo, onTerminar, color, boton = 'Listo', ayuda = null,
+  dosToques = false, arrancaSolo = false, onArranco = null, alReloj = null, pastilla = null }) {
   const c = color || LT.blue;
+  const [arranco, setArranco] = useState(() => (dosToques && arrancaSolo ? Date.now() : null));
+  const [ahoraT, setAhoraT] = useState(() => Date.now());
+  useEffect(() => {
+    if (!arranco) return undefined;
+    const id = setInterval(() => setAhoraT(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [arranco]);
+  const empieza = () => { const t = Date.now(); setArranco(t); setAhoraT(t); onArranco?.(t); };
+  const llega = () => onListo(arranco ? { seg: Math.max(1, Math.round((Date.now() - arranco) / 1000)) } : undefined);
+  const esperaEmpezar = dosToques && !arranco;
+  const toca = esperaEmpezar ? empieza : (dosToques ? llega : () => onListo());
+  const textoBoton = esperaEmpezar ? 'Empezar' : boton;
+  const ayudaBoton = dosToques ? (arranco ? `llevas ${Math.floor((ahoraT - arranco) / 60000)}:${String(Math.floor(((ahoraT - arranco) / 1000) % 60)).padStart(2, '0')}` : null) : ayuda;
+  useEffect(() => {
+    if (!alReloj) return undefined;
+    alReloj(toca, textoBoton);
+    return () => alReloj(null);
+  });
   const cuenta = cuentaDelPaso(paso);
   // La cifra: lo que dice el paso («2 × 30 m»), o su cantidad («30 m», «100 m») en un sprint o una serie de nado (23 nov 2026: ya no van en la negra).
   const cuanto = paso.termina?.texto || (paso.termina?.cantidad ? `${paso.termina.cantidad} ${paso.termina.unidad === 'seg' ? 'seg' : paso.termina.unidad}` : '');
@@ -70,6 +92,7 @@ export function PasoDeLejos({ paso, video, sigue, nota, descanso = null, tecnica
           </div>
         )}
         {/* La nota del coach, como mensaje: tarjeta a la izquierda (antes, texto gris centrado igual al regreso). */}
+        {pastilla && <span style={{ alignSelf: 'center', height: 28, padding: '0 11px', borderRadius: 999, background: '#fff', color: '#9AA0AD', display: 'inline-flex', alignItems: 'center', fontSize: 12.5, fontWeight: 800 }}>{pastilla}</span>}
         {nota && <NotaDelCoach color={c}><p style={{ margin: 0, fontSize: px(15), lineHeight: 1.45 }}>{nota}</p></NotaDelCoach>}
       </div>
       </div>
@@ -87,15 +110,15 @@ export function PasoDeLejos({ paso, video, sigue, nota, descanso = null, tecnica
           {tecnica && redondo(tecnica.etiqueta, tecnica.onClick, tecnica.enviada ? <Check size={21} color={LT.mint} /> : <Camera size={21} color={c} />)}
           {redondo('Saltar', onSaltar, <ChevronRight size={24} />)}
         </div>
-        {esUltimo && onTerminar ? (
+        {esUltimo && onTerminar && !esperaEmpezar ? (
           // «Terminar» es verde en todas las pantallas claras, como la bandera de Gym (revisión de estilo, 23 nov 2026); aquí ancho, por el teléfono en el piso.
           <BotonDeMantener onTermina={onTerminar} texto="Mantén para terminar" fondo={LT.mint} relleno="#0B3D24" alto={96} radio={28} tamano={22} sombra="none" />
         ) : (
-          <button type="button" onClick={onListo} className="kp-press"
+          <button type="button" onClick={toca} className="kp-press"
             style={{ width: '100%', minHeight: 96, borderRadius: 28, border: 'none', background: c, color: '#fff', fontFamily: FONT, fontSize: 30, fontWeight: 800, cursor: 'pointer', touchAction: 'manipulation', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
             <span style={{ display: 'grid', placeItems: 'center' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}><Check size={30} strokeWidth={3} /> {boton}</span>
-              {ayuda && <span style={{ fontSize: 13.5, fontWeight: 700, opacity: 0.9, marginTop: 2 }}>{ayuda}</span>}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>{esperaEmpezar ? <Play size={26} fill="#fff" /> : <Check size={30} strokeWidth={3} />} {textoBoton}</span>
+              {ayudaBoton && <span style={{ fontSize: 13.5, fontWeight: 700, opacity: 0.9, marginTop: 2, ...NUM_STYLE }}>{ayudaBoton}</span>}
             </span>
           </button>
         )}
