@@ -410,6 +410,8 @@ export function leeResultado(crudo) {
       inicio: numero(r.bateria.inicio), fin: numero(r.bateria.fin), ubicacion: ['silencio', 'gps', 'no'].includes(r.bateria.ubicacion) ? r.bateria.ubicacion : 'no',
     } : null,
   };
+  // «Seguirlo aquí» (4 dic 2026): el reloj pasó al iPhone una sesión a medias. Se aplica su avance, pero la sesión NO queda hecha.
+  if (r.pasa === true) salida.pasa = true;
   if (r.modo === 'sesion') {
     const s = r.sesion;
     if (!esObjeto(s) || typeof s.almacen !== 'string' || !/^wr:sessions(@[\w-]+)?$/.test(s.almacen) || typeof s.llave !== 'string' || !s.llave) return null;
@@ -595,8 +597,7 @@ export function aplicaSesionDelReloj(store, r) {
     exercises,
     ...(formatos ? { formatos } : null),
     ...(ruta ? { ruta } : null),
-    completed: true,
-    completedAt: new Date(r.fin).toISOString(),
+    ...(r.pasa ? null : { completed: true, completedAt: new Date(r.fin).toISOString() }),
     delReloj: { id: r.id, en: r.fin, ...(r.hk ? { hk: r.hk } : null) },
   };
   return { ...store, [s.almacen]: { ...registros, [s.llave]: registro } };
