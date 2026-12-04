@@ -81,7 +81,7 @@ Cada punto: se construye, se le enseña a Andrés, y solo entonces se marca ✅.
 10. ✅ Técnica: skipping 3 × 30 m. Punto 11.
 11. ✅ Remo 500 m. Puntos 12, 22.
 12. ✅ Bici fija 10 min. Punto 23.
-13. Se quita: «Sin GPS» y la ✕; fila y pastilla de caminadora (la marca se queda). Puntos 1, 14.
+13. ✅ Se quita: «Sin GPS» y la ✕; fila y pastilla de caminadora (la marca se queda). Puntos 1, 14.
 14. Regla anti-atoro. Punto 15.
 15. Página de controles del reloj. Punto 19.
 16. Quitar la pantalla vieja con mapa (cuando ningún caso llegue). Punto 26.
