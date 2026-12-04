@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Check, ChevronLeft, ChevronRight, List, Map as IconoMapa, Minimize2, MoreHorizontal, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
+import { Camera, Check, ChevronLeft, ChevronRight, List, Timer, Map as IconoMapa, Minimize2, MoreHorizontal, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
 import { FONT, LT, NUM_STYLE } from '@/lib/theme';
 import { relojDe } from '@/lib/entrenoDatos';
 import { BotonDeMantener } from '@/features/training/PantallasDelEntreno';
@@ -541,6 +541,7 @@ export function HojaDePausa({ titulo, tiempo, seguir = 'Seguir', onSeguir, opcio
         <button type="button" onClick={onSeguir} className="kp-press" style={{ minHeight: 54, borderRadius: 27, border: 'none', background: c.azul, color: '#fff', fontFamily: FONT, fontSize: 17, fontWeight: 800, cursor: 'pointer', marginBottom: 4 }}>{seguir}</button>
         {o.puedeAnterior && fila(<ChevronLeft size={19} />, o.anteriorTexto ?? 'Volver al anterior', o.onAnterior)}
         {o.onSaltar && fila(<ChevronRight size={19} />, o.saltarTexto ?? 'Saltar', o.onSaltar)}
+        {o.onQuitarTiempo && fila(<Timer size={19} />, 'Quitar el tiempo', o.onQuitarTiempo)}
         {o.onSonido && fila(o.sonido ? <Volume2 size={19} /> : <VolumeX size={19} />, 'Sonido y voz', o.onSonido, o.sonido ? 'Encendido' : 'Apagado')}
         {o.onTerminar && fila(<X size={19} />, 'Terminar entreno', o.onTerminar, null, true)}
       </div>

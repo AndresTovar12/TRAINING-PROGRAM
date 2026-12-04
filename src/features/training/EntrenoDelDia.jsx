@@ -44,6 +44,7 @@ import RelojDelBloque from '@/features/training/RelojDelBloque';
 import ResultadoDelBloque from '@/features/training/ResultadoDelBloque';
 import TarjetaDeVideo from '@/features/training/TarjetaDeVideo';
 import PasoConGps from '@/features/training/PasoConGps';
+import PasoPorTiempo from '@/features/training/PasoPorTiempo';
 import { useRecorrido } from '@/features/training/useRecorrido';
 import { cantidadEnUnidad, esPasoConGps, METROS_PARA_GPS, metrosDelPaso, pedidoEnUnaLinea } from '@/lib/recorrido';
 import { fuenteDeUbicacion } from '@/lib/ubicacion';
@@ -166,6 +167,8 @@ export default function EntrenoDelDia({
   const relojEmparejado = useRelojEmparejado();
   /* RELOJ APAGADO A MITAD (4 dic 2026, fila 4): si el reloj mandaba pulso o metros y deja de hacerlo 30 s, se sigue «Solo teléfono» y en Manual, con aviso. */
   const [relojApagado, setRelojApagado] = useState(false);
+  // El paso de cardio por tiempo al que se le quitó el tiempo desde «···»: vuelve a la pantalla de Gym y se marca con «Listo».
+  const [sinTiempoDe, setSinTiempoDe] = useState(null);
   const noticiaDelReloj = useRef(0);
   const eligioReloj = entrenasCon(sesionId) !== SOLO_TELEFONO && relojEmparejado;
   const aparato = !eligioReloj || relojApagado ? 'telefono' : 'ambos';
@@ -920,6 +923,16 @@ export default function EntrenoDelDia({
         esUltimo={esUltimo} onTerminar={() => terminarManteniendo()}
       />
     );
+  } else if (cardioPorTiempo) {
+    // Fila 12: una máquina por tiempo (bici fija, remo, esquí, caminadora del Híbrido) en la interactiva; «Quitar el tiempo» en «···».
+    pantalla = (
+      <PasoPorTiempo
+        key={paso.clave} paso={paso} cuenta={cuenta} pulso={pulsoDelReloj} tiempoTotal={tiempo || null} conReloj={aparato === 'ambos'}
+        encabezado={paso.nombreDeLaPieza ?? ''} notaCoach={paso.nota ?? null} sigueTexto={sigueDelPaso ? [sigueDelPaso.nombre, sigueDelPaso.detalle].filter(Boolean).join(' · ') : ''}
+        onEmpezar={empezarCronometro} onPausa={pausarPaso} onListo={listo} onLista={() => { setLlegando(false); setHoja('lista'); }}
+        opciones={{ ...opcionesOscuras, onSaltar: saltar, onQuitarTiempo: () => { detenerCronometro(); setSinTiempoDe(paso.clave); } }} alReloj={registraAccionDelTramo}
+      />
+    );
   } else if (queSeVe === 'lejos') {
     // Técnica y calentamiento con ejercicios: el teléfono está en el piso (ver `PasoDeLejos`).
     pantalla = (
@@ -1005,6 +1018,10 @@ export default function EntrenoDelDia({
   const conGps = conRelojEnTramo || (!antes && !enDescanso && !!paso && esPasoConGps(paso) && fuenteDeUbicacion().disponible())
     && cerradoGps !== paso.clave && !sinGps[paso.nombre];
   const negraDelTramo = conGps && !interactiva && !!finDelPaso;
+  // Fila 12: el cardio de máquina por tiempo (marcado por el Híbrido) va en la interactiva. Si quitó el tiempo, vuelve a la pantalla de Gym con «Listo».
+  const cardioPorTiempo = !antes && !enDescanso && !conGps && paso?.tipo === 'ejercicio' && !!paso.sinGps && paso.termina?.por === 'tiempo' && caraDelPaso(paso) === 'gym'
+    && sinTiempoDe !== paso.clave;
+  const claraPropia = (conGps && interactiva) || cardioPorTiempo;
 
   // «Sin GPS» para un ejercicio: se recuerda en este teléfono. Lo usan el sprint y los lapsos por distancia del reloj.
   const eligeSinGps = (nombre) => {
@@ -1023,13 +1040,13 @@ export default function EntrenoDelDia({
   return createPortal(
     <PantallaCompleta capa="ventana" zonas="ninguna" altoVisible
       style={{
-        background: conGps && interactiva ? '#F4F5F8' : oscuro || negraDelTramo ? NEGRO : fondo, display: 'flex', flexDirection: 'column', fontFamily: FONT,
+        background: claraPropia ? '#F4F5F8' : oscuro || negraDelTramo ? NEGRO : fondo, display: 'flex', flexDirection: 'column', fontFamily: FONT,
         // El color de la sesión para las hojas de abajo («Lo que hiciste», «Tu resultado»): ver `circulo` en `PantallasDelEntreno`.
         '--acento': colorDelTipo ?? LT.blue,
-        ...(conGps && interactiva ? { paddingTop: 'calc(10px + var(--zona-arriba))' } : oscuro || negraDelTramo ? { color: '#fff', paddingTop: 'calc(10px + var(--zona-arriba))' } : null),
+        ...(claraPropia ? { paddingTop: 'calc(10px + var(--zona-arriba))' } : oscuro || negraDelTramo ? { color: '#fff', paddingTop: 'calc(10px + var(--zona-arriba))' } : null),
       }}
     >
-      {!oscuro && !(conGps && interactiva) && !negraDelTramo && <BarraDelEntreno
+      {!oscuro && !claraPropia && !negraDelTramo && <BarraDelEntreno
         segmentos={segmentos} fondo={fondo} palabras={palabras} tiempo={tiempo || null} color={colorDelTipo ?? undefined}
         onLista={() => { setLlegando(false); setHoja('lista'); }}
       />}
