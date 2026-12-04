@@ -6,6 +6,7 @@ import { avanceDelPaso, estadoDeRitmo, ritmoObjetivo, segundosDeMeta, sinSenal }
 import MapaDeCarrera from '@/features/libre/MapaDeCarrera';
 import { AMBAR as AMBAR_OSCURO, BarraOscura, BotonOscuro, EnQueVa, HojaDePausa, NEGRO, NotaOscura, Numero, PastillaDelTramo, Sigue, TENUE, VERDE as VERDE_OSCURO } from '@/features/training/PantallaDeCardio';
 import { AUTOMATICO, MANUAL, textoDelFinAutomatico } from '@/lib/finDeTramo';
+import { botonesDelTramo } from '@/lib/botonesDelTramo';
 import { relojDe } from '@/lib/entrenoDatos';
 import { vibra } from '@/lib/avisosNativos';
 import { pitido } from '@/lib/pitidos';
@@ -249,26 +250,34 @@ export default function PasoConGps({
   /* ---------- LA CARRERA CONTINUA, COMO EL REGISTRO LIBRE (4 dic 2026, fila 8) ----------
      Lo grande: el tiempo de esta carrera (rojo), el ritmo y los kilómetros, como `PantallaDeCarrera`. El tiempo de la sesión se ve antes de salir. La meta,
      chica abajo. Aquí sí va el ritmo, y avisa si vas lento contra lo que pidió el coach. */
+  // Los botones (falla 1 de la auditoría del 4 dic): la regla vive en `lib/botonesDelTramo.js`; aquí solo se hace lo que dice cada uno.
+  const conHoja = !!opciones;
+  const botones = botonesDelTramo({ fase, fin, atorado, pausado: !!pausadoDesde, lleno: fase === 'llego' && !!final, conHoja });
+  const hazAccion = (accion) => ({
+    empezar: arranca,
+    cancelar: () => setFase('antes'),
+    seguirResultado: () => onTermina(final),
+    pausa: () => { if (!pausadoDesde) alternaPausa(); if (conHoja) setHojaPausa(true); },
+    reanudar: alternaPausa,
+    llegue,
+  })[accion]?.();
+  const esGris = (accion) => ['pausa', 'reanudar', 'cancelar'].includes(accion);
   if (continua && fin && !verMapa) {
     const antesC = fase === 'antes';
-    const auto = fin === AUTOMATICO;
     const ritmoAhora = mideElReloj ? ritmoDelTramo : (vivo.ritmoSKm ?? ritmoDelTramo);
     const estadoC = estadoDeRitmo(ritmoAhora, objetivo);
     const lentoC = !antesC && !pausadoDesde && estadoC?.estado === 'lento';
     const colorRitmo = antesC || !estadoC ? '#fff' : estadoC.estado === 'bien' ? VERDE_OSCURO : AMBAR_OSCURO;
     const metaTxt = meta >= 1000 ? `${meta / 1000} km` : `${meta} m`;
-    const abrePausa = () => { if (!pausadoDesde) alternaPausa(); setHojaPausa(true); };
     const grandeC = (valor, etiqueta, color = '#fff') => (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
         <span style={{ fontSize: 'clamp(64px, 22vw, 88px)', fontWeight: 800, letterSpacing: -3, lineHeight: 1, color, ...NUM_STYLE }}>{valor}</span>
         <span style={{ fontSize: 17, fontWeight: 500, color: '#8A8F9C' }}>{etiqueta}</span>
       </div>
     );
-    let botonesC;
-    if (antesC) botonesC = [{ t: '▶ Empezar', bg: '#2F5BFF', flex: 1, on: arranca }];
-    else if (lleno) botonesC = [{ t: 'Seguir', bg: '#2F5BFF', flex: 1, on: () => onTermina(final) }];
-    else if (auto && !atorado) botonesC = [{ t: pausadoDesde ? '▶ Seguir' : '❚❚ Pausar', bg: '#1C1D22', flex: 1, on: abrePausa }];
-    else botonesC = [{ t: '❚❚ Pausar', bg: '#1C1D22', flex: 1, on: abrePausa }, { t: '✓ Llegué', bg: '#2F5BFF', flex: 1.5, on: llegue }];
+    const botonesC = [botones.aparte, botones.grande].filter(Boolean).map((b, i, lista) => ({
+      t: b.texto, bg: esGris(b.accion) ? '#1C1D22' : '#2F5BFF', flex: lista.length > 1 && i === 1 ? 1.5 : 1, on: () => hazAccion(b.accion),
+    }));
     return (
       <div role="group" aria-label={paso.nombre} style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '0 18px 20px', color: '#fff', background: '#000', fontFamily: FONT }}>
         {(hojaPausa || (pausadoDesde && fase === 'corriendo')) && opciones && (
@@ -277,7 +286,7 @@ export default function PasoConGps({
             opciones={{ ...opciones, onSaltar: () => { setHojaPausa(false); termina(distancia); }, onAnterior: () => { setHojaPausa(false); opciones.onAnterior?.(); }, onTerminar: () => { setHojaPausa(false); opciones.onTerminar?.(); } }} />
         )}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <button type="button" onClick={onLista} className="kp-press" style={{ height: 38, padding: '0 12px', borderRadius: 12, border: 'none', background: '#1C1D22', color: '#fff', display: 'inline-flex', alignItems: 'center', fontFamily: FONT, fontSize: 14, fontWeight: 800, cursor: 'pointer' }}>☰ Workout</button>
+          {onLista ? <button type="button" onClick={onLista} className="kp-press" style={{ height: 38, padding: '0 12px', borderRadius: 12, border: 'none', background: '#1C1D22', color: '#fff', display: 'inline-flex', alignItems: 'center', fontFamily: FONT, fontSize: 14, fontWeight: 800, cursor: 'pointer' }}>☰ Workout</button> : <span />}
           {antesC && tiempoTotal ? <span style={{ fontSize: 16, fontWeight: 700, color: '#8A8F9C', ...NUM_STYLE }}>Sesión {tiempoTotal}</span> : <span />}
           <span style={{ display: 'flex', gap: 8 }}>
             <button type="button" onClick={() => setVerMapa(true)} aria-label="Ver el mapa" className="kp-press" style={{ width: 38, height: 38, borderRadius: 19, border: 'none', background: '#1C1D22', color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer' }}><MapPin size={17} /></button>
@@ -347,15 +356,15 @@ export default function PasoConGps({
     const nAhora = paso.vuelta ?? 1; const deN = paso.vueltas ?? 1;
     const rotulo = paso.sprints ? 'Sprint' : 'Tramo';
     const circulos = Array.from({ length: deN }, (_, i) => ({ hecho: i < nAhora - 1 || (i === nAhora - 1 && lleno), actual: i === nAhora - 1 && !lleno }));
-    const abrePausa = () => { if (!pausadoDesde) alternaPausa(); setHojaPausa(true); };
     // Los botones. Negra: redondos de 72 px (azul y gris). Clara: el grande y, en Manual, la pausa cuadrada.
-    let grande; let ayuda = ''; let fondoG = T.azul; let tintaG = '#fff'; let sombraG = 'none'; let alTocar;
-    if (antesI) { grande = '▶ Empezar'; ayuda = interactiva ? 'aquí o en tu reloj' : ''; alTocar = arranca; }
-    else if (fase === 'cuenta') { grande = 'Cancelar'; fondoG = T.gris; tintaG = T.tinta; alTocar = () => setFase('antes'); }
-    else if (lleno) { grande = 'Seguir'; alTocar = () => onTermina(final); }
-    else if (auto && !atorado) { grande = '❚❚ Pausar'; fondoG = T.gris; tintaG = os ? '#fff' : '#111318'; sombraG = os ? 'none' : '0 1px 3px rgba(17,19,24,.08)'; alTocar = abrePausa; }
-    else { grande = '✓ Llegué'; alTocar = llegue; }
-    const pausaAparte = fase === 'corriendo' && (!auto || atorado) && !lleno;
+    const grande = botones.grande.texto;
+    const ayuda = antesI && interactiva ? 'aquí o en tu reloj' : '';
+    const grandeGris = esGris(botones.grande.accion);
+    const fondoG = grandeGris ? T.gris : T.azul;
+    const tintaG = grandeGris ? (os ? '#fff' : '#111318') : '#fff';
+    const sombraG = grandeGris && !os ? '0 1px 3px rgba(17,19,24,.08)' : 'none';
+    const alTocar = () => hazAccion(botones.grande.accion);
+    const pausaAparte = !!botones.aparte;
     return (
       <div role="group" aria-label={paso.nombre} style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12, padding: '0 18px 20px', background: T.fondo, color: T.tinta, fontFamily: FONT }}>
         {(hojaPausa || (pausadoDesde && fase === 'corriendo')) && opciones && (
@@ -365,7 +374,7 @@ export default function PasoConGps({
             opciones={{ ...opciones, onSaltar: () => { setHojaPausa(false); termina(distancia); }, onAnterior: () => { setHojaPausa(false); opciones.onAnterior?.(); }, onTerminar: () => { setHojaPausa(false); opciones.onTerminar?.(); } }} />
         )}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <button type="button" onClick={onLista} className="kp-press" style={{ height: 36, padding: '0 12px', borderRadius: 12, border: 'none', ...caja, display: 'inline-flex', alignItems: 'center', gap: 7, fontFamily: FONT, fontSize: 14, fontWeight: 800, color: T.tinta, cursor: 'pointer' }}>☰ Workout</button>
+          {onLista ? <button type="button" onClick={onLista} className="kp-press" style={{ height: 36, padding: '0 12px', borderRadius: 12, border: 'none', ...caja, display: 'inline-flex', alignItems: 'center', gap: 7, fontFamily: FONT, fontSize: 14, fontWeight: 800, color: T.tinta, cursor: 'pointer' }}>☰ Workout</button> : <span />}
           {antesI && tiempoTotal ? <span style={{ fontSize: os ? 16 : 20, fontWeight: os ? 700 : 800, color: os ? T.tenue : T.tinta, whiteSpace: 'nowrap', ...NUM_STYLE }}>{os ? `Sesión ${tiempoTotal}` : tiempoTotal}</span> : <span />}
           <span style={{ display: 'flex', gap: 8 }}>
             {os && <button type="button" onClick={() => setVerMapa(true)} aria-label="Ver el mapa" className="kp-press" style={{ width: 38, height: 38, borderRadius: 19, border: 'none', background: T.caja, color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer' }}><MapPin size={17} /></button>}
@@ -455,8 +464,8 @@ export default function PasoConGps({
         {!os && <div style={{ flex: 1 }} />}
         <div style={{ display: 'flex', gap: 10, alignItems: 'stretch', paddingBottom: 'var(--zona-abajo)' }}>
           {pausaAparte && (os
-            ? <button type="button" onClick={abrePausa} className="kp-press" style={{ flex: 1, height: 72, borderRadius: 36, border: 'none', background: T.gris, color: '#fff', fontFamily: FONT, fontSize: 20, fontWeight: 800, cursor: 'pointer' }}>❚❚ Pausar</button>
-            : <button type="button" onClick={abrePausa} aria-label="Pausar" className="kp-press" style={{ width: 72, height: 72, flex: 'none', borderRadius: 26, border: 'none', background: '#fff', display: 'grid', placeItems: 'center', fontFamily: FONT, fontSize: 18, fontWeight: 800, color: '#111318', boxShadow: '0 1px 3px rgba(17,19,24,.08)', cursor: 'pointer' }}>❚❚</button>)}
+            ? <button type="button" onClick={() => hazAccion(botones.aparte.accion)} className="kp-press" style={{ flex: 1, height: 72, borderRadius: 36, border: 'none', background: T.gris, color: '#fff', fontFamily: FONT, fontSize: 20, fontWeight: 800, cursor: 'pointer' }}>{botones.aparte.texto}</button>
+            : <button type="button" onClick={() => hazAccion(botones.aparte.accion)} aria-label={botones.aparte.accion === 'reanudar' ? 'Seguir' : 'Pausar'} className="kp-press" style={{ width: 72, height: 72, flex: 'none', borderRadius: 26, border: 'none', background: '#fff', display: 'grid', placeItems: 'center', fontFamily: FONT, fontSize: 18, fontWeight: 800, color: '#111318', boxShadow: '0 1px 3px rgba(17,19,24,.08)', cursor: 'pointer' }}>{botones.aparte.accion === 'reanudar' ? '▶' : '❚❚'}</button>)}
           <button type="button" onClick={alTocar} className="kp-press" style={{ flex: pausaAparte && os ? 1.5 : 1, minHeight: 72, borderRadius: os ? 36 : 26, border: 'none', background: fondoG, color: tintaG, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, boxShadow: sombraG, fontFamily: FONT, cursor: 'pointer' }}>
             <span style={{ fontSize: os ? 20 : 23, fontWeight: 800 }}>{grande}</span>
             {ayuda && <span style={{ fontSize: 12.5, fontWeight: 700, opacity: 0.85 }}>{ayuda}</span>}

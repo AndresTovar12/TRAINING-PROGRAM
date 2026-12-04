@@ -1128,7 +1128,7 @@ export default function EntrenoDelDia({
           clave={`${userId}:${sesionId}:${paso.claveFormato}`} empezarYa={reloj} arrancaSolo={!reloj && arrancaSoloElReloj} onGuardar={guardaResultado} onCerrar={cierraReloj}
           barra={<BarraDelEntreno segmentos={segmentos} fondo={fondo} palabras={palabras} tiempo={tiempo || null} color={colorDelTipo ?? undefined} onLista={() => { setLlegando(false); setHoja('lista'); }} />}
           conGps={gpsEnElReloj || aparato === 'ambos'} sinGps={sinGps} colorDelTipo={colorDelTipo ?? undefined} fondo={fondo}
-          conReloj={aparato === 'ambos'} metrosDelReloj={metrosDelReloj}
+          conReloj={aparato === 'ambos'} metrosDelReloj={metrosDelReloj} alReloj={registraAccionDelTramo}
           videoDe={(ex) => videoDe(ex, medios?.(ex) ?? null, { altoMaximo: '30vh', solo: true })}
           miniaturaDe={(ex) => { const m = medios?.(ex); return m && (m.portada || m.videos?.[0]) ? <Portada foto={m.portada} video={m.videos?.[0]?.url} desde={m.videos?.[0]?.inicio} hasta={m.videos?.[0]?.fin} style={{ position: 'absolute', inset: 0 }} /> : null; }}
         />
