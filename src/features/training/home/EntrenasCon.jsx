@@ -27,7 +27,7 @@ export default function EntrenasCon({ sesionId, nombre = '', unSolo = false, alt
         type="button" className="kp-press" onClick={abre}
         aria-label={`${nombre ? `${nombre}, entrenas` : 'Entrenas'} con: ${conReloj ? 'teléfono y reloj' : 'solo teléfono'}. Cambiar`}
         style={{
-          minHeight: alto, padding: '0 12px', borderRadius: radio, border: '1.5px solid rgba(255,255,255,0.6)', background: 'rgba(255,255,255,0.12)', color: '#fff',
+          minHeight: alto, padding: '0 12px', borderRadius: radio, border: '1.5px solid rgba(255,255,255,0.6)', background: 'rgba(255,255,255,0.12)', color: '#fff', /* estilo-ok: el borde pide la maqueta, para que se note que se toca */
           display: 'inline-flex', alignItems: 'center', gap: 3, flexShrink: 0, cursor: 'pointer', fontFamily: FONT,
         }}
       >
