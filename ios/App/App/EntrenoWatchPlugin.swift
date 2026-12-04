@@ -228,7 +228,7 @@ public class EntrenoWatchPlugin: CAPPlugin, CAPBridgedPlugin {
         for clave in ["titulo", "detalle", "tipo", "deporte"] {
             if let v = call.getString(clave) { datos[clave] = v }
         }
-        for clave in ["finMs", "inicioMs"] {
+        for clave in ["finMs", "inicioMs", "fijoS"] {
             if let v = call.getDouble(clave) { datos[clave] = v }
         }
         receptor.mandaGuiado(datos)
