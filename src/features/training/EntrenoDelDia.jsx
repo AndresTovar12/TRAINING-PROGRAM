@@ -27,6 +27,7 @@ import { palabrasDelEntreno } from '@/lib/entrenoPalabras';
 import { FUNCIONES } from '@/lib/funciones';
 import { relojAMedias } from '@/lib/relojGuardado';
 import { DEPORTES } from '@/lib/metricas/deportes';
+import { AMBOS, entrenasCon } from '@/lib/entrenasCon';
 import {
   cuentaDe, cuentaDelLimite, empiezaPaso, pausaPaso, esElUltimoPaso, iniciaEntreno, marcaListo, masDescanso as sumaDescanso, pausaDescanso, pasosDeLaSesion, quitaCronometro, saltaPaso, terminaEntreno, vistaDelEntreno, vuelveAtras,
 } from '@/lib/entreno';
@@ -296,8 +297,16 @@ export default function EntrenoDelDia({
   const serieTexto = paso?.vueltas > 1 ? `Serie ${paso.vuelta} de ${paso.vueltas}` : '';
   const ultimoAhora = !!paso && paso.tipo !== 'descanso' && esElUltimoPaso(plan, entreno, paso);
   const nombreDelEntreno = plan?.nombre || dia?.name || 'Entreno';
+  /* CON QUÉ ENTRENA (3 dic 2026, `lib/entrenasCon.js`): lo eligió en Home, junto a «Empezar». Con «Solo teléfono» el reloj no se abre ni recibe nada.
+     Con «Teléfono y reloj» el reloj se abre EN CUANTO se abre el entreno (al tocar «Empezar»), no hasta el primer «Listo»: así la primera serie también
+     se mide. Antes de empezar recibe el primer paso, sin tiempo. */
+  const conElReloj = entrenasCon(sesionId) === AMBOS;
   useEffect(() => {
-    if (!hayEntreno || !paso) return;
+    if (!paso || vista.completo) return;
+    if (!hayEntreno) {
+      if (conElReloj && !enDescanso) enviaAlReloj({ nombre: nombreDelEntreno, tipo: 'trabajo', titulo: nombreDePaso, detalle: serieTexto, deporte: plan?.deporte ?? 'otro' });
+      return;
+    }
     const nombre = nombreDelEntreno;
     let datos = null;
     let tarjeta = null;
@@ -344,7 +353,7 @@ export default function EntrenoDelDia({
     // Un paso con tiempo en pausa (una plancha de 60 s): igual que el descanso, el reloj se queda quieto con lo que faltaba.
     if (!enDescanso && cuenta?.pausado) datos = { ...datos, tipo: 'pausa', detalle: datos.detalle ? `En pausa · ${datos.detalle}` : 'En pausa', finMs: undefined, inicioMs: undefined, fijoS: Math.max(0, cuenta.restan) };
     // El reloj recibe lo de siempre, más el deporte (para medir el pulso con el tipo de entreno correcto).
-    enviaAlReloj({ ...datos, deporte: plan?.deporte ?? 'otro' });
+    if (conElReloj) enviaAlReloj({ ...datos, deporte: plan?.deporte ?? 'otro' });
     if (tarjeta && tarjeta.estado === 'serie' && !tarjeta.finMs) tarjeta.inicioMs = entreno.inicio; // la isla chica cuenta el tiempo del entreno
     const iActual = enDescanso ? vista.descanso.paso.i : paso.i;
     const hechas = plan.pasos.filter((p) => p.tipo === 'ejercicio' && vista.estados[p.i] === 'hecho').length;
@@ -357,7 +366,12 @@ export default function EntrenoDelDia({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hayEntreno, enDescanso, claveDePaso, nombreDePaso, serieTexto, siguienteNombre, finDelDescanso, finDeLaCuenta, ultimoAhora, cuerpoDescanso, enPausaAhora]);
   // Al terminar, la del final la deja `terminarSesion`; aquí solo se quita al cerrar sin terminar.
-  useEffect(() => { if (!hayEntreno && !vista.completo) { quitaDePantallaBloqueada(); terminaEnReloj(); } }, [hayEntreno, vista.completo]);
+  // Solo cuando el entreno DEJA de estar en marcha (se deshizo); al abrirlo sin empezar, el reloj ya está abierto con el primer paso y no se cierra.
+  const habiaEntreno = useRef(hayEntreno);
+  useEffect(() => {
+    if (habiaEntreno.current && !hayEntreno && !vista.completo) { quitaDePantallaBloqueada(); terminaEnReloj(); }
+    habiaEntreno.current = hayEntreno;
+  }, [hayEntreno, vista.completo]);
   useEffect(() => () => { quitaDePantallaBloqueada(); terminaEnReloj(); }, []);
 
   /* LO QUE SE TOCÓ CON EL TELÉFONO BLOQUEADO (1 dic 2026). La parte nativa anota cada «✓», «+15» y «›» con su hora; aquí se aplican al volver (al abrir, al
