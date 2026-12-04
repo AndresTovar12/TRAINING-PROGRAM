@@ -100,9 +100,9 @@ function BotonChico({ children, onClick, peligro = false }) {
  * salen del formato. Con lapsos, `formato` solo trae lo que el resultado necesita (`anota`).
  *
  * QUE LA APP GUÍE (23 oct 2026). Dos cosas, las dos con la misma regla: la app avanza sola cuando puede saber que algo terminó.
- *   · `conGps`: un lapso por DISTANCIA de 200 m o más (un 1 km) se corre con la misma pantalla de mapa del sprint (`PasoConGps`) y termina solo al llegar a la
- *     meta; el descanso de después y el lapso siguiente ya corrían solos. Sin GPS, o si la persona elige «Sin GPS» (`sinGps[nombre]`, `alElegirSinGps`), el lapso
- *     sigue esperando su «Lapso listo»: la app nunca espera una señal que no llega.
+ *   · `conGps`: un lapso por DISTANCIA de 200 m o más (un 1 km) se corre en la pantalla del tramo (`PasoConGps`: la negra sin reloj, la interactiva con
+ *     reloj; 4 dic 2026) y termina solo al llegar a la meta; el descanso de después y el lapso siguiente ya corrían solos. Sin GPS ni reloj, el lapso sigue
+ *     esperando su «Lapso listo»: la app nunca espera una señal que no llega.
  *   · Al acabar, si el reloj ya sabe el resultado entero (un formato que no anota nada; unos lapsos que se completaron todos), lo guarda y se cierra solo, sin
  *     preguntar «¿Marcar como hecho?». Si falta algo que solo la persona sabe (las rondas de un AMRAP, cuántos intervalos de un EMOM salieron), sí se pregunta.
  */
@@ -279,7 +279,7 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
   const color = tramo?.tipo === 'descanso' ? LT.warning : acento;
   // «Siguiente: …» de la pantalla con mapa: el descanso que sigue o el lapso que viene, con lo que pide.
   const siguienteDelLapso = !proximo ? null : (proximo.tipo === 'descanso' ? `Descanso ${textoDeTiempo(proximo.seg)}` : [proximo.etiqueta && proximo.etiqueta !== tramo?.etiqueta ? proximo.etiqueta : null, pedidoEnUnaLinea(proximo.texto || '', proximo.carga ?? '')].filter(Boolean).join(' · '));
-  // ¿Este lapso va con mapa? Corriendo, de trabajo, por distancia de 200 m o más, con GPS, sin que haya elegido «Sin GPS» ni cerrado el mapa.
+  // ¿Este lapso va en la pantalla del tramo? Corriendo, de trabajo, por distancia de 200 m o más, con GPS o reloj, sin una elección vieja de «Sin GPS».
   const gpsDelLapso = conGps && v.fase === 'corriendo' && !preparando && tramo?.tipo === 'trabajo' && tramo.seg === null && tramo.metros >= METROS_PARA_GPS
     && !sinGps?.[tramo.etiqueta] && !gpsCerrado.has(est.i);
 
