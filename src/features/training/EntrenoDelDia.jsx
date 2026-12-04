@@ -991,10 +991,12 @@ export default function EntrenoDelDia({
   // «Antes de empezar», no.
   /* LA INTERACTIVA (4 dic 2026, fila 1 del plan): con «Teléfono y reloj» un tramo de 200 m o más lo mide el reloj, en la calle o en caminadora, y va en
      la pantalla clara nueva. Sin reloj, como antes (la negra con el GPS del teléfono). */
-  const interactiva = !antes && !enDescanso && !!paso && aparato === 'ambos' && esTramoLargo(paso);
+  const conRelojEnTramo = !antes && !enDescanso && !!paso && aparato === 'ambos' && esTramoLargo(paso);
+  // La carrera continua no va en la interactiva: va como el registro libre (negra), la mida el reloj o el teléfono (fila 8).
+  const interactiva = conRelojEnTramo && paso.pieza !== 'tr:continua';
   /* Y SIN RELOJ, LA NEGRA (filas 2 y 5): todo tramo de 200 m o más con «Fin de cada tramo», venga de Running, de Gym o del Híbrido, va en la pantalla negra
      del tramo (antes, fuera de Running salía la clara vieja con el mapa grande). */
-  const conGps = interactiva || (!antes && !enDescanso && !!paso && esPasoConGps(paso) && fuenteDeUbicacion().disponible())
+  const conGps = conRelojEnTramo || (!antes && !enDescanso && !!paso && esPasoConGps(paso) && fuenteDeUbicacion().disponible())
     && cerradoGps !== paso.clave && !sinGps[paso.nombre];
   const negraDelTramo = conGps && !interactiva && !!finDelPaso;
 
@@ -1040,7 +1042,7 @@ export default function EntrenoDelDia({
           onCerrar={() => setCerradoGps(paso.clave)}
           sonido={sonido} opciones={opcionesOscuras}
           fin={finDelPaso} pastilla={pastillaDelPaso} alReloj={finDelPaso ? registraAccionDelTramo : null} {...(finDelPaso === AUTOMATICO ? { segResultado: 1 } : null)}
-          interactiva={interactiva} metrosDelReloj={metrosDelReloj} encabezado={paso.nombreDeLaPieza && paso.nombreDeLaPieza !== paso.nombre ? paso.nombreDeLaPieza : ''}
+          interactiva={interactiva} continua={paso.pieza === 'tr:continua'} metrosDelReloj={metrosDelReloj} encabezado={paso.nombreDeLaPieza && paso.nombreDeLaPieza !== paso.nombre ? paso.nombreDeLaPieza : ''}
           titulo={paso.nombre} notaCoach={paso.nota ?? null} sigueTexto={siguienteDeGps ?? ''}
           videoAntes={videoDe(ejercicioDe(paso), mediosDelPaso, { altoMaximo: '120px', solo: true })}
           oscura={(oscuro || negraDelTramo) && !interactiva} tiempoTotal={tiempo || null} onLista={() => { setLlegando(false); setHoja('lista'); }} enQueVa={enQueVaDe(paso)}

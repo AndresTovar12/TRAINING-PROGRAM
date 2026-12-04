@@ -124,6 +124,8 @@ export default function PasoConGps({
      datos chicos y los botones. PENDIENTE DE REVISIÓN: el dibujo dice que falta diseñarla bien.
      `metrosDelReloj`: los metros del entreno del reloj (le llegan cada 2 s); el tramo los resta desde que salió. Manda el reloj; si no avanza, el GPS del teléfono.
      `encabezado`, `titulo`, `notaCoach`, `sigueTexto`, `videoAntes` (un nodo): lo de antes de salir. */
+  // `continua` (4 dic 2026, fila 8): la carrera continua se ve como el registro libre (tiempo de ESTA carrera, ritmo, kilómetros).
+  continua = false,
   interactiva = false, metrosDelReloj = null, encabezado = '', titulo = '', notaCoach = null, sigueTexto = '', videoAntes = null,
   // La hoja de pausa (23 nov 2026): tramo anterior, saltar, sonido, el teléfono y terminar. Ver `HojaDePausa`.
   opciones = null,
@@ -405,6 +407,70 @@ export default function PasoConGps({
     if (sonido) pitido('pronto');
     vibra('toque');
   }, [oscura, fase, meta, avance.faltan, sonido]);
+  /* ---------- LA CARRERA CONTINUA, COMO EL REGISTRO LIBRE (4 dic 2026, fila 8) ----------
+     Lo grande: el tiempo de esta carrera (rojo), el ritmo y los kilómetros, como `PantallaDeCarrera`. El tiempo de la sesión se ve antes de salir. La meta,
+     chica abajo. Aquí sí va el ritmo, y avisa si vas lento contra lo que pidió el coach. */
+  if (continua && fin && !verMapa) {
+    const antesC = fase === 'antes';
+    const auto = fin === AUTOMATICO;
+    const ritmoAhora = mideElReloj ? ritmoDelTramo : (vivo.ritmoSKm ?? ritmoDelTramo);
+    const estadoC = estadoDeRitmo(ritmoAhora, objetivo);
+    const lentoC = !antesC && !pausadoDesde && estadoC?.estado === 'lento';
+    const colorRitmo = antesC || !estadoC ? '#fff' : estadoC.estado === 'bien' ? VERDE_OSCURO : AMBAR_OSCURO;
+    const metaTxt = meta >= 1000 ? `${meta / 1000} km` : `${meta} m`;
+    const abrePausa = () => { if (!pausadoDesde) alternaPausa(); setHojaPausa(true); };
+    const grandeC = (valor, etiqueta, color = '#fff') => (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+        <span style={{ fontSize: 'clamp(64px, 22vw, 88px)', fontWeight: 800, letterSpacing: -3, lineHeight: 1, color, ...NUM_STYLE }}>{valor}</span>
+        <span style={{ fontSize: 17, fontWeight: 500, color: '#8A8F9C' }}>{etiqueta}</span>
+      </div>
+    );
+    let botonesC;
+    if (antesC) botonesC = [{ t: '▶ Empezar', bg: '#2F5BFF', flex: 1, on: arranca }];
+    else if (lleno) botonesC = [{ t: 'Seguir', bg: '#2F5BFF', flex: 1, on: () => onTermina(final) }];
+    else if (auto) botonesC = [{ t: pausadoDesde ? '▶ Seguir' : '❚❚ Pausar', bg: '#1C1D22', flex: 1, on: abrePausa }];
+    else botonesC = [{ t: '❚❚ Pausar', bg: '#1C1D22', flex: 1, on: abrePausa }, { t: '✓ Llegué', bg: '#2F5BFF', flex: 1.5, on: llegue }];
+    return (
+      <div role="group" aria-label={paso.nombre} style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '0 18px 20px', color: '#fff', background: '#000', fontFamily: FONT }}>
+        {(hojaPausa || (pausadoDesde && fase === 'corriendo')) && opciones && (
+          <HojaDePausa enPausa={!!pausadoDesde} seguir={pausadoDesde ? '▶ Seguir' : 'Volver'} titulo={`${pausadoDesde ? 'En pausa · ' : ''}${titulo || paso.nombre}`} tiempo={tiempoTotal}
+            onSeguir={() => { if (pausadoDesde) alternaPausa(); setHojaPausa(false); }}
+            opciones={{ ...opciones, onSaltar: () => { setHojaPausa(false); termina(distancia); }, onAnterior: () => { setHojaPausa(false); opciones.onAnterior?.(); }, onTerminar: () => { setHojaPausa(false); opciones.onTerminar?.(); } }} />
+        )}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <button type="button" onClick={onLista} className="kp-press" style={{ height: 38, padding: '0 12px', borderRadius: 12, border: 'none', background: '#1C1D22', color: '#fff', display: 'inline-flex', alignItems: 'center', fontFamily: FONT, fontSize: 14, fontWeight: 800, cursor: 'pointer' }}>☰ Workout</button>
+          {antesC && tiempoTotal ? <span style={{ fontSize: 16, fontWeight: 700, color: '#8A8F9C', ...NUM_STYLE }}>Sesión {tiempoTotal}</span> : <span />}
+          <span style={{ display: 'flex', gap: 8 }}>
+            <button type="button" onClick={() => setVerMapa(true)} aria-label="Ver el mapa" className="kp-press" style={{ width: 38, height: 38, borderRadius: 19, border: 'none', background: '#1C1D22', color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer' }}><MapPin size={17} /></button>
+            {opciones && <button type="button" onClick={() => setHojaPausa(true)} aria-label="Más opciones" className="kp-press" style={{ width: 38, height: 38, borderRadius: 19, border: 'none', background: '#1C1D22', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 16, fontWeight: 900, cursor: 'pointer' }}>···</button>}
+          </span>
+        </div>
+        {lentoC && objetivo && <div role="alert" style={{ marginTop: 12, padding: '11px 13px', borderRadius: 16, background: '#FFB020', color: '#111318', fontSize: 15, fontWeight: 800 }}>Vas lento · sube a {textoDeRitmo(objetivo.min)}–{textoDeRitmo(objetivo.max)}</div>}
+        {antesC && pastilla && (pastilla.texto || pastilla.gris) && (
+          <button type="button" onClick={pastilla.onClick ?? undefined} disabled={!pastilla.onClick} className="kp-press" style={{ alignSelf: 'center', marginTop: 10, height: 30, padding: '0 12px', borderRadius: 999, border: 'none', background: '#1C1D22', color: pastilla.gris ? '#9AA0AE' : '#fff', fontFamily: FONT, fontSize: 13, fontWeight: 800, cursor: pastilla.onClick ? 'pointer' : 'default' }}>
+            {pastilla.gris ?? `${pastilla.texto} ›`}
+          </button>
+        )}
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 22 }}>
+          {fase === 'cuenta' ? grandeC(String(cuenta), 'Prepárate') : (
+            <>
+              {grandeC(relojDe(Math.floor(seg)), lleno ? 'Completado' : pausadoDesde ? 'En pausa' : 'Tiempo', '#FF4D6A')}
+              {grandeC(antesC ? '--:--' : textoDeRitmo(ritmoAhora), 'Ritmo /km', colorRitmo)}
+              {grandeC((distancia / 1000).toFixed(2), 'Kilómetros')}
+              {pulso != null && <span style={{ fontSize: 18, fontWeight: 800, color: '#FF4D6A', ...NUM_STYLE }}>♥ {pulso} lpm</span>}
+            </>
+          )}
+        </div>
+        <span style={{ alignSelf: 'center', marginBottom: 14, fontSize: 14, fontWeight: 700, color: '#8A8F9C', ...NUM_STYLE }}>Meta {metaTxt}</span>
+        <div style={{ display: 'flex', gap: 10, paddingBottom: 'var(--zona-abajo)' }}>
+          {botonesC.map((b) => (
+            <button key={b.t} type="button" onClick={b.on} className="kp-press" style={{ flex: b.flex, height: 72, borderRadius: 36, border: 'none', background: b.bg, color: '#fff', fontFamily: FONT, fontSize: 20, fontWeight: 800, cursor: 'pointer' }}>{b.t}</button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   /* ---------- LA PANTALLA DEL TRAMO (4 dic 2026, tablero «Trabajos») ----------
      Una sola pieza, dos colores: la INTERACTIVA (clara; mide el reloj; pendiente de revisión) y la NEGRA (mide el teléfono). Antes de salir: título,
      tramos, la meta en un círculo, nota del coach y «Sigue». En el tramo, poca cosa: lo que falta (Automático, el círculo se llena) o el tiempo (Manual),
