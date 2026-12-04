@@ -105,6 +105,21 @@ export function ritmoObjetivo(texto) {
 }
 
 /**
+ * LA META DE TIEMPO DE UN TRAMO (4 dic 2026, pantalla del tramo): lo que el atleta ve como «meta» junto al tiempo de este tramo.
+ *   · el coach puso «en menos de» (`limiteSeg`): esa;
+ *   · puso un ritmo («4:30 min/km», o un rango «4:20-4:30 min/km»): el lado LENTO × la distancia (4:30/km en 400 m = 1:48), sin margen;
+ *   · nada: `null` (entonces se ven el tiempo del tramo y el ritmo).
+ */
+export function segundosDeMeta({ limiteSeg = null, carga = '', metros = null } = {}) {
+  if (Number(limiteSeg) > 0) return Math.round(Number(limiteSeg));
+  const m = /(\d{1,2}):(\d{2})(?:\s*[-–]\s*(\d{1,2}):(\d{2}))?\s*min\s*\/\s*km/i.exec(String(carga ?? ''));
+  if (!m || !(Number(metros) > 0)) return null;
+  const a = Number(m[1]) * 60 + Number(m[2]);
+  const b = m[3] !== undefined ? Number(m[3]) * 60 + Number(m[4]) : a;
+  return Math.round((Math.max(a, b) * Number(metros)) / 1000);
+}
+
+/**
  * Cómo va el ritmo de ahora contra lo que pidió el coach: `estado` ('bien' | 'rapido' | 'lento'), `pos` (0 = lento … 1 = rápido, para el marcador del medidor) y
  * `zona` (de dónde a dónde va lo bueno en ese mismo eje). `null` sin ritmo medido o sin objetivo.
  */

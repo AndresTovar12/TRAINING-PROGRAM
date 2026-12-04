@@ -1,7 +1,7 @@
 /* El GPS dentro del entreno guiado: qué paso lleva mapa, la ruta que se guarda y el avance del paso. `node scripts/prueba-recorrido.mjs`. */
 import assert from 'node:assert/strict';
 import { pasosDeLaSesion } from '../src/lib/entreno.js';
-import { esPasoConGps, metrosDelPaso, rutaParaGuardar, rutaDelEntreno, largoDeMuestras, muestrasDeRuta, avanceDelPaso, sinSenal, ritmoObjetivo, estadoDeRitmo, pedidoEnUnaLinea, MAX_PUNTOS } from '../src/lib/recorrido.js';
+import { esPasoConGps, metrosDelPaso, rutaParaGuardar, rutaDelEntreno, largoDeMuestras, segundosDeMeta, muestrasDeRuta, avanceDelPaso, sinSenal, ritmoObjetivo, estadoDeRitmo, pedidoEnUnaLinea, MAX_PUNTOS } from '../src/lib/recorrido.js';
 
 const ex = (name, extra) => ({ name, sets: '2', set: 1, ...extra });
 const pasoDe = (e) => pasosDeLaSesion({ day: 'Lun', cat: 'gym', name: 'S', exercises: [e] }).pasos.find((p) => p.tipo === 'ejercicio');
@@ -67,5 +67,13 @@ assert.ok(estadoDeRitmo(200, obj).pos === 1 && estadoDeRitmo(400, obj).pos === 0
 assert.equal(pedidoEnUnaLinea('400 m', '4:30 min/km'), '400 m a 4:30 min/km');
 assert.equal(pedidoEnUnaLinea('400 m', '100% intensidad'), '400 m · 100% intensidad');
 assert.equal(pedidoEnUnaLinea('400 m', ''), '400 m');
+
+
+// La meta de tiempo de un tramo (4 dic 2026): «en menos de» tal cual; con ritmo, el lado lento × la distancia; sin nada, null.
+assert.equal(segundosDeMeta({ limiteSeg: 45, carga: '4:30 min/km', metros: 400 }), 45);
+assert.equal(segundosDeMeta({ carga: '4:30 min/km', metros: 400 }), 108, '4:30/km en 400 m = 1:48');
+assert.equal(segundosDeMeta({ carga: '4:20-4:30 min/km', metros: 400 }), 108, 'el lado lento del rango');
+assert.equal(segundosDeMeta({ carga: 'Zona 3', metros: 400 }), null);
+assert.equal(segundosDeMeta({}), null);
 
 console.log('prueba-recorrido: todo bien');

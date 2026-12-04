@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Loader2, MapPin, Pause, Play, X } from 'lucide-react';
 import { LT, FONT, NUM_STYLE } from '@/lib/theme';
 import { agregaPunto, enVivo, fuenteDeUbicacion, textoDeRitmo } from '@/lib/ubicacion';
-import { avanceDelPaso, estadoDeRitmo, pedidoEnUnaLinea, ritmoObjetivo, sinSenal } from '@/lib/recorrido';
+import { avanceDelPaso, estadoDeRitmo, pedidoEnUnaLinea, ritmoObjetivo, segundosDeMeta, sinSenal } from '@/lib/recorrido';
 import { relojDeCronometro } from '@/lib/entrenoLibre';
 import MapaDeCarrera from '@/features/libre/MapaDeCarrera';
 import { AMBAR as AMBAR_OSCURO, BarraOscura, BotonOscuro, EnQueVa, HojaDePausa, NEGRO, NotaOscura, Numero, PastillaDelTramo, Sigue, TENUE, VERDE as VERDE_OSCURO } from '@/features/training/PantallaDeCardio';
@@ -119,6 +119,12 @@ export default function PasoConGps({
      solo al completar y dice «Completado»); `null` = como antes. Siempre «Arranco» para salir. `pastilla`: { texto, onClick, gris } la de arriba.
      `alReloj(fn)`: aquí se registra lo que hace el «Listo» del reloj («Arranco» antes de salir, «Llegué» corriendo en manual). Reemplaza la regla 13 (el teléfono apoyado). */
   fin = null, pastilla = null, alReloj = null, sonido = false,
+  /* LA INTERACTIVA (4 dic 2026, dibujo «Trabajos», `docs/plan-pantalla-del-tramo.md`): la pantalla clara del tramo cuando mide el reloj. Antes de salir:
+     título, tramos, la meta en un círculo, la nota del coach y «Sigue»; en el tramo, solo el círculo con lo que falta (Automático) o el tiempo (Manual), tres
+     datos chicos y los botones. PENDIENTE DE REVISIÓN: el dibujo dice que falta diseñarla bien.
+     `metrosDelReloj`: los metros del entreno del reloj (le llegan cada 2 s); el tramo los resta desde que salió. Manda el reloj; si no avanza, el GPS del teléfono.
+     `encabezado`, `titulo`, `notaCoach`, `sigueTexto`, `videoAntes` (un nodo): lo de antes de salir. */
+  interactiva = false, metrosDelReloj = null, encabezado = '', titulo = '', notaCoach = null, sigueTexto = '', videoAntes = null,
   // La hoja de pausa (23 nov 2026): tramo anterior, saltar, sonido, el teléfono y terminar. Ver `HojaDePausa`.
   opciones = null,
 }) {
@@ -145,8 +151,24 @@ export default function PasoConGps({
   const seg = desde ? (final ? final.seg : segDe(ahora)) : 0;
   const segEntero = Math.floor(seg);
   const vivo = useMemo(() => enVivo(muestras, segEntero), [muestras, segEntero]); // `segEntero`: sin puntos nuevos por un rato, el último ritmo ya no es de ahora
-  const avance = avanceDelPaso(vivo.distanciaM, meta);
-  const perdido = fase === 'corriendo' && !pausadoDesde && !esperando && sinSenal(ultimoPunto, ahora);
+  /* QUIÉN MIDE (4 dic 2026, Andrés): primero el reloj; si los dos se mueven, el reloj; si solo se mueve el teléfono, el teléfono. Los metros del reloj son
+     los de todo su entreno: aquí se resta lo que llevaba al salir y lo que avanzó en pausa. */
+  const [relojAlSalir, setRelojAlSalir] = useState(null);
+  const [relojPausa, setRelojPausa] = useState({ desde: null, acum: 0 });
+  useEffect(() => {
+    if (fase === 'corriendo' && relojAlSalir === null && metrosDelReloj !== null) setRelojAlSalir(metrosDelReloj);
+  }, [fase, relojAlSalir, metrosDelReloj]);
+  const relojM = relojAlSalir !== null && metrosDelReloj !== null
+    ? Math.max(0, metrosDelReloj - relojAlSalir - relojPausa.acum - (relojPausa.desde !== null ? metrosDelReloj - relojPausa.desde : 0))
+    : null;
+  const mideElReloj = relojM !== null && relojM >= 5;
+  const distancia = mideElReloj ? relojM : (vivo.distanciaM || 0);
+  const avance = avanceDelPaso(distancia, meta);
+  // La meta de tiempo del tramo («en menos de», o el ritmo pedido × la distancia) y si va tarde para ella.
+  const metaS = useMemo(() => segundosDeMeta({ limiteSeg, carga, metros: meta }), [limiteSeg, carga, meta]);
+  const ritmoDelTramo = distancia >= 20 && seg > 0 ? (seg / distancia) * 1000 : null;
+  const vaTarde = !!metaS && fase === 'corriendo' && !pausadoDesde && distancia >= 20 && (seg * meta) / distancia > metaS;
+  const perdido = fase === 'corriendo' && !pausadoDesde && !esperando && !(interactiva && metrosDelReloj !== null) && sinSenal(ultimoPunto, ahora);
   const objetivo = useMemo(() => ritmoObjetivo(carga), [carga]);
   const estado = estadoDeRitmo(vivo.ritmoSKm, objetivo);
   const serie = paso.serieTexto ?? (paso.vueltas > 1 ? `Vuelta ${paso.vuelta} de ${paso.vueltas}` : paso.nombre);
@@ -155,8 +177,8 @@ export default function PasoConGps({
 
   // Se llegó avanzando: en cuanto el GPS está listo, empieza solo la cuenta. Con otra señal (buscando, negado…) no hace nada: se queda el botón.
   useEffect(() => {
-    if (fase === 'antes' && arrancaSolo && senal === 'lista') { setCuenta(3); setFase('cuenta'); }
-  }, [fase, arrancaSolo, senal]);
+    if (fase === 'antes' && arrancaSolo && (senal === 'lista' || interactiva)) { setCuenta(3); setFase('cuenta'); }
+  }, [fase, arrancaSolo, senal, interactiva]);
 
   // Llegó a la meta: se ve el resultado unos segundos y sigue solo. Se guarda la función de hoy para que el temporizador no se reinicie en cada dibujo.
   const alTerminar = useRef(onTermina);
@@ -209,7 +231,7 @@ export default function PasoConGps({
     setFase('llego');
   };
   useEffect(() => {
-    if (fase === 'corriendo' && !pausadoDesde && avance.llego && fin !== MANUAL) termina(vivo.distanciaM);
+    if (fase === 'corriendo' && !pausadoDesde && avance.llego && fin !== MANUAL) termina(distancia);
   });
 
   const alternaPausa = () => {
@@ -217,33 +239,43 @@ export default function PasoConGps({
     if (pausa.current.desde) {
       pausa.current = { desde: null, acum: pausa.current.acum + (t - pausa.current.desde) };
       tras.current = true;
+      setRelojPausa((r) => (r.desde === null || metrosDelReloj === null ? { desde: null, acum: r.acum } : { desde: null, acum: r.acum + (metrosDelReloj - r.desde) }));
       setPausaAcum(pausa.current.acum);
       setPausadoDesde(null);
       setUltimoPunto(t);
     } else {
       pausa.current = { ...pausa.current, desde: t };
       setPausadoDesde(t);
+      setRelojPausa((r) => ({ ...r, desde: metrosDelReloj }));
     }
     setAhora(t);
   };
 
   // «Arranco»: sale YA (quien toca «Arranco» ya va saliendo). Tras un descanso sigue el 3, 2, 1 solo (`arrancaSolo`).
   const arranca = () => { const t0 = Date.now(); setDesde(t0); setUltimoPunto(t0); setAhora(t0); setFase('corriendo'); };
-  const llegue = () => termina(vivo.distanciaM);
+  const llegue = () => termina(distancia);
   // El «Listo» del reloj, aquí: «Arranco» antes de salir y «Llegué» corriendo (en manual).
   useEffect(() => {
     if (!alReloj) return undefined;
     // El texto del botón del reloj: el mismo que aquí. En automático, corriendo, no hay «Llegué» (vacío: el reloj no enseña el botón).
-    const etiqueta = fase === 'antes' || fase === 'cuenta' ? 'Arranco' : fase === 'llego' ? 'Seguir' : (fin === AUTOMATICO ? '' : 'Llegué');
+    // En la interactiva el reloj nunca se queda sin botón: «Empezar», «Llegué», o «Pausa» en Automático (y «Seguir» en pausa).
+    const etiqueta = fase === 'antes' || fase === 'cuenta' ? (interactiva ? 'Empezar' : 'Arranco') : fase === 'llego' ? 'Seguir'
+      : interactiva && pausadoDesde ? 'Seguir' : (fin === AUTOMATICO ? (interactiva ? 'Pausa' : '') : 'Llegué');
+    // Lo que el reloj enseña del tramo (solo la interactiva): «2/4», el tiempo contra la meta, la barra y lo que falta. Texto, para no redibujar de más.
+    const delTramo = interactiva ? JSON.stringify({
+      n: paso.vuelta ?? 1, de: paso.vueltas ?? 1, metaM: meta, metaS, fase, desdeMs: desde ? desde + pausaAcum : null, pausado: !!pausadoDesde,
+      segFijo: pausadoDesde || fase === 'llego' ? Math.round(seg) : null, faltan: Math.round(avance.faltan / 10) * 10, parte: Math.round(avance.parte * 20) / 20, tarde: vaTarde,
+    }) : null;
     alReloj(() => {
-      if (fase === 'antes' || fase === 'cuenta') { if (senal !== 'no_hay' && senal !== 'negado') arranca(); return; }
+      if (fase === 'antes' || fase === 'cuenta') { if (interactiva || (senal !== 'no_hay' && senal !== 'negado')) arranca(); return; }
+      if (fase === 'corriendo' && interactiva && (pausadoDesde || fin === AUTOMATICO)) { alternaPausa(); return; }
       if (fase === 'corriendo' && fin !== AUTOMATICO) llegue();
       if (fase === 'llego' && final) onTermina(final);
-    }, etiqueta);
+    }, etiqueta, delTramo);
     return () => alReloj(null);
   });
   // «Llevas / Faltan» en manual solo si de verdad se está midiendo (un teléfono que se quedó en la banca no mide nada).
-  const midiendo = fin !== MANUAL || (vivo.distanciaM || 0) >= 15;
+  const midiendo = fin !== MANUAL || distancia >= 15;
   const lleno = fase === 'llego' && !!final;
   const nSeg = paso.vueltas > 1 ? paso.vueltas : 1;
   const parteDeSeg = (i) => {
@@ -373,6 +405,144 @@ export default function PasoConGps({
     if (sonido) pitido('pronto');
     vibra('toque');
   }, [oscura, fase, meta, avance.faltan, sonido]);
+  /* ---------- LA INTERACTIVA (4 dic 2026, tablero «Trabajos»; pendiente de revisión) ---------- */
+  if (interactiva) {
+    const antesI = fase === 'antes';
+    const auto = fin === AUTOMATICO;
+    const blanco = { background: '#fff', boxShadow: '0 1px 3px rgba(17,19,24,.06)' };
+    const tam = antesI ? (videoAntes ? 160 : notaCoach ? 190 : 224) : 288;
+    const pct = lleno ? 100 : Math.round(avance.parte * 100);
+    const llena = !antesI && auto;
+    let etiqueta; let numero; let unidad = '';
+    if (fase === 'cuenta') { etiqueta = 'Prepárate'; numero = String(cuenta); }
+    else if (antesI) { etiqueta = 'Tu meta'; numero = String(meta); unidad = 'm'; }
+    else if (lleno) { etiqueta = 'Completado'; numero = relojDe(final.seg); }
+    else if (auto) { etiqueta = pausadoDesde ? 'En pausa · faltan' : 'Faltan'; numero = String(avance.faltan); unidad = 'm'; }
+    else { etiqueta = pausadoDesde ? 'En pausa · tiempo' : 'Tiempo'; numero = relojDe(Math.floor(seg)); }
+    const cTramo = vaTarde ? '#E07B00' : (metaS && distancia >= 20 ? '#00A372' : '#111318');
+    const datoRitmo = { v: textoDeRitmo(ritmoDelTramo), l: 'ritmo /km', c: '#111318' };
+    const datoMeta = metaS ? { v: relojDe(metaS), l: 'meta', c: '#6B7280' } : datoRitmo;
+    const datos = antesI || fase === 'cuenta' ? [] : [
+      auto ? { v: relojDe(Math.floor(seg)), l: 'este tramo', c: cTramo } : { v: `${Math.round(distancia)} m`, l: 'llevas', c: '#111318' },
+      datoMeta,
+      ...(pulso != null ? [{ v: `♥ ${pulso}`, l: 'pulso', c: '#DC2626' }] : []),
+    ];
+    const nAhora = paso.vuelta ?? 1; const deN = paso.vueltas ?? 1;
+    const rotulo = paso.sprints ? 'Sprint' : 'Tramo';
+    const circulos = Array.from({ length: deN }, (_, i) => {
+      const hecho = i < nAhora - 1 || (i === nAhora - 1 && lleno);
+      const actual = i === nAhora - 1 && !lleno;
+      return { hecho, actual };
+    });
+    const abrePausa = () => { if (!pausadoDesde) alternaPausa(); setHojaPausa(true); };
+    let grande; let ayuda = ''; let fondoG = LT.blue; let tintaG = '#fff'; let sombraG = 'none'; let alTocar;
+    if (antesI) { grande = '▶ Empezar'; ayuda = 'aquí o en tu reloj'; alTocar = arranca; }
+    else if (fase === 'cuenta') { grande = 'Cancelar'; fondoG = '#fff'; tintaG = '#111318'; sombraG = '0 1px 3px rgba(17,19,24,.08)'; alTocar = () => setFase('antes'); }
+    else if (lleno) { grande = 'Seguir'; alTocar = () => onTermina(final); }
+    else if (auto) { grande = '❚❚ Pausar'; fondoG = '#fff'; tintaG = '#111318'; sombraG = '0 1px 3px rgba(17,19,24,.08)'; alTocar = abrePausa; }
+    else { grande = '✓ Llegué'; alTocar = llegue; }
+    const pausaRedonda = fase === 'corriendo' && !auto && !lleno;
+    return (
+      <div role="group" aria-label={paso.nombre} style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12, padding: '0 18px 20px', background: '#F4F5F8', color: '#111318', fontFamily: FONT }}>
+        {(hojaPausa || (pausadoDesde && fase === 'corriendo')) && opciones && (
+          <HojaDePausa clara enPausa={!!pausadoDesde} seguir={pausadoDesde ? '▶ Seguir' : 'Volver'}
+            titulo={`${pausadoDesde ? 'En pausa · ' : ''}${titulo || paso.nombre}${deN > 1 ? ` · ${rotulo} ${nAhora} de ${deN}` : ''}`} tiempo={tiempoTotal}
+            onSeguir={() => { if (pausadoDesde) alternaPausa(); setHojaPausa(false); }}
+            opciones={{ ...opciones, onSaltar: () => { setHojaPausa(false); termina(distancia); }, onAnterior: () => { setHojaPausa(false); opciones.onAnterior?.(); }, onTerminar: () => { setHojaPausa(false); opciones.onTerminar?.(); } }} />
+        )}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <button type="button" onClick={onLista} className="kp-press" style={{ height: 36, padding: '0 12px', borderRadius: 12, border: 'none', ...blanco, display: 'inline-flex', alignItems: 'center', gap: 7, fontFamily: FONT, fontSize: 14, fontWeight: 800, color: '#111318', cursor: 'pointer' }}>☰ Workout</button>
+          {antesI && tiempoTotal ? <span style={{ fontSize: 20, fontWeight: 800, whiteSpace: 'nowrap', ...NUM_STYLE }}>{tiempoTotal}</span> : <span />}
+          {opciones && <button type="button" onClick={() => setHojaPausa(true)} aria-label="Más opciones" className="kp-press" style={{ width: 38, height: 38, borderRadius: 19, border: 'none', ...blanco, display: 'grid', placeItems: 'center', fontSize: 16, fontWeight: 900, color: '#111318', cursor: 'pointer' }}>···</button>}
+        </div>
+        {antesI && (
+          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+              {encabezado && <span style={{ fontSize: 13.5, fontWeight: 700, color: '#6B7280' }}>{encabezado}</span>}
+              <span style={{ fontSize: 30, fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.05, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{titulo || paso.nombre}</span>
+            </div>
+            {pastilla && (pastilla.texto || pastilla.gris) && (
+              <button type="button" onClick={pastilla.onClick ?? undefined} disabled={!pastilla.onClick} className="kp-press"
+                style={{ flexShrink: 0, height: 30, padding: '0 11px', borderRadius: 999, border: 'none', ...blanco, display: 'inline-flex', alignItems: 'center', color: pastilla.gris ? '#9AA0AD' : '#1733B8', fontFamily: FONT, fontSize: 12.5, fontWeight: 800, whiteSpace: 'nowrap', cursor: pastilla.onClick ? 'pointer' : 'default' }}>
+                {pastilla.gris ?? `${pastilla.texto} ›`}
+              </button>
+            )}
+          </div>
+        )}
+        {vaTarde && <div role="alert" style={{ padding: '11px 13px', borderRadius: 16, background: '#FFB020', color: '#111318', fontSize: 15, fontWeight: 800 }}>Vas tarde para {relojDe(metaS)} · sube</div>}
+        {deN > 1 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: antesI ? 'flex-start' : 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
+              <span style={{ fontSize: 14, fontWeight: 700, color: '#6B6585' }}>{rotulo}</span>
+              <span style={{ fontSize: 30, fontWeight: 900, letterSpacing: -0.6, lineHeight: 1, ...NUM_STYLE }}>{nAhora}</span>
+              <span style={{ fontSize: 15, fontWeight: 700, color: '#6B6585' }}>de {deN}</span>
+            </div>
+            <div aria-hidden="true" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 4 }}>
+              {circulos.map((c, i) => (
+                <span key={i} style={{
+                  width: 26, height: 26, borderRadius: '50%', display: 'grid', placeItems: 'center', color: '#fff', fontSize: 13, fontWeight: 900,
+                  background: c.hecho ? '#1E40E0' : c.actual ? '#E8ECFD' : 'transparent',
+                  boxShadow: c.hecho ? 'none' : c.actual ? '0 0 0 3px #1E40E0, 0 0 0 7px rgba(30,64,224,.14)' : 'inset 0 0 0 2px rgba(17,19,24,.16)', // estilo-ok: el anillo de un tramo que falta, como en el dibujo
+                }}>{c.hecho ? '✓' : ''}</span>
+              ))}
+            </div>
+          </div>
+        )}
+        {antesI && videoAntes && <div style={{ borderRadius: 18, overflow: 'hidden', maxHeight: 120 }}>{videoAntes}</div>}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '4px 0 2px' }}>
+          <div style={{ position: 'relative', width: tam, height: tam, maxWidth: '78vw', maxHeight: '78vw' }}>
+            <svg viewBox="0 0 100 100" width="100%" height="100%" style={{ transform: 'rotate(-90deg)' }} aria-hidden="true">
+              <circle cx="50" cy="50" r="45" fill="none" stroke={llena ? '#E8ECFD' : '#E5E7EB'} strokeWidth={antesI ? 6 : 5} />
+              {(llena || lleno) && pct > 0 && <circle cx="50" cy="50" r="45" fill="none" stroke="#1E40E0" strokeWidth={antesI ? 6 : 5} strokeLinecap="round" pathLength="100" strokeDasharray={`${pct} 100`} style={{ transition: 'stroke-dasharray .4s' }} />}
+            </svg>
+            <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+              <span style={{ fontSize: antesI ? 14 : 17, fontWeight: 700, color: '#6B7280' }}>{etiqueta}</span>
+              <span style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
+                <span style={{ fontSize: antesI ? (videoAntes ? 48 : notaCoach ? 56 : 66) : 92, fontWeight: 800, letterSpacing: '-0.045em', lineHeight: 1, ...NUM_STYLE }}>{numero}</span>
+                {unidad && <span style={{ fontSize: antesI ? 22 : 28, fontWeight: 700, color: '#6B7280' }}>{unidad}</span>}
+              </span>
+            </div>
+          </div>
+          {antesI && (
+            <span style={{ fontSize: 15, fontWeight: 600, color: '#6B7280' }}>
+              {auto ? <>Termina <b style={{ color: '#111318', fontWeight: 800 }}>solo</b></> : <>Termina cuando toques <b style={{ color: '#111318', fontWeight: 800 }}>«Llegué»</b></>}
+            </span>
+          )}
+          {datos.length > 0 && (
+            <div style={{ display: 'flex', gap: 26, justifyContent: 'center', marginTop: 4 }}>
+              {datos.map((d) => (
+                <div key={d.l} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
+                  <span style={{ fontSize: 30, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1, color: d.c, ...NUM_STYLE }}>{d.v}</span>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: '#6B7280', whiteSpace: 'nowrap' }}>{d.l}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        {antesI && notaCoach && (
+          <div style={{ padding: '10px 13px', borderRadius: 16, background: '#fff', fontSize: 14.5, fontWeight: 700, lineHeight: 1.35, boxShadow: '0 1px 2px rgba(17,19,24,.04)' }}>
+            <span style={{ fontSize: 12, fontWeight: 800, opacity: 0.6 }}>Tu coach · </span>{notaCoach}
+          </div>
+        )}
+        {antesI && sigueTexto && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '12px 16px', borderRadius: 18, background: '#fff', boxShadow: '0 1px 2px rgba(17,19,24,.04)' }}>
+            <span style={{ fontSize: 13, fontWeight: 700, color: '#6B7280' }}>Sigue</span>
+            <span style={{ fontSize: 15, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sigueTexto}</span>
+          </div>
+        )}
+        <div style={{ flex: 1 }} />
+        <div style={{ display: 'flex', gap: 10, alignItems: 'stretch', paddingBottom: 'var(--zona-abajo)' }}>
+          {pausaRedonda && (
+            <button type="button" onClick={abrePausa} aria-label="Pausar" className="kp-press" style={{ width: 72, height: 72, flex: 'none', borderRadius: 26, border: 'none', background: '#fff', display: 'grid', placeItems: 'center', fontFamily: FONT, fontSize: 18, fontWeight: 800, color: '#111318', boxShadow: '0 1px 3px rgba(17,19,24,.08)', cursor: 'pointer' }}>❚❚</button>
+          )}
+          <button type="button" onClick={alTocar} className="kp-press" style={{ flex: 1, minHeight: 72, borderRadius: 26, border: 'none', background: fondoG, color: tintaG, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, boxShadow: sombraG, fontFamily: FONT, cursor: 'pointer' }}>
+            <span style={{ fontSize: 23, fontWeight: 800 }}>{grande}</span>
+            {ayuda && <span style={{ fontSize: 12.5, fontWeight: 700, opacity: 0.85 }}>{ayuda}</span>}
+          </button>
+        </div>
+      </div>
+    );
+  }
   if (oscura) {
     const ritmoTxt = textoDeRitmo(lleno ? ritmoPromedio : vivo.ritmoSKm);
     const colorRitmo = !estado || lleno ? '#fff' : estado.estado === 'bien' ? VERDE_OSCURO : AMBAR_OSCURO;
