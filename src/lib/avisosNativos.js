@@ -19,7 +19,7 @@ export const AVISO_DE_CRONOMETRO = 41002;
 /* EL PERMISO (Andrés, 1 dic 2026: «nunca me ha salido "Terminó el descanso"»). Antes, `conPermiso` devolvía el plugin desde una función `async`: una promesa
    que se resuelve con un plugin de Capacitor se queda colgada para siempre (el plugin «parece» promesa: ver memoria «Plugin de Capacitor en una promesa»).
    El aviso nunca se programaba. Ahora el plugin viaja envuelto (`{ LN }`), cada llamada tiene un tope de tiempo y el permiso YA NO se pide a media
-   rutina: se pide al empezar el entreno, con una hoja que explica para qué (`HojaDeAvisos`). Aquí solo se revisa. Solo se recuerda el «sí»: si lo
+   rutina: se pide directo, con la pregunta del iPhone, en el primer descanso con tiempo (3 dic 2026; ver `EntrenoDelDia`). Aquí solo se revisa. Solo se recuerda el «sí»: si lo
    prende después en Ajustes, sirve sin reiniciar la app. */
 const TOPE_MS = 4000;
 const conTope = (promesa) => Promise.race([promesa, new Promise((_, no) => { setTimeout(() => no(new Error('tope')), TOPE_MS); })]);

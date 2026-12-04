@@ -1079,32 +1079,6 @@ export function HojaDeCambiar({ campos, planeado, inicial, unidadDePeso, resumen
   );
 }
 
-/**
- * «¿Guardamos tu recorrido?» (23 oct 2026): se pregunta UNA vez, al abrir el primer entreno en este teléfono (guiado, o libre sin mapa: sección 8b). Con «Sí», el entreno guarda por dónde te mueves
- * para que tus stickers puedan llevar la línea (ver `useRecorrido`). «Ahora no» no rompe nada: los pasos de 200 m o más siguen ofreciendo el mapa.
- */
-export function HojaDelRecorrido({ onSi, onNo }) {
-  return (
-    <Hoja etiqueta="Tu recorrido" titulo="¿Guardamos tu recorrido?" subtitulo="Mientras entrenas, la app guarda por dónde te moviste, para dibujar tu recorrido en tus stickers. Nadie lo ve si tú no lo compartes. Con la pantalla apagada también: el iPhone te pedirá «Siempre» después." icono={<MapPin size={25} />} onCerrar={onNo}>
-      <BotonGrande onClick={onSi}>Sí, guardar</BotonGrande>
-      <div style={{ textAlign: 'center', marginTop: 2 }}><BotonDeTexto onClick={onNo}>Ahora no</BotonDeTexto></div>
-    </Hoja>
-  );
-}
-
-/**
- * LOS AVISOS DEL DESCANSO (1 dic 2026; Andrés: «nunca me ha salido "Terminó el descanso"»). El permiso se pide AL EMPEZAR el entreno, con esta hoja que dice
- * para qué; antes se pedía a media rutina, la primera vez que empezaba un descanso. «Activar avisos» hace salir la pregunta del iPhone.
- */
-export function HojaDeAvisos({ onSi, onNo }) {
-  return (
-    <Hoja etiqueta="Avisos del descanso" titulo="¿Te avisamos al acabar el descanso?" subtitulo="Con el teléfono bloqueado, Training Lab suena 3 pitidos cuando faltan 3 segundos para que acabe tu descanso o el tiempo de un ejercicio. El iPhone te va a preguntar si permites los avisos." icono={<Bell size={25} />} onCerrar={onNo}>
-      <BotonGrande onClick={onSi}>Activar avisos</BotonGrande>
-      <div style={{ textAlign: 'center', marginTop: 2 }}><BotonDeTexto onClick={onNo}>Ahora no</BotonDeTexto></div>
-    </Hoja>
-  );
-}
-
 /** Los avisos están apagados en Ajustes (se negaron): solo desde ahí se prenden. Va arriba del entreno, con «Abrir Ajustes» y «Entendido». */
 export function AvisoDeAvisosApagados({ onAjustes, onCerrar, oscuro = false }) {
   return (

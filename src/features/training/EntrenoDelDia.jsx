@@ -26,6 +26,7 @@ import { textoDeHecho } from '@/lib/medidas';
 import { palabrasDelEntreno } from '@/lib/entrenoPalabras';
 import { FUNCIONES } from '@/lib/funciones';
 import { relojAMedias } from '@/lib/relojGuardado';
+import { DEPORTES } from '@/lib/metricas/deportes';
 import {
   cuentaDe, cuentaDelLimite, empiezaPaso, pausaPaso, esElUltimoPaso, iniciaEntreno, marcaListo, masDescanso as sumaDescanso, pausaDescanso, pasosDeLaSesion, quitaCronometro, saltaPaso, terminaEntreno, vistaDelEntreno, vuelveAtras,
 } from '@/lib/entreno';
@@ -46,7 +47,7 @@ import { fuenteDeUbicacion } from '@/lib/ubicacion';
 import { claseDe } from '@/lib/clases';
 import PantallaCompleta from '@/components/PantallaCompleta';
 import {
-  AvisoDeAvisosApagados, BarraDelEntreno, CronometroDelPaso, HojaDeAvisos, HojaDeCambiar, HojaDeLista, HojaDelRecorrido, HojaDeQueEs, HojaDeTecnica, PantallaAntesDeEmpezar, PantallaDeDescanso, PantallaDePaso,
+  AvisoDeAvisosApagados, BarraDelEntreno, CronometroDelPaso, HojaDeCambiar, HojaDeLista, HojaDeQueEs, HojaDeTecnica, PantallaAntesDeEmpezar, PantallaDeDescanso, PantallaDePaso,
   PantallaDeReloj,
 } from '@/features/training/PantallasDelEntreno';
 
@@ -136,25 +137,26 @@ export default function EntrenoDelDia({
     dia.claseExtra?.nota ?? null,
   ].map((n) => String(n ?? '').trim()).filter(Boolean), [dia]);
   const claseDeLaSesion = claseDe(dia);
-  // EL GPS (23 oct 2026, ver `lib/recorrido.js`): el recorrido en silencio (si dijo que sí), y los pasos de 200 m o más con mapa. `cerradoGps`: el paso en
+  // EL GPS (23 oct 2026, ver `lib/recorrido.js`): el recorrido en silencio (siempre, desde el 3 dic 2026), y los pasos de 200 m o más con mapa. `cerradoGps`: el paso en
   // que cerró el mapa (se ve el paso normal); `sinGps`: los ejercicios para los que eligió «Sin GPS» (se recuerda en este teléfono); `medidoGps`: lo que midió el
   // GPS cuando pidió anotarlo a mano (arranca ahí).
-  const recorrido = useRecorrido({ sesionId, rutaGuardada: registro?.ruta });
+  // ¿La sesión trae cardio (de cualquier tipo)? Decide si una línea de menos de 200 m se guarda (ver `rutaDelEntreno`).
+  const conCardio = useMemo(() => !!DEPORTES[plan.deporte]?.distancia || plan.pasos.some((p) => p.tipo === 'ejercicio' && (p.deLaLista || p.termina?.por === 'distancia')), [plan]);
+  const recorrido = useRecorrido({ sesionId, rutaGuardada: registro?.ruta, conCardio });
   const [cerradoGps, setCerradoGps] = useState(null);
   const [sinGps, setSinGps] = useState(() => { try { return JSON.parse(window.localStorage.getItem(LLAVE_SIN_GPS) ?? '{}') ?? {}; } catch { return {}; } });
   const [medidoGps, setMedidoGps] = useState(null);
   /* EL GPS VIVO TODO EL ENTRENO (auditoría del GPS, 27 oct 2026): si la sesión tiene pasos de 200 m o más o lapsos por distancia, se queda una escucha
      abierta mientras el entreno está abierto. Así el teléfono no apaga el GPS en los descansos ni entre un sprint y otro, y cada uno arranca con señal.
-     Espera a que conteste «¿Guardamos tu recorrido?» (si no, el permiso del GPS taparía la pregunta). Los puntos de esta escucha no se usan. */
+     Los puntos de esta escucha no se usan. */
   const sesionConGps = useMemo(() => plan.pasos.some((p) => esPasoConGps(p)
     || (p.tipo === 'reloj' && p.deLapsos && (p.tramos ?? []).some((t) => t.tipo === 'trabajo' && t.seg == null && Number(t.metros) >= METROS_PARA_GPS))), [plan]);
-  const gpsContestado = recorrido.permiso !== null || !recorrido.disponible;
   useEffect(() => {
-    if (!sesionConGps || !gpsContestado) return undefined;
+    if (!sesionConGps) return undefined;
     const fuente = fuenteDeUbicacion();
     if (!fuente.disponible()) return undefined;
     return fuente.sigue(() => {}, () => {});
-  }, [sesionConGps, gpsContestado]);
+  }, [sesionConGps]);
   /* EL TELÉFONO APOYADO (regla 13, 22 nov 2026): en un tripié, la banca o la caminadora el GPS no mide los metros del atleta. Se pregunta UNA vez por
      sesión, al iniciar, si la sesión trae algo que se mide por metros (solo en la lista: Running, Cycling…). `null` = aún no contesta. Apoyado, los
      tramos por metros terminan con «Listo». Se da cuenta de los dos errores: dijo que lo lleva y no se mueve (lo avisa `PasoConGps`), o dijo que lo
@@ -378,8 +380,9 @@ export default function EntrenoDelDia({
     return () => { document.removeEventListener('visibilitychange', alVolver); deja(); };
   }, []);
 
-  /* EL PERMISO DE AVISOS (1 dic 2026): se pide AL EMPEZAR el entreno, con una hoja que dice para qué (antes se pedía a media rutina y, si se negaba, nunca más).
-     Si está negado, un aviso arriba lleva a Ajustes. Solo en sesiones con algo que cuenta tiempo (descansos o pasos por tiempo). Al volver de Ajustes se revisa otra vez. */
+  /* EL PERMISO DE AVISOS (1 dic 2026; sin hoja desde el 3 dic 2026). Los pitidos con la pantalla prendida no piden nada. Con el teléfono bloqueado son un aviso
+     del iPhone: se pide el permiso del iPhone DIRECTO, una vez, al llegar al primer descanso con tiempo (ya no la hoja «¿Te avisamos al acabar el descanso?»).
+     Si dice que no, con el teléfono bloqueado no suena. Si ya estaba negado de antes, un aviso arriba lleva a Ajustes. Al volver de Ajustes se revisa otra vez. */
   const conTiempos = useMemo(() => plan.pasos.some((p) => (p.tipo === 'descanso' && p.seg) || (p.tipo === 'ejercicio' && p.termina?.por === 'tiempo')), [plan]);
   const [permisoAvisos, setPermisoAvisos] = useState(null);
   const [avisosContestado, setAvisosContestado] = useState(false);
@@ -393,6 +396,13 @@ export default function EntrenoDelDia({
     return () => { vivo = false; document.removeEventListener('visibilitychange', alVolver); };
   }, [conTiempos]);
   const activaAvisos = async () => { setAvisosContestado(true); setPermisoAvisos(await pidePermisoDeAvisos()); };
+  const descansoConTiempo = enDescanso && vista.descanso?.seg != null;
+  useEffect(() => {
+    if (!descansoConTiempo || permisoAvisos !== 'preguntar' || avisosContestado) return undefined;
+    // Un instante después: que primero se vea el descanso y luego salga el permiso del iPhone encima.
+    const t = setTimeout(activaAvisos, 600);
+    return () => clearTimeout(t);
+  }, [descansoConTiempo, permisoAvisos, avisosContestado]);
 
   // Lo que ya quedó anotado hoy de este ejercicio (en esta vuelta): «6 reps · 107.5 kg».
   const anotadoDe = (p) => {
@@ -738,7 +748,7 @@ export default function EntrenoDelDia({
   }, [tramoApoyado, descartadoMover]);
   // Se pregunta al llegar al PRIMER tramo con GPS, no al empezar (23 nov 2026, Andrés: «nadie va a tener el teléfono en la mano» en la técnica):
   // si la sesión empieza con Skip A, el teléfono está en el piso y la pregunta no sirve todavía.
-  const preguntaInicial = conNumeros && apoyado === null && !antes && sesionConGps && gpsContestado && fuenteDeUbicacion().disponible()
+  const preguntaInicial = conNumeros && apoyado === null && !antes && sesionConGps && fuenteDeUbicacion().disponible()
     && !!paso && !enDescanso && esPasoConGps(paso);
 
   // LOS AVISOS QUE SE OYEN (la lista): al empezar otro tramo, dos pitidos y vibra; a 10 seg de acabar un tramo por tiempo, uno corto.
@@ -939,9 +949,7 @@ export default function EntrenoDelDia({
   // ¿El paso que toca va con mapa? 200 m o más, el teléfono tiene GPS, no lo cerró y no eligió «Sin GPS» para ese ejercicio. En la pantalla del final o en
   // «Antes de empezar», no.
   const conGps = !antes && !enDescanso && !!paso && esPasoConGps(paso) && fuenteDeUbicacion().disponible() && !(esDeNumeros(paso) && apoyado)
-    && cerradoGps !== paso.clave && !sinGps[paso.nombre]
-    // Mientras no contesta «¿Guardamos tu recorrido?», el mapa espera: si no, la pregunta quedaría tapada debajo.
-    && (recorrido.permiso !== null || !recorrido.disponible);
+    && cerradoGps !== paso.clave && !sinGps[paso.nombre];
 
   // «Sin GPS» para un ejercicio: se recuerda en este teléfono. Lo usan el sprint y los lapsos por distancia del reloj.
   const eligeSinGps = (nombre) => {
@@ -954,8 +962,8 @@ export default function EntrenoDelDia({
   const siguienteDeGps = !sigPasoGps ? null : (sigPasoGps.tipo === 'descanso'
     ? `Descanso${sigPasoGps.texto ? ` ${sigPasoGps.texto}` : ''}`
     : [sigPasoGps.nombre === paso.nombre ? null : sigPasoGps.nombre, pedidoEnUnaLinea(sigPasoGps.texto || '', sigPasoGps.meta?.texto ?? '')].filter(Boolean).join(' · '));
-  // Los lapsos por distancia del reloj también llevan mapa; mismas condiciones que el paso (el teléfono tiene GPS y ya contestó «¿Guardamos tu recorrido?»).
-  const gpsEnElReloj = fuenteDeUbicacion().disponible() && (recorrido.permiso !== null || !recorrido.disponible);
+  // Los lapsos por distancia del reloj también llevan mapa, si el teléfono tiene GPS.
+  const gpsEnElReloj = fuenteDeUbicacion().disponible();
 
   return createPortal(
     <PantallaCompleta capa="ventana" zonas="ninguna" altoVisible
@@ -988,12 +996,6 @@ export default function EntrenoDelDia({
           sigue={sigueDelPaso} limiteSeg={paso.limiteSeg ?? null} kmTotalesAntes={metrosAntes}
         />
       ) : pantalla}
-      {/* «¿Guardamos tu recorrido?»: una sola vez por teléfono, al abrir el primer entreno guiado. */}
-      {recorrido.disponible && recorrido.permiso === null && <HojaDelRecorrido onSi={() => recorrido.decide('si')} onNo={() => recorrido.decide('no')} />}
-      {/* Los avisos del descanso: después de las otras preguntas del inicio. */}
-      {conTiempos && permisoAvisos === 'preguntar' && !avisosContestado && !(recorrido.disponible && recorrido.permiso === null) && !preguntaInicial && (
-        <HojaDeAvisos onSi={activaAvisos} onNo={() => setAvisosContestado(true)} />
-      )}
       {conTiempos && permisoAvisos === 'no' && !avisosContestado && (
         <AvisoDeAvisosApagados oscuro={oscuro} onAjustes={() => abreAjustes()} onCerrar={() => setAvisosContestado(true)} />
       )}
