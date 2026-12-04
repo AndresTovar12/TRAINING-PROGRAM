@@ -85,7 +85,7 @@ Cada punto: se construye, se le enseña a Andrés, y solo entonces se marca ✅.
 14. ✅ Regla anti-atoro. Punto 15.
 15. ✅ Página de controles del reloj. Punto 19.
 16. ✅ Quitar la pantalla vieja con mapa (cuando ningún caso llegue). Punto 26.
-17. Pendientes del 3 dic: «Seguirlo aquí» y Manual/Automático en el reloj. Puntos 27, 28.
+17. ✅ Pendientes del 3 dic: «Seguirlo aquí» y Manual/Automático en el reloj. Puntos 27, 28.
 18. Cierre: pruebas, build, TestFlight, reloj real. Puntos 29, 30.
 
 ## Andrés lo dejó para después (no se construye; avisar si aparece)

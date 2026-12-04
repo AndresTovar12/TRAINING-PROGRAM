@@ -25,6 +25,8 @@ enum PantallaDelReloj: Equatable {
     case libres
     case catalogo
     case nadar
+    /// «Fin de cada tramo» al empezar en el reloj una sesión con tramos de 200 m o más (4 dic 2026, fila 17 del plan).
+    case finDeTramo
 }
 
 /// Lo que va a empezar en cuanto diga dónde nada: una actividad libre o una sesión del plan.
@@ -163,6 +165,13 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     private var ultimoMinutoVibro: String?
     private var tresDosUnoVisto: Int?
     private var porNadar: NadoPorEmpezar?
+    /// El iPhone pidió «Seguirlo aquí»: al terminar, el resultado va a medias (`pasa`) y no se marca hecha aquí.
+    private var pasaAlTelefono = false
+    /// FIN DE CADA TRAMO EN EL RELOJ (4 dic 2026): si empieza aquí una sesión con tramos de 200 m o más, elige «Manual» o «Automático» (sin línea gris).
+    /// En Automático el tramo se marca solo al llegar a la meta (lo mide el reloj); el «Listo» sigue en pantalla por si no avanza (caminadora, bici fija).
+    private var porElegirFin: (sesion: SesionDelReloj, otraVez: Bool)?
+    private var antesDeElegirFin: PantallaDelReloj = .inicio
+    @Published private(set) var finAutomatico = UserDefaults.standard.bool(forKey: "finDeTramo.automatico")
     private var antesDeNadar: PantallaDelReloj = .inicio
 
     // MARK: Cuando el iPhone guía (como antes)
@@ -253,7 +262,28 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     func empiezaSesion(_ s: SesionDelReloj, otraVez: Bool) {
         guard entreno == nil, !activo else { return }
         if s.deporte == "natacion" { preguntaDondeNada(.sesion(s, otraVez: otraVez)); return }
+        if s.pasos.contains(where: { $0.porDistancia && ($0.m ?? 0) >= 200 }) {
+            porElegirFin = (s, otraVez)
+            antesDeElegirFin = pantalla
+            pantalla = .finDeTramo
+            return
+        }
         arrancaSesion(s, otraVez: otraVez, nado: nil)
+    }
+
+    /// Eligió «Manual» o «Automático»: se recuerda y empieza la sesión.
+    func eligeFinDeTramo(automatico: Bool) {
+        guard let p = porElegirFin else { return }
+        finAutomatico = automatico
+        UserDefaults.standard.set(automatico, forKey: "finDeTramo.automatico")
+        porElegirFin = nil
+        pantalla = antesDeElegirFin
+        arrancaSesion(p.sesion, otraVez: p.otraVez, nado: nil)
+    }
+
+    func noEligeFinDeTramo() {
+        porElegirFin = nil
+        pantalla = antesDeElegirFin
     }
 
     func empiezaLibre(_ a: ActividadDelReloj) {
@@ -533,7 +563,9 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             return
         }
         WKInterfaceDevice.current().play(.stop)
-        if let s = e.sesion {
+        let pasa = pasaAlTelefono
+        pasaAlTelefono = false
+        if let s = e.sesion, !pasa {
             // Solo cuenta lo de hoy (mañana manda el plan que llegue): lo de otros días se quita.
             let hoy = claveDeHoy()
             hechasAqui = hechasAqui.filter { $0.value == hoy }
@@ -543,13 +575,16 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
         let conMapa = e.ubicacion == ModoDeUbicacion.gps.rawValue
         let todas = e.conPasos && e.hechas >= e.total
         let largoDeAlberca = e.natacion?.esAlberca == true ? e.natacion?.largo : nil
-        fin = FinDelReloj(
-            id: e.id, modo: e.modo,
-            titulo: e.modo == "libre" ? "\(e.actividad?.nombre ?? "Entreno"): guardado" : (todas || !e.conPasos ? "¡Terminaste!" : "Guardado"),
-            nombre: e.sesion?.nombre, segundos: segundos, hechas: e.conPasos ? e.hechas : nil, deSeries: e.conPasos ? e.total : nil,
-            metros: conMapa ? metrosTotales : nil, pulsoMedio: fcMedia, quien: e.sesion?.quien ?? "tu coach", conMapa: conMapa,
-            largos: largoDeAlberca.map { largosDeAlberca(eventos: 0, metros: metrosTotales, largo: $0) }, largo: largoDeAlberca
-        )
+        // «Seguirlo aquí»: no hay pantalla del final; el iPhone toma el entreno y el reloj pasa a acompañarlo.
+        if !pasa {
+            fin = FinDelReloj(
+                id: e.id, modo: e.modo,
+                titulo: e.modo == "libre" ? "\(e.actividad?.nombre ?? "Entreno"): guardado" : (todas || !e.conPasos ? "¡Terminaste!" : "Guardado"),
+                nombre: e.sesion?.nombre, segundos: segundos, hechas: e.conPasos ? e.hechas : nil, deSeries: e.conPasos ? e.total : nil,
+                metros: conMapa ? metrosTotales : nil, pulsoMedio: fcMedia, quien: e.sesion?.quien ?? "tu coach", conMapa: conMapa,
+                largos: largoDeAlberca.map { largosDeAlberca(eventos: 0, metros: metrosTotales, largo: $0) }, largo: largoDeAlberca
+            )
+        }
         var metadatos: [String: Any] = [Self.marcaDeSalud: "reloj", "TrainingLabId": e.id]
         if let n = e.natacion {
             let lugar: HKWorkoutSwimmingLocationType = n.esAlberca ? .pool : .openWater
@@ -578,7 +613,8 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
                     )
                 },
                 actividad: e.actividad,
-                natacion: nado?.lugar
+                natacion: nado?.lugar,
+                pasa: pasa ? true : nil
             )
             if self.fin?.id == e.id {
                 self.fin?.id = id
@@ -719,6 +755,8 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             } else if let hechos = metrosDelPaso, let meta = p.m, hechos >= meta, vibroLaMeta != p.c {
                 vibroLaMeta = p.c
                 WKInterfaceDevice.current().play(.notification)
+                // Automático: llegó a la meta, se marca solo.
+                if finAutomatico { listo() }
             }
         }
     }
@@ -774,6 +812,11 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
 
     private func recibeGuiado(_ datos: [String: Any]) {
         DispatchQueue.main.async {
+            // «Seguirlo aquí»: la sesión que entrena solo se cierra y va a medias al iPhone.
+            if (datos["orden"] as? String) == "pasa" {
+                if self.entreno?.modo == "sesion" { self.pasaAlTelefono = true; self.termina() }
+                return
+            }
             // Hay un entreno del reloj en curso: el reloj sigue mandando (el iPhone ya lo sabe y no deja empezar otro).
             if self.entreno != nil { return }
             self.ultimaNoticia = Date()

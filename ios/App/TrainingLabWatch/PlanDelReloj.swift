@@ -296,6 +296,8 @@ struct ResultadoDelReloj: Codable {
     var sesion: SesionHecha?
     var actividad: ActividadDelReloj?
     var natacion: NadoDelReloj?
+    /// «Seguirlo aquí» (4 dic 2026): la sesión va a medias al iPhone, que la sigue; no queda hecha.
+    var pasa: Bool?
 }
 
 /* ---- El disco del reloj ---- */

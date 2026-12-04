@@ -173,7 +173,8 @@ public class EntrenoWatchPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "mandaPlan", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pendientes", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "confirma", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "avisaSubido", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "avisaSubido", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pasaAlTelefono", returnType: CAPPluginReturnPromise)
     ]
 
     private let almacen = HKHealthStore()
@@ -234,6 +235,12 @@ public class EntrenoWatchPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         receptor.mandaGuiado(datos)
         abreElReloj(deporte: datos["deporte"] as? String)
+        call.resolve()
+    }
+
+    /// «Seguirlo aquí» (4 dic 2026): le pide al reloj que cierre la sesión que entrena solo y la mande a medias.
+    @objc func pasaAlTelefono(_ call: CAPPluginCall) {
+        receptor.mandaGuiado(["orden": "pasa"])
         call.resolve()
     }
 
