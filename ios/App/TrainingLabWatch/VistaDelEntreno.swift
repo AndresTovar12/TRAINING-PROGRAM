@@ -24,6 +24,12 @@ struct VistaDelEntreno: View {
                         .font(.system(size: 40, weight: .heavy, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(color)
+                } else if let fijo = modelo.fijoS {
+                    // En pausa: lo que faltaba, quieto.
+                    Text(String(format: "%d:%02d", Int(fijo) / 60, Int(fijo) % 60))
+                        .font(.system(size: 40, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(color)
                 } else if let inicio = modelo.inicioMs {
                     Text(Date(timeIntervalSince1970: inicio / 1000), style: .timer)
                         .font(.system(size: 34, weight: .heavy, design: .rounded))
@@ -41,7 +47,12 @@ struct VistaDelEntreno: View {
                         .font(.title3.weight(.bold))
                         .foregroundStyle(Color(red: 1, green: 0.35, blue: 0.37))
                 }
-                if modelo.activo {
+                if modelo.activo && modelo.tipo == "pausa" {
+                    Button(action: { modelo.enviaAccion("seguir") }) {
+                        Text("Seguir").frame(maxWidth: .infinity)
+                    }
+                    .tint(color)
+                } else if modelo.activo {
                     Button(action: { modelo.enviaAccion("listo") }) {
                         Text("Listo").frame(maxWidth: .infinity)
                     }
