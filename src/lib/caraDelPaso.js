@@ -46,3 +46,34 @@ export function pantallaDelPaso({ antes = false, paso, siguiente = null, anterio
   const cara = caraDelPaso(paso);
   return { pantalla: cara, negra: cara === 'numeros' };
 }
+
+/**
+ * LA PANTALLA DEL TRAMO (auditoría del 4 dic 2026: toda la regla en UN lugar, con pruebas en `scripts/prueba-cara-del-paso.mjs`; antes vivía en
+ * condiciones sueltas de `EntrenoDelDia` y por eso natación y ciclismo cambiaron sin querer). Dice si el paso que toca va en una pantalla del tramo, y en cuál:
+ *   'interactiva'  con «Teléfono y reloj» (y el reloj prendido), un tramo de 200 m o más: lo mide el reloj. Incluye remo y caminadora.
+ *   'continua'     la carrera continua de Running, con o sin reloj: se ve como el registro libre.
+ *   'negra'        sin reloj, un tramo de 200 m o más que mide el GPS del teléfono.
+ *   'deAntes'      ciclismo en ruta: la negra de antes del cambio («sin fila» en el dibujo: se ve como estaba).
+ *   'porTiempo'    una máquina por tiempo marcada por el Híbrido (bici fija, remo, esquí, caminadora): la interactiva por tiempo.
+ *   null           nada de eso: la pantalla que diga el paso (`pantallaDelPaso`).
+ * Natación nunca entra aquí (va «de lejos», como antes), ni lo que va por tiempo en la lista de Running.
+ * `aparato`: 'ambos' | 'telefono'. `gpsDelTelefono`: el teléfono tiene GPS. `cerradoGps` / `sinGpsElegido`: lo que el atleta apagó antes (ver la limpieza
+ * de la auditoría). `sinTiempo`: le quitó el tiempo a la máquina desde «···».
+ */
+export function pantallaDelTramo({ paso, antes = false, enDescanso = false, aparato = 'telefono', relojApagado = false, gpsDelTelefono = false, cerradoGps = false, sinGpsElegido = false, sinTiempo = false } = {}) {
+  if (antes || enDescanso || !paso || paso.tipo !== 'ejercicio') return null;
+  const deporte = paso.deporteDeLaParte;
+  if (deporte === 'nado') return null;
+  const porDistancia = paso.termina?.por === 'distancia' && !paso.transicion;
+  const largo = porDistancia && Number(paso.termina.min) >= 200;
+  const continua = paso.pieza === 'tr:continua';
+  const conReloj = aparato === 'ambos' && !relojApagado;
+  if (deporte === 'bici') {
+    // Ciclismo: como antes del cambio. En ruta, la negra de antes con el GPS del teléfono; la bici fija de la lista, la de su cara.
+    return largo && !paso.sinGps && gpsDelTelefono && !cerradoGps && !sinGpsElegido ? 'deAntes' : null;
+  }
+  if (largo && conReloj) return continua ? 'continua' : 'interactiva';
+  if (largo && !paso.sinGps && gpsDelTelefono && !cerradoGps && !sinGpsElegido) return continua ? 'continua' : 'negra';
+  if (paso.sinGps && paso.termina?.por === 'tiempo' && caraDelPaso(paso) === 'gym' && !sinTiempo) return 'porTiempo';
+  return null;
+}

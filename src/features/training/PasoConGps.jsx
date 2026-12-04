@@ -59,6 +59,8 @@ export default function PasoConGps({
      `encabezado`, `titulo`, `notaCoach`, `sigueTexto`, `videoAntes` (un nodo): lo de antes de salir. */
   // `continua` (4 dic 2026, fila 8): la carrera continua se ve como el registro libre (tiempo de ESTA carrera, ritmo, kilómetros).
   continua = false,
+  // `deAntes` (auditoría del 4 dic): ciclismo en ruta, «sin fila» en el dibujo: la negra de antes del cambio, tal cual.
+  deAntes = false,
   /* QUE NUNCA SE ATORE (4 dic 2026, fila 14; regla de Fable aprobada por Andrés). En Automático, si en 15 s seguidos sin pausa la distancia sube menos de
      10 m (caminadora, bici fija, teléfono en la banca, señal perdida), aparece «Llegué» en el teléfono y el reloj y se queda hasta acabar el tramo. El
      cierre automático sigue activo. Si el tramo se cerró con «Llegué», `alCerrarConLlegue()` avisa y los siguientes lo traen desde el inicio
@@ -323,7 +325,7 @@ export default function PasoConGps({
      Una sola pieza, dos colores: la INTERACTIVA (clara; mide el reloj; pendiente de revisión) y la NEGRA (mide el teléfono). Antes de salir: título,
      tramos, la meta en un círculo, nota del coach y «Sigue». En el tramo, poca cosa: lo que falta (Automático, el círculo se llena) o el tiempo (Manual),
      tres datos chicos y los botones. La negra conserva el botón del mapa de la barra. */
-  if (!verMapa && (interactiva || fin || !oscura)) {
+  if (!verMapa && !deAntes && (interactiva || fin || !oscura)) {
     const os = !interactiva;
     const T = os
       ? { fondo: 'transparent', tinta: '#fff', tenue: '#8A8F9C', caja: '#1C1D22', sombra: 'none', pista: '#24262D', pistaLlena: '#24262D', arco: '#FF4D6A', rotulo: '#8A8F9C',
