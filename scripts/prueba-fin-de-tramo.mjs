@@ -12,7 +12,7 @@ assert.deepEqual(finDeTramoDeLaSesion({ pasos: [gym, tiempo] }), { pregunta: fal
 assert.deepEqual(finDeTramoDeLaSesion({ pasos: [dist(100), gym] }), { pregunta: false, fija: { sub: 'En menos de 200 m no se mide bien.' } });
 // Caminadora: con el reloj se pregunta; solo con el teléfono, fila fija.
 assert.equal(finDeTramoDeLaSesion({ pasos: [dist(1000, { sinGps: true })] }, 'ambos').pregunta, true);
-assert.deepEqual(finDeTramoDeLaSesion({ pasos: [dist(1000, { sinGps: true })] }, 'telefono'), { pregunta: false, fija: { sub: 'En caminadora el teléfono no mide.' } });
+assert.deepEqual(finDeTramoDeLaSesion({ pasos: [dist(1000, { sinGps: true })] }, 'telefono'), { pregunta: true, fija: null }, 'la caminadora ya no quita la pregunta');
 // Lapsos por distancia de un Set con reloj cuentan.
 assert.equal(finDeTramoDeLaSesion({ pasos: [{ tipo: 'reloj', deLapsos: true, tramos: [{ tipo: 'trabajo', seg: null, metros: 400 }] }] }).pregunta, true);
 
