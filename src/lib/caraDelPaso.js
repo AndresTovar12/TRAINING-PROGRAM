@@ -73,7 +73,8 @@ export function pantallaDelTramo({ paso, antes = false, enDescanso = false, apar
     return largo && !paso.sinGps && gpsDelTelefono && !cerradoGps && !sinGpsElegido ? 'deAntes' : null;
   }
   if (largo && conReloj) return continua ? 'continua' : 'interactiva';
-  if (largo && !paso.sinGps && gpsDelTelefono && !cerradoGps && !sinGpsElegido) return continua ? 'continua' : 'negra';
+  // La caminadora sin reloj también va en la negra: el teléfono no avanza, y en Automático la regla de 15 s pone «Llegué» (Andrés, 4 dic).
+  if (largo && (!paso.sinGps || paso.caminadora) && gpsDelTelefono && !cerradoGps && !sinGpsElegido) return continua ? 'continua' : 'negra';
   if (paso.sinGps && paso.termina?.por === 'tiempo' && caraDelPaso(paso) === 'gym' && !sinTiempo) return 'porTiempo';
   return null;
 }

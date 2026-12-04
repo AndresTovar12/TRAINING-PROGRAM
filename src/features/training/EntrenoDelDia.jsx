@@ -559,19 +559,30 @@ export default function EntrenoDelDia({
   const [metrosDelReloj, setMetrosDelReloj] = useState(null);
   const accionesDelReloj = useRef({});
   useEffect(() => escuchaReloj({ alAccion: (a) => accionesDelReloj.current[a]?.(),
-    alPulso: (b) => { noticiaDelReloj.current = Date.now(); setPulsoDelReloj(b); },
-    alMetros: (m) => { noticiaDelReloj.current = Date.now(); setMetrosDelReloj(m); },
+    // Si el reloj vuelve a mandar datos, se regresa a «Teléfono y reloj» (auditoría del 4 dic).
+    alPulso: (b) => { noticiaDelReloj.current = Date.now(); setRelojApagado(false); setPulsoDelReloj(b); },
+    alMetros: (m) => { noticiaDelReloj.current = Date.now(); setRelojApagado(false); setMetrosDelReloj(m); },
   }), []);
+  /* Solo cuenta con la app a la vista: mientras el teléfono duerme no llega nada y no es que el reloj se apagó. Al volver, se le dan otros 30 s. */
   useEffect(() => {
     if (!eligioReloj || relojApagado) return undefined;
+    const alVolver = () => { if (document.visibilityState === 'visible' && noticiaDelReloj.current > 0) noticiaDelReloj.current = Date.now(); };
+    document.addEventListener('visibilitychange', alVolver);
     const id = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
       if (noticiaDelReloj.current > 0 && Date.now() - noticiaDelReloj.current > 30000) {
         setRelojApagado(true);
         avisa('Tu reloj se apagó. Sigues solo con el teléfono, en Manual.');
       }
     }, 5000);
-    return () => clearInterval(id);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', alVolver); };
   }, [eligioReloj, relojApagado, avisa]);
+  // Y si regresa, se dice.
+  const estabaApagado = useRef(false);
+  useEffect(() => {
+    if (estabaApagado.current && !relojApagado) avisa('Tu reloj volvió. Sigues con teléfono y reloj.');
+    estabaApagado.current = relojApagado;
+  }, [relojApagado, avisa]);
 
   /* UN DESCANSO QUE LLEGA A CERO TERMINA SOLO: el pitido avisa y la app pasa a lo que sigue (un instante después, para que se oiga). Andrés (9 oct 2026,
      «Experiencia de workout 2.0»): el «+0:09» que seguía contando de más «podría perder el punto de que la app guíe en el entrenamiento y podría ser

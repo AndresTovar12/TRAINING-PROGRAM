@@ -67,12 +67,12 @@ export const opcionesDeLaHoja = (aparato) => {
 
 /**
  * Cómo termina ESTE tramo: 'manual' | 'auto' | null (no es un tramo por distancia: un paso por tiempo o de gym sigue como siempre).
- * `elegido`: lo de la hoja. Menos de 200 m, o en caminadora solo con el teléfono: manual.
+ * `elegido`: lo de la hoja. Menos de 200 m: manual. En caminadora, Automático se porta como Automático (Andrés, 4 dic): si nada avanza, la regla de
+ * 15 s pone «Llegué» (ver `PasoConGps`).
  */
 export function finDelTramo(paso, { elegido = MANUAL, aparato = 'ambos' } = {}) {
   if (!porDistancia(paso)) return null;
   if (!esTramoLargo(paso)) return MANUAL;
-  if (paso.sinGps && aparato === 'telefono') return MANUAL;
   return elegido === AUTOMATICO ? AUTOMATICO : MANUAL;
 }
 

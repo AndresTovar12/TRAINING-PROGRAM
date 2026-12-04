@@ -88,6 +88,8 @@ ve(caso(dist(30, { ...corre, cara: 'lejos', pieza: 'tec' }), ambos) === null, 'T
 // 8. Remo 500 m (máquina): con reloj la interactiva; solo teléfono «de lejos».
 const remo = dist(500, { cara: 'lejos', sinGps: true });
 ve(caso(remo, ambos) === 'interactiva' && caso(remo, tel) === null, 'Remo: interactiva con reloj, «de lejos» sin él');
+const caminadora = dist(1000, { ...corre, sinGps: true, caminadora: true });
+ve(caso(caminadora, ambos) === 'interactiva' && caso(caminadora, tel) === 'negra', 'Caminadora: interactiva con reloj, la negra sin él (Automático es Automático)');
 // 9. Bici fija 10 min (máquina por tiempo, de Gym o Híbrido): la interactiva por tiempo; quitando el tiempo, la de Gym.
 const biciFija = { tipo: 'ejercicio', clave: 'b', nombre: 'Bici fija', cara: 'gym', sinGps: true, termina: { por: 'tiempo', min: 600, valor: 600 } };
 ve(caso(biciFija, ambos) === 'porTiempo' && caso(biciFija, tel) === 'porTiempo', 'Bici fija por tiempo: la interactiva por tiempo');
