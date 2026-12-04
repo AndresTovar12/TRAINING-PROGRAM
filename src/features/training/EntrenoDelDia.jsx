@@ -1029,12 +1029,6 @@ export default function EntrenoDelDia({
   const negraDelTramo = conGps && !interactiva && !!finDelPaso;
   const claraPropia = (conGps && interactiva) || cardioPorTiempo;
 
-  // «Sin GPS» para un ejercicio: se recuerda en este teléfono. Lo usan el sprint y los lapsos por distancia del reloj.
-  const eligeSinGps = (nombre) => {
-    const nuevo = { ...sinGps, [nombre]: true };
-    setSinGps(nuevo);
-    try { window.localStorage.setItem(LLAVE_SIN_GPS, JSON.stringify(nuevo)); } catch { /* sin almacenamiento: vale por ahora */ }
-  };
   // «Siguiente: …» de la pantalla con mapa: el descanso que sigue, o el siguiente ejercicio con lo que pide («400 m a 4:25 min/km»).
   const sigPasoGps = paso?.i != null ? plan.pasos[paso.i + 1] : null;
   const siguienteDeGps = !sigPasoGps ? null : (sigPasoGps.tipo === 'descanso'
@@ -1059,14 +1053,13 @@ export default function EntrenoDelDia({
       {/* El paso con GPS (200 m o más) ocupa el lugar del paso normal, con la barra «Workout» arriba; «Sin GPS» o cerrar el mapa devuelve el paso normal. */}
       {conGps ? (
         <PasoConGps
-          key={paso.clave} paso={paso} meta={metrosDelPaso(paso)} carga={paso.meta?.texto ?? ''} color={colorDelTipo ?? undefined} siguiente={siguienteDeGps} pulso={pulsoDelReloj}
+          key={paso.clave} paso={paso} meta={metrosDelPaso(paso) ?? Number(paso.termina?.min)} carga={paso.meta?.texto ?? ''} color={colorDelTipo ?? undefined} siguiente={siguienteDeGps} pulso={pulsoDelReloj}
           onTermina={({ metros, seg, fin }) => {
             // Si el sprint fue lo primero del entreno, el entreno empezó cuando arrancó el sprint (no al marcarlo): si no, el tiempo total no lo contaría.
             escribe((prev) => ({ ...prev, entreno: iniciaEntreno(prev?.entreno, fin - seg * 1000, plan) }));
             listo({ reps: cantidadEnUnidad(metros, paso.termina.unidad), seg });
           }}
           arrancaSolo={interactiva || finDelPaso ? llegando && trasDescansoConTiempo : llegando}
-          onSinGps={() => eligeSinGps(paso.nombre)}
           onAnotar={({ metros }) => { setMedidoGps({ clave: paso.clave, reps: cantidadEnUnidad(metros, paso.termina.unidad) }); setCerradoGps(paso.clave); setHoja('cambiar'); }}
           onCerrar={() => setCerradoGps(paso.clave)}
           sonido={sonido} opciones={opcionesOscuras}

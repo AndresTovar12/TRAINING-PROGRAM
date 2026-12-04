@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Loader2, MapPin, Pause, Play, X } from 'lucide-react';
+import { Check, MapPin, Pause, Play } from 'lucide-react';
 import { LT, FONT, NUM_STYLE } from '@/lib/theme';
 import { agregaPunto, enVivo, fuenteDeUbicacion, textoDeRitmo } from '@/lib/ubicacion';
-import { avanceDelPaso, estadoDeRitmo, pedidoEnUnaLinea, ritmoObjetivo, segundosDeMeta, sinSenal } from '@/lib/recorrido';
-import { relojDeCronometro } from '@/lib/entrenoLibre';
+import { avanceDelPaso, estadoDeRitmo, ritmoObjetivo, segundosDeMeta, sinSenal } from '@/lib/recorrido';
 import MapaDeCarrera from '@/features/libre/MapaDeCarrera';
 import { AMBAR as AMBAR_OSCURO, BarraOscura, BotonOscuro, EnQueVa, HojaDePausa, NEGRO, NotaOscura, Numero, PastillaDelTramo, Sigue, TENUE, VERDE as VERDE_OSCURO } from '@/features/training/PantallaDeCardio';
 import { AUTOMATICO, MANUAL, textoDelFinAutomatico } from '@/lib/finDeTramo';
@@ -11,7 +10,6 @@ import { relojDe } from '@/lib/entrenoDatos';
 import { vibra } from '@/lib/avisosNativos';
 import { pitido } from '@/lib/pitidos';
 import { useSenalGps, useUbicacionActual } from '@/features/libre/useEntrenoLibre';
-import { DENTRO } from '@/lib/capas';
 
 /* EL CARDIO DEL PLAN, CON GPS (23 oct 2026). Un paso de 200 m o más (un sprint, un kilómetro, ver `lib/recorrido.js`) se hace con esta pantalla: la de la captura
    «Cardio» de la reestructura visual (`REESTRUCTURA VISUAL/USUARIO:ATLETA/TELEFONO/WORKOUT`). Andrés eligió ESTA y no la oscura del registro libre: «ayuda más a una persona
@@ -42,76 +40,10 @@ import { DENTRO } from '@/lib/capas';
 
 const SEGUNDOS_DEL_RESULTADO = 4; // lo que se ve el resultado de un sprint antes de pasar solo al descanso
 
-const BLANCO = '#FFFFFF';
-const VERDE = LT.mint;
-const AMBAR = LT.warning;
-
-const caja = { background: LT.surface, borderRadius: 20, boxShadow: '0 1px 2px rgba(17,19,24,0.04)' };
-const kmTexto = (m) => `${(Math.max(0, m) / 1000).toFixed(2)}`;
-
-function Boton({ children, onClick, variante = 'claro', disabled = false, ancho = false }) {
-  const estilos = {
-    oscuro: { background: LT.text, color: BLANCO },
-    claro: { background: LT.surface, color: LT.text, boxShadow: '0 1px 2px rgba(17,19,24,0.06)' },
-    suave: { background: 'rgba(17,19,24,0.07)', color: LT.text },
-  }[variante];
-  return (
-    <button
-      type="button" onClick={onClick} disabled={disabled}
-      style={{
-        flex: ancho ? '1 1 100%' : 1, minHeight: 58, borderRadius: 18, border: 'none', cursor: disabled ? 'default' : 'pointer', fontFamily: FONT, fontSize: 17, fontWeight: 800,
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9, touchAction: 'manipulation', opacity: disabled ? 0.5 : 1, ...estilos,
-      }}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Cuadrito({ valor, etiqueta }) {
-  return (
-    <div style={{ flex: 1, minWidth: 0, background: 'rgba(17,19,24,0.05)', borderRadius: 16, padding: '10px 6px', textAlign: 'center' }}>
-      <div style={{ fontSize: 22, fontWeight: 800, color: LT.text, lineHeight: 1.1, ...NUM_STYLE }}>{valor}</div>
-      <div style={{ fontSize: 12.5, fontWeight: 600, color: LT.text2, marginTop: 3 }}>{etiqueta}</div>
-    </div>
-  );
-}
-
-// El medidor del ritmo de ahora contra lo que pidió el coach: lento a la izquierda, rápido a la derecha, la zona buena en verde y un marcador.
-function MedidorDeRitmo({ estado, objetivo, ritmoSKm }) {
-  const dicho = { bien: ['Buen ritmo', VERDE], rapido: ['Baja el ritmo', AMBAR], lento: ['Sube el ritmo', AMBAR] }[estado?.estado];
-  return (
-    <div style={{ ...caja, padding: '14px 16px 12px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
-          <span style={{ fontSize: 40, fontWeight: 800, letterSpacing: -1, lineHeight: 1, color: LT.text, ...NUM_STYLE }}>{textoDeRitmo(ritmoSKm)}</span>
-          <span style={{ fontSize: 15, fontWeight: 700, color: LT.text2 }}>/km</span>
-        </div>
-        {dicho
-          ? <span style={{ background: dicho[1], color: BLANCO, borderRadius: 99, padding: '6px 14px', fontSize: 14.5, fontWeight: 800 }}>{dicho[0]}</span>
-          : <span style={{ color: LT.text3, fontSize: 14, fontWeight: 700 }}>Tomando ritmo…</span>}
-      </div>
-      {objetivo && (
-        <>
-          <div style={{ position: 'relative', height: 10, borderRadius: 5, background: 'rgba(17,19,24,0.08)', margin: '14px 0 8px' }}>
-            {estado && <span aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, left: `${estado.zona[0] * 100}%`, width: `${(estado.zona[1] - estado.zona[0]) * 100}%`, borderRadius: 5, background: VERDE }} />}
-            {estado && <span aria-hidden="true" style={{ position: 'absolute', top: -5, width: 5, height: 20, borderRadius: 3, background: LT.text, left: `calc(${estado.pos * 100}% - 2px)`, transition: 'left .4s' }} />}
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, fontWeight: 600, color: LT.text3, ...NUM_STYLE }}>
-            <span>lento</span>
-            <span>{textoDeRitmo(objetivo.min)} – {textoDeRitmo(objetivo.max)}</span>
-            <span>rápido</span>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
 export default function PasoConGps({
-  paso, meta, carga = '', siguiente = null, color = null, pulso = null, cabecera = null,
+  paso, meta, carga = '', pulso = null,
   arrancaSolo = false, sigueSolo = true, segResultado = SEGUNDOS_DEL_RESULTADO, sinCuenta = false,
-  onTermina, onSinGps, onAnotar, onCerrar,
+  onTermina, onAnotar, onCerrar,
   // LA VERSIÓN NEGRA (22 nov 2026, la de la lista: Running, Cycling…): primero los números, el mapa en la esquina. `tiempoTotal`, `onLista`, `enQueVa`
   // y `sigue` ({ nombre, detalle }) son de la barra y del pie; `limiteSeg` el límite del sprint (regla 11).
   oscura = false, tiempoTotal = null, onLista = null, enQueVa = null, sigue = null, limiteSeg = null, kmTotalesAntes = 0,
@@ -178,9 +110,6 @@ export default function PasoConGps({
   const perdido = fase === 'corriendo' && !pausadoDesde && !esperando && !(interactiva && metrosDelReloj !== null) && sinSenal(ultimoPunto, ahora);
   const objetivo = useMemo(() => ritmoObjetivo(carga), [carga]);
   const estado = estadoDeRitmo(vivo.ritmoSKm, objetivo);
-  const serie = paso.serieTexto ?? (paso.vueltas > 1 ? `Vuelta ${paso.vuelta} de ${paso.vueltas}` : paso.nombre);
-  const pedido = pedidoEnUnaLinea(`${meta} m`, carga);
-  const colorDelTipo = color || LT.blue;
 
   // Se llegó avanzando: en cuanto el GPS está listo, empieza solo la cuenta. Con otra señal (buscando, negado…) no hace nada: se queda el botón.
   useEffect(() => {
@@ -296,116 +225,9 @@ export default function PasoConGps({
   // «Llevas / Faltan» en manual solo si de verdad se está midiendo (un teléfono que se quedó en la banca no mide nada).
   const midiendo = fin !== MANUAL || distancia >= 15;
   const lleno = fase === 'llego' && !!final;
-  const nSeg = paso.vueltas > 1 ? paso.vueltas : 1;
-  const parteDeSeg = (i) => {
-    const hecha = lleno ? 1 : avance.parte;
-    if (nSeg === 1) return hecha;
-    return i < paso.vuelta - 1 ? 1 : (i === paso.vuelta - 1 ? hecha : 0);
-  };
   const antesDeSalir = fase === 'antes' || fase === 'cuenta';
 
-  /* La tarjeta del color del tipo, arriba: en todas las fases. */
-  const tarjetaDeColor = (
-    <div style={{ position: 'relative', overflow: 'hidden', background: colorDelTipo, color: BLANCO, borderRadius: 22, padding: '14px 18px 16px', boxShadow: '0 8px 20px rgba(17,19,24,0.12)' }}>
-      <span aria-hidden="true" style={{ position: 'absolute', right: -40, top: -50, width: 170, height: 170, borderRadius: '50%', background: 'rgba(255,255,255,0.13)' }} />
-      <div style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-        <div style={{ fontSize: 15, fontWeight: 800, whiteSpace: 'nowrap', flexShrink: 0 }}>{serie}</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-          <span style={{ fontSize: 13, fontWeight: 700, opacity: 0.92, textAlign: 'right', minWidth: 0, overflowWrap: 'anywhere', ...NUM_STYLE }}>{pedido}</span>
-          {onCerrar && fase !== 'cuenta' && fase !== 'llego' && (
-            <button type="button" onClick={onCerrar} aria-label="Cerrar el mapa" style={{ width: 30, height: 30, borderRadius: 15, border: 'none', background: 'rgba(255,255,255,0.22)', color: BLANCO, display: 'grid', placeItems: 'center', cursor: 'pointer', flexShrink: 0 }}><X size={16} /></button>
-          )}
-        </div>
-      </div>
-      <div style={{ position: 'relative', fontSize: 15, fontWeight: 600, opacity: 0.9, marginTop: 6 }}>
-        {lleno
-          ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Check size={16} strokeWidth={3} /> {fin ? 'Completado' : 'Vuelta lista'}</span>
-          : (antesDeSalir ? 'Lo que pidió tu coach' : (pausadoDesde ? 'En pausa' : 'Te faltan'))}
-      </div>
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'baseline', gap: 6, lineHeight: 1 }}>
-        <span style={{ fontSize: 92, fontWeight: 800, letterSpacing: -3, ...NUM_STYLE }}>{antesDeSalir ? meta : (lleno ? final.metros : avance.faltan)}</span>
-        <span style={{ fontSize: 28, fontWeight: 700, opacity: 0.9 }}>m</span>
-      </div>
-      <div style={{ position: 'relative', display: 'flex', gap: 5, marginTop: 12 }} aria-hidden="true">
-        {Array.from({ length: nSeg }, (_, i) => (
-          <span key={i} style={{ flex: 1, height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.28)', overflow: 'hidden' }}>
-            <span style={{ display: 'block', height: '100%', width: `${Math.round(parteDeSeg(i) * 100)}%`, background: BLANCO, borderRadius: 3, transition: 'width .4s' }} />
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-
-  const bolitaDeGps = (perdido || senal === 'sin_senal') ? AMBAR : '#22C38E';
-  // El chip «GPS» va DEBAJO del mapa y no encima: el mapa nativo de Apple se pinta sobre la página y taparía lo que esté en su rectángulo.
-  const mapita = (
-    <div>
-      <div style={{ position: 'relative', height: 150, borderRadius: 20, overflow: 'hidden', background: '#1A1F33' }}>
-        <MapaDeCarrera muestras={muestras.length || !aqui ? muestras : [aqui]} sigue={fase !== 'llego'} alto="100%" redondo={false} puntoAzul />
-      </div>
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginTop: 8, padding: '3px 9px', borderRadius: 99, background: 'rgba(15,18,32,0.7)', color: BLANCO, fontSize: 12, fontWeight: 700 }}>
-        <MapPin size={12} /> GPS
-        <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 3, background: bolitaDeGps }} />
-      </span>
-    </div>
-  );
-
   const ritmoPromedio = lleno && final.metros > 0 ? (final.seg / final.metros) * 1000 : null;
-  const cuadritos = (
-    <div style={{ display: 'flex', gap: 8 }}>
-      <Cuadrito valor={`${kmTexto(lleno ? final.metros : vivo.distanciaM)} km`} etiqueta="Distancia" />
-      <Cuadrito valor={relojDeCronometro(seg)} etiqueta="Tiempo" />
-      {lleno ? <Cuadrito valor={textoDeRitmo(ritmoPromedio)} etiqueta="Ritmo /km" /> : (pulso != null && <Cuadrito valor={String(pulso)} etiqueta="Pulso" />)}
-    </div>
-  );
-
-  let pie = null;
-  if (fase === 'llego') {
-    pie = (
-      <>
-        <button type="button" onClick={() => onTermina(final)} style={{ position: 'relative', overflow: 'hidden', flex: '1 1 100%', minHeight: 58, borderRadius: 18, border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: 17, fontWeight: 800, color: BLANCO, background: LT.text, touchAction: 'manipulation' }}>
-          {sigueSolo && segResultado > 0 && <span aria-hidden="true" style={{ position: 'absolute', left: 0, bottom: 0, height: 4, background: colorDelTipo, animation: `gps-sigue ${segResultado}s linear forwards` }} />}
-          Seguir
-        </button>
-        {onAnotar && <Boton variante="suave" ancho onClick={() => onAnotar(final)}>Cambiar el resultado</Boton>}
-      </>
-    );
-  } else if (fase === 'antes') {
-    const sinGps = senal === 'no_hay' || senal === 'negado';
-    pie = (
-      <>
-        {onSinGps && <Boton variante="claro" onClick={onSinGps}><MapPin size={18} /> Sin GPS</Boton>}
-        <Boton variante="oscuro" disabled={sinGps} onClick={arranca}>
-          <span aria-hidden="true" style={{ width: 30, height: 30, borderRadius: '50%', background: colorDelTipo, display: 'grid', placeItems: 'center' }}><Play size={15} fill="#fff" /></span> Empezar
-        </Boton>
-      </>
-    );
-  } else if (perdido) {
-    pie = (
-      <>
-        <div role="alert" style={{ flex: '1 1 100%', padding: '10px 12px', borderRadius: 14, background: 'rgba(224,123,0,0.12)', color: '#8A4B00', fontSize: 14, fontWeight: 600, lineHeight: 1.35 }}>
-          Perdimos la señal. Llevas unos {vivo.distanciaM} m de {meta}. Lo recorrido se guardó.
-        </div>
-        <Boton variante="oscuro" ancho onClick={() => setEsperando(true)}>Seguir esperando la señal</Boton>
-        <Boton variante="suave" onClick={() => termina(vivo.distanciaM)}>Terminar con lo que llevo</Boton>
-        {onAnotar
-          ? <Boton variante="suave" onClick={() => onAnotar({ metros: vivo.distanciaM, seg: Math.round(seg) })}>Anotar a mano</Boton>
-          : <Boton variante="suave" onClick={onCerrar}>Seguir sin mapa</Boton>}
-      </>
-    );
-  } else if (fase === 'corriendo') {
-    pie = (
-      <>
-        <Boton variante="claro" onClick={alternaPausa}>{pausadoDesde ? <><Play size={18} fill="currentColor" /> Seguir</> : <><Pause size={18} fill="currentColor" /> Pausar</>}</Boton>
-        {fin === MANUAL && <Boton variante="oscuro" onClick={llegue}><Check size={18} strokeWidth={3} /> Llegué</Boton>}
-        {fin === AUTOMATICO && <div style={{ flex: '1 1 100%', textAlign: 'center', fontSize: 14, fontWeight: 600, color: LT.text2 }}>{textoDelFinAutomatico(paso.termina ? paso : { termina: { cantidad: meta, unidad: 'm' } })}</div>}
-        {!fin && <Boton variante="oscuro" onClick={() => termina(vivo.distanciaM)}>
-          <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: '50%', background: colorDelTipo, display: 'grid', placeItems: 'center' }}><span style={{ width: 8, height: 8, borderRadius: 4, background: BLANCO }} /></span> Próxima vuelta
-        </Boton>}
-      </>
-    );
-  }
-
   /* ---------- LA VERSIÓN NEGRA ---------- */
   const [verMapa, setVerMapa] = useState(false);
   const [hojaPausa, setHojaPausa] = useState(false);
@@ -492,7 +314,7 @@ export default function PasoConGps({
      Una sola pieza, dos colores: la INTERACTIVA (clara; mide el reloj; pendiente de revisión) y la NEGRA (mide el teléfono). Antes de salir: título,
      tramos, la meta en un círculo, nota del coach y «Sigue». En el tramo, poca cosa: lo que falta (Automático, el círculo se llena) o el tiempo (Manual),
      tres datos chicos y los botones. La negra conserva el botón del mapa de la barra. */
-  if ((interactiva || (oscura && fin)) && !verMapa) {
+  if (!verMapa && (interactiva || fin || !oscura)) {
     const os = !interactiva;
     const T = os
       ? { fondo: 'transparent', tinta: '#fff', tenue: '#8A8F9C', caja: '#1C1D22', sombra: 'none', pista: '#24262D', pistaLlena: '#24262D', arco: '#FF4D6A', rotulo: '#8A8F9C',
@@ -657,7 +479,7 @@ export default function PasoConGps({
       if (fase === 'llego') return (<><BotonOscuro onClick={() => onAnotar?.(final)}>Cambiar</BotonOscuro><BotonOscuro azul ancho onClick={() => onTermina(final)}>Seguir</BotonOscuro></>);
       if (fase === 'antes') {
         const sinGps = senal === 'no_hay' || senal === 'negado';
-        return (<>{onSinGps && <BotonOscuro onClick={onSinGps}><MapPin size={17} /> Sin GPS</BotonOscuro>}<BotonOscuro azul ancho onClick={() => { if (!sinGps) arranca(); }}><Play size={17} fill="#fff" /> {sinGps ? 'Sin señal' : 'Empezar'}</BotonOscuro></>);
+        return (<><BotonOscuro azul ancho onClick={() => { if (!sinGps) arranca(); }}><Play size={17} fill="#fff" /> {sinGps ? 'Sin señal' : 'Empezar'}</BotonOscuro></>);
       }
       if (perdido) return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
@@ -735,33 +557,6 @@ export default function PasoConGps({
     );
   }
 
-  const textoDeSenal = { lista: 'GPS listo', buscando: 'Buscando GPS…', negado: 'Sin permiso de ubicación', sin_senal: 'Sin señal de GPS', no_hay: 'Sin GPS' }[senal];
-  return (
-    <div role="group" aria-label={paso.nombre} style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', fontFamily: FONT, color: LT.text }}>
-      {cabecera}
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-        <div style={{ maxWidth: 520, margin: '0 auto', padding: '8px 18px 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {tarjetaDeColor}
-          {!antesDeSalir && !lleno && <MedidorDeRitmo estado={estado} objetivo={objetivo} ritmoSKm={vivo.ritmoSKm} />}
-          {mapita}
-          {!antesDeSalir && cuadritos}
-          {fase === 'antes' && (
-            <div style={{ ...caja, padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 14.5, fontWeight: 600, color: LT.text2 }}>
-              {senal === 'buscando' ? <Loader2 size={16} className="spin" /> : <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 5, background: senal === 'lista' ? VERDE : AMBAR }} />}
-              <span role="status">{textoDeSenal}{arrancaSolo && senal !== 'negado' && senal !== 'no_hay' ? ' · sales solo en cuanto esté listo' : ''}</span>
-            </div>
-          )}
-          {siguiente && <div style={{ fontSize: 14, fontWeight: 600, color: LT.text2, padding: '0 2px' }}>Siguiente: <b style={{ color: LT.text }}>{siguiente}</b></div>}
-        </div>
-      </div>
-      <div style={{ flexShrink: 0, padding: '8px 0 calc(12px + var(--zona-abajo))' }}>
-        <div style={{ maxWidth: 520, margin: '0 auto', padding: '0 18px', display: 'flex', flexWrap: 'wrap', gap: 10 }}>{pie}</div>
-      </div>
-      {fase === 'cuenta' && (
-        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: 'rgba(244,245,248,0.82)', zIndex: DENTRO.medio }} aria-live="assertive">
-          <div style={{ width: 190, height: 190, borderRadius: 95, background: colorDelTipo, color: BLANCO, display: 'grid', placeItems: 'center', fontSize: 104, fontWeight: 900, ...NUM_STYLE }}>{cuenta}</div>
-        </div>
-      )}
-    </div>
-  );
+  // La pantalla vieja (clara, con el mapa grande) se quitó el 4 dic 2026 (fila 16 del plan): ningún caso llega aquí; por si acaso, la negra.
+  return null;
 }
