@@ -571,7 +571,8 @@ export function aplicaSesionDelReloj(store, r) {
     v: 1,
     ...(previo.nombre || s.entreno.nombre ? { nombre: previo.nombre || s.entreno.nombre } : null),
     inicio,
-    fin: s.entreno.fin ?? r.fin,
+    // «Seguirlo aquí»: sigue en curso en el iPhone; sin hora de fin, el tiempo corre y al terminar cuenta toda la sesión (auditoría 4 dic, falla 2).
+    ...(r.pasa ? null : { fin: s.entreno.fin ?? r.fin }),
     hechos,
     saltados,
     extra: { ...(esObjeto(previo.extra) ? previo.extra : {}), ...s.entreno.extra },
