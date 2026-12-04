@@ -242,6 +242,14 @@ prueba('repetirla (la cola reintenta) no cambia nada: llega una sola vez', () =>
   const dos = aplicaSesionDelReloj(una, r);
   assert.equal(dos, una, 'el mismo objeto: nada que guardar');
 });
+prueba('«Seguirlo aquí» (4 dic 2026): la sesión llega a medias, con su avance, y NO queda hecha', () => {
+  const r = leeResultado({ ...delReloj(), pasa: true });
+  assert.equal(r.pasa, true);
+  const reg = aplicaSesionDelReloj({}, r)['wr:sessions']['f1-w2-d5'];
+  assert.equal(reg.completed, undefined);
+  assert.equal(reg.completedAt, undefined);
+  assert.ok(Object.keys(reg.entreno.hechos).length > 0, 'lo hecho en el reloj se queda');
+});
 prueba('si ya estaba hecha (en el iPhone), lo de antes pasa a «anteriores» y lo del reloj es la vez nueva', () => {
   const hecha = { completed: true, completedAt: '2026-11-01T08:00:00.000Z', entreno: { v: 1, inicio: 1, fin: 2, hechos: { '0.1.0': { t: 1, n: 'Back Squat' } }, saltados: {} }, exercises: { 0: { weight: '70' } }, notes: 'Bien' };
   const r = leeResultado(delReloj());

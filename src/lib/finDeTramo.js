@@ -11,7 +11,7 @@
      · Tramos de menos de 200 m: siempre manuales («Menos de 200 m: manual» si eligió Automático).
      · Tramos por tiempo: terminan solos, como siempre.
      · Gym, o una sesión con distancias pero ninguna de 200 m o más: no se pregunta. Con distancias cortas, fila fija «En menos de 200 m no se mide bien.»
-     · Caminadora (el coach la marcó: `sinGps`) con «Solo teléfono»: no se pregunta. Fila fija «En caminadora el teléfono no mide.»
+     · Caminadora: la marca del coach se queda, pero ya no quita la pregunta ni pone fila fija (4 dic 2026).
    Reemplaza «¿Llevas el teléfono contigo?» (Lo llevo conmigo / Lo dejo apoyado) y «Tu teléfono no se está moviendo».
 
    Puro (sin pantalla), salvo lo que se guarda en el teléfono: `scripts/prueba-fin-de-tramo.mjs`. */
@@ -42,15 +42,13 @@ const lapsosLargos = (p) => p?.tipo === 'reloj' && p.deLapsos && (p.tramos ?? []
  * Lo que la sesión pide, según con qué entrena (`aparato`: 'ambos' | 'telefono' | 'reloj'):
  *   `{ pregunta, fija }`: `pregunta` si se pregunta Manual / Automático; `fija`: `{ sub }` la fila fija «Fin de cada tramo · Manual» con su porqué, o `null`.
  */
-export function finDeTramoDeLaSesion(plan, aparato = 'ambos') {
+export function finDeTramoDeLaSesion(plan, _aparato = 'ambos') {
   const pasos = plan?.pasos ?? [];
   const largos = pasos.filter(esTramoLargo);
   const conLargos = largos.length > 0 || pasos.some(lapsosLargos);
   const conDistancias = pasos.some(porDistancia);
   if (!conLargos) return { pregunta: false, fija: conDistancias ? { sub: 'En menos de 200 m no se mide bien.' } : null };
-  // Caminadora (y alberca, bici fija): el teléfono no se mueve con el atleta. Con el reloj sí se mide; solo con el teléfono, no.
-  const soloEnCaminadora = largos.length > 0 && largos.every((p) => p.sinGps) && !pasos.some(lapsosLargos);
-  if (soloEnCaminadora && aparato === 'telefono') return { pregunta: false, fija: { sub: 'En caminadora el teléfono no mide.' } };
+  // La caminadora ya no cambia nada de lo que se ve (Andrés, 4 dic 2026): se pregunta igual. Si nada avanza, la regla de 15 s pone «Llegué».
   return { pregunta: true, fija: null };
 }
 

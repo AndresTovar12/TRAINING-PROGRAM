@@ -25,6 +25,8 @@ enum PantallaDelReloj: Equatable {
     case libres
     case catalogo
     case nadar
+    /// «Fin de cada tramo» al empezar en el reloj una sesión con tramos de 200 m o más (4 dic 2026, fila 17 del plan).
+    case finDeTramo
 }
 
 /// Lo que va a empezar en cuanto diga dónde nada: una actividad libre o una sesión del plan.
@@ -101,6 +103,21 @@ struct FinDelReloj: Equatable {
     var largo: Double?
 }
 
+/// El tramo que manda el iPhone en la pantalla interactiva (ver `PasoConGps.jsx`, `delTramo`).
+struct TramoDelIphone: Decodable, Equatable {
+    var n: Int
+    var de: Int
+    var metaM: Double
+    var metaS: Double?
+    var fase: String
+    var desdeMs: Double?
+    var pausado: Bool
+    var segFijo: Double?
+    var faltan: Double
+    var parte: Double
+    var tarde: Bool
+}
+
 final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     /// Una sola instancia para toda la app: la usan las pantallas y el delegado que recibe el arranque desde el iPhone.
     static let compartido = ModeloDelEntreno()
@@ -148,6 +165,13 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     private var ultimoMinutoVibro: String?
     private var tresDosUnoVisto: Int?
     private var porNadar: NadoPorEmpezar?
+    /// El iPhone pidió «Seguirlo aquí»: al terminar, el resultado va a medias (`pasa`) y no se marca hecha aquí.
+    private var pasaAlTelefono = false
+    /// FIN DE CADA TRAMO EN EL RELOJ (4 dic 2026): si empieza aquí una sesión con tramos de 200 m o más, elige «Manual» o «Automático» (sin línea gris).
+    /// En Automático el tramo se marca solo al llegar a la meta (lo mide el reloj); el «Listo» sigue en pantalla por si no avanza (caminadora, bici fija).
+    private var porElegirFin: (sesion: SesionDelReloj, otraVez: Bool)?
+    private var antesDeElegirFin: PantallaDelReloj = .inicio
+    @Published private(set) var finAutomatico = UserDefaults.standard.bool(forKey: "finDeTramo.automatico")
     private var antesDeNadar: PantallaDelReloj = .inicio
 
     // MARK: Cuando el iPhone guía (como antes)
@@ -160,8 +184,10 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     @Published var inicioMs: Double?
     /// En pausa (3 dic 2026): los segundos que faltaban al pausar en el iPhone. Se ven fijos, sin correr.
     @Published var fijoS: Double?
-    /// El texto del botón principal (3 dic 2026): el mismo que el iPhone, «Arranco» o «Llegué» en un tramo. `nil`: «Listo». Vacío: sin botón (fin automático).
+    /// El texto del botón principal (3 dic 2026): el mismo que el iPhone, «Empezar» o «Llegué» en un tramo. `nil`: «Listo». Vacío: sin botón (fin automático).
     @Published var boton: String?
+    /// El tramo de la pantalla interactiva del iPhone (4 dic 2026): «2/4», el tiempo contra la meta, la barra y lo que falta. `nil` fuera de un tramo.
+    @Published var tramo: TramoDelIphone?
     @Published var pulso = 0
     private var ultimaNoticia = Date()
     private var hapticoDe: Double?
@@ -169,6 +195,8 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     private var cuentaVibrada: String?
     private var deporteGuiado = "otro"
     private var pulsoGuiado: [[Double]] = []
+    private var ultimosMetros: Double = -1
+    private var ultimosMetrosMandados = Date.distantPast
 
     let medidor = MedidorDelReloj()
     private var reloj: Timer?
@@ -234,7 +262,28 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     func empiezaSesion(_ s: SesionDelReloj, otraVez: Bool) {
         guard entreno == nil, !activo else { return }
         if s.deporte == "natacion" { preguntaDondeNada(.sesion(s, otraVez: otraVez)); return }
+        if s.pasos.contains(where: { $0.porDistancia && ($0.m ?? 0) >= 200 }) {
+            porElegirFin = (s, otraVez)
+            antesDeElegirFin = pantalla
+            pantalla = .finDeTramo
+            return
+        }
         arrancaSesion(s, otraVez: otraVez, nado: nil)
+    }
+
+    /// Eligió «Manual» o «Automático»: se recuerda y empieza la sesión.
+    func eligeFinDeTramo(automatico: Bool) {
+        guard let p = porElegirFin else { return }
+        finAutomatico = automatico
+        UserDefaults.standard.set(automatico, forKey: "finDeTramo.automatico")
+        porElegirFin = nil
+        pantalla = antesDeElegirFin
+        arrancaSesion(p.sesion, otraVez: p.otraVez, nado: nil)
+    }
+
+    func noEligeFinDeTramo() {
+        porElegirFin = nil
+        pantalla = antesDeElegirFin
     }
 
     func empiezaLibre(_ a: ActividadDelReloj) {
@@ -514,7 +563,9 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             return
         }
         WKInterfaceDevice.current().play(.stop)
-        if let s = e.sesion {
+        let pasa = pasaAlTelefono
+        pasaAlTelefono = false
+        if let s = e.sesion, !pasa {
             // Solo cuenta lo de hoy (mañana manda el plan que llegue): lo de otros días se quita.
             let hoy = claveDeHoy()
             hechasAqui = hechasAqui.filter { $0.value == hoy }
@@ -524,13 +575,16 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
         let conMapa = e.ubicacion == ModoDeUbicacion.gps.rawValue
         let todas = e.conPasos && e.hechas >= e.total
         let largoDeAlberca = e.natacion?.esAlberca == true ? e.natacion?.largo : nil
-        fin = FinDelReloj(
-            id: e.id, modo: e.modo,
-            titulo: e.modo == "libre" ? "\(e.actividad?.nombre ?? "Entreno"): guardado" : (todas || !e.conPasos ? "¡Terminaste!" : "Guardado"),
-            nombre: e.sesion?.nombre, segundos: segundos, hechas: e.conPasos ? e.hechas : nil, deSeries: e.conPasos ? e.total : nil,
-            metros: conMapa ? metrosTotales : nil, pulsoMedio: fcMedia, quien: e.sesion?.quien ?? "tu coach", conMapa: conMapa,
-            largos: largoDeAlberca.map { largosDeAlberca(eventos: 0, metros: metrosTotales, largo: $0) }, largo: largoDeAlberca
-        )
+        // «Seguirlo aquí»: no hay pantalla del final; el iPhone toma el entreno y el reloj pasa a acompañarlo.
+        if !pasa {
+            fin = FinDelReloj(
+                id: e.id, modo: e.modo,
+                titulo: e.modo == "libre" ? "\(e.actividad?.nombre ?? "Entreno"): guardado" : (todas || !e.conPasos ? "¡Terminaste!" : "Guardado"),
+                nombre: e.sesion?.nombre, segundos: segundos, hechas: e.conPasos ? e.hechas : nil, deSeries: e.conPasos ? e.total : nil,
+                metros: conMapa ? metrosTotales : nil, pulsoMedio: fcMedia, quien: e.sesion?.quien ?? "tu coach", conMapa: conMapa,
+                largos: largoDeAlberca.map { largosDeAlberca(eventos: 0, metros: metrosTotales, largo: $0) }, largo: largoDeAlberca
+            )
+        }
         var metadatos: [String: Any] = [Self.marcaDeSalud: "reloj", "TrainingLabId": e.id]
         if let n = e.natacion {
             let lugar: HKWorkoutSwimmingLocationType = n.esAlberca ? .pool : .openWater
@@ -559,7 +613,8 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
                     )
                 },
                 actividad: e.actividad,
-                natacion: nado?.lugar
+                natacion: nado?.lugar,
+                pasa: pasa ? true : nil
             )
             if self.fin?.id == e.id {
                 self.fin?.id = id
@@ -612,6 +667,14 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
         }
         // La cuenta regresiva en la muñeca (1 dic 2026, «pitidos al final del descanso»): un toque en 3, 2 y 1; el fuerte del cero es el de arriba.
         if activo, let fin = finMs { tresDosUno(fin: fin, ahora: Date().timeIntervalSince1970 * 1000) }
+        // LA DISTANCIA EN VIVO AL IPHONE (4 dic 2026, pantalla del tramo): cada 2 s, los metros que lleva el entreno (los de Salud: GPS del reloj o
+        // del iPhone cerca, o la cadencia en caminadora). El iPhone mide cada tramo restando; si el reloj no avanza, mide el teléfono.
+        if activo, Date().timeIntervalSince(ultimosMetrosMandados) >= 2, let m = medidor.metros(), m != ultimosMetros,
+           WCSession.default.activationState == .activated, WCSession.default.isReachable {
+            ultimosMetros = m
+            ultimosMetrosMandados = Date()
+            WCSession.default.sendMessage(["metros": m], replyHandler: nil, errorHandler: nil)
+        }
         guard let e = entreno else { return }
         let m = metrosDe(e)
         if m != metros { metros = m }
@@ -692,6 +755,8 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             } else if let hechos = metrosDelPaso, let meta = p.m, hechos >= meta, vibroLaMeta != p.c {
                 vibroLaMeta = p.c
                 WKInterfaceDevice.current().play(.notification)
+                // Automático: llegó a la meta, se marca solo.
+                if finAutomatico { listo() }
             }
         }
     }
@@ -747,6 +812,11 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
 
     private func recibeGuiado(_ datos: [String: Any]) {
         DispatchQueue.main.async {
+            // «Seguirlo aquí»: la sesión que entrena solo se cierra y va a medias al iPhone.
+            if (datos["orden"] as? String) == "pasa" {
+                if self.entreno?.modo == "sesion" { self.pasaAlTelefono = true; self.termina() }
+                return
+            }
             // Hay un entreno del reloj en curso: el reloj sigue mandando (el iPhone ya lo sabe y no deja empezar otro).
             if self.entreno != nil { return }
             self.ultimaNoticia = Date()
@@ -759,6 +829,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             self.inicioMs = datos["inicioMs"] as? Double
             self.fijoS = datos["fijoS"] as? Double
             self.boton = datos["boton"] as? String
+            self.tramo = (datos["tramo"] as? String).flatMap { $0.data(using: .utf8) }.flatMap { try? JSONDecoder().decode(TramoDelIphone.self, from: $0) }
             if !self.activo {
                 self.empiezaGuiado(configuracionDeApple(deporte: datos["deporte"] as? String ?? "otro", gps: ["correr", "caminar", "bici"].contains(datos["deporte"] as? String ?? "")),
                                    deporte: datos["deporte"] as? String ?? "otro")
@@ -811,6 +882,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
         inicioMs = nil
         fijoS = nil
         boton = nil
+        tramo = nil
         titulo = "Training Lab"
         detalle = ""
         pulsoGuiado = []

@@ -57,6 +57,12 @@ export async function enviaAlReloj(datos) {
   try { await alReloj('envia', datos); } catch { /* sin reloj */ }
 }
 
+/** «Seguirlo aquí» (4 dic 2026): el reloj cierra la sesión que entrenaba solo y la manda a medias; el iPhone la sigue (en Home sale «Seguir»). */
+export async function sigueloEnElTelefono() {
+  if (!enLaApp()) return false;
+  try { await alReloj('pasaAlTelefono'); return true; } catch { return false; }
+}
+
 /** El entreno terminó o se cerró: el reloj deja de medir y guarda el entreno en Apple Salud. */
 export async function terminaEnReloj() {
   if (!enLaApp() || !ultima) return;
@@ -66,9 +72,11 @@ export async function terminaEnReloj() {
 }
 
 /** Escucha lo que llega del reloj: `alAccion('listo' | 'siguiente' | 'seguir')` y `alPulso(latidos)`. Devuelve cómo dejar de escuchar. */
-export function escuchaReloj({ alAccion, alPulso }) {
+export function escuchaReloj({ alAccion, alPulso, alMetros }) {
   if (!enLaApp()) return () => {};
   const manejadores = [];
+  // Los metros del entreno del reloj, cada 2 s (4 dic 2026): el iPhone mide cada tramo restando.
+  if (alMetros) EntrenoWatch.addListener('metros', (e) => alMetros(Number(e?.metros) || 0)).then((h) => manejadores.push(h)).catch(() => {});
   EntrenoWatch.addListener('accion', (e) => alAccion?.(e?.accion)).then((h) => manejadores.push(h)).catch(() => {});
   EntrenoWatch.addListener('pulso', (e) => alPulso?.(e?.bpm ?? null)).then((h) => manejadores.push(h)).catch(() => {});
   return () => { manejadores.forEach((h) => h?.remove?.()); };

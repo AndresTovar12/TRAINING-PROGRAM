@@ -50,6 +50,7 @@ struct RaizDelReloj: View {
                 case .libres: EntrenoLibreDelReloj()
                 case .catalogo: CatalogoDelReloj()
                 case .nadar: DondeNadas()
+                case .finDeTramo: FinDeTramoDelReloj()
                 }
             }
         }

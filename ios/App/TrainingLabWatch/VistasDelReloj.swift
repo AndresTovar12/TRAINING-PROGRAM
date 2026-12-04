@@ -984,16 +984,29 @@ struct ControlesDeLaSesion: View {
         .buttonStyle(.plain)
     }
 
+    /// Acompañando al iPhone (4 dic 2026, fila 15 del plan): los mismos cuatro controles, pero cada uno se lo pide al iPhone, que es quien guía.
+    @State private var confirmaTerminarGuiado = false
+
     var body: some View {
         let e = modelo.entreno
-        let pausado = e?.pausadoEn != nil
+        let guiado = modelo.activo && e == nil
+        let pausado = guiado ? (modelo.tipo == "pausa" || (modelo.tramo?.pausado ?? false)) : e?.pausadoEn != nil
         VStack(spacing: 5) {
-            Text(e?.sesion?.nombre ?? "Entreno").font(.system(size: 12, weight: .bold)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            Text(guiado ? modelo.titulo : (e?.sesion?.nombre ?? "Entreno")).font(.system(size: 12, weight: .bold)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 5), GridItem(.flexible(), spacing: 5)], spacing: 5) {
-                control(pausado ? "Seguir" : "Pausa", pausado ? "play.fill" : "pause.fill", ColorDelReloj.ambar, Color(red: 0.23, green: 0.18, blue: 0.06)) { modelo.pausaOSigue() }
-                control("Saltar ejercicio", "forward.end.fill", ColorDelReloj.azul, Color(red: 0.12, green: 0.16, blue: 0.33)) { modelo.saltaEjercicio() }
-                control("Terminar", "xmark", ColorDelReloj.rojo, Color(red: 0.23, green: 0.08, blue: 0.09)) { modelo.pideTerminar() }
+                control(pausado ? "Seguir" : "Pausa", pausado ? "play.fill" : "pause.fill", ColorDelReloj.ambar, Color(red: 0.23, green: 0.18, blue: 0.06)) {
+                    if guiado { modelo.enviaAccion(pausado ? "seguir" : "pausa"); modelo.pagina = 1 } else { modelo.pausaOSigue() }
+                }
+                control("Saltar ejercicio", "forward.end.fill", ColorDelReloj.azul, Color(red: 0.12, green: 0.16, blue: 0.33)) {
+                    if guiado { modelo.enviaAccion("siguiente"); modelo.pagina = 1 } else { modelo.saltaEjercicio() }
+                }
+                control("Terminar", "xmark", ColorDelReloj.rojo, Color(red: 0.23, green: 0.08, blue: 0.09)) {
+                    if guiado { confirmaTerminarGuiado = true } else { modelo.pideTerminar() }
+                }
                 control("Volver", "chevron.left", ColorDelReloj.verde, Color(red: 0.09, green: 0.23, blue: 0.17)) { modelo.pagina = 1 }
+            }
+            .confirmationDialog("¿Terminar el entreno?", isPresented: $confirmaTerminarGuiado) {
+                Button("Terminar", role: .destructive) { modelo.enviaAccion("terminar"); modelo.pagina = 1 }
             }
             if let e = e {
                 Text("\(max(0, e.total - e.hechas)) series por hacer").font(.system(size: 9.5)).foregroundStyle(Color(white: 0.48))
@@ -1184,6 +1197,21 @@ struct FilaDeActividad: View {
 /// NADAR: «¿Dónde nadas?». Alberca: «¿De qué largo?», 25 m, 50 m u «Otro» (con la corona, de 10 a 100 m), con el último que usó marcado; al elegirlo empieza. El reloj
 /// cuenta los largos, sin GPS ni mapa. Aguas abiertas: empieza de una vez, con GPS y ruta. Las dos primeras pantallas se bajan si no caben; «Otro» cabe sin bajar (en
 /// un reloj de 40 mm, unos 160 × 165 pt útiles, ocupa ~120 pt de alto), porque ahí la corona cambia el número.
+/// «Fin de cada tramo» en el reloj (4 dic 2026, fila 17 del plan): solo «Manual» y «Automático», sin línea gris. Viene marcado lo último que eligió.
+struct FinDeTramoDelReloj: View {
+    @EnvironmentObject var modelo: ModeloDelEntreno
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 5) {
+                Encabezado(titulo: "Fin de cada tramo") { modelo.noEligeFinDeTramo() }
+                BotonAncho(texto: "Manual", fondo: modelo.finAutomatico ? ColorDelReloj.gris : ColorDelReloj.azul, alto: 46) { modelo.eligeFinDeTramo(automatico: false) }
+                BotonAncho(texto: "Automático", fondo: modelo.finAutomatico ? ColorDelReloj.azul : ColorDelReloj.gris, alto: 46) { modelo.eligeFinDeTramo(automatico: true) }
+            }
+        }
+    }
+}
+
 struct DondeNadas: View {
     @EnvironmentObject var modelo: ModeloDelEntreno
     private enum Paso { case donde, largo, otro }
