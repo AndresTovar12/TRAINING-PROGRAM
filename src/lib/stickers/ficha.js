@@ -310,7 +310,7 @@ export function entrenoDeActividad({ fila, series = null, muestras = null, regis
 }
 
 /** Una sesión GUIADA del plan sin reloj: lo que la app midió sola (tiempo de la sesión, series, ejercicios y kilos), más su recorrido si lo guardó. */
-export function entrenoDeSesion({ registro, inicioMs, finMs, tipo = null, nombre = null, deporte = 'fuerza', plan = true, coach = null, unidadPeso = 'kg', id = null, historial = null, programadas = null, record = null }) {
+export function entrenoDeSesion({ registro, inicioMs, finMs, tipo = null, nombre = null, deporte = 'fuerza', plan = true, coach = null, unidadPeso = 'kg', id = null, historial = null, programadas = null, record = null, guiado }) {
   return {
     id,
     programadas,
@@ -321,7 +321,7 @@ export function entrenoDeSesion({ registro, inicioMs, finMs, tipo = null, nombre
     duracionS: num(inicioMs) !== null && num(finMs) !== null ? Math.round((finMs - inicioMs) / 1000) : null,
     distanciaM: null,
     ruta: registro?.ruta ?? null,
-    guiado: guiadoDe(registro),
+    guiado: guiado !== undefined ? guiado : guiadoDe(registro),
     tipo,
     nombre,
     nombreEn: deporte === 'fuerza' ? 'Lift' : null,
@@ -330,4 +330,50 @@ export function entrenoDeSesion({ registro, inicioMs, finMs, tipo = null, nombre
     record,
     unidadPeso,
   };
+}
+
+/* UN WORKOUT DEL PLAN ANOTADO A MANO (6 dic 2026, «Compartir no hace nada», punto 4). Sin el cronómetro del entreno guiado no hay marcas con hora y la
+   hoja decía «Todavía no hay nada que contar» aunque hubiera series anotadas. Lo anotado vive en `registro.exercises[i]` (`{ weight, repsHechas }`, o
+   `{ vueltas: { 0: {…}, 1: {…} } }` si cada vuelta lleva su carga) y los nombres en el día del plan. */
+const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const numeroDe = (t) => { const n = parseFloat(String(t ?? '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : null; };
+
+/** Lo anotado a mano con la forma de `guiadoDe` (`{ series, ejercicios, volumen, lista }`), o `null` si no hay nada anotado. Las series: las vueltas
+ *  anotadas, o las del plan si se anotó el ejercicio entero. */
+export function guiadoAMano(registro, dia) {
+  const ejercicios = Array.isArray(dia?.exercises) ? dia.exercises : [];
+  const datos = obj(registro?.exercises) ? registro.exercises : {};
+  let series = 0;
+  let volumen = 0;
+  const lista = [];
+  ejercicios.forEach((ex, i) => {
+    if (!obj(ex) || ex.isNote) return;
+    const d = datos[i];
+    if (!obj(d)) return;
+    const porVuelta = obj(d.vueltas) || Array.isArray(d.vueltas);
+    const anotadas = (porVuelta ? Object.values(d.vueltas).filter(obj) : [d]).filter((v) => numeroDe(v.weight) !== null || numeroDe(v.repsHechas) !== null);
+    if (!anotadas.length) return;
+    const s = porVuelta ? anotadas.length : Math.max(1, Math.round(numeroDe(ex.sets) ?? 1));
+    const veces = porVuelta ? 1 : s; // sin vueltas, lo anotado vale para cada serie del plan
+    let r = null;
+    let kg = null;
+    anotadas.forEach((v) => {
+      const reps = numeroDe(v.repsHechas);
+      const kilos = numeroDe(v.weight);
+      if (reps !== null) r = reps;
+      if (kilos !== null) kg = Math.max(kg ?? 0, kilos);
+      if (reps !== null && kilos !== null) volumen += kilos * reps * veces;
+    });
+    series += s;
+    lista.push({ n: String(ex.name ?? '').trim() || 'Exercise', s, r, kg, seg: null });
+  });
+  return lista.length ? { series, ejercicios: lista.length, volumen: Math.round(volumen), lista } : null;
+}
+
+/** El entreno para `ficha()` de un workout del plan anotado a mano: lo anotado, sin tiempo; el día, el de «Marcar como hecha» (o hoy). `null` sin nada anotado. */
+export function entrenoAMano({ registro, dia, tipo = null, nombre = null, coach = null, unidadPeso = 'kg', id = null, programadas = null, record = null }) {
+  const guiado = guiadoAMano(registro, dia);
+  if (!guiado) return null;
+  const hecha = Date.parse(registro?.completedAt ?? '');
+  return entrenoDeSesion({ registro, inicioMs: Number.isFinite(hecha) ? hecha : Date.now(), finMs: null, tipo, nombre, plan: true, coach, unidadPeso, id, programadas, record, guiado });
 }
