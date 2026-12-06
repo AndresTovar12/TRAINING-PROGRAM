@@ -22,7 +22,7 @@ import {
   sessionForToday, weekOverview, weekdayToday, weekdayLabel,
   cursorAlDia, isoWeekKey, esDescanso, enOrdenDeSemana,
   diasDeEstaSemana, dondeVa, estaEnPausa, semanasPorDelante, reanudarPlan,
-  semanaGlobal, semanasDelPlan,
+  semanaGlobal, semanasDelPlan, diasDeLaSemana, diaQueAbre,
 } from '@/lib/training-utils';
 import HojaFlotante from '@/components/HojaFlotante';
 import NavegadorDelPlan from '@/components/NavegadorDelPlan';
@@ -1126,16 +1126,34 @@ const WeekDetail = ({
   /* Abre en el día de hoy; si hoy no entrena, en el primero de la semana.
      `dayIdx` gana cuando se llega desde la hoja del programa: ahí la persona
      dijo explícitamente qué día quiere ver. */
-  const initialIdx = useMemo(() => {
-    if (dayIdx != null && week.days[dayIdx]) return dayIdx;
-    const wd = weekdayToday();
-    const idx = week.days.findIndex((d) => d.day === wd);
-    return idx === -1 ? 0 : idx;
-  }, [week, dayIdx]);
+  const initialIdx = useMemo(() => diaQueAbre(week, dayIdx, weekdayToday()), [week, dayIdx]);
   const [selectedIdx, setSelectedIdx] = useState(initialIdx);
   // Lo que se tiene abierto, para que la hoja del programa marque "VIENDO".
   useEffect(() => { onDiaVisto?.(selectedIdx); }, [selectedIdx, onDiaVisto]);
-  const selectedDay = week.days[selectedIdx];
+  /* UNA SEMANA SIN DÍAS ES VÁLIDA (6 dic 2026, la «Semana inicial» de Mariane): antes `week.days[0].name` tronaba y salía «Esta pantalla
+     no se pudo mostrar». Ahora un aviso y el mismo botón al programa. Va después de los hooks a propósito. */
+  const selectedDay = diasDeLaSemana(week)[selectedIdx];
+  if (!selectedDay) {
+    return (
+      <div style={{ padding: '14px 18px 110px', background: LT.bg, minHeight: '100svh', fontFamily: FONT }}>
+        <h1 style={{ fontSize: 26, fontWeight: 800, color: LT.text, margin: '4px 0 18px', lineHeight: 1.15, letterSpacing: -0.4, paddingRight: 52 }}>
+          Esta semana no tiene sesiones
+        </h1>
+        {onVerPrograma && (
+          <button
+            type="button" onClick={onVerPrograma} className="kp-press"
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 48, padding: '0 18px', borderRadius: 14,
+              border: 'none', background: LT.blue, color: '#fff', cursor: 'pointer', fontFamily: FONT, fontSize: 15, fontWeight: 800,
+            }}
+          >
+            Ver todo el programa
+            <ChevronRight size={16} />
+          </button>
+        )}
+      </div>
+    );
+  }
   // El título nunca junta las sesiones con «+» ni arrastra «· ~70 min»: ver `lib/sesiones.js`.
   const selectedDayName = sinDuracion(selectedDay.name || '')
     || textoDeSesiones(sesionesDelTitulo(selectedDay))
