@@ -140,6 +140,19 @@ const WEEKDAY_LABELS = {
 // 'Lun' … 'Dom' según la fecha local del dispositivo
 const weekdayToday = (date = new Date()) => WEEKDAY_KEYS[date.getDay()];
 
+/* UNA SEMANA SIN DÍAS ES VÁLIDA (6 dic 2026, la «Semana inicial» de Mariane): la app nunca truena por la forma de un plan.
+   `diasDeLaSemana`: los días siempre como lista (vacía si la semana no trae `days`).
+   `diaQueAbre`: qué día abre la semana: el que pidió la hoja del programa si existe; si no, el de hoy; si no, el primero.
+   `null` si la semana no tiene días: la pantalla enseña el aviso «Esta semana no tiene sesiones». Prueba: `scripts/prueba-semana-sin-dias.mjs`. */
+const diasDeLaSemana = (week) => (Array.isArray(week?.days) ? week.days : []);
+function diaQueAbre(week, dayIdx, hoy = weekdayToday()) {
+  const dias = diasDeLaSemana(week);
+  if (!dias.length) return null;
+  if (dayIdx != null && dias[dayIdx]) return dayIdx;
+  const i = dias.findIndex((d) => d?.day === hoy);
+  return i === -1 ? 0 : i;
+}
+
 /**
  * El día de hoy como texto, '2026-09-24', en la hora del teléfono.
  *
@@ -955,6 +968,7 @@ const reparaCursor = (planCrudo, guardado, { base = null } = {}) => {
 };
 
 export {
+  diasDeLaSemana, diaQueAbre,
   selloDelPlan, tieneSelloDe, reparaCursor,
   ESTRUCTURAS, estructuraDelPlan, kindDeEstructura, semanasDelPlan, semanaGlobal,
   sessionId, calc1RM, today, greeting, isLoadedExercise, isValidCursor,
