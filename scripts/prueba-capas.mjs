@@ -5,7 +5,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 
 const RAIZ = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const { CAPA } = await import(path.join(RAIZ, 'src/lib/capas.js'));
+const { CAPA, capaEncimaDe } = await import(path.join(RAIZ, 'src/lib/capas.js'));
 const css = fs.readFileSync(path.join(RAIZ, 'src/index.css'), 'utf8');
 
 const delCss = Object.fromEntries([...css.matchAll(/--capa-([a-z]+):\s*(\d+);/g)].map(([, n, v]) => [n, Number(v)]));
@@ -16,6 +16,15 @@ assert.equal(Object.keys(delCss).length, Object.keys(CAPA).length, 'index.css ti
 const orden = ['pagina', 'subpagina', 'barra', 'franja', 'ventana', 'pantalla', 'lista', 'aviso'];
 assert.deepEqual(Object.keys(CAPA), orden, 'las capas cambiaron de nombre o de orden');
 orden.reduce((antes, n) => { assert.ok(CAPA[n] > antes, `«${n}» debe ir encima de la anterior`); return CAPA[n]; }, -Infinity);
+
+// Lo que se abre DESDE una ventana queda arriba de ella (6 dic 2026, «Compartir no hace nada»; la prueba en pantalla: `prueba-capas-encimadas.mjs`).
+assert.equal(capaEncimaDe('ventana'), CAPA.ventana, 'una ventana sola va en su capa');
+assert.equal(capaEncimaDe('ventana', CAPA.ventana), CAPA.ventana + 1, 'la hoja de stickers abierta desde la página del entreno: un piso arriba');
+assert.equal(capaEncimaDe('ventana', CAPA.ventana + 1), CAPA.ventana + 2, '«Cambiar el nombre» abierto desde la hoja: otro piso');
+assert.ok(capaEncimaDe('ventana', CAPA.ventana + 2) < CAPA.pantalla, 'tres ventanas anidadas siguen debajo de la cámara y el video');
+assert.equal(capaEncimaDe('aviso', CAPA.ventana), CAPA.aviso, 'una confirmación desde una ventana se queda en la suya, que ya es más alta');
+assert.equal(capaEncimaDe('pantalla', CAPA.ventana + 1), CAPA.pantalla, 'el editor de Carrete desde la hoja: en «pantalla»');
+assert.equal(capaEncimaDe('ventana', CAPA.pantalla), CAPA.pantalla + 1, 'una hoja abierta desde la cámara queda encima de la cámara');
 
 // La suma de zonas de PantallaCompleta (la función es pura; el archivo es JSX, así que se lee su texto y se evalúa solo esa parte).
 const fuente = fs.readFileSync(path.join(RAIZ, 'src/components/PantallaCompleta.jsx'), 'utf8');

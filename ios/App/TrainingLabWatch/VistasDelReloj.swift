@@ -1194,9 +1194,6 @@ struct FilaDeActividad: View {
     }
 }
 
-/// NADAR: «¿Dónde nadas?». Alberca: «¿De qué largo?», 25 m, 50 m u «Otro» (con la corona, de 10 a 100 m), con el último que usó marcado; al elegirlo empieza. El reloj
-/// cuenta los largos, sin GPS ni mapa. Aguas abiertas: empieza de una vez, con GPS y ruta. Las dos primeras pantallas se bajan si no caben; «Otro» cabe sin bajar (en
-/// un reloj de 40 mm, unos 160 × 165 pt útiles, ocupa ~120 pt de alto), porque ahí la corona cambia el número.
 /// «Fin de cada tramo» en el reloj (4 dic 2026, fila 17 del plan): solo «Manual» y «Automático», sin línea gris. Viene marcado lo último que eligió.
 struct FinDeTramoDelReloj: View {
     @EnvironmentObject var modelo: ModeloDelEntreno
@@ -1212,6 +1209,9 @@ struct FinDeTramoDelReloj: View {
     }
 }
 
+/// NADAR: «¿Dónde nadas?». Alberca: «¿De qué largo?», 25 m, 50 m u «Otro» (con la corona, de 10 a 100 m), con el último que usó marcado; al elegirlo empieza. El reloj
+/// cuenta los largos, sin GPS ni mapa. Aguas abiertas: empieza de una vez, con GPS y ruta. Las dos primeras pantallas se bajan si no caben; «Otro» cabe sin bajar (en
+/// un reloj de 40 mm, unos 160 × 165 pt útiles, ocupa ~120 pt de alto), porque ahí la corona cambia el número.
 struct DondeNadas: View {
     @EnvironmentObject var modelo: ModeloDelEntreno
     private enum Paso { case donde, largo, otro }

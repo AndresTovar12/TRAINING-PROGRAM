@@ -420,7 +420,7 @@ export function pasosDeLaLista(day) {
     // Sin GPS (reglas 7 y 8): en la alberca, en la bici fija y en la caminadora el teléfono no se mueve con el atleta.
     const deporte = x.dxp ?? (day.disciplina === 'nadar' ? 'nado' : day.disciplina === 'bici' ? 'bici' : 'correr');
     const sinGps = deporte === 'nado' || (deporte === 'bici' && !x.dxp && day.lugar !== 'ruta') || !!x.cam;
-    const ctx = { serie: pi + 1, pieza: llaveDePieza(x), nombreDeLaPieza: texto(x.nom) || NOMBRE_DE_PIEZA[llaveDePieza(x)] || 'Parte', deLaLista: true, deporteDeLaParte: deporte, ...(sinGps ? { sinGps: true } : null) };
+    const ctx = { serie: pi + 1, pieza: llaveDePieza(x), nombreDeLaPieza: texto(x.nom) || NOMBRE_DE_PIEZA[llaveDePieza(x)] || 'Parte', deLaLista: true, deporteDeLaParte: deporte, ...(sinGps ? { sinGps: true } : null), ...(x.cam ? { caminadora: true } : null) };
     const suyos = cara(x, `t${pi}`, ctx);
     if (suyos.length) suyos[0] = { ...suyos[0], encabezado: x.nom || suyos[0].nombre };
     // Cada paso dice qué pantalla le toca (`lib/caraDelPaso.js`). Lo que no dijo otra cosa: la negra SOLO si la pantalla tiene números que cambian.

@@ -96,3 +96,32 @@ Cada punto: se construye, se le enseña a Andrés, y solo entonces se marca ✅.
 
 ## Sin fila en el dibujo (no se tocan)
 Natación, ciclismo en ruta, bici fija y pasos por tiempo de la lista de Running, transiciones, descanso «hasta recuperarte», límites de Gym, cardio por calorías, «Antes de empezar», pantalla final, el reloj solo, el registro libre en sí.
+
+## Auditoría del 4 dic (13 cambios de 03aaf36 a 1f45a40)
+Cada falla, primero con una prueba que fallaba; después el arreglo.
+
+**Fallas confirmadas**
+1. ✅ Lapsos: «Pausar» dejaba atorado. Regla pura `lib/botonesDelTramo.js` (+ `prueba-botones-del-tramo.mjs`): ningún botón visible sin acción; en pausa sin hoja el mismo botón dice «▶ Seguir». «☰ Workout» solo sale si lleva a algún lado. Los lapsos reciben `alReloj` (Pausa/Seguir desde el reloj). La carrera continua usa la misma regla.
+2. ✅ «Seguirlo aquí» congelaba el tiempo. Con `pasa` el entreno llega sin hora de fin; el tiempo corre y al terminar cuenta toda la sesión (prueba en `prueba-reloj-sin-iphone.mjs`). Si el reloj no está cerca: «Tu reloj no está cerca. Acércalo y vuelve a tocar.» y el botón vuelve (también a los 30 s sin respuesta).
+3. ✅ Natación y ciclismo («sin fila») cambiaron. Natación vuelve a «de lejos» como antes (con o sin reloj); ciclismo en ruta vuelve a la negra de antes (`deAntes`). Remo y caminadora con reloj siguen en la interactiva.
+4. ✅ Gym por metros. Regla de Andrés: con kilos (marcado con carga, kg o %) se queda en Gym; sin kilos va «de lejos».
+
+**Riesgos**
+- ✅ Reloj apagado: solo cuenta con la app a la vista, da 30 s al volver, y regresa a «Teléfono y reloj» con aviso si el reloj vuelve a mandar datos.
+- ✅ Vuelve «Cambiar» el resultado al terminar el tramo. Borrados del código: «Lo lograste / arriba del límite» y el estado del GPS antes de «Empezar» (también en la negra de antes del ciclismo).
+- ✅ Intervalos: avisan por tiempo («Vas tarde»), ya no vibran ni pitan por ritmo. Carrera continua y ciclismo siguen por ritmo.
+- ✅ Caminadora con solo teléfono: Automático es Automático (sin caso especial en `finDelTramo`; su prueba se cambió a la regla nueva de Andrés) y va en la negra; si no avanza, la regla de 15 s pone «Llegué». Marca `caminadora` / `_caminadora` para distinguirla del remo.
+
+**La regla en un solo lugar**
+- ✅ `pantallaDelTramo` en `lib/caraDelPaso.js`: recibe el paso, con qué entrena, si el reloj se apagó, si hay GPS y lo apagado antes; devuelve qué pantalla sale. `EntrenoDelDia.jsx` solo la usa. Pruebas en `prueba-cara-del-paso.mjs`: los casos del tablero (con y sin reloj) y los «sin fila» (natación, ciclismo en ruta, bici fija de la lista).
+
+**Limpieza**
+- ✅ `PasoConGps.jsx`: comentario de arriba nuevo; fuera las ramas «sin fin de tramo» y el final «por si acaso»; la negra de antes queda solo para ciclismo y la vista del mapa. Los avisos nuevos del revisor resueltos (quedan 2 que ya estaban antes del cambio).
+- ✅ `RelojDelBloque.jsx`: comentarios sin «Sin GPS» ni `alElegirSinGps`.
+- ✅ `finDeTramo.js`: sin el parámetro que no se usaba; comentario de la prueba de caminadora al día.
+- ✅ `VistasDelReloj.swift`: el comentario de NADAR otra vez encima de `DondeNadas`.
+- ⏸ «Sin GPS» guardado (`tl:sin-gps`): propuesta pendiente de Andrés (ver abajo).
+
+**Pendiente de decidir**
+- `tl:sin-gps`: propongo dejar de leerla y borrarla una vez del teléfono (hoy, quien eligió «Sin GPS» antes nunca vuelve a ver el GPS en ese ejercicio y no hay botón para regresarlo).
+- Ciclismo en ruta «como antes»: dos diferencias contra 03aaf36 que vienen de decisiones generales: dice «Empezar» (no «Arranco») y ya no tiene «Sin GPS» ni «Lo lograste»/estado del GPS.

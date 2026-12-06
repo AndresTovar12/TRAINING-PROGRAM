@@ -1,6 +1,6 @@
 /* Qué pantalla le toca a cada paso (`lib/caraDelPaso.js`). `node scripts/prueba-cara-del-paso.mjs`.
    Lo que cuida: que la app ya no ADIVINE la pantalla por la sesión. Una sentadilla dentro de una sesión con carrera (el Híbrido) va en la de Gym. */
-import { caraDelPaso, esDeNumeros, pantallaDelPaso, CARAS_DE_PASO } from '../src/lib/caraDelPaso.js';
+import { caraDelPaso, esDeNumeros, pantallaDelPaso, pantallaDelTramo, CARAS_DE_PASO } from '../src/lib/caraDelPaso.js';
 import { pasosDeLaSesion } from '../src/lib/entreno.js';
 import { readFileSync } from 'node:fs';
 
@@ -60,6 +60,59 @@ const sinVideo = pasosDeLaSesion({ name: 'x', exercises: [], tramos: [{ id: 'c',
 const conVideo = pasosDeLaSesion({ name: 'x', exercises: [], tramos: [{ id: 'c', k: 'tr', rol: 'cal', forma: 'video', video: { url: '/v.mp4', duracion: 60 } }] }).pasos[0];
 ve(caraDelPaso(conVideo) === 'guiado', 'Un calentamiento guiado con video va en la del video');
 ve(caraDelPaso(sinVideo) === 'gym', 'Un «guiado» al que no le eligieron video no se queda sin pantalla');
+
+/* ---- LA PANTALLA DEL TRAMO (auditoría del 4 dic 2026): toda la regla en `pantallaDelTramo`, un caso por cada caso del tablero «Trabajos» y por cada
+   caso «sin fila» (natación, ciclismo), que deben dar lo mismo que antes del cambio. ---- */
+const dist = (m, extra = {}) => ({ tipo: 'ejercicio', clave: 'x', nombre: 'X', termina: { por: 'distancia', min: m, cantidad: String(m), unidad: 'm' }, ...extra });
+const corre = { deLaLista: true, deporteDeLaParte: 'correr', cara: 'numeros' };
+const caso = (paso, extra = {}) => pantallaDelTramo({ paso, gpsDelTelefono: true, ...extra });
+const ambos = { aparato: 'ambos' };
+const tel = { aparato: 'telefono' };
+// 1. Carrera continua 5 km: como el registro libre, con o sin reloj.
+const continua = dist(5000, { ...corre, pieza: 'tr:continua' });
+ve(caso(continua, ambos) === 'continua' && caso(continua, tel) === 'continua', 'Carrera continua: como el registro libre, con y sin reloj');
+// 2. Intervalos 4 × 400 m: con reloj la interactiva; solo teléfono la negra (Manual o Automático: la misma pantalla).
+const int400 = dist(400, { ...corre, pieza: 'tr:int', vueltas: 4 });
+ve(caso(int400, ambos) === 'interactiva', 'Intervalos con reloj: la interactiva');
+ve(caso(int400, tel) === 'negra', 'Intervalos solo teléfono: la negra');
+ve(caso(int400, { ...ambos, relojApagado: true }) === 'negra', 'Intervalos con el reloj apagado a mitad: la negra');
+ve(caso(int400, { ...tel, gpsDelTelefono: false }) === null, 'Intervalos sin GPS en el teléfono: la de siempre (cara del paso)');
+// 3. Carrera 400 m después de las pesas (Gym o Híbrido): la misma regla que Running.
+const gym400 = dist(400, { cara: 'lejos' });
+ve(caso(gym400, ambos) === 'interactiva' && caso(gym400, tel) === 'negra', 'Carrera después de las pesas: la misma regla que Running');
+// 5. 400 m con video: igual que Intervalos.
+ve(caso(dist(400, { ...corre, pieza: 'int:series' }), tel) === 'negra', '400 m con video: igual que Intervalos');
+// 6-7. Sprints 4 × 60 m y técnica 3 × 30 m: no es pantalla del tramo (va «de lejos»).
+ve(caso(dist(60, { ...corre, cara: 'lejos', sprints: 4 }), ambos) === null, 'Sprints de 60 m: «de lejos», con o sin reloj');
+ve(caso(dist(30, { ...corre, cara: 'lejos', pieza: 'tec' }), ambos) === null, 'Técnica de 30 m: «de lejos»');
+// 8. Remo 500 m (máquina): con reloj la interactiva; solo teléfono «de lejos».
+const remo = dist(500, { cara: 'lejos', sinGps: true });
+ve(caso(remo, ambos) === 'interactiva' && caso(remo, tel) === null, 'Remo: interactiva con reloj, «de lejos» sin él');
+const caminadora = dist(1000, { ...corre, sinGps: true, caminadora: true });
+ve(caso(caminadora, ambos) === 'interactiva' && caso(caminadora, tel) === 'negra', 'Caminadora: interactiva con reloj, la negra sin él (Automático es Automático)');
+// 9. Bici fija 10 min (máquina por tiempo, de Gym o Híbrido): la interactiva por tiempo; quitando el tiempo, la de Gym.
+const biciFija = { tipo: 'ejercicio', clave: 'b', nombre: 'Bici fija', cara: 'gym', sinGps: true, termina: { por: 'tiempo', min: 600, valor: 600 } };
+ve(caso(biciFija, ambos) === 'porTiempo' && caso(biciFija, tel) === 'porTiempo', 'Bici fija por tiempo: la interactiva por tiempo');
+ve(caso(biciFija, { ...tel, sinTiempo: true }) === null, 'Bici fija sin el tiempo: la de Gym');
+// 10. Sentadilla: la de Gym.
+ve(caso({ tipo: 'ejercicio', clave: 's', nombre: 'Sentadilla', cara: 'gym', termina: { por: 'reps' } }, ambos) === null, 'Sentadilla: la de Gym');
+// Ni antes de empezar ni en un descanso.
+ve(caso(int400, { ...ambos, antes: true }) === null && caso(int400, { ...ambos, enDescanso: true }) === null, 'Antes de empezar o en un descanso: no hay pantalla del tramo');
+// SIN FILA: natación y ciclismo, como antes del cambio (03aaf36).
+const nado = dist(400, { deLaLista: true, deporteDeLaParte: 'nado', sinGps: true, cara: 'lejos' });
+ve(caso(nado, ambos) === null && caso(nado, tel) === null, 'Natación de 400 m: como antes («de lejos»), con o sin reloj');
+const ruta = dist(1000, { deLaLista: true, deporteDeLaParte: 'bici', cara: 'numeros' });
+ve(caso(ruta, ambos) === 'deAntes' && caso(ruta, tel) === 'deAntes', 'Ciclismo en ruta: la negra de antes, con o sin reloj');
+const biciLista = { tipo: 'ejercicio', clave: 'bl', nombre: 'Rodada', deLaLista: true, deporteDeLaParte: 'bici', sinGps: true, cara: 'numeros', termina: { por: 'tiempo', min: 600 } };
+ve(caso(biciLista, ambos) === null, 'Bici fija de la lista por tiempo: como antes (la negra de cuenta)');
+
+/* ---- GYM POR METROS (auditoría, falla 4; Andrés: si lleva kilos, se queda en Gym; sin kilos, «de lejos») ---- */
+const sesionGym = (exercises) => pasosDeLaSesion({ name: 'Gym', exercises });
+const pasoDe = (ex) => trabajo(sesionGym([ex]))[0];
+ve(caraDelPaso(pasoDe({ name: 'Sprint', sets: '1', reps: '60 m' })) === 'lejos', 'Gym: un sprint de 60 m sin kilos va «de lejos»');
+ve(caraDelPaso(pasoDe({ name: 'Farmer walk', sets: '1', reps: '20 m', intensity: '40 kg' })) === 'gym', 'Gym: un farmer walk de 20 m con 40 kg se queda en Gym');
+ve(caraDelPaso(pasoDe({ name: 'Trineo', sets: '1', reps: '20 m', intensity: '80%' })) === 'gym', 'Gym: un trineo con % se queda en Gym');
+ve(caraDelPaso(pasoDe({ name: 'Zancada caminando', sets: '1', reps: '20 m', carga: true })) === 'gym', 'Gym: una zancada que el coach marcó con carga se queda en Gym');
 
 console.log(fallas ? `\n${fallas} ✗` : '\nTodo bien: cada paso dice su pantalla.');
 process.exit(fallas ? 1 : 0);

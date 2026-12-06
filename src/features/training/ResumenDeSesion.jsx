@@ -51,7 +51,7 @@ export default function ResumenDeSesion({ atletaId, almacen = 'wr:sessions', reg
   const [coach, setCoach] = useState(null); // { usuario, nombre }
   const [vuelta, setVuelta] = useState(0);
   // Lo de la sesión se toma al abrir (como en la hoja de stickers): mientras la página está abierta no hay que volver a buscar con otros datos.
-  const paraCargar = useRef({ atletaId, registro, sesionId, nombre, tipo, coachId, unidadPeso, programadas, record, tipoDeSesion });
+  const paraCargar = useRef({ atletaId, registro, sesionId, nombre, dia, tipo, coachId, unidadPeso, programadas, record, tipoDeSesion });
   useEffect(() => {
     const d = paraCargar.current;
     let vivo = true;

@@ -165,6 +165,13 @@ export function EntrenoEnElReloj({ compacta = false }) {
   const enCurso = useRelojEnCurso();
   // «Seguirlo aquí» (4 dic 2026, fila 17 del plan): el reloj cierra su sesión y la manda a medias; aquí sale como «Seguir» y el reloj la acompaña.
   const [pasando, setPasando] = useState(false);
+  const [lejos, setLejos] = useState(false);
+  // Si el reloj no contesta en 30 s, el botón vuelve (no se queda «Pasando…» para siempre).
+  useEffect(() => {
+    if (!pasando) return undefined;
+    const t = setTimeout(() => { setPasando(false); setLejos(true); }, 30000);
+    return () => clearTimeout(t);
+  }, [pasando]);
   if (!enCurso) return null;
   const sesion = enCurso.modo === 'sesion';
   const hora = new Date(enCurso.desde).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
@@ -181,10 +188,10 @@ export function EntrenoEnElReloj({ compacta = false }) {
         <b style={{ display: 'block', fontSize: 15, lineHeight: 1.3, color: KP.ink }}>Entreno en curso en tu reloj</b>
         {/* La hora va sola en su renglón: «7:06 p. m.» ya termina en punto. */}
         <span style={{ display: 'block', fontSize: 13, color: KP.ink2, marginTop: 2, lineHeight: 1.35 }}>{`${enCurso.titulo} · desde las ${hora}`}</span>
-        <span style={{ display: 'block', fontSize: 13, color: KP.ink2, lineHeight: 1.35 }}>{pasando ? 'Pasando a tu teléfono…' : 'Termínalo en tu reloj: aquí aparece solo.'}</span>
+        <span style={{ display: 'block', fontSize: 13, color: KP.ink2, lineHeight: 1.35 }}>{pasando ? 'Pasando a tu teléfono…' : lejos ? 'Tu reloj no está cerca. Acércalo y vuelve a tocar.' : 'Termínalo en tu reloj: aquí aparece solo.'}</span>
       </span>
       {sesion && !pasando && (
-        <button type="button" className="kp-press" onClick={async () => { setPasando(true); if (!(await sigueloEnElTelefono())) setPasando(false); }}
+        <button type="button" className="kp-press" onClick={async () => { setLejos(false); setPasando(true); if (!(await sigueloEnElTelefono())) { setPasando(false); setLejos(true); } }}
           style={{ marginLeft: 'auto', flex: 'none', minHeight: 40, padding: '0 14px', borderRadius: 12, border: 'none', background: KP.blue, color: '#fff', fontFamily: FONT, fontSize: 14, fontWeight: 800, cursor: 'pointer' }}>
           Seguirlo aquí
         </button>

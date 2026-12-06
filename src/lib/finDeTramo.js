@@ -39,10 +39,10 @@ export const esTramoLargo = (p) => porDistancia(p) && Number(p.termina.min) >= M
 const lapsosLargos = (p) => p?.tipo === 'reloj' && p.deLapsos && (p.tramos ?? []).some((t) => t.tipo === 'trabajo' && t.seg == null && Number(t.metros) >= METROS_DEL_TRAMO);
 
 /**
- * Lo que la sesión pide, según con qué entrena (`aparato`: 'ambos' | 'telefono' | 'reloj'):
+ * Lo que la sesión pide (desde el 4 dic 2026 ya no depende de con qué entrena: la caminadora no cambia nada):
  *   `{ pregunta, fija }`: `pregunta` si se pregunta Manual / Automático; `fija`: `{ sub }` la fila fija «Fin de cada tramo · Manual» con su porqué, o `null`.
  */
-export function finDeTramoDeLaSesion(plan, _aparato = 'ambos') {
+export function finDeTramoDeLaSesion(plan) {
   const pasos = plan?.pasos ?? [];
   const largos = pasos.filter(esTramoLargo);
   const conLargos = largos.length > 0 || pasos.some(lapsosLargos);
@@ -67,12 +67,12 @@ export const opcionesDeLaHoja = (aparato) => {
 
 /**
  * Cómo termina ESTE tramo: 'manual' | 'auto' | null (no es un tramo por distancia: un paso por tiempo o de gym sigue como siempre).
- * `elegido`: lo de la hoja. Menos de 200 m, o en caminadora solo con el teléfono: manual.
+ * `elegido`: lo de la hoja. Menos de 200 m: manual. En caminadora, Automático se porta como Automático (Andrés, 4 dic): si nada avanza, la regla de
+ * 15 s pone «Llegué» (ver `PasoConGps`).
  */
 export function finDelTramo(paso, { elegido = MANUAL, aparato = 'ambos' } = {}) {
   if (!porDistancia(paso)) return null;
   if (!esTramoLargo(paso)) return MANUAL;
-  if (paso.sinGps && aparato === 'telefono') return MANUAL;
   return elegido === AUTOMATICO ? AUTOMATICO : MANUAL;
 }
 
