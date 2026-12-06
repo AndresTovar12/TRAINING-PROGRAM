@@ -305,6 +305,14 @@ function pasoDeLaClase(day, c) {
   };
 }
 
+/** ¿El ejercicio lleva kilos? El coach lo marcó con carga, o la intensidad dice kilos o un % del máximo. */
+function llevaKilos(ex, ef) {
+  if (ex?.carga === true || ex?.carga === 'si') return true;
+  if (ex?.carga === false || ex?.carga === 'no') return false;
+  const c = leeCarga(ef ?? ex);
+  return c.tipo === 'kg' || c.tipo === 'pct' || /\b(kg|kgs|kilos|lb|lbs)\b/i.test(String((ef ?? ex)?.intensity ?? ''));
+}
+
 export function pasosDeLaSesion(day, { deporte } = {}) {
   // El Híbrido llega como ejercicios de Gym (ver `lib/hibridoAlAtleta.js`): usa las mismas pantallas, relojes y descansos.
   day = conHibrido(day);
@@ -466,10 +474,11 @@ export function pasosDeLaSesion(day, { deporte } = {}) {
               ...(limiteDe(ef) ? { limiteSeg: limiteDe(ef) } : null),
               // Del Híbrido: un sprint corto va «de lejos»; una máquina o la caminadora, sin GPS (ver `lib/hibridoAlAtleta.js`).
               ...(ex._cara ? { cara: ex._cara } : null),
-              // Un tramo por distancia de Gym (un sprint, el remo, una carrera) va «de lejos», como en Running (4 dic 2026, fila 9). Si es de 200 m o más y se
-              // puede medir, el entreno lo pone en la pantalla del tramo (negra o interactiva) antes de llegar aquí.
-              ...(!ex._cara && terminaDe(ef)?.por === 'distancia' ? { cara: 'lejos' } : null),
+              // Un tramo por distancia de Gym SIN kilos (un sprint, una carrera) va «de lejos», como en Running (4 dic 2026, fila 9). CON kilos (un farmer walk,
+              // un trineo, la zancada que el coach marcó con carga) se queda en Gym (auditoría del 4 dic, falla 4; regla de Andrés).
+              ...(!ex._cara && terminaDe(ef)?.por === 'distancia' && !llevaKilos(ex, ef) ? { cara: 'lejos' } : null),
               ...(ex._sinGps ? { sinGps: true } : null),
+              ...(ex._caminadora ? { caminadora: true } : null),
               ...(ex._sprint ? { sprint: ex._sprint.k, sprints: ex._sprint.n } : null),
               intensidad: 'trabajo',
             });

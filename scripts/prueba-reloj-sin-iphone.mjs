@@ -8,7 +8,7 @@ import {
   cosaDelReloj, crudoDelReloj, enCursoDelReloj, esDelRelojDeTrainingLab, fechasDelReloj, firmaDelPlan, kilosDelPaso, leeResultado, llegoDelReloj, pasosParaElReloj,
   natacionDe, planParaElReloj, preparaLibreDelReloj, saltaLosDelReloj, sesionParaElReloj,
 } from '../src/lib/relojSinTelefono.js';
-import { pasosDeLaSesion, vistaDelEntreno } from '../src/lib/entreno.js';
+import { pasosDeLaSesion, terminaEntreno, vistaDelEntreno } from '../src/lib/entreno.js';
 import { readFileSync } from 'node:fs';
 import { construyeActividad, preparaEntreno, separaRepetidos } from '../src/lib/metricas/construye.js';
 import { estimaUmbrales } from '../src/lib/metricas/calculos.js';
@@ -249,6 +249,17 @@ prueba('«Seguirlo aquí» (4 dic 2026): la sesión llega a medias, con su avanc
   assert.equal(reg.completed, undefined);
   assert.equal(reg.completedAt, undefined);
   assert.ok(Object.keys(reg.entreno.hechos).length > 0, 'lo hecho en el reloj se queda');
+});
+prueba('«Seguirlo aquí»: el entreno llega SIN hora de fin; el tiempo sigue corriendo y al terminar cuenta toda la sesión (auditoría 4 dic, falla 2)', () => {
+  const r = leeResultado({ ...delReloj(), pasa: true });
+  const reg = aplicaSesionDelReloj({}, r)['wr:sessions']['f1-w2-d5'];
+  assert.equal(reg.entreno.fin, undefined, 'en curso: sin fin');
+  const plan = pasosDeLaSesion(fuerza);
+  const a = vistaDelEntreno(plan, reg.entreno, inicio + 10 * 60000).transcurrido;
+  const b = vistaDelEntreno(plan, reg.entreno, inicio + 55 * 60000).transcurrido;
+  assert.ok(b > a, 'el tiempo de la sesión crece');
+  const terminado = terminaEntreno(reg.entreno, inicio + 55 * 60000);
+  assert.equal(terminado.fin - terminado.inicio, 55 * 60000, '10 min en el reloj + 45 en el teléfono = 55');
 });
 prueba('si ya estaba hecha (en el iPhone), lo de antes pasa a «anteriores» y lo del reloj es la vez nueva', () => {
   const hecha = { completed: true, completedAt: '2026-11-01T08:00:00.000Z', entreno: { v: 1, inicio: 1, fin: 2, hechos: { '0.1.0': { t: 1, n: 'Back Squat' } }, saltados: {} }, exercises: { 0: { weight: '70' } }, notes: 'Bien' };

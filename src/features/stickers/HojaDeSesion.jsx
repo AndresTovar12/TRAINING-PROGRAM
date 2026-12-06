@@ -36,7 +36,7 @@ export function useProgramadoDeLaSesion({ dia, registro, sesionId }) {
 export default function HojaDeSesion({ atletaId, registro, sesionId, nombre, dia = null, tipo = null, coachId = null, unidadPeso = 'kg', onCerrar, capa }) {
   const tipoDeSesion = useTipoDeSesion();
   const programado = useProgramadoDeLaSesion({ dia, registro, sesionId });
-  const inicial = useRef({ atletaId, registro, sesionId, nombre, tipo, coachId, unidadPeso, tipoDeSesion, ...programado });
+  const inicial = useRef({ atletaId, registro, sesionId, nombre, dia, tipo, coachId, unidadPeso, tipoDeSesion, ...programado });
   const cargar = useCallback(async () => {
     const { coachId: id, tipoDeSesion: tipoDe, ...resto } = inicial.current;
     const coach = await coachDe(id);

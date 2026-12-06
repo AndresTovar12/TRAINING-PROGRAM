@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { capa as numeroDeCapa, DENTRO } from '@/lib/capas';
+import { capaEncimaDe, CapaDeAfuera, DENTRO } from '@/lib/capas';
 import { useCuerpoQuieto } from '@/lib/useCuerpoQuieto';
 
 /* LA PIEZA «PANTALLA COMPLETA» (errores visuales, 3 dic 2026).
@@ -93,10 +93,12 @@ export default function PantallaCompleta({
   altoVisible = false, quieta = false, enPortal = false, as: Etiqueta = 'div', style, children, ...resto
 }) {
   useCuerpoQuieto(quieta);
+  // Por lo menos un piso arriba de la ventana que la abre (aunque las dos sean «ventana»): no depende del orden en el <body>.
+  const numero = capaEncimaDe(capa, useContext(CapaDeAfuera));
   const conPiezas = encabezado !== undefined || pie !== undefined;
   const z = ZONAS[zonas] ?? ZONAS.ambas;
   const base = {
-    position: 'fixed', zIndex: numeroDeCapa(capa),
+    position: 'fixed', zIndex: numero,
     ...(altoVisible ? { top: 0, left: 0, right: 0, height: '100dvh' } : { inset: 0 }),
     ...(fondo !== undefined ? { background: fondo } : {}),
     ...(conPiezas ? { display: 'flex', flexDirection: 'column' } : {}),
@@ -126,7 +128,8 @@ export default function PantallaCompleta({
       ) : children}
     </Etiqueta>
   );
-  return enPortal ? createPortal(capaDibujada, document.body) : capaDibujada;
+  const conSuCapa = <CapaDeAfuera.Provider value={numero}>{capaDibujada}</CapaDeAfuera.Provider>;
+  return enPortal ? createPortal(conSuCapa, document.body) : conSuCapa;
 }
 
 /**
@@ -170,6 +173,7 @@ export function ZonaDeLaHora({ fondo }) {
  * Lleva su capa por nombre (`capa="barra"`) y su sitio en `style` (con `var(--zona-abajo)` si va pegado abajo).
  */
 export function Fijo({ capa = 'barra', as: Etiqueta = 'div', style, enPortal = false, children, ...resto }) {
-  const pieza = <Etiqueta {...resto} style={{ position: 'fixed', zIndex: numeroDeCapa(capa), ...style }}>{children}</Etiqueta>;
+  const numero = capaEncimaDe(capa, useContext(CapaDeAfuera));
+  const pieza = <CapaDeAfuera.Provider value={numero}><Etiqueta {...resto} style={{ position: 'fixed', zIndex: numero, ...style }}>{children}</Etiqueta></CapaDeAfuera.Provider>;
   return enPortal ? createPortal(pieza, document.body) : pieza;
 }

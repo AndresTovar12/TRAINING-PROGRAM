@@ -11,7 +11,7 @@ import { getAthleteState } from '@/lib/api';
 import { getActividad, getSeries, listActividades } from '@/lib/metricasApi';
 import { sesionesGuiadas, tramoDeLaSesion, uneConActividades } from '@/lib/metricas/porSerie';
 import { actividadDeEntreno } from '@/lib/actividades';
-import { entrenoDeActividad, entrenoDeSesion } from '@/lib/stickers/ficha';
+import { entrenoAMano, entrenoDeActividad, entrenoDeSesion } from '@/lib/stickers/ficha';
 
 const DIA_MS = 24 * 3600 * 1000;
 const dia = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -27,10 +27,14 @@ export async function cargaEntrenoDeSesion(datos) {
 /**
  * Lo mismo, y además el entreno del reloj que se hizo a la vez, para la página del workout del plan (fase 6, `ResumenDeSesion`): `{ entreno, fila, series }`
  * (`fila` y `series`: la fila de `actividades` y su ruta, o `null` si no hubo reloj). `null` si en la sesión no se hizo nada que contar.
+ * `dia`: el día del plan (sus ejercicios). Sin el entreno guiado (anotado a mano, sin marcas con hora), la ficha sale con lo anotado y sin tiempo (6 dic 2026).
  */
-export async function cargaSesionHecha({ atletaId, registro, sesionId, nombre, tipo = null, coach = null, unidadPeso = 'kg', programadas = null, record = null }) {
+export async function cargaSesionHecha({ atletaId, registro, sesionId, nombre, dia = null, tipo = null, coach = null, unidadPeso = 'kg', programadas = null, record = null }) {
   const tramo = tramoDeLaSesion(registro);
-  if (!tramo) return null;
+  if (!tramo) {
+    const entreno = entrenoAMano({ registro, dia, tipo, nombre, coach, unidadPeso, id: sesionId, programadas, record });
+    return entreno ? { entreno, fila: null, series: null } : null;
+  }
   const sesion = { id: sesionId, almacen: '', nombre: nombre || null, registro, ...tramo };
   try {
     const actividades = await listActividades(atletaId, { desdeDia: dia(tramo.inicio - DIA_MS), hastaDia: dia(tramo.fin + DIA_MS) });

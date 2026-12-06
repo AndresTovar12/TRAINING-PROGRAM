@@ -57,10 +57,10 @@ export async function enviaAlReloj(datos) {
   try { await alReloj('envia', datos); } catch { /* sin reloj */ }
 }
 
-/** «Seguirlo aquí» (4 dic 2026): el reloj cierra la sesión que entrenaba solo y la manda a medias; el iPhone la sigue (en Home sale «Seguir»). */
+/** «Seguirlo aquí» (4 dic 2026): el reloj cierra la sesión que entrenaba solo y la manda a medias; el iPhone la sigue (en Home sale «Seguir»). `false` si el reloj no está cerca. */
 export async function sigueloEnElTelefono() {
   if (!enLaApp()) return false;
-  try { await alReloj('pasaAlTelefono'); return true; } catch { return false; }
+  try { return !!(await alReloj('pasaAlTelefono'))?.enviado; } catch { return false; }
 }
 
 /** El entreno terminó o se cerró: el reloj deja de medir y guarda el entreno en Apple Salud. */
