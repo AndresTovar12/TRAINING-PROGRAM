@@ -4,7 +4,13 @@
    ventana, o la barra azul encima de un editor. Ahora el orden vive aquí, con nombre, y ninguna pieza escribe un número: usa uno de estos nombres.
    La regla de `eslint.config.js` marca como error un `zIndex` con número fuera de este archivo.
 
-   Los mismos números están en `src/index.css` (`--capa-*`) para el CSS; `scripts/prueba-capas.mjs` revisa que coincidan. */
+   Los mismos números están en `src/index.css` (`--capa-*`) para el CSS; `scripts/prueba-capas.mjs` revisa que coincidan.
+
+   LO QUE SE ABRE DESDE UNA VENTANA (6 dic 2026, «Compartir no hace nada»). Dos ventanas en la misma capa dependían del orden en que React las mete al
+   <body>: con la página del entreno y su hoja de stickers montadas en el mismo render, React mete primero la de adentro y la página la tapaba. Ahora cada
+   `PantallaCompleta` y cada `Fijo` le dicen a lo que va adentro en qué número quedaron (`CapaDeAfuera`), y lo de adentro sube por lo menos un piso más
+   (`capaEncimaDe`). Así lo que se abre desde una ventana queda arriba de ella siempre, aunque sea un portal. `scripts/prueba-capas-encimadas.mjs`. */
+import { createContext } from 'react';
 
 /** Las capas de la app, de abajo hacia arriba. */
 export const CAPA = {
@@ -34,6 +40,18 @@ export function capa(nombre) {
   const n = CAPA[nombre];
   if (n === undefined) throw new Error(`Capa desconocida: «${nombre}». Las que hay: ${NOMBRES_DE_CAPA.join(', ')}.`);
   return n;
+}
+
+/** El número de la capa de la pieza de afuera (0 = ninguna). Lo da `PantallaCompleta` / `Fijo` a lo que llevan adentro, también a través de un portal. */
+export const CapaDeAfuera = createContext(0);
+
+/**
+ * El número de una capa abierta DESDE otra: el suyo, o uno más que la de afuera si el suyo no le gana. Una hoja («ventana») abierta desde la página del
+ * entreno («ventana») queda un piso arriba; un aviso («aviso») abierto desde una ventana sigue en el suyo, que ya es más alto.
+ */
+export function capaEncimaDe(nombre, deAfuera = 0) {
+  const n = capa(nombre);
+  return n > deAfuera ? n : deAfuera + 1;
 }
 
 /**
