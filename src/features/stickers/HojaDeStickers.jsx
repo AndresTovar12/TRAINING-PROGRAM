@@ -20,6 +20,7 @@ import { abreAjustes, eligeMasFotos, fotosRecientes, hayCarrete, originalDeFoto,
 import { nombreDeArchivo, pngDeSticker, preparaFoto } from './exporta';
 import PantallaCompleta from '@/components/PantallaCompleta';
 import { DENTRO } from '@/lib/capas';
+import { useArrastreDeHoja } from '@/lib/arrastreDeHoja';
 
 /* LA HOJA DE STICKERS (Andrés, 28 oct 2026; ver docs/stickers.md y el prototipo). Sustituye a la hoja y al editor del sello.
 
@@ -194,7 +195,6 @@ export default function HojaDeStickers({ entreno = null, cargar = null, titulo =
   const listaRef = useRef(null); // lo que se desplaza: la raíz de «dibujar conforme se desplaza»
   const hojaRef = useRef(null);
   const veloRef = useRef(null);
-  const arrastre = useRef(null);
   const reloj = useRef(0);
   const rm = useMemo(() => reduceMovimiento(), []);
   const enApp = Capacitor.isNativePlatform();
@@ -348,41 +348,8 @@ export default function HojaDeStickers({ entreno = null, cargar = null, titulo =
     );
   };
 
-  // Arrastrar la cabecera hacia abajo cierra; hacia arriba resiste.
-  const bajaInicia = (ev) => {
-    if (ev.target.closest('button')) return;
-    arrastre.current = { y0: ev.clientY, t: performance.now(), dy: 0, v: 0, id: ev.pointerId };
-    if (hojaRef.current) hojaRef.current.style.transition = 'none';
-    ev.currentTarget.setPointerCapture?.(ev.pointerId);
-  };
-  const bajaMueve = (ev) => {
-    const d = arrastre.current;
-    if (!d || ev.pointerId !== d.id) return;
-    let dy = ev.clientY - d.y0;
-    const ahora = performance.now();
-    d.v = (dy - d.dy) / Math.max(1, ahora - d.t);
-    d.t = ahora;
-    if (dy < 0) dy = -(Math.abs(dy) * 60) / (60 + Math.abs(dy));
-    d.dy = dy;
-    if (hojaRef.current) hojaRef.current.style.transform = `translateY(${dy.toFixed(1)}px)`;
-    if (veloRef.current) veloRef.current.style.opacity = String(Math.max(0, 1 - Math.max(0, dy) / ((hojaRef.current?.offsetHeight ?? 600) * 0.9)));
-  };
-  const bajaTermina = (ev) => {
-    const d = arrastre.current;
-    if (!d || ev.pointerId !== d.id) return;
-    arrastre.current = null;
-    const h = hojaRef.current;
-    if (veloRef.current) veloRef.current.style.opacity = '';
-    if (d.dy > 120 || d.v > 0.11) {
-      if (h) { h.style.transition = `transform .25s ${CURVA}`; h.style.transform = 'translateY(105%)'; }
-      cierra();
-      return;
-    }
-    if (h) {
-      h.style.transition = `transform .4s ${CURVA}`;
-      h.style.transform = '';
-    }
-  };
+  // Arrastrar la cabecera hacia abajo cierra; hacia arriba resiste (`lib/arrastreDeHoja.js`, compartido con el editor de foto).
+  const { zona: zonaDeArrastre } = useArrastreDeHoja({ hojaRef, veloRef, alCerrar: cierra, curva: CURVA, cerrada: 'translateY(105%)' });
 
   const guardaNombre = async (nuevo) => {
     try {
@@ -410,7 +377,7 @@ export default function HojaDeStickers({ entreno = null, cargar = null, titulo =
           transform: abierta ? 'translateY(0)' : 'translateY(105%)', transition: `transform ${dur} ${CURVA}`, willChange: 'transform',
         }}
       >
-        <div ref={cabeceraRef} onPointerDown={bajaInicia} onPointerMove={bajaMueve} onPointerUp={bajaTermina} onPointerCancel={bajaTermina} style={{ padding: '8px 16px 0', touchAction: 'none', cursor: 'grab', flex: 'none' }}>
+        <div ref={cabeceraRef} {...zonaDeArrastre} style={{ padding: '8px 16px 0', touchAction: 'none', cursor: 'grab', flex: 'none' }}>
           <div aria-hidden="true" style={{ width: 36, height: 5, borderRadius: 3, background: 'rgba(255,255,255,.22)', margin: '0 auto 12px' }} />
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
             <div style={{ minWidth: 0, flex: 1 }}>

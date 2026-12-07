@@ -1,3 +1,4 @@
+import { CAMINO, razonDeCamara, reintentaSinMicrofono } from '@/lib/razonDeCamara';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, SwitchCamera, Loader2, Mic, MicOff } from 'lucide-react';
@@ -233,6 +234,11 @@ const esAppDeInicio = () => typeof navigator !== 'undefined' && navigator.standa
 /** `proposito`: 'ejemplo' o 'explicacion' (ver `lib/proposito.js`) o 'tecnica'; decide si el micrófono arranca prendido.
  *  `maxSegundos`: la grabación se corta sola a ese tiempo (el video de técnica, 60 s) y el reloj dice cuánto queda. `ritmoMaximo`: tope de bits por segundo (la técnica pide
  *  ≤ 4 Mbps para que 60 s quepan en los 50 MB del bucket de mensajes; sin él, 1080p graba a 8 Mbps). */
+function avisaSinCamara(avisos, motivo, razon) {
+  console.warn('Cámara de la app: no se abrió', razon);
+  avisos.current.onSinCamara?.(motivo, razon);
+}
+
 export default function GrabadoraDeVideo({ onListo, onCancelar, onSinCamara, proposito, maxSegundos = null, ritmoMaximo = null }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -247,6 +253,8 @@ export default function GrabadoraDeVideo({ onListo, onCancelar, onSinCamara, pro
   /* Los avisos al de fuera viven en una ref, NO en las dependencias del efecto que abre la cámara. Llegan como funciones
      escritas al vuelo, así que cada render del formulario trae unas nuevas: en las dependencias, eso reabría la cámara una y
      otra vez, y cada reapertura parpadea y pide permiso. */
+  /* `onSinCamara(motivo, razon)`: `razon` es el código del camino y el error real (`lib/razonDeCamara.js`, 7 dic 2026). Se anota también en la
+     consola, el único registro de errores que tiene la app. */
   const avisos = useRef({ onListo, onSinCamara });
   useEffect(() => { avisos.current = { onListo, onSinCamara }; });
 
@@ -306,7 +314,7 @@ export default function GrabadoraDeVideo({ onListo, onCancelar, onSinCamara, pro
     let vivo = true;
     (async () => {
       if (!navigator.mediaDevices?.getUserMedia || !mejorFormato()) {
-        if (vivo) avisos.current.onSinCamara?.('Este navegador no sabe grabar por su cuenta.');
+        if (vivo) avisaSinCamara(avisos, 'Este navegador no sabe grabar por su cuenta.', razonDeCamara(CAMINO.sinGrabador, null, !navigator.mediaDevices?.getUserMedia ? 'sin getUserMedia' : 'sin formato'));
         return;
       }
       let stream;
@@ -315,20 +323,22 @@ export default function GrabadoraDeVideo({ onListo, onCancelar, onSinCamara, pro
       } catch (e) {
         if (!vivo) return;
         const negado = /NotAllowed|Permission/i.test(String(e?.name || e));
-        /* Sin permiso para el micrófono no se pierde la cámara: se vuelve a pedir sin él y se graba mudo. */
-        if (negado && conSonido) {
+        /* Si falla con el micrófono no se pierde la cámara: se vuelve a pedir sin él y se graba mudo. Con CUALQUIER error, no solo sin
+           permiso (7 dic 2026): en el iPhone la cámara de técnica caía a «Graba con la cámara del teléfono» sin saber por qué. */
+        let segundo = null;
+        if (reintentaSinMicrofono(e, conSonido)) {
           try {
             stream = await tomaLaCamara(lado, false);
             setConSonido(false);
-            setAviso('Sin permiso para el micrófono: se graba sin sonido.');
-          } catch { stream = null; }
+            setAviso(negado ? 'Sin permiso para el micrófono: se graba sin sonido.' : 'No se pudo usar el micrófono: se graba sin sonido.');
+          } catch (e2) { stream = null; segundo = e2; }
         }
         if (!stream) {
           if (negado) {
             setErr('No diste permiso para usar la cámara. Puedes darlo en los ajustes del navegador.');
             setPreparando(false);
           } else {
-            avisos.current.onSinCamara?.('No se pudo abrir la cámara de la app.');
+            avisaSinCamara(avisos, 'No se pudo abrir la cámara de la app.', razonDeCamara(CAMINO.noAbrio, segundo ?? e, segundo ? `(con micro: ${e?.name || e})` : ''));
           }
           return;
         }
@@ -419,7 +429,7 @@ export default function GrabadoraDeVideo({ onListo, onCancelar, onSinCamara, pro
         setErr('La grabación salió sin imagen. Se abrirá la cámara del teléfono.');
         streamRef.current = null;
         apagaLaCamara();
-        window.setTimeout(() => avisos.current.onSinCamara?.(''), 1800);
+        window.setTimeout(() => avisaSinCamara(avisos, '', razonDeCamara(CAMINO.sinImagen, null, `${blob.size} bytes ${formato.base}`)), 1800);
         return;
       }
       // Grabado: el micrófono se suelta ya (la música vuelve); la cámara queda guardada por si se repite.
@@ -552,7 +562,7 @@ export default function GrabadoraDeVideo({ onListo, onCancelar, onSinCamara, pro
               <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.5 }}>{err}</div>
               <button
                 type="button"
-                onClick={() => avisos.current.onSinCamara?.('')}
+                onClick={() => avisaSinCamara(avisos, '', razonDeCamara(CAMINO.tocoElBoton, null, err))}
                 style={{
                   marginTop: 16, minHeight: 46, padding: '0 18px', borderRadius: 13, border: 'none',
                   background: '#fff', color: '#111318', cursor: 'pointer',

@@ -110,6 +110,11 @@ export default function TarjetaDeVideo({ videos, portada, nombre, enCarta = fals
      Agrandarlo es del atleta: con el botón del reproductor si es acostado, con «Agrandar» (abajo) si es de pie. */
   const liga = externo ? ligaExterna(video.url) : null;
   if (liga) aspecto = liga.vertical ? 9 / 16 : 16 / 9;
+  /* YOUTUBE, UN SOLO TOQUE (7 dic 2026). En el iPhone de Andrés hacían falta dos: nuestra portada montaba el reproductor con `autoplay=1`, no arrancaba
+     (la causa sigue sin confirmar) y el segundo toque caía en el botón de YouTube. Ahora su reproductor se monta en cuanto se ve la tarjeta, SIN autoplay
+     y sin nuestra portada: el toque cae directo en el botón de YouTube. Al terminar vuelve a empezar (`repite`). Los demás de fuera, como antes. */
+  const deYoutube = liga?.de === 'YouTube';
+  const marcoVisible = externo && (reproduciendo || deYoutube);
 
   /* AGRANDAR UN VIDEO DE PIE (Andrés, 24 nov 2026: «si lo quiero hacer grande, no puedo»). En un cuadro de pie YouTube pone su reproductor
      de Shorts, que no trae botón de pantalla completa; TikTok e Instagram tampoco. Este botón abre el video a toda la pantalla, en una capa
@@ -143,9 +148,9 @@ export default function TarjetaDeVideo({ videos, portada, nombre, enCarta = fals
         boxShadow: enCarta ? 'none' : '0 8px 24px rgba(17,19,24,0.14)',
         aspectRatio: `${aspecto}`, width: alto ? `min(${anchoMaximo}, calc(${alto} * ${aspecto}))` : `min(100%, calc(${altoMaximo} * ${aspecto}))`, maxWidth: 480,
       }}>
-        {externo && reproduciendo && !grande && (
-          // Un solo toque: el reproductor arranca solo (`arranca`) y llena el cuadro (`llena`).
-          <VideoRecortado key={video.url} video={video} llena arranca desde={desdeAqui} onTiempo={anotaTiempo} estilo={{ position: 'absolute', inset: 0 }} />
+        {marcoVisible && !grande && (
+          // Llena el cuadro (`llena`). YouTube sin `arranca`: el toque de la persona cae en su botón. Los demás arrancan solos tras nuestro play.
+          <VideoRecortado key={video.url} video={video} llena arranca={!deYoutube} repite={deYoutube} desde={desdeAqui} onTiempo={anotaTiempo} estilo={{ position: 'absolute', inset: 0 }} />
         )}
         {propio && (reproduciendo || adelanta) && (
           <VideoRecortado
@@ -179,7 +184,7 @@ export default function TarjetaDeVideo({ videos, portada, nombre, enCarta = fals
             <Maximize2 size={18} strokeWidth={2.6} />
           </button>
         )}
-        {!reproduciendo && (
+        {!reproduciendo && !deYoutube && (
           <div style={{ position: 'absolute', inset: 0, zIndex: DENTRO.medio }}>
             <CarruselDeVideos
               videos={videos}
@@ -195,7 +200,8 @@ export default function TarjetaDeVideo({ videos, portada, nombre, enCarta = fals
           </div>
         )}
         {/* Los puntitos van ENCIMA del video, abajo (2 dic 2026). Con un video de fuera corriendo, arriba: abajo están los controles de su reproductor. */}
-        {!conPestanas && <Puntos videos={videos} activo={angulo} onIr={cambia} {...(externo && reproduciendo ? { arriba: 2 } : null)} />}
+        {/* Sobre el marco de YouTube el dedo no desliza (el marco se queda con el toque): ahí los puntitos (y las pestañas) son los que cambian de video. */}
+        {!conPestanas && <Puntos videos={videos} activo={angulo} onIr={cambia} {...(marcoVisible ? { arriba: 2 } : null)} />}
       </div>
       {grande && <VideoEnGrande video={video} desde={desdeAqui} onTiempo={anotaTiempo} onCerrar={() => agranda(false)} />}
     </div>
@@ -205,6 +211,7 @@ export default function TarjetaDeVideo({ videos, portada, nombre, enCarta = fals
 /** El video de fuera a toda la pantalla (ver «Agrandar» arriba). Va en un portal: la ficha es una hoja que se desliza y, dentro de ella,
     una capa fija no cubriría la pantalla entera. Arriba, una franja negra con la X: así nada tapa los controles del reproductor. */
 function VideoEnGrande({ video, desde, onTiempo, onCerrar }) {
+  const esYoutube = ligaExterna(video.url)?.de === 'YouTube';
   const cierra = useRef(onCerrar);
   useEffect(() => { cierra.current = onCerrar; });
   useEffect(() => {
@@ -226,7 +233,8 @@ function VideoEnGrande({ video, desde, onTiempo, onCerrar }) {
         </button>
       </div>
       <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
-        <VideoRecortado key={video.url} video={video} llena arranca desde={desde} onTiempo={onTiempo} estilo={{ position: 'absolute', inset: 0 }} />
+        {/* YouTube abre con su reproductor cargado y sin autoplay: un toque directo en su botón, en el segundo donde iba (`desde`). */}
+        <VideoRecortado key={video.url} video={video} llena arranca={!esYoutube} repite={esYoutube} desde={desde} onTiempo={onTiempo} estilo={{ position: 'absolute', inset: 0 }} />
       </div>
     </PantallaCompleta>,
     document.body,
