@@ -52,6 +52,7 @@ export default function GrabaTecnica({ atletaId, destino, ejercicio, detalle = n
   const [etapa, setEtapa] = useState('camara'); // 'camara' | 'telefono' | 'revisar' | 'subiendo' | 'listo'
   const [archivo, setArchivo] = useState(null);
   const [error, setError] = useState(null);
+  const [razonSinCamara, setRazonSinCamara] = useState(''); // por qué no se abrió la cámara de la app (`lib/razonDeCamara.js`)
   const [intentos, setIntentos] = useState(0); // para reabrir la cámara desde cero al repetir
   const selector = useRef(null);
   const nombre = destino?.nombre ?? 'tu coach';
@@ -90,7 +91,7 @@ export default function GrabaTecnica({ atletaId, destino, ejercicio, detalle = n
     return (
       <GrabadoraDeVideo
         key={intentos} proposito="tecnica" maxSegundos={LIMITES.videoSegundos} ritmoMaximo={TOPE_DE_RITMO}
-        onListo={(file) => grabado(file)} onCancelar={alCerrar} onSinCamara={() => setEtapa('telefono')}
+        onListo={(file) => grabado(file)} onCancelar={alCerrar} onSinCamara={(_motivo, razon) => { setRazonSinCamara(razon ?? ''); setEtapa('telefono'); }}
       />
     );
   }
@@ -110,6 +111,8 @@ export default function GrabaTecnica({ atletaId, destino, ejercicio, detalle = n
           />
           <Boton principal onClick={() => selector.current?.click()}><Video size={20} /> Abrir la cámara</Boton>
           <Boton onClick={alCerrar}>Cancelar</Boton>
+          {/* Por qué no se abrió la cámara de la app (7 dic 2026, `lib/razonDeCamara.js`): en una foto de esta pantalla se lee la causa. */}
+          {razonSinCamara && <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', textAlign: 'center', wordBreak: 'break-word' }}>{razonSinCamara}</div>}
         </div>
       </Capa>
     );

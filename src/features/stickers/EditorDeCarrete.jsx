@@ -13,6 +13,7 @@ import CargandoVidrio from './CargandoVidrio';
 import { HISTORIA, MARCA_HISTORIA, historiaDeCarrete } from './exporta';
 import PantallaCompleta from '@/components/PantallaCompleta';
 import { DENTRO, SOBRE_LOS_PEGADOS } from '@/lib/capas';
+import { useArrastreDeHoja } from '@/lib/arrastreDeHoja';
 
 /* EL EDITOR DE CARRETE (Andrés, 24 nov 2026; maqueta docs/maquetas/editor-de-stickers, dirección «A · Marca»). Como el de Aura, con cara de Training Lab:
    tu foto de fondo, encima los stickers que quieras. Cada uno se arrastra, se pellizca (agranda y gira) y se borra llevándolo al bote. Un toque a un sticker
@@ -96,6 +97,13 @@ export default function EditorDeCarrete({ foto, video = null, items, itemsTot, f
   const [colorMedida, cajaColor] = useMedida();
   const [zonaRef, zona] = useMedida();
   const rejillaRef = useRef(null);
+  /* LA HOJA BAJA CON EL DEDO (7 dic 2026, como la de Stickers: `lib/arrastreDeHoja.js`). Desde la rayita y la parte de arriba, y desde la rejilla si
+     está hasta arriba y el dedo baja. Cerrarla no quita nada de lo pegado: solo la baja (`setElegir(null)`), y la foto queda completa a la vista. */
+  const hojaRef = useRef(null);
+  const veloRef = useRef(null);
+  const arrastre = useArrastreDeHoja({ hojaRef, veloRef, alCerrar: () => setElegir(null), curva: CURVA, cerrada: 'translateY(110%)' });
+  const arrastreRef = useRef(arrastre);
+  useEffect(() => { arrastreRef.current = arrastre; });
   const boteRef = useRef(null);
   const gesto = useRef(null);
   const sobreRef = useRef(false);
@@ -311,6 +319,39 @@ export default function EditorDeCarrete({ foto, video = null, items, itemsTot, f
   };
 
   const elegido = elegir?.modo === 'color' ? pegados.find((p) => p.k === elegir.k) : null;
+  // La rejilla hasta arriba (scrollTop 0) y el dedo bajando: arrastra la hoja en vez de desplazar la lista. Un solo dedo.
+  const conRejilla = !!elegir && !elegido;
+  useEffect(() => {
+    const r = rejillaRef.current;
+    if (!conRejilla || !r) return undefined;
+    let inicio = null; // { y, id } del dedo que empezó con la rejilla hasta arriba
+    let jalando = false;
+    const alEmpezar = (e) => {
+      if (e.touches.length !== 1) { inicio = null; return; }
+      inicio = r.scrollTop <= 0 ? { y: e.touches[0].clientY, id: e.touches[0].identifier } : null;
+      jalando = false;
+    };
+    const alMover = (e) => {
+      const t = inicio && [...e.touches].find((x) => x.identifier === inicio.id);
+      if (!t) return;
+      if (!jalando) {
+        if (t.clientY - inicio.y > 6 && r.scrollTop <= 0) jalando = arrastreRef.current.empieza(inicio.y, 'rejilla');
+        else if (t.clientY < inicio.y) { inicio = null; return; } // sube: es desplazar la lista
+      }
+      if (jalando) { e.preventDefault(); arrastreRef.current.mueve(t.clientY); }
+    };
+    const alSoltar = () => { if (jalando) arrastreRef.current.suelta(); jalando = false; inicio = null; };
+    r.addEventListener('touchstart', alEmpezar, { passive: true });
+    r.addEventListener('touchmove', alMover, { passive: false });
+    r.addEventListener('touchend', alSoltar);
+    r.addEventListener('touchcancel', alSoltar);
+    return () => {
+      r.removeEventListener('touchstart', alEmpezar);
+      r.removeEventListener('touchmove', alMover);
+      r.removeEventListener('touchend', alSoltar);
+      r.removeEventListener('touchcancel', alSoltar);
+    };
+  }, [conRejilla]);
   const anchoTile = rejilla.w > 0 ? Math.floor((rejilla.w - 4 - 8) / 2) : 0; // la rejilla tiene 2 px de cada lado y 8 entre columnas
   const lista = sub === 'actividad' ? items : itemsTot;
   const marcaPx = W * MARCA_HISTORIA.tam;
@@ -379,16 +420,19 @@ export default function EditorDeCarrete({ foto, video = null, items, itemsTot, f
       </div>
 
       {/* La hoja para elegir stickers (y el color de uno). */}
-      <div onClick={() => setElegir(null)} style={{ position: 'absolute', inset: 0, zIndex: SOBRE_LOS_PEGADOS.velo, background: 'rgba(0,0,0,.18)', opacity: elegir ? 1 : 0, pointerEvents: elegir ? 'auto' : 'none', transition: 'opacity .3s' }} />
+      <div ref={veloRef} onClick={() => setElegir(null)} style={{ position: 'absolute', inset: 0, zIndex: SOBRE_LOS_PEGADOS.velo, background: 'rgba(0,0,0,.18)', opacity: elegir ? 1 : 0, pointerEvents: elegir ? 'auto' : 'none', transition: 'opacity .3s' }} />
       <div
-        role="dialog" aria-label={elegido ? 'Color del sticker' : 'Elige un sticker'} inert={!elegir}
+        ref={hojaRef} role="dialog" aria-label={elegido ? 'Color del sticker' : 'Elige un sticker'} inert={!elegir}
         style={{
           position: 'absolute', left: 8, right: 8, bottom: 'calc(8px + var(--zona-abajo))', zIndex: SOBRE_LOS_PEGADOS.hoja, borderRadius: 34, display: 'flex', flexDirection: 'column', padding: '8px 12px 0',
           height: elegido ? 'auto' : '68%', background: 'rgba(36,36,40,.88)', WebkitBackdropFilter: 'blur(34px) saturate(160%)', backdropFilter: 'blur(34px) saturate(160%)',
           boxShadow: 'inset 0 0 0 .5px rgba(255,255,255,.1), 0 -10px 40px rgba(0,0,0,.25)', transform: elegir ? 'translateY(0)' : 'translateY(110%)', transition: `transform .45s ${CURVA}`, // estilo-ok: diseño A · Marca aprobado por Andrés (24 nov 2026, maqueta editor-de-stickers)
         }}
       >
-        <div aria-hidden="true" style={{ width: 36, height: 5, borderRadius: 3, background: 'rgba(255,255,255,.22)', margin: '0 auto 10px', flex: 'none' }} />
+        {/* La rayita y la franja de arriba: de aquí se arrastra la hoja hacia abajo. */}
+        <div {...arrastre.zona} style={{ margin: '-8px -12px 0', padding: '8px 12px 10px', touchAction: 'none', cursor: 'grab', flex: 'none' }}>
+          <div aria-hidden="true" style={{ width: 36, height: 5, borderRadius: 3, background: 'rgba(255,255,255,.22)', margin: '0 auto' }} />
+        </div>
         {elegido ? (
           <>
             {/* El sticker tocado, como en Stickers: se desliza entre sus variantes y, si tiene frase, «✎ Personalizar». */}

@@ -152,6 +152,7 @@ export const MOMENTOS_SUGERIDOS = ['Posición inicial', 'Posición final', 'Agar
 // La lista de plataformas y `ligaExterna` viven en `ligas.js` (las comparte el conector de IA).
 import { ligaExterna, avisaFin } from './ligas.js';
 import { enLaApp } from './nativo.js';
+import { calientaVideos, direccionDelPuente } from './calientaVideos.js';
 export { ligaExterna, avisaFin };
 
 /* EL PUENTE (24 nov 2026, Andrés: «que se pueda utilizar el link», dentro de la app). Todo video de una red se ve por `public/reproductor/`:
@@ -160,9 +161,13 @@ export { ligaExterna, avisaFin };
    página del mismo sitio. */
 const SITIO = 'https://app.traininglabapp.com';
 export function srcDelPuente(liga, { arranca = false, desde = 0 } = {}) {
-  if (!liga?.embed) return null;
-  const seg = Math.floor(desde || 0);
-  return `${enLaApp() ? SITIO : ''}/reproductor/?de=${encodeURIComponent(liga.de)}&e=${encodeURIComponent(liga.embed)}${arranca ? '&auto=1' : ''}${seg > 0 ? `&t=${seg}` : ''}`;
+  return direccionDelPuente(liga, { sitio: enLaApp() ? SITIO : '', arranca, desde });
+}
+
+/** Calienta la caché del reproductor de YouTube de estas ligas (ver `lib/calientaVideos.js`). */
+export function calientaVideosDeFuera(urls) {
+  const enApp = enLaApp();
+  calientaVideos(urls, { origen: enApp ? SITIO : window.location.origin, enApp, puedeAdelantar: redPermiteAdelantar() });
 }
 
 /** El aviso para enseñar si lo pegado no sirve como liga de video, o `null` si sirve. */

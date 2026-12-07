@@ -1130,6 +1130,10 @@ const WeekDetail = ({
   const [selectedIdx, setSelectedIdx] = useState(initialIdx);
   // Lo que se tiene abierto, para que la hoja del programa marque "VIENDO".
   useEffect(() => { onDiaVisto?.(selectedIdx); }, [selectedIdx, onDiaVisto]);
+  /* UN DÍA SIN SESIÓN ELEGIDO EN LA TIRA (7 dic 2026). Va aparte de `selectedIdx` (que solo apunta a días que existen y lo usan
+     `hermanasDelDia`, `CuerpoDelDia`, `onDiaVisto` e `idDeSesion`): `{ clave, week }`. Vale solo para la semana en que se tocó. */
+  const [vacioElegido, setVacioElegido] = useState(null);
+  const vacio = vacioElegido?.week === week ? vacioElegido.clave : null;
   /* UNA SEMANA SIN DÍAS ES VÁLIDA (6 dic 2026, la «Semana inicial» de Mariane): antes `week.days[0].name` tronaba y salía «Esta pantalla
      no se pudo mostrar». Ahora un aviso y el mismo botón al programa. Va después de los hooks a propósito. */
   const selectedDay = diasDeLaSemana(week)[selectedIdx];
@@ -1162,6 +1166,8 @@ const WeekDetail = ({
      un doble de antes: una por sesión, cada una con el color de su tipo y su botón de terminar. */
   const hermanas = hermanasDelDia(week, selectedIdx);
   const agrupadas = hermanas.length > 1;
+
+  const nombreDelVacio = vacio ? weekdayLabel(vacio) : '';
 
   return (
     <div style={{ padding: '14px 18px 110px', background: LT.bg, minHeight: '100svh', fontFamily: FONT }}>
@@ -1205,7 +1211,9 @@ const WeekDetail = ({
         fontSize: 26, fontWeight: 800, color: LT.text, margin: '4px 0 14px',
         lineHeight: 1.15, letterSpacing: -0.4, paddingRight: 52,
       }}>
-        {hermanas.length > 2 ? `${hermanas.length} sesiones` : (agrupadas ? 'Doble sesión' : selectedDayName)}
+        {vacio
+          ? nombreDelVacio.charAt(0).toUpperCase() + nombreDelVacio.slice(1)
+          : (hermanas.length > 2 ? `${hermanas.length} sesiones` : (agrupadas ? 'Doble sesión' : selectedDayName))}
       </h1>
 
       {week.emph && (
@@ -1226,14 +1234,14 @@ const WeekDetail = ({
           porque el atleta piensa en "el 17", no en "el miércoles".
 
           Salen los SIETE días, no solo los que entrena: así se ve de un vistazo
-          cuántos descansos hay. Los días sin sesión no se pueden tocar.
+          cuántos descansos hay. Los días sin sesión se ven tenues, pero se tocan: abajo sale «Sin sesión este día» (7 dic 2026).
           Reestructura visual (15 oct 2026): es la misma pieza que la tira de Home (`BotonDeDia`). */}
       <div style={{ display: 'flex', gap: 4, marginBottom: 16 }}>
         {diasDeEstaSemana().map(({ clave, numero, esHoy }) => {
           const cuales = week.days.map((d, idx) => ({ d, idx })).filter((x) => x.d.day === clave);
           const primero = cuales[0];
           const hay = !!primero;
-          const seleccionado = hay && cuales.some((x) => x.idx === selectedIdx);
+          const seleccionado = vacio ? clave === vacio : (hay && cuales.some((x) => x.idx === selectedIdx));
           const hecho = hay && cuales.every((x) => sessionsData[idDeSesion(phase.id, week.num, x.idx)]?.completed);
           // La que dejó a medias: el punto lleva un anillo, como antes.
           const empezada = hay && cuales.some((x) => activeSessionId === idDeSesion(phase.id, week.num, x.idx));
@@ -1242,9 +1250,9 @@ const WeekDetail = ({
 
           return (
             <BotonDeDia
-              key={clave} corto={clave} numero={numero} puesto={seleccionado} esHoy={esHoy} deshabilitado={!hay}
+              key={clave} corto={clave} numero={numero} puesto={seleccionado} esHoy={esHoy} apagado={!hay}
               hecho={hecho} empezada={empezada} puntos={hay && !descanso ? [dcat.c] : []}
-              onClick={() => setSelectedIdx(primero.idx)}
+              onClick={() => { if (hay) { setVacioElegido(null); setSelectedIdx(primero.idx); } else setVacioElegido({ clave, week }); }}
               etiqueta={`${clave} ${numero}${esHoy ? ', hoy' : ''}${!hay ? ': sin sesión' : hecho ? ': hecha' : ''}`}
             />
           );
@@ -1261,7 +1269,7 @@ const WeekDetail = ({
           salidas: volver al tuyo, o quedarte con este. Quedarse lo cambia de
           verdad —la portada pasa a decir que hoy te toca este— y solo por hoy:
           mañana vuelve a mandar el calendario. */}
-      {!esDescanso(selectedDay) && !(miDia && miDia.phase.id === phase.id
+      {!vacio && !esDescanso(selectedDay) && !(miDia && miDia.phase.id === phase.id
         && miDia.week.num === week.num && hermanas.some((h) => h.idx === miDia.dayIdx)) && (
         <div style={{
           display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
@@ -1307,7 +1315,12 @@ const WeekDetail = ({
         </div>
       )}
 
-      {agrupadas ? (
+      {vacio ? (
+        // La misma tarjeta que `PlanUnificado`: ni el cuerpo del día ni «Iniciar entreno».
+        <div style={{ background: LT.surface, border: 'none', borderRadius: 16, padding: 18, marginBottom: 14 }}>
+          <div style={{ fontSize: 16, fontWeight: 800, color: LT.text }}>Sin sesión este día</div>
+        </div>
+      ) : agrupadas ? (
         <>
           {/* Una tarjeta por sesión, cerradas (se ve de un vistazo todo lo que toca), y lo demás —notas del
               día, «Tus notas» y el porqué científico— UNA sola vez y hasta abajo: igual que `PlanUnificado`. */}
@@ -1470,7 +1483,7 @@ const PlanUnificado = ({
           const colores = [...new Set(fs.filter((f) => !f.descanso).map((f) => f.programa.color ?? LT.blue))].slice(0, 3);
           return (
             <BotonDeDia
-              key={d.clave} corto={d.clave} numero={d.numero} puesto={seleccionado} esHoy={d.esHoy} deshabilitado={!hay}
+              key={d.clave} corto={d.clave} numero={d.numero} puesto={seleccionado} esHoy={d.esHoy} apagado={!hay}
               hecho={hecho} puntos={hay && !descanso ? colores : []} onClick={() => setClave(d.clave)}
               etiqueta={`${d.clave} ${d.numero}${d.esHoy ? ', hoy' : ''}${!hay ? ': sin sesión' : hecho ? ': hecha' : ''}`}
             />
