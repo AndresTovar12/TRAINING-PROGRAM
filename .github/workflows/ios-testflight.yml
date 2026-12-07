@@ -121,8 +121,17 @@ jobs:
           set -o pipefail
           mkdir -p ~/.private_keys
           cp "$RUNNER_TEMP/asc/AuthKey_${{ env.ASC_KEY_ID }}.p8" ~/.private_keys/
-          xcrun altool --upload-app -f "$RUNNER_TEMP/export/App.ipa" -t ios \
-            --apiKey "${{ env.ASC_KEY_ID }}" --apiIssuer "${{ env.ASC_ISSUER_ID }}" 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+          # 7 dic 2026 (corrida 147): el altool del Xcode más nuevo de la máquina falló con
+          # «Defaults.properties couldn't be opened». Se prueba con cada Xcode instalado, del más
+          # nuevo al más viejo, hasta que uno suba. La app ya está firmada: subirla no la cambia.
+          for X in $(ls -d /Applications/Xcode_*.app | sort -Vr); do
+            echo "=== Subiendo con $X ===" | tee -a "$RUNNER_TEMP/build.log"
+            if DEVELOPER_DIR="$X/Contents/Developer" xcrun altool --upload-app -f "$RUNNER_TEMP/export/App.ipa" -t ios \
+              --apiKey "${{ env.ASC_KEY_ID }}" --apiIssuer "${{ env.ASC_ISSUER_ID }}" 2>&1 | tee -a "$RUNNER_TEMP/build.log"; then
+              exit 0
+            fi
+          done
+          exit 1
 
       - name: Publicar el resultado (rama ios-logs)
         if: always()
