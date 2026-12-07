@@ -605,7 +605,7 @@ function ExerciseEditor({
   }
 
   return (
-    <PantallaCompleta capa="ventana"
+    <PantallaCompleta capa="ventana" zonas={esCompu ? 'ambas' : 'arriba'} // en el teléfono el pie pegado abajo guarda él la zona de abajo: si la capa también la guardaba, el formulario se asomaba debajo del botón (7 dic 2026)
       ref={raiz}
       onMouseDown={onClose}
       style={{
@@ -619,7 +619,7 @@ function ExerciseEditor({
         className="animate-fade-in"
         style={{
           width: '100%', maxWidth: esCompu ? 560 : 'none', background: UI.fondo, borderRadius: esCompu ? 24 : 0, fontFamily: FONT,
-          boxShadow: esCompu ? KP.shPop : 'none', overflow: esCompu ? 'hidden' : 'visible', minHeight: esCompu ? undefined : 'calc(100svh - var(--zona-arriba) - var(--zona-abajo))',
+          boxShadow: esCompu ? KP.shPop : 'none', overflow: esCompu ? 'hidden' : 'visible', minHeight: esCompu ? undefined : 'calc(100svh - var(--zona-arriba))',
           display: 'flex', flexDirection: 'column',
         }}
       >

@@ -67,7 +67,7 @@ export function BarraInferior({ secciones, activa, onCambio, variante = 'atleta'
     <nav
       aria-label="Secciones"
       style={coach ? {
-        margin: '0 12px', marginBottom: 'max(10px, var(--zona-abajo))', padding: 6, borderRadius: 26,
+        position: 'relative', margin: '0 12px', marginBottom: 'max(10px, calc(var(--zona-abajo) - 12px))', padding: 6, borderRadius: 26,
         background: UI.azul, boxShadow: '0 12px 28px rgba(13,26,102,0.35)', display: 'flex', fontFamily: FONT,
       } : {
         background: '#fff', borderTop: `1px solid ${UI.hilo}`, display: 'flex', fontFamily: FONT,
