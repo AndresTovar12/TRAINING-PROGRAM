@@ -213,7 +213,7 @@ export default function AgregarAtleta({ onCerrar, onCreado, onSinLugares }) {
       <div style={{ fontFamily: FONT }}>
         {!listo ? (
           <form id="invitar-persona" onSubmit={generar} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {campo(t('Nombre del cliente'), nombre, setNombre, { placeholder: 'Juan', autoFocus: true, required: true })}
+            {campo(t('Nombre del cliente'), nombre, setNombre, { placeholder: 'Juan', required: true })}
             {campo(t('Apellido del cliente'), apellido, setApellido, { placeholder: 'Pérez' })}
 
             <p style={{ fontSize: 13, color: T.text2, lineHeight: 1.5, margin: 0, fontWeight: 500 }}>

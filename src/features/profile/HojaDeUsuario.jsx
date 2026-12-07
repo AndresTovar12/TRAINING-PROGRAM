@@ -57,7 +57,7 @@ export default function HojaDeUsuario({ alGuardar, onCerrar }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <Campo
           etiqueta="Usuario" valor={usuario} onCambio={(v) => setUsuario(v.replace(/\s/g, ''))} marcador="tu_usuario"
-          autoCapitalize="none" spellCheck={false} autoFocus
+          autoCapitalize="none" spellCheck={false}
         />
         <div style={{ minHeight: 20, margin: '0 6px', fontSize: 13.5, fontWeight: 600, color: error ? T.danger : pista?.color ?? KP.ink2 }}>
           {error || pista?.text || tr('Con este nombre inicias sesión. Cambiarlo no afecta tu plan ni tu progreso.')}
