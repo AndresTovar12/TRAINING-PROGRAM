@@ -241,7 +241,9 @@ Deno.serve(async (req) => {
     .ilike('username', escapaLike(username))
     .neq('id', atleta.id)
     .maybeSingle()
-  if (tomado) return json({ error: 'Ese nombre de usuario ya está en uso' }, 409, origin)
+  // Tampoco puede ser el código de un coach (7 dic 2026; ver `nombre_libre`).
+  const { data: libre } = await admin.rpc('nombre_libre', { p_usuario: username, p_excepto: atleta.id })
+  if (tomado || libre === false) return json({ error: 'Ese nombre de usuario ya está en uso' }, 409, origin)
 
   // La cuenta queda con el correo cuyo código ya se comprobó (la ficha de arriba).
   const correoFinal = email
@@ -291,8 +293,8 @@ Deno.serve(async (req) => {
         borrar cuentas con planes choca con `plan_versiones` y no hace falta.
      2. La nueva queda con su coach, su nombre (si Apple no lo dio, el que puso el coach), `perfil_completo` y `inicio_paso = 'sobre'`. Si falla,
         la de relleno regresa a su lugar.
-     3. Lo que el coach ya le hizo pasa a la cuenta nueva: planes y sus versiones, rutinas, equipo, notas de consulta, mensajes, umbrales y
-        videos para él. Si no, el plan que le estaba armando se quedaría en una cuenta que nadie usa.
+     3. Lo que el coach ya le hizo pasa a la cuenta nueva: planes y sus versiones, rutinas, equipo, notas de consulta, mensajes, umbrales,
+        videos para él y lo que incluye la invitación (chat y técnica). Si no, el plan que le estaba armando se quedaría en una cuenta que nadie usa.
      4. La invitación queda usada.
    Solo una cuenta recién creada (`perfil_completo = false`, sin coach) puede reclamar: así nadie se cuelga de un link ajeno con una cuenta ya armada.
    Si un reclamo se quedó a medias (falló el paso 3), la misma cuenta lo repite: los pasos 1 y 2 ya están y el 3 se puede hacer dos veces. */
@@ -336,6 +338,8 @@ async function reclamar(admin: any, req: Request, inv: any, relleno: any, origin
   const mover: [string, string][] = [
     ['plans', 'user_id'], ['plan_versiones', 'user_id'], ['user_routines', 'user_id'], ['equipo', 'atleta_id'],
     ['notas_consulta', 'atleta_id'], ['mensajes', 'atleta_id'], ['umbrales_atleta', 'atleta_id'], ['exercise_media', 'para_atleta'],
+    // Lo que incluye la invitación (chat y técnica, 7 dic 2026): sin moverlo, la cuenta nueva quedaría con todo.
+    ['vinculo_incluye', 'atleta_id'],
   ]
   for (const [tabla, col] of mover) {
     const { error } = await admin.from(tabla).update({ [col]: nuevo.id }).eq(col, relleno.id)

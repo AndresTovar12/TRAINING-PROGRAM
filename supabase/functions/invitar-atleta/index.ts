@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(origin) })
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405, origin)
 
-  let p: { nombre?: string; apellido?: string }
+  let p: { nombre?: string; apellido?: string; chat?: boolean; tecnica?: boolean }
   try {
     p = await req.json()
   } catch {
@@ -133,6 +133,9 @@ Deno.serve(async (req) => {
   const nombre = (p.nombre ?? '').trim().slice(0, 60)
   const apellido = (p.apellido ?? '').trim().slice(0, 60)
   if (!nombre) return json({ error: 'Falta el nombre del cliente' }, 400, origin)
+  // Qué incluye (7 dic 2026, como al vender un plan en la vitrina): por defecto todo. La técnica necesita el chat.
+  const chat = p.chat !== false || p.tecnica === true
+  const tecnica = p.tecnica !== false && chat
 
   const admin = createClient(
     Deno.env.get('SUPABASE_URL')!,
@@ -213,5 +216,15 @@ Deno.serve(async (req) => {
     return json({ error: `No se pudo crear la invitación: ${textoDeError(errInv)}` }, 400, origin)
   }
 
-  return json({ ok: true, token, atleta_id: atletaId, usuario, full_name: nombreCompleto }, 200, origin)
+  // Lo que incluye esta invitación (chat y técnica). Sin esta fila el atleta tendría todo: si no se guarda, se deshace el alta.
+  const { error: errIncluye } = await admin
+    .from('vinculo_incluye')
+    .insert({ atleta_id: atletaId, profesional_id: quienPide, chat, tecnica, origen: 'invitacion' })
+  if (errIncluye) {
+    await admin.from('invitaciones').delete().eq('token', token)
+    await admin.auth.admin.deleteUser(atletaId).catch(() => {})
+    return json({ error: `No se pudo guardar lo que incluye: ${textoDeError(errIncluye)}` }, 400, origin)
+  }
+
+  return json({ ok: true, token, atleta_id: atletaId, usuario, full_name: nombreCompleto, chat, tecnica }, 200, origin)
 })
