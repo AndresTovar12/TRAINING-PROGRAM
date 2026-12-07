@@ -321,7 +321,7 @@ function ExerciseCard({
       <div style={{ position: 'relative', height: 110, width: '100%', background: '#0E1015' }}>
         <Portada
           foto={rep?.cover_image_url}
-          video={rep?.video_url}
+          video={rep?.video_url || rep?.video_link}
           desde={rep?.recorte_inicio}
           hasta={rep?.recorte_fin}
           style={{ position: 'absolute', inset: 0, color: '#3A3F4C' }}
@@ -502,7 +502,7 @@ function ExerciseRow({
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
         <Portada
           foto={rep?.cover_image_url}
-          video={rep?.video_url}
+          video={rep?.video_url || rep?.video_link}
           desde={rep?.recorte_inicio}
           hasta={rep?.recorte_fin}
           style={{ width: 34, height: 34, borderRadius: 9, flexShrink: 0, background: '#0E1015' }}

@@ -24,3 +24,12 @@ export function incluyeDe({ atletaId, profesionalId, filas = [], compras = [] })
   if (fila) return { origen: fila.origen ?? null, chat: !!fila.chat, tecnica: !!fila.tecnica };
   return { origen: null, chat: true, tecnica: true };
 }
+
+/** La fila de `vinculo_incluye` de ESE profesional (las `filas` ya son de un atleta), o null. */
+const filaCon = (filas, profesionalId) => (Array.isArray(filas) ? filas.find((f) => f.profesional_id === profesionalId) : null) ?? null;
+
+/** ¿Tiene revisión de técnica con este profesional? Sin fila (o mientras carga), sí: como siempre. Las compras van aparte (las decide el plan). */
+export const tecnicaCon = ({ filas, profesionalId }) => filaCon(filas, profesionalId)?.tecnica !== false;
+
+/** ¿Tiene chat con este profesional? Sin fila, sí. Sirve para decir por qué una conversación está cerrada. */
+export const chatCon = ({ filas, profesionalId }) => filaCon(filas, profesionalId)?.chat !== false;

@@ -4,7 +4,7 @@ import {
   CalendarClock, User as UserIcon, Shield, ClipboardList,
   UserMinus, Power, AlertTriangle, Eye, ChevronDown, ChevronUp, UserPlus,
   Check, Copy, Share2, CircleCheck, RotateCcw, CalendarPlus, FolderOpen, ListChecks, HeartPulse, MessageCircle, Bell,
-  Link2, KeyRound, ShoppingBag,
+  Link2, KeyRound, ShoppingBag, QrCode,
 } from 'lucide-react';
 import {
   getProgramas, getSesionesPegadas, deletePlan, getAthleteState, listAthletesOverview, listCoaches, setAthleteCoach, promoteToCoach,
@@ -13,6 +13,7 @@ import {
   listEquipo, equiposDeMisAtletas, marcarAvisoVisto, primerosPasos, cambiaLoQueIncluye,
 } from '@/lib/api';
 import { TEXTO_DE_ORIGEN } from '@/lib/incluye';
+import { olvidaIncluye } from '@/lib/useIncluyeDelAtleta';
 import GrupoIncluye from '@/components/GrupoIncluye';
 import TuCodigo from '@/features/admin/TuCodigo';
 import { HojaDeOpciones } from '@/components/ui';
@@ -207,6 +208,7 @@ function IncluyeDelAtleta({ athlete, onCambiado }) {
     setError('');
     try {
       const fila = await cambiaLoQueIncluye(athlete.id, nuevo.chat, nuevo.tecnica);
+      olvidaIncluye(athlete.id); // «Ver como atleta» y los mensajes vuelven a leerlo
       const guardado = { chat: !!fila?.chat, tecnica: !!fila?.tecnica };
       setValor(guardado);
       onCambiado?.({ ...(athlete.incluye ?? {}), origen: athlete.incluye?.origen ?? null, ...guardado });
@@ -2349,10 +2351,10 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
       )}
 
       <HojaDeOpciones
-        abierta={menuAgregar} titulo={t('Agregar atleta')} valor={null}
+        abierta={menuAgregar} titulo={t('Agregar atleta')} valor={null} navegar
         opciones={[
-          { valor: 'invitar', texto: 'Invitar a una persona', detalle: 'Escribe su nombre y define qué incluye. Se genera su link de invitación.' },
-          { valor: 'codigo', texto: 'Compartir mi código', detalle: 'Quien se una con tu código recibe lo que tú definas.' },
+          { valor: 'invitar', texto: 'Invitar a una persona', detalle: 'Escribe su nombre y define qué incluye. Se genera su link de invitación.', icono: UserPlus },
+          { valor: 'codigo', texto: 'Compartir mi código', detalle: 'Quien se una con tu código recibe lo que tú definas.', icono: QrCode },
         ]}
         onCambio={(v) => { setMenuAgregar(false); if (v === 'invitar') abrirInvitar(); else setVerCodigo(true); }}
         onCerrar={() => setMenuAgregar(false)}
