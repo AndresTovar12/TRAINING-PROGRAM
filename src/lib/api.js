@@ -8,6 +8,7 @@ import { ErrorDeLimite, comoErrorDeLimite } from '@/lib/limiteDeAtletas';
 import { COLUMNAS_PERFIL } from '@/lib/perfilColumnas';
 import { escapaLike } from '@/lib/escapaLike';
 import { anotaLoQueEscribi } from '@/lib/planesEscritos';
+import { incluyeDe } from '@/lib/incluye';
 
 const AVATAR_BUCKET = 'avatars';
 
@@ -54,8 +55,11 @@ export async function updateProfile(id, patch) {
   return data;
 }
 
-// ¿Está libre este username? (excluye el propio id). Best-effort para feedback.
+// ¿Está libre este username? (excluye el propio id). Best-effort para feedback. Tampoco puede ser el código de un coach (7 dic 2026: la base
+// lo dice con `nombre_libre`, que ve los códigos de todos; la lista de perfiles solo trae los que uno puede ver).
 export async function isUsernameAvailable(username, excludeId) {
+  const { data: libre, error: errLibre } = await supabase.rpc('nombre_libre', { p_usuario: username, p_excepto: excludeId ?? null });
+  if (!errLibre) return libre !== false;
   const { data, error } = await supabase
     .from('profiles')
     .select('id')
@@ -608,10 +612,18 @@ export async function listAthletesOverview(opciones = {}) {
   // Los que COMPRARON un programa (y la compra sigue viva) no son «Sin plan»: su programa es el comprado, que no cuelga del plan del coach (auditoría p55). Va aparte y sin
   // tumbar la carga: si no se puede leer, la lista sale igual.
   const compradores = new Set();
+  let comprasVivas = [];
   try {
-    const { data: compras } = await supabase.from('compras').select('atleta_id, estado').in('estado', ['activa', 'gracia', 'por_armar']);
-    (compras ?? []).forEach((c) => { if (c.atleta_id) compradores.add(c.atleta_id); });
+    const { data: compras } = await supabase.from('compras').select('atleta_id, coach_id, estado, vitrina_planes(chat, tecnica)').in('estado', ['activa', 'gracia', 'por_armar']);
+    comprasVivas = compras ?? [];
+    comprasVivas.forEach((c) => { if (c.atleta_id) compradores.add(c.atleta_id); });
   } catch { /* sin eso, «Sin plan» como antes */ }
+  /* Lo que incluye cada uno (7 dic 2026, `lib/incluye.js`): cómo llegó y si tiene chat y técnica con quien mira. Va aparte y sin tumbar la carga. */
+  let filasIncluye = [];
+  try {
+    const { data: inc } = await supabase.from('vinculo_incluye').select('atleta_id, profesional_id, chat, tecnica, origen');
+    filasIncluye = inc ?? [];
+  } catch { /* sin eso, sin la línea de origen */ }
 
   const filas = (profilesRes.data ?? []).map((p) => {
     const plan = planDeFila(p);
@@ -638,6 +650,11 @@ export async function listAthletesOverview(opciones = {}) {
       enPausa: hayPlan && punteroDeEsteAtleta && !!puntero?.pausa,
       lastSeen: seenByUser.get(p.id) ?? null,
       conCompra: compradores.has(p.id),
+      incluye: p.role === 'admin' ? null : incluyeDe({
+        atletaId: p.id,
+        profesionalId: opciones.yo && !opciones.esMaster && p.coach_id !== opciones.yo ? opciones.yo : p.coach_id,
+        filas: filasIncluye, compras: comprasVivas,
+      }),
     };
   });
   if (!opciones.conEstado) return filas;
@@ -1381,7 +1398,7 @@ export async function completarMiPerfil({ usuario, tipo, nombre, profesion, coac
  *
  * No se le pide correo al coach, a propósito. Él no lo tiene por qué saber.
  */
-export async function invitarAtleta({ nombre, apellido }) {
+export async function invitarAtleta({ nombre, apellido, chat = true, tecnica = true }) {
   const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/invitar-atleta`, {
     method: 'POST',
     headers: {
@@ -1389,7 +1406,7 @@ export async function invitarAtleta({ nombre, apellido }) {
       apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
       Authorization: `Bearer ${await tokenDeAhora()}`,
     },
-    body: JSON.stringify({ nombre, apellido }),
+    body: JSON.stringify({ nombre, apellido, chat, tecnica }),
   }).catch(() => null);
 
   if (!res) throw new Error('No se pudo contactar al servidor. Revisa tu conexión.');
@@ -1399,7 +1416,7 @@ export async function invitarAtleta({ nombre, apellido }) {
     if (body?.codigo === 'LIMITE_DE_ATLETAS') throw new ErrorDeLimite(body.error, body);
     throw new Error(body?.error || `No se pudo agregar al atleta (error ${res.status}).`);
   }
-  return body; // { token, atleta_id, usuario, full_name }
+  return body; // { token, atleta_id, usuario, full_name, chat, tecnica }
 }
 
 /* La liga (y el QR) del CÓDIGO de un profesional: `…/?unirse=CODIGO`. Quien la abre
@@ -1483,6 +1500,17 @@ export const versionesDelEquipo = (atletaId) => llamar('versiones_del_equipo', {
 export const profesionalPorReferencia = (ref) => llamar('profesional_por_referencia', { p_ref: ref }).then((d) => d?.[0] ?? null);
 // El ATLETA agrega a alguien a su equipo. Devuelve { tipo: 'principal' | 'equipo', profesional_id }.
 export const agregarAMiEquipo = (ref) => llamar('agregar_a_mi_equipo', { p_ref: ref });
+
+/* LO QUE INCLUYE Y EL CÓDIGO (7 dic 2026, docs/sql/2026-12-07-incluye-y-codigo.sql). */
+// El coach principal cambia el chat y la técnica de UN atleta (la base aplica la regla: técnica necesita chat). Devuelve la fila.
+export const cambiaLoQueIncluye = (atletaId, chat, tecnica) => llamar('cambia_lo_que_incluye', { p_atleta: atletaId, p_chat: chat, p_tecnica: tecnica });
+// Cambiar el propio código (errores en español de la base). Devuelve el código guardado.
+export const cambiaMiCodigo = (codigo) => llamar('cambia_mi_codigo', { p_codigo: codigo });
+// ¿Este código me sirve? (formato, y que no sea el usuario ni el código de otra persona). `null` si no se pudo preguntar.
+export async function codigoLibre(codigo) {
+  const { data, error } = await supabase.rpc('codigo_libre', { p_codigo: codigo });
+  return error ? null : data === true;
+}
 // El COACH PRINCIPAL invita a alguien al equipo de un atleta (queda pendiente).
 export const invitarAlEquipo = (atletaId, ref) => llamar('invitar_al_equipo', { p_atleta: atletaId, p_ref: ref });
 export const aceptarInvitacionDeEquipo = (profesionalId) => llamar('aceptar_invitacion_de_equipo', { p_profesional: profesionalId });

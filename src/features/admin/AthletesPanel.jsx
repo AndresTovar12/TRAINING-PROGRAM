@@ -4,13 +4,18 @@ import {
   CalendarClock, User as UserIcon, Shield, ClipboardList,
   UserMinus, Power, AlertTriangle, Eye, ChevronDown, ChevronUp, UserPlus,
   Check, Copy, Share2, CircleCheck, RotateCcw, CalendarPlus, FolderOpen, ListChecks, HeartPulse, MessageCircle, Bell,
+  Link2, KeyRound, ShoppingBag,
 } from 'lucide-react';
 import {
   getProgramas, getSesionesPegadas, deletePlan, getAthleteState, listAthletesOverview, listCoaches, setAthleteCoach, promoteToCoach,
   quitarAtletaDeMiLista, setAtletaActivo, resumenDatosAtleta, eliminarAtletaDefinitivo,
   invitacionesPendientes, ligaDeInvitacion, cambiarAlta, cambiarAltaDeEquipo, nombresDelEquipo,
-  listEquipo, equiposDeMisAtletas, marcarAvisoVisto, primerosPasos,
+  listEquipo, equiposDeMisAtletas, marcarAvisoVisto, primerosPasos, cambiaLoQueIncluye,
 } from '@/lib/api';
+import { TEXTO_DE_ORIGEN } from '@/lib/incluye';
+import GrupoIncluye from '@/components/GrupoIncluye';
+import TuCodigo from '@/features/admin/TuCodigo';
+import { HojaDeOpciones } from '@/components/ui';
 import {
   resumenDeDolor, textoDeDolor, hechasEstaSemana, esperadasEstaSemana, lineaDeLista,
 } from '@/lib/comoVa';
@@ -39,7 +44,6 @@ import HojaFlotante from '@/components/HojaFlotante';
 import NavegadorDelPlan from '@/components/NavegadorDelPlan';
 import DentroDelDia from '@/features/admin/DentroDelDia';
 import ListaDesplegable from '@/components/ListaDesplegable';
-import CodigoDeCoach from '@/components/CodigoDeCoach';
 import BotonEntendido from '@/components/BotonEntendido';
 import { useMoverPlan, ReglasDelPlan, ControlesDelPlan, MoverAquiBoton, EditarEsteDiaBoton } from '@/features/admin/MoverElPlan';
 import { useAvisosVistos } from '@/lib/useAvisosVistos';
@@ -171,6 +175,56 @@ function BotonPagina({ icon: Icon, etiqueta, onClick, disabled, derecha }) {
 
 /** Marca visible de cuenta pausada. Va donde se lee el nombre, no escondida
  *  en la ficha: si no se ve en la lista, el master no sabe a quien reactivar. */
+/* CÓMO LLEGÓ Y QUÉ INCLUYE (7 dic 2026, `lib/incluye.js`): una línea con el origen («Invitación», «Código», «Compra en la vitrina»; sin dato, nada)
+   y las pastillas «Chat»/«Sin chat» y «Técnica»/«Sin técnica». En una compra las dice el plan de la vitrina. */
+const ICONO_DE_ORIGEN = { invitacion: Link2, codigo: KeyRound, compra: ShoppingBag };
+function OrigenEIncluye({ incluye }) {
+  if (!incluye) return null;
+  const Icono = ICONO_DE_ORIGEN[incluye.origen];
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+      {Icono && (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12.5, fontWeight: 600, color: KP.ink2 }}>
+          <Icono size={13} /> {TEXTO_DE_ORIGEN[incluye.origen]}
+        </span>
+      )}
+      <Pastilla tono={incluye.chat ? 'neutro' : 'malo'}>{incluye.chat ? 'Chat' : 'Sin chat'}</Pastilla>
+      <Pastilla tono={incluye.tecnica ? 'neutro' : 'malo'}>{incluye.tecnica ? 'Técnica' : 'Sin técnica'}</Pastilla>
+    </div>
+  );
+}
+
+/* «INCLUYE» EN EL PERFIL DEL ATLETA (7 dic 2026): el coach principal cambia el chat y la técnica de ESTE atleta. No sale en una compra: eso lo
+   define el plan de la vitrina. La base aplica la regla (técnica necesita chat) y solo deja al coach principal (`cambia_lo_que_incluye`). */
+function IncluyeDelAtleta({ athlete, onCambiado }) {
+  const [valor, setValor] = useState({ chat: athlete.incluye?.chat !== false, tecnica: athlete.incluye?.tecnica !== false });
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState('');
+  const cambia = async (nuevo) => {
+    const antes = valor;
+    setValor(nuevo);
+    setGuardando(true);
+    setError('');
+    try {
+      const fila = await cambiaLoQueIncluye(athlete.id, nuevo.chat, nuevo.tecnica);
+      const guardado = { chat: !!fila?.chat, tecnica: !!fila?.tecnica };
+      setValor(guardado);
+      onCambiado?.({ ...(athlete.incluye ?? {}), origen: athlete.incluye?.origen ?? null, ...guardado });
+    } catch (e) {
+      setValor(antes);
+      setError(e.message || 'No se pudo guardar');
+    } finally {
+      setGuardando(false);
+    }
+  };
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <GrupoIncluye valor={valor} onCambio={cambia} deshabilitado={guardando} />
+      {error && <div role="alert" style={{ color: T.danger, fontSize: 13, fontWeight: 600, margin: '6px 6px 0' }}>{error}</div>}
+    </div>
+  );
+}
+
 function Pausada() {
   return (
     <span style={{
@@ -355,6 +409,7 @@ function AthletesTable({ rows, coaches, isMaster, selectedId, onPick, ahora, eti
                           {a.perfil_completo === false && <SinTerminar />}
                         </div>
                         <div><Arroba fila={a} /></div>
+                        <OrigenEIncluye incluye={a.incluye} />
                         {etiquetas?.get(a.id) && (
                           <div style={{ fontSize: 12, fontWeight: 700, color: T.accent, marginTop: 2 }}>{etiquetas.get(a.id).join(' · ')}</div>
                         )}
@@ -862,7 +917,7 @@ function HojaDelPlanDeAtleta({ athlete, programas, equipoDe, state, inicialId, o
   );
 }
 
-function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile, onReassigned, onAltaCambiada, onEliminado, onVerComoAtleta, tokenInvitacion, onEquipoCambiado, onIrA }) {
+function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile, onReassigned, onAltaCambiada, onIncluyeCambiado, onEliminado, onVerComoAtleta, tokenInvitacion, onEquipoCambiado, onIrA }) {
   const esCompu = useIsDesktop();
   const pregunta = useConfirmacion();
   const { avisa } = useAviso();
@@ -1262,6 +1317,9 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
 
   const cuentaYZona = (
       <SeccionFicha titulo="Administrar cuenta" abierta={seccion === 'cuenta'} onToggle={() => setSeccion((s) => (s === 'cuenta' ? null : 'cuenta'))}>
+        {athlete.role !== 'admin' && !!profile?.id && athlete.coach_id === profile.id && athlete.incluye?.origen !== 'compra' && (
+          <IncluyeDelAtleta athlete={athlete} onCambiado={(inc) => onIncluyeCambiado?.(athlete.id, inc)} />
+        )}
         {isMaster && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, background: T.bg, borderRadius: 12, padding: '11px 14px', flexWrap: 'wrap' }}>
             <Shield size={16} color={T.accent} />
@@ -1776,7 +1834,11 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
   const [recarga, setRecarga] = useState(0);
   // Cuántos atletas a mano puede agregar todavía (`null` = aún no se sabe: el servidor decide al agregar).
   const lugares = useLugares(recarga);
-  const abrirAgregar = () => (sinLugares(lugares) ? setSinLugaresAbierto(true) : setAgregando(true));
+  const abrirInvitar = () => (sinLugares(lugares) ? setSinLugaresAbierto(true) : setAgregando(true));
+  /* «Agregar atleta» (7 dic 2026): dos caminos. Invitar a una persona (con lo que incluye y, si quiere, un plan) o compartir el código. */
+  const [menuAgregar, setMenuAgregar] = useState(false);
+  const [verCodigo, setVerCodigo] = useState(false);
+  const abrirAgregar = () => setMenuAgregar(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -2018,6 +2080,7 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
           {etiquetasDeEquipo.get(a.id) && (
             <div style={{ fontSize: 12.5, fontWeight: 700, color: T.accent, marginTop: 2 }}>{etiquetasDeEquipo.get(a.id).join(' · ')}</div>
           )}
+          <OrigenEIncluye incluye={a.incluye} />
           {salud && a.resumen && (
             <div style={{ fontSize: 12.5, fontWeight: 600, color: T.text2, marginTop: 3 }}>
               {lineaDeLista(a.resumen, new Date(cargadoEn))}
@@ -2080,7 +2143,6 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
                 {etiquetaDeLugares(lugares) && (
                   <span style={{ fontSize: 13, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: sinLugares(lugares) ? T.danger : T.text2 }}>{etiquetaDeLugares(lugares)}</span>
                 )}
-                <CodigoDeCoach codigo={profile?.codigo_coach} nombre={profile?.full_name} />
               </div>
             )}
           </>
@@ -2109,10 +2171,6 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
               {etiquetaDeLugares(lugares)}
             </span>
           )}
-          {/* La otra forma de sumar a alguien: que se registre él y pegue este
-              código. Va al lado del botón porque es el mismo momento — 'quiero
-              un atleta más' — solo que el trabajo lo hace la otra persona. */}
-          <CodigoDeCoach codigo={profile?.codigo_coach} nombre={profile?.full_name} />
           </div>
         )}
 
@@ -2264,6 +2322,10 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
             setAthletes((prev) => prev.map((a) => (a.id === fila.id ? { ...a, ...parche } : a)));
             setSelected((s) => (s && s.id === fila.id ? { ...s, ...parche } : s));
           }}
+          onIncluyeCambiado={(id, incluye) => {
+            setAthletes((prev) => prev.map((a) => (a.id === id ? { ...a, incluye } : a)));
+            setSelected((s) => (s && s.id === id ? { ...s, incluye } : s));
+          }}
           tokenInvitacion={sinActivar[selected.id]}
           onEquipoCambiado={() => setRecarga((n) => n + 1)}
           onEliminado={(id) => {
@@ -2286,6 +2348,16 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
         />
       )}
 
+      <HojaDeOpciones
+        abierta={menuAgregar} titulo={t('Agregar atleta')} valor={null}
+        opciones={[
+          { valor: 'invitar', texto: 'Invitar a una persona', detalle: 'Escribe su nombre y define qué incluye. Se genera su link de invitación.' },
+          { valor: 'codigo', texto: 'Compartir mi código', detalle: 'Quien se una con tu código recibe lo que tú definas.' },
+        ]}
+        onCambio={(v) => { setMenuAgregar(false); if (v === 'invitar') abrirInvitar(); else setVerCodigo(true); }}
+        onCerrar={() => setMenuAgregar(false)}
+      />
+      {verCodigo && <TuCodigo onCerrar={() => setVerCodigo(false)} />}
       {sinLugaresAbierto && <SinLugares lugares={lugares} onCerrar={() => setSinLugaresAbierto(false)} onIrA={onIrA} />}
 
       <style>{`

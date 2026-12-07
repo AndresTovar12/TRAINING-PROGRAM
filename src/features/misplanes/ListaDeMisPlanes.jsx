@@ -46,7 +46,7 @@ function Casilla({ marcada }) {
 
 export default function ListaDeMisPlanes({
   carpetas, items, tipos = TIPOS, nivel = null, onNivel, buscar = '', onItem, accionesItem, accionesCarpeta, vacio,
-  seleccion = null, onAlternar = null, derechaDeRuta = null,
+  seleccion = null, onAlternar = null, derechaDeRuta = null, elegido = null,
 }) {
   const seleccionando = !!onAlternar;
   const buscando = buscar.trim().length > 0;
@@ -159,6 +159,8 @@ export default function ListaDeMisPlanes({
         const color = COLOR_DE_TIPO[item.tipo];
         const resumen = textoDeResumen(item.tipo, item.resumen);
         const marcada = seleccionando && seleccion?.has(claveDeItem(item));
+        // `elegido` (7 dic 2026, «Plan asignado» al invitar): la que ya está elegida lleva una palomita azul.
+        const yaElegida = !seleccionando && elegido != null && elegido === claveDeItem(item);
         return (
           // Una sola tarjeta: el contenido a la izquierda y las acciones («Asignar», «⋯») a la derecha; en un celular, que no
           // cabe todo en una línea, las acciones bajan dentro de la misma tarjeta en lugar de aplastar el nombre.
@@ -202,6 +204,7 @@ export default function ListaDeMisPlanes({
                   {buscando ? `${textoDeRuta(carpetas, item.carpetaId)} · ` : ''}{hace(item.actualizado)}
                 </span>
               </span>
+              {yaElegida && <Check size={20} strokeWidth={2.8} color={T.accent} aria-label="Elegido" style={{ flexShrink: 0 }} />}
             </button>
             {accionesItem && !seleccionando && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginLeft: 'auto', padding: '8px 10px' }}>
