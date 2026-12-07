@@ -224,6 +224,10 @@ export default function AdminApp({ onAbrirPerfil }) {
           )}
         </main>
         <Fijo capa="barra" data-barra-inferior style={{ left: 0, right: 0, bottom: 0 }}>
+          {/* La barra es lo último de la pantalla (Andrés, 7 dic 2026): de la mitad de la barra hacia abajo va el fondo de la página,
+              así la lista ya no se asoma por debajo; arriba, un velo corto para que lo que se desliza se apague antes de llegar. */}
+          <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: -18, height: 52, background: `linear-gradient(to bottom, rgba(242,243,247,0), ${UI.fondo})`, pointerEvents: 'none' }} />
+          <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: 34, bottom: 0, background: UI.fondo, pointerEvents: 'none' }} />
           <BarraInferior variante="coach" secciones={secciones} activa={activa} onCambio={(id) => { setTab(id); window.scrollTo(0, 0); }} />
         </Fijo>
       </div>
