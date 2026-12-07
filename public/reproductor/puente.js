@@ -8,7 +8,8 @@
  * Qué recibe: `?de=<red>&e=<dirección del reproductor oficial>` (la arma `ligaExterna` en `src/lib/ligas.js`).
  * Qué devuelve a la app (postMessage): `{ tlVideo: 'fin' }` cuando el video termina y `{ tlVideo: 'error' }` si la red lo bloquea; solo de
  * YouTube, Vimeo y Dropbox (las demás no lo dicen). `{ tlVideo: 'duracion', s }` en cuanto el reproductor sabe cuánto dura (3 dic 2026: el
- * calentamiento guiado dura lo que dura su video, sin preguntárselo al coach); también solo esas tres. Solo acepta reproductores de las redes de la lista: no es una puerta para poner cualquier
+ * calentamiento guiado dura lo que dura su video, sin preguntárselo al coach); también solo esas tres.
+ * Qué acepta de la app: `{ tlVideo: 'repite' }` (7 dic 2026): de vuelta al inicio y a reproducir (YouTube: `seekTo` + `playVideo`). Solo acepta reproductores de las redes de la lista: no es una puerta para poner cualquier
  * página dentro de nuestro dominio.
  *
  * Las cabeceras de esta carpeta (`public/_headers` y `vercel.json`) dejan que se ponga en un marco; el resto de la app sigue sin dejarlo.
@@ -89,6 +90,14 @@ if (typeof document !== 'undefined') {
       } catch { /* el marco no deja: la app conserva su botón de abrir fuera */ }
     });
     document.body.appendChild(f);
+    // De la app: repetir desde el inicio (solo YouTube; el reproductor decide si arranca sin un toque).
+    const ordenYt = (func, args = []) => { try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), '*'); } catch { /* sin marco */ } };
+    window.addEventListener('message', (e) => {
+      if (e.source !== parent || e.data?.tlVideo !== 'repite' || de !== 'YouTube') return;
+      avisado = false;
+      ordenYt('seekTo', [0, true]);
+      ordenYt('playVideo');
+    });
     window.addEventListener('message', (e) => {
       if (e.source !== f.contentWindow) return;
       let d = e.data;
