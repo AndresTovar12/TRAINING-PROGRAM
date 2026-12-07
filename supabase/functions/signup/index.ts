@@ -280,7 +280,9 @@ Deno.serve(async (req) => {
     .select('id')
     .ilike('username', escapaLike(username))
     .maybeSingle()
-  if (taken) {
+  // Tampoco puede ser el código de un coach (7 dic 2026: el código es el usuario y se puede editar; ver `nombre_libre`).
+  const { data: libre } = await admin.rpc('nombre_libre', { p_usuario: username })
+  if (taken || libre === false) {
     return json({ error: 'Ese nombre de usuario ya está en uso' }, 409, origin)
   }
 
@@ -359,6 +361,11 @@ Deno.serve(async (req) => {
         return json({ error: AVISO_LLENO, codigo: 'PROFESIONAL_LLENO' }, 409, origin)
       }
       return json({ error: `Se creó la cuenta pero falló su perfil: ${textoDeError(errPerfil)}` }, 400, origin)
+    }
+    // Se unió con el código o el usuario de su coach (7 dic 2026): guarda lo que incluye ese código EN ESTE MOMENTO (chat y técnica).
+    if (coachId) {
+      const { error: errIncluye } = await admin.rpc('anota_union_por_codigo', { p_atleta: userId, p_profesional: coachId })
+      if (errIncluye) console.error('anota_union_por_codigo falló:', textoDeError(errIncluye))
     }
   }
 
