@@ -22,6 +22,8 @@ import EntrenoDelDia from '@/features/training/EntrenoDelDia';
 import { borraRecorrido } from '@/features/training/useRecorrido';
 import { useRelojEnCurso } from '@/lib/relojApple';
 import { EntrenoEnElReloj } from '@/features/reloj/RelojSinTelefono';
+import { tecnicaCon } from '@/lib/incluye';
+import { useIncluyeDelAtleta } from '@/lib/useIncluyeDelAtleta';
 
 /**
  * Si el entreno falla por un dato que nadie previó, NO se lleva la pantalla del día: se cierra y la lista de ejercicios de siempre sigue ahí.
@@ -122,6 +124,7 @@ export function useBotonesDeLaSesion({ dia, ejercicios, aspecto = null, registro
   const { salud, coach } = usePalabras();
   const pregunta = useConfirmacion();
   const { avisa } = useAviso();
+  const filasIncluye = useIncluyeDelAtleta(userId);
   /* A quién le llega la técnica que grabe el atleta: a quien puso ESTE ejercicio en el plan. `autor` es el programa de quien puso esta sesión (su coach, o un
      profesional de su equipo con su programa o sus sesiones pegadas); si la pantalla no lo trae, el programa que se está viendo. Sin dueño (un atleta sin coach)
      no hay a quién y la cámara no sale. */
@@ -131,10 +134,12 @@ export function useBotonesDeLaSesion({ dia, ejercicios, aspecto = null, registro
     if (!id) return null;
     // Un plan comprado sin «técnica por video» (lo apaga el coach por plan): la cámara no sale.
     if (programa.comprado && !programa.compra?.tecnica) return null;
+    // Invitado o unido con código con «Revisión de técnica» apagada (7 dic 2026, `vinculo_incluye`): tampoco. Si saliera, grabaría y el servidor lo rechazaría.
+    if (!programa.comprado && !tecnicaCon({ filas: filasIncluye, profesionalId: id })) return null;
     const pro = programa.profesional;
     const nombre = pro?.full_name || pro?.username || (id === perfil?.coach_id ? (coach?.full_name || coach?.username) : null) || 'tu coach';
     return { id, nombre };
-  }, [autor, programaActivo, perfil?.coach_id, coach]);
+  }, [autor, programaActivo, perfil?.coach_id, coach, filasIncluye]);
   const [abierto, setAbierto] = useState(false);
   const [menu, setMenu] = useState(false);
   // Home pidió abrir el entreno de esta sesión («Empezar»): se lee una sola vez, al montar.

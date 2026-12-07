@@ -95,7 +95,7 @@ function ExerciseCard({ ex, onClick, base, conVideoExtra }) {
             sí: el mismo cuadro gris con la misma mancuerna. */}
         <Portada
           foto={ex.cover_image_url}
-          video={ex.video_url}
+          video={ex.video_url || ex.video_link}
           desde={ex.recorte_inicio}
           hasta={ex.recorte_fin}
           style={{ position: 'absolute', inset: 0 }}
@@ -307,7 +307,7 @@ function ExerciseRow({ ex, base, abierto, onAbrir, onMedia, onEditar, conVideoEx
         >
           <Portada
             foto={ex.cover_image_url}
-            video={ex.video_url}
+            video={ex.video_url || ex.video_link}
             desde={ex.recorte_inicio}
             hasta={ex.recorte_fin}
             style={{

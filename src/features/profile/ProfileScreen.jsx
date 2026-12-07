@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import TuCodigo from '@/features/admin/TuCodigo';
 import { AVISO_ABRE_PERFIL } from '@/lib/abrePerfil';
 import { pideElRecorrido, useRecorridoDisponible } from '@/lib/recorridoDelHome';
 import {
@@ -92,7 +93,7 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
   const [nacimiento, setNacimiento] = useState(profile?.fecha_nacimiento || '');
   const [uploading, setUploading] = useState(false);
   const [hoja, setHoja] = useState(null); // null | 'usuario' | 'oficio' | 'disciplinas'
-  const [copiado, setCopiado] = useState(false);
+  const [verCodigo, setVerCodigo] = useState(false); // «Tu código» (7 dic 2026): ahí están Copiar, Mostrar QR, Editar y qué incluye
   const { avisa, trabajando } = useAviso();
   // Con cosas por subir (sin conexión), antes de salir se dice que no se pierden (ver `useCerrarSesion`).
   const signOut = useCerrarSesion();
@@ -137,9 +138,6 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
     }
   }
   const guardaNombre = () => { if (fullName.trim() !== origName) guarda({ full_name: fullName.trim() || null }); };
-  const copiaCodigo = async () => {
-    try { await navigator.clipboard.writeText(profile?.codigo_coach || ''); setCopiado(true); setTimeout(() => setCopiado(false), 1800); } catch { /* sin portapapeles: se lee en pantalla */ }
-  };
 
   const displayName = fullName || origUser || 'Tu perfil';
   const nombreCoach = (coach?.full_name || '').trim();
@@ -260,10 +258,11 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
       )}
       {isAdmin && profile?.codigo_coach && (
         <TarjetaHeroe
-          etiqueta={tr('Tu código de coach')} titulo={<span style={{ letterSpacing: 2 }}>{profile.codigo_coach}</span>}
-          accion={<BotonEnAzul onClick={copiaCodigo}>{copiado ? 'Copiado' : 'Copiar'}</BotonEnAzul>}
+          etiqueta={tr('Tu código de coach')} titulo={profile.codigo_coach}
+          accion={<BotonEnAzul onClick={() => setVerCodigo(true)}>Editar</BotonEnAzul>}
         />
       )}
+      {verCodigo && <TuCodigo onCerrar={() => setVerCodigo(false)} />}
 
       {/* En el teléfono «Ver el recorrido» y «Cerrar sesión» van al final de la lista de secciones; aquí, solo en la compu. */}
       {esCompu && verElRecorrido}
