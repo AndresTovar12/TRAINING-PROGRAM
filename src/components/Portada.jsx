@@ -75,6 +75,17 @@ function FotoDeVideo({ fila, grande, encuadre }) {
 // El fondo claro y quieto de «todavía no sé si hay foto». Claro a propósito: el recuadro de la lista es oscuro y un cuadro negro es lo que se quiere evitar.
 const Espera = () => <span aria-hidden="true" style={{ ...RELLENO, background: '#E6E9EF' }} />;
 
+/* UN LINK SIN FOTO (7 dic 2026): Vimeo, TikTok, Instagram, Facebook, Google Drive o «Enlace» no dan foto. Antes quedaba el cuadro negro con el play;
+   ahora el mismo fondo claro de `Espera`, con ▶ y el nombre de la red en chico (los nombres son los de `lib/ligas.js`). */
+function LigaSinFoto({ de }) {
+  return (
+    <span aria-hidden="true" style={{ ...RELLENO, background: '#E6E9EF', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, color: '#5B6170', fontFamily: 'inherit' }}>
+      <span style={{ fontSize: 18, lineHeight: 1 }}>▶</span>
+      <span style={{ fontSize: 10.5, fontWeight: 700, lineHeight: 1.1, maxWidth: '90%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{de}</span>
+    </span>
+  );
+}
+
 /**
  * Un video haciendo de foto: sin sonido, sin controles, quieto a la mitad.
  * Es lo de siempre y solo se usa cuando ese video no tiene foto sacada.
@@ -163,6 +174,11 @@ export default function Portada({ foto, video, desde, hasta, encuadre, grande = 
     if (poster) contenido = <FotoDeVideo fila={poster} grande={grande} encuadre={encuadre} />;
     else if (poster === undefined) contenido = <Espera />;
     else contenido = <VideoComoFoto src={video} desde={desde} hasta={hasta} />;
+  } else if (liga?.archivo && liga.embed) {
+    // Dropbox: la liga es el archivo mismo. Se congela a la mitad como uno propio, con la misma dirección que usa el reproductor (`raw=1`).
+    contenido = <VideoComoFoto src={liga.embed} desde={desde} hasta={hasta} />;
+  } else if (liga) {
+    contenido = <LigaSinFoto de={liga.de} />;
   }
 
   return (

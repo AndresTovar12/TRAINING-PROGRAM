@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import TuCodigo from '@/features/admin/TuCodigo';
 import {
   Users, Library, Shield, PanelLeftClose, PanelLeft, Eye, X, Sparkles, FolderOpen, MessageCircle, Store, FlaskConical, Coins, Menu, Flag,
 } from 'lucide-react';
@@ -37,6 +38,7 @@ export default function AdminApp({ onAbrirPerfil }) {
   // las que de verdad hay.
   const [tabGuardada, setTab] = useLugar('admin.tab', 'athletes', (t) => typeof t === 'string');
   const [menuOpen, setMenuOpen] = useState(true);
+  const [verCodigo, setVerCodigo] = useState(false);
   // Lo que cada sección manda a su cabecera: el detalle bajo el título y su botón (ver `useCabeceraDeSeccion`).
   const [cabecera, ponCabecera] = useState(null);
   // «Mensaje» desde la ficha de un atleta: va a Mensajes con su conversación abierta.
@@ -235,9 +237,11 @@ export default function AdminApp({ onAbrirPerfil }) {
      Se puede seguir ocultando la barra (el botón de la izquierda del encabezado) para trabajar a lo ancho, como antes. */
   const tituloCompu = TABS.find((x) => x.id === tab)?.label ?? '';
   const codigo = profile?.codigo_coach;
+  // Tocar el código de la barra abre «Tu código» (7 dic 2026): copiar, QR, editar y qué incluye.
   return (
     <>
     {vistaDeAtleta}
+    {verCodigo && <TuCodigo onCerrar={() => setVerCodigo(false)} />}
     <div style={{ minHeight: '100svh', background: UI.fondo, fontFamily: FONT, display: viendoAtleta ? 'none' : 'flex' }}>
       {menuOpen && (
         <div style={{ position: 'sticky', top: 0, height: '100svh', flexShrink: 0, display: 'flex' }}>
@@ -247,10 +251,13 @@ export default function AdminApp({ onAbrirPerfil }) {
             secciones={TABS.map((x) => ({ id: x.id, texto: x.label, Icono: x.icon, aviso: x.numero }))}
             activa={tab} onCambio={setTab} ancho={SIDEBAR_W}
             pie={codigo && !viendoComo ? (
-              <>
+              <button
+                type="button" onClick={() => setVerCodigo(true)} className="kp-press"
+                style={{ display: 'block', width: '100%', textAlign: 'left', border: 'none', background: 'transparent', color: 'inherit', padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}
+              >
                 <div style={{ fontSize: 12.5, fontWeight: 600, opacity: 0.8 }}>Tu código de coach</div>
-                <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: 1.5, marginTop: 2 }}>{codigo}</div>
-              </>
+                <div style={{ fontSize: 21, fontWeight: 800, marginTop: 2, overflowWrap: 'anywhere' }}>{codigo}</div>
+              </button>
             ) : null}
           />
         </div>

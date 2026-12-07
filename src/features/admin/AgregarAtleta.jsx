@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ClipboardList, Copy, Loader2, QrCode, Share2, UserPlus, X } from 'lucide-react';
+import { Check, ClipboardList, Copy, Loader2, QrCode, Share2 } from 'lucide-react';
 import { invitarAtleta, ligaDeInvitacion } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { asignarPlan } from '@/lib/asignar';
@@ -13,7 +13,7 @@ import { ErrorDeLimite } from '@/lib/limiteDeAtletas';
 import MostrarQR from '@/features/admin/MostrarQR';
 import { usePalabras } from '@/contexts/PalabrasContext';
 import { T, FONT, KP, UI } from '@/lib/theme';
-import PantallaCompleta from '@/components/PantallaCompleta';
+import HojaFlotante from '@/components/HojaFlotante';
 
 /**
  * Dar de alta a un cliente sin esperar a que se registre.
@@ -122,47 +122,97 @@ export default function AgregarAtleta({ onCerrar, onCreado, onSinLugares }) {
     </label>
   );
 
+  /* «Invitar a una persona» (7 dic 2026, ronda 2): el mismo marco que «Tu código» (`HojaFlotante`): en el teléfono pantalla completa con flecha para
+     volver; en la computadora, tarjeta al centro. El botón que genera el link (y, al terminar, los de compartir) va en el pie fijo, para que no se
+     pierda al desplazar. El selector de planes va ADENTRO: así queda encima (`lib/capas.js`). */
   return (
     <>
-    <PantallaCompleta capa="ventana"
-      onMouseDown={onCerrar}
-      style={{
-        background: 'rgba(17,19,24,0.5)',
-        backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center',
-        justifyContent: 'center', padding: 18,
-      }}
-    >
-      <div
-        onMouseDown={(e) => e.stopPropagation()}
-        className="animate-fade-in"
-        style={{
-          width: '100%', maxWidth: 420, background: UI.fondo, borderRadius: 24,
-          boxShadow: KP.shPop, fontFamily: FONT,
-          padding: '20px 20px 18px', maxHeight: '88svh', overflowY: 'auto',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{
-              width: 40, height: 40, borderRadius: 13, flexShrink: 0, display: 'grid', placeItems: 'center',
-              background: KP.blueSoft, color: KP.blue,
-            }}>
-              <UserPlus size={19} />
-            </div>
-            <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: -0.3, color: T.text }}>
-              {t(listo ? 'Listo, ya es tu atleta' : 'Invitar a una persona')}
-            </div>
+    <HojaFlotante
+      titulo={t(listo ? 'Listo, ya es tu atleta' : 'Invitar a una persona')} onCerrar={onCerrar} ancho={480}
+      pie={!listo ? (
+            <button
+              type="submit" form="invitar-persona"
+              disabled={creando || !nombre.trim()}
+              style={{
+                width: '100%', minHeight: UI.altoBoton, padding: '0 18px', borderRadius: UI.rBoton, border: 'none',
+                background: KP.blue, color: '#fff',
+                cursor: creando || !nombre.trim() ? 'default' : 'pointer',
+                opacity: creando || !nombre.trim() ? 0.55 : 1,
+                fontFamily: FONT, fontSize: 16, fontWeight: 700, boxShadow: '0 8px 20px rgba(30,64,224,0.22)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9,
+                touchAction: 'manipulation',
+              }}
+            >
+              {creando && <Loader2 size={17} className="spin" />}
+              {creando ? 'Creando…' : 'Generar link de invitación'}
+            </button>
+      ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+          <div style={{ display: 'flex', gap: 9 }}>
+            <button
+              type="button"
+              onClick={copiar}
+              style={{
+                flex: 1, minHeight: 50, borderRadius: UI.rBoton, cursor: 'pointer', border: 'none',
+                background: copiado ? KP.blueSoft : UI.relleno, color: copiado ? KP.blue : T.text,
+                fontFamily: FONT, fontSize: 15, fontWeight: 700, touchAction: 'manipulation',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+              }}
+            >
+              {copiado ? <Check size={17} /> : <Copy size={16} />}
+              {copiado ? 'Copiado' : 'Copiar'}
+            </button>
+            {typeof navigator !== 'undefined' && navigator.share && (
+              <button
+                type="button"
+                onClick={compartir}
+                style={{
+                  flex: 1, minHeight: 50, borderRadius: UI.rBoton, border: 'none', cursor: 'pointer',
+                  background: KP.blue, color: '#fff',
+                  fontFamily: FONT, fontSize: 15, fontWeight: 700, boxShadow: '0 8px 20px rgba(30,64,224,0.22)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                  touchAction: 'manipulation',
+                }}
+              >
+                <Share2 size={16} /> Compartir
+              </button>
+            )}
           </div>
-          <button
-            type="button" onClick={onCerrar} aria-label="Cerrar"
-            style={{ border: 'none', background: UI.relleno, cursor: 'pointer', color: KP.ink2, width: 34, height: 34, borderRadius: 11, display: 'grid', placeItems: 'center', flexShrink: 0 }}
-          >
-            <X size={18} />
-          </button>
-        </div>
 
+          {/* Andrés, 29 sep 2026: un botón que lo genere, no un código siempre a la
+              vista. Para el paciente que está sentado enfrente y no tiene a mano
+              el link: lo escanea con la cámara y listo. */}
+          <button
+            type="button"
+            onClick={() => setVerQR(true)}
+            className="kp-press"
+            style={{
+              width: '100%', minHeight: 50, borderRadius: UI.rBoton, cursor: 'pointer',
+              border: 'none', background: UI.tarjeta, color: KP.blue, boxShadow: UI.sombraGrupo,
+              fontFamily: FONT, fontSize: 15, fontWeight: 700, touchAction: 'manipulation',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+            }}
+          >
+            <QrCode size={17} /> Mostrar QR
+          </button>
+
+          <button
+            type="button"
+            onClick={onCerrar}
+            style={{
+              width: '100%', minHeight: 50, borderRadius: UI.rBoton, cursor: 'pointer',
+              border: 'none', background: UI.relleno, color: T.text,
+              fontFamily: FONT, fontSize: 15, fontWeight: 700, touchAction: 'manipulation',
+            }}
+          >
+            Terminar
+          </button>
+          </div>
+      )}
+    >
+      <div style={{ fontFamily: FONT }}>
         {!listo ? (
-          <form onSubmit={generar} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <form id="invitar-persona" onSubmit={generar} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             {campo(t('Nombre del cliente'), nombre, setNombre, { placeholder: 'Juan', autoFocus: true, required: true })}
             {campo(t('Apellido del cliente'), apellido, setApellido, { placeholder: 'Pérez' })}
 
@@ -195,22 +245,6 @@ export default function AgregarAtleta({ onCerrar, onCreado, onSinLugares }) {
               </div>
             )}
 
-            <button
-              type="submit"
-              disabled={creando || !nombre.trim()}
-              style={{
-                marginTop: 2, width: '100%', minHeight: UI.altoBoton, padding: '0 18px', borderRadius: UI.rBoton, border: 'none',
-                background: KP.blue, color: '#fff',
-                cursor: creando || !nombre.trim() ? 'default' : 'pointer',
-                opacity: creando || !nombre.trim() ? 0.55 : 1,
-                fontFamily: FONT, fontSize: 16, fontWeight: 700, boxShadow: '0 8px 20px rgba(30,64,224,0.22)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9,
-                touchAction: 'manipulation',
-              }}
-            >
-              {creando && <Loader2 size={17} className="spin" />}
-              {creando ? 'Creando…' : 'Generar link de invitación'}
-            </button>
           </form>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -234,79 +268,16 @@ export default function AgregarAtleta({ onCerrar, onCreado, onSinLugares }) {
               {liga}
             </div>
 
-            <div style={{ display: 'flex', gap: 9 }}>
-              <button
-                type="button"
-                onClick={copiar}
-                style={{
-                  flex: 1, minHeight: 50, borderRadius: UI.rBoton, cursor: 'pointer', border: 'none',
-                  background: copiado ? KP.blueSoft : UI.relleno, color: copiado ? KP.blue : T.text,
-                  fontFamily: FONT, fontSize: 15, fontWeight: 700, touchAction: 'manipulation',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                }}
-              >
-                {copiado ? <Check size={17} /> : <Copy size={16} />}
-                {copiado ? 'Copiado' : 'Copiar'}
-              </button>
-              {typeof navigator !== 'undefined' && navigator.share && (
-                <button
-                  type="button"
-                  onClick={compartir}
-                  style={{
-                    flex: 1, minHeight: 50, borderRadius: UI.rBoton, border: 'none', cursor: 'pointer',
-                    background: KP.blue, color: '#fff',
-                    fontFamily: FONT, fontSize: 15, fontWeight: 700, boxShadow: '0 8px 20px rgba(30,64,224,0.22)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                    touchAction: 'manipulation',
-                  }}
-                >
-                  <Share2 size={16} /> Compartir
-                </button>
-              )}
-            </div>
-
-            {/* Andrés, 29 sep 2026: un botón que lo genere, no un código siempre a la
-                vista. Para el paciente que está sentado enfrente y no tiene a mano
-                el link: lo escanea con la cámara y listo. */}
-            <button
-              type="button"
-              onClick={() => setVerQR(true)}
-              className="kp-press"
-              style={{
-                width: '100%', minHeight: 50, borderRadius: UI.rBoton, cursor: 'pointer',
-                border: 'none', background: UI.tarjeta, color: KP.blue, boxShadow: UI.sombraGrupo,
-                fontFamily: FONT, fontSize: 15, fontWeight: 700, touchAction: 'manipulation',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-              }}
-            >
-              <QrCode size={17} /> Mostrar QR
-            </button>
-
             <p style={{ fontSize: 12.5, color: T.text3, lineHeight: 1.5, margin: 0, fontWeight: 500 }}>
               {t('El link no caduca. Deja de servir cuando lo use, o si desactivas o eliminas al atleta desde tu lista.')}
             </p>
 
-            <button
-              type="button"
-              onClick={onCerrar}
-              style={{
-                width: '100%', minHeight: 50, borderRadius: UI.rBoton, cursor: 'pointer',
-                border: 'none', background: UI.relleno, color: T.text,
-                fontFamily: FONT, fontSize: 15, fontWeight: 700, touchAction: 'manipulation',
-              }}
-            >
-              Terminar
-            </button>
           </div>
         )}
-
         <style>{'.spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}'}</style>
       </div>
-      {/* Adentro de esta ventana: así queda encima de ella (`lib/capas.js`, `capaEncimaDe`). Solo programas y rutinas: un workout necesita un día
-          dentro de un plan, y el atleta nuevo no tiene plan. */}
+      {/* Solo programas y rutinas: un workout necesita un día dentro de un plan, y el atleta nuevo no tiene plan. */}
       {eligiendoPlan && (
-        // El fondo de esta ventana la cierra con `onMouseDown`, y en React el toque sube aunque el selector vaya en un portal: se detiene aquí.
-        <div onMouseDown={(e) => e.stopPropagation()}>
         <SelectorDeMisPlanes
           tipos={['programa', 'rutina']} titulo={t('Plan asignado')} subtitulo="Siempre se asigna una copia."
           primera={{ texto: t('Sin plan por ahora'), detalle: 'Puedes asignarlo después.', elegida: !plan, onElegir: () => { setPlan(null); setEligiendoPlan(false); } }}
@@ -314,10 +285,9 @@ export default function AgregarAtleta({ onCerrar, onCreado, onSinLugares }) {
           onElegir={(item) => { setPlan(item); setEligiendoPlan(false); }}
           onCerrar={() => setEligiendoPlan(false)}
         />
-        </div>
       )}
-    </PantallaCompleta>
-    {/* Aparte del diálogo: pantalla completa, blanca, para que la cámara del
+    </HojaFlotante>
+    {/* Aparte de la hoja: pantalla completa, blanca, para que la cámara del
         paciente lo lea sin estorbos. */}
     {verQR && <MostrarQR liga={liga} nombre={listo.full_name} onCerrar={() => setVerQR(false)} />}
     </>
