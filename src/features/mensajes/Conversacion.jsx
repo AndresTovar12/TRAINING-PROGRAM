@@ -14,6 +14,9 @@ import { diaTexto, horaTexto, reloj } from '@/features/mensajes/formato';
 import { abreConectaReloj } from '@/lib/abreConectaReloj';
 import { useReloj } from '@/lib/relojConectado';
 import { saludDisponible } from '@/lib/saludDelTelefono';
+import { supabase } from '@/lib/supabase';
+import { chatCon, tecnicaCon } from '@/lib/incluye';
+import { useIncluyeDelAtleta } from '@/lib/useIncluyeDelAtleta';
 
 const GrabaTecnica = lazy(() => import('@/features/mensajes/GrabaTecnica'));
 const CorregirTecnica = lazy(() => import('@/features/mensajes/CorregirTecnica'));
@@ -163,6 +166,18 @@ export default function Conversacion({ fila, uid, etiqueta = null, onVolver = nu
   const [tecnicas, setTecnicas] = useState(() => new Map());
   const [tic, setTic] = useState(0); // sube cuando YO hice un cambio (corregir, otro intento): vuelve a leer sin esperar la conexión en vivo
   const [corrigiendo, setCorrigiendo] = useState(null); // la técnica que el profesional está corrigiendo
+  /* POR QUÉ ESTÁ CERRADA (7 dic 2026): si la fila de `vinculo_incluye` de este par dice chat apagado, se dice eso en lugar de «está cerrada». Al coach
+     principal se le dice dónde activarlo. Se pregunta quién es el coach principal solo si hace falta (conversación cerrada y yo no soy el atleta). */
+  const filasIncluye = useIncluyeDelAtleta(a);
+  const [coachDelAtleta, setCoachDelAtleta] = useState(null);
+  useEffect(() => {
+    if (fila.activa || uid === a || !a) return undefined;
+    let vivo = true;
+    supabase.from('profiles').select('coach_id').eq('id', a).maybeSingle()
+      .then(({ data }) => { if (vivo) setCoachDelAtleta(data?.coach_id ?? null); }, () => {});
+    return () => { vivo = false; };
+  }, [fila.activa, uid, a]);
+  const soyCoachPrincipal = !!uid && uid !== a && coachDelAtleta === uid;
   const [otroIntento, setOtroIntento] = useState(null); // la técnica de la que el atleta manda otro intento
   const { avisa } = useAviso();
   const [bloqueada, setBloqueada] = useState(false); // ¿yo tengo bloqueada a la otra persona?
@@ -379,11 +394,12 @@ export default function Conversacion({ fila, uid, etiqueta = null, onVolver = nu
   }
 
   // Lo que se puede hacer con una tarjeta de técnica: el profesional la marca o la corrige; el atleta manda otro intento. Con la conversación cerrada, nada.
+  // «Mandar otro intento» tampoco sale si la técnica con este profesional está apagada (7 dic 2026, `vinculo_incluye`): el servidor lo rechazaría.
   const soyAtleta = uid === a;
   const acciones = {
     alCorrecta: !soyAtleta && fila.activa ? marcaCorrecta : null,
     alCorregir: !soyAtleta && fila.activa ? setCorrigiendo : null,
-    alOtroIntento: soyAtleta && fila.activa ? setOtroIntento : null,
+    alOtroIntento: soyAtleta && fila.activa && tecnicaCon({ filas: filasIncluye, profesionalId: p }) ? setOtroIntento : null,
   };
 
   const ultimoMioId = [...mensajes].reverse().find((m) => m.autor_id === uid && !m.eliminado_en)?.id ?? null;
@@ -468,7 +484,11 @@ export default function Conversacion({ fila, uid, etiqueta = null, onVolver = nu
         <Redactor alTexto={envia} alArchivo={enviaArchivo} alVoz={enviaVoz} alError={setError} ocupado={ocupado} subiendo={subiendo} />
       ) : (
         <div style={{ flexShrink: 0, padding: '14px 16px calc(14px + var(--zona-abajo))', background: KP.surface, borderTop: `1px solid ${KP.line}`, textAlign: 'center', fontSize: 14, fontWeight: 700, color: T.text2 }}>
-          Esta conversación está cerrada. Solo puedes leerla.
+          {chatCon({ filas: filasIncluye, profesionalId: p })
+            ? 'Esta conversación está cerrada. Solo puedes leerla.'
+            : soyCoachPrincipal
+              ? 'El chat no está incluido para este atleta. Puedes activarlo desde su perfil, en «Administrar cuenta».'
+              : 'El chat no está incluido.'}
         </div>
       )}
       {corrigiendo && (

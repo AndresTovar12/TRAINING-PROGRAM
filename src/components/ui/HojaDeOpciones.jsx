@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, Plus, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Plus, X } from 'lucide-react';
 import { useIsDesktop } from '@/lib/useViewport';
 import { FONT, KP, UI } from '@/lib/theme';
 import Boton from '@/components/ui/Boton';
@@ -21,8 +21,10 @@ import PantallaCompleta from '@/components/PantallaCompleta';
  * («Agregar categoría»): no se eligen, se ejecutan.
  * `boton` (3 dic 2026, «Entrenas con» y «Fin de cada tramo»): una opción que se elige con calma y se confirma abajo («Listo», «Iniciar entreno»).
  * Con él, tocar una opción solo la marca; el botón llama `onBoton` (o cierra).
+ * `navegar` (7 dic 2026, «Agregar atleta»): las opciones no se eligen, llevan a otro lado. Sin círculo de elegir: «›» a la derecha. Cada opción puede
+ * traer `icono` (un componente de lucide) a la izquierda, en su cuadro suave como `IconoDeFila`. Sin `navegar`, todo igual que siempre.
  */
-export default function HojaDeOpciones({ abierta, titulo, opciones = [], valor, multiple = false, onCambio, onCerrar, acciones = [], boton = null, onBoton = null }) {
+export default function HojaDeOpciones({ abierta, titulo, opciones = [], valor, multiple = false, onCambio, onCerrar, acciones = [], boton = null, onBoton = null, navegar = false }) {
   const compu = useIsDesktop();
   const caja = useRef(null);
   const elegidos = multiple ? (Array.isArray(valor) ? valor : []) : [valor];
@@ -73,21 +75,27 @@ export default function HojaDeOpciones({ abierta, titulo, opciones = [], valor, 
             <X size={18} />
           </button>
         </div>
-        <div role={multiple ? 'group' : 'radiogroup'} aria-label={titulo} style={{ overflowY: 'auto', padding: '4px 16px 0' }}>
+        <div role={multiple || navegar ? 'group' : 'radiogroup'} aria-label={titulo} style={{ overflowY: 'auto', padding: '4px 16px 0' }}>
           <div style={{ background: UI.tarjeta, borderRadius: UI.rGrupo, overflow: 'hidden' }}>
             {opciones.map((o) => {
-              const puesto = elegidos.includes(o.valor);
+              const puesto = !navegar && elegidos.includes(o.valor);
+              const Icono = o.icono;
               return (
                 <button
-                  key={String(o.valor)} type="button" role={multiple ? 'checkbox' : 'radio'} aria-checked={puesto} onClick={() => toca(o.valor)}
+                  key={String(o.valor)} type="button" role={navegar ? undefined : multiple ? 'checkbox' : 'radio'} aria-checked={navegar ? undefined : puesto} onClick={() => toca(o.valor)}
                   className="ui-fila"
                   style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: UI.altoFila, padding: '10px 16px', border: 'none', background: 'transparent', textAlign: 'left', fontFamily: FONT, cursor: 'pointer' }}
                 >
+                  {Icono && (
+                    <span aria-hidden="true" style={{ width: 36, height: 36, borderRadius: 11, background: KP.blueSoft, color: KP.blue, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+                      <Icono size={18} />
+                    </span>
+                  )}
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: 16, fontWeight: puesto ? 700 : 500, color: KP.ink }}>{o.texto}</span>
+                    <span style={{ display: 'block', fontSize: 16, fontWeight: puesto || navegar ? 700 : 500, color: KP.ink }}>{o.texto}</span>
                     {o.detalle && <span style={{ display: 'block', fontSize: 13, color: KP.ink2, marginTop: 2 }}>{o.detalle}</span>}
                   </span>
-                  <Marca puesta={puesto} cuadrada={multiple} />
+                  {navegar ? <ChevronRight size={18} color={KP.ink3} aria-hidden="true" style={{ flexShrink: 0 }} /> : <Marca puesta={puesto} cuadrada={multiple} />}
                 </button>
               );
             })}
