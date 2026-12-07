@@ -172,7 +172,7 @@ function HojaDeCodigo({ onCerrar }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <Campo
           etiqueta="Código" valor={codigo} onCambio={(v) => setCodigo(v.replace(/\s/g, ''))} marcador="tu_codigo"
-          autoCapitalize="none" spellCheck={false} autoFocus
+          autoCapitalize="none" spellCheck={false}
         />
         <div style={{ minHeight: 20, margin: '0 6px', fontSize: 13.5, fontWeight: 600, color: error ? T.danger : pista?.color ?? KP.ink2 }}>
           {error || pista?.text}
