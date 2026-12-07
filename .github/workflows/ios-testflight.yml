@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   testflight:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 60
     env:
       ASC_KEY_ID: ANLLBDRPU8
