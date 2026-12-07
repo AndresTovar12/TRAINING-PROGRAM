@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { calientaVideosDeFuera, ligaExterna } from '@/lib/videos';
 import { createPortal } from 'react-dom';
 import { AnotaTiempo, DescansoOscuro, NEGRO, PantallaDeCardio, TardoClaro } from '@/features/training/PantallaDeCardio';
 import { PasoDeLejos } from '@/features/training/PasoDeLejos';
@@ -217,6 +218,14 @@ export default function EntrenoDelDia({
   const exDelGiro = idxDelGiro !== null ? (dia.exercises[idxDelGiro] ?? null) : null;
   const mediosDelGiro = useMemo(() => (exDelGiro ? (medios?.(exDelGiro) ?? null) : null), [exDelGiro, medios]);
   const delSiguiente = idxDelGiro !== null ? { ex: exDelGiro, m: mediosDelGiro } : { ex: ejercicioDe(vista.siguiente), m: mediosDelSiguiente };
+  /* YOUTUBE LISTO ANTES (7 dic 2026, `lib/calientaVideos.js`): al abrir el entreno y en cada paso se calienta la caché del primer ejercicio con YouTube
+     y de este y el siguiente. Solo descarga si la red lo permite (`redPermiteAdelantar`). */
+  const paraCalentar = useMemo(() => {
+    const urlsDe = (m) => (m?.videos ?? []).map((v) => v?.url).filter(Boolean);
+    const primero = (dia.exercises ?? []).find((ex) => ex && !ex.isNote && urlsDe(medios?.(ex)).some((u) => ligaExterna(u)?.de === 'YouTube'));
+    return [...(primero ? urlsDe(medios?.(primero)) : []), ...urlsDe(mediosDelPaso), ...urlsDe(mediosDelSiguiente)].join('\n');
+  }, [dia, medios, mediosDelPaso, mediosDelSiguiente]);
+  useEffect(() => { if (paraCalentar) calientaVideosDeFuera(paraCalentar.split('\n')); }, [paraCalentar]);
 
   /* REGLA 19 (Andrés, 23 nov 2026): lo que hay JUSTO ANTES de un reloj o un límite decide cómo arranca. Un descanso con tiempo que acabó → corre ya, sin
      botón ni 3, 2, 1 (el descanso contó hacia atrás y enseñó los videos). Cualquier otra cosa → espera «Empezar» (normal: 3, 2, 1; por marca: al tocar). */

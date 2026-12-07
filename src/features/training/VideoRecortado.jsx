@@ -51,7 +51,7 @@ const mmss = (s) => {
  * `onFin` (22 nov 2026, reglas 1 y 2 del entreno del atleta): avisa cuando el video terminó (el archivo, el tramo recortado o, en YouTube y Vimeo, su
  * reproductor oficial). Con eso el calentamiento guiado pasa solo. En TikTok e Instagram no hay cómo saberlo: nunca se llama.
  */
-export function VideoRecortado({ video, estilo, reproduce = true, reproducirRef, onMedidas, onDeslizar, onRechazado, onFin, bucle = false, llena = false, arranca = false, desde = 0, onTiempo }) {
+export function VideoRecortado({ video, estilo, reproduce = true, reproducirRef, onMedidas, onDeslizar, onRechazado, onFin, bucle = false, llena = false, arranca = false, repite = false, desde = 0, onTiempo }) {
   const ref = useRef(null);
   const pista = useRef(null);
   const arrastra = useRef(false);
@@ -140,12 +140,19 @@ export function VideoRecortado({ video, estilo, reproduce = true, reproducirRef,
   // En qué segundo va el video de fuera (lo dice el puente): para seguir ahí al agrandarlo.
   const alTiempo = useRef(onTiempo);
   useEffect(() => { alTiempo.current = onTiempo; });
+  const repiteRef = useRef(repite);
+  useEffect(() => { repiteRef.current = repite; });
   useEffect(() => {
     if (!liga?.embed) return undefined;
     const alMensaje = (e) => {
       if (e.source !== marcoRef.current?.contentWindow) return;
       const d = e.data;
-      if (d?.tlVideo === 'fin') alAcabar.current?.();
+      if (d?.tlVideo === 'fin') {
+        alAcabar.current?.();
+        /* `repite` (7 dic 2026, YouTube): al terminar, el puente lo regresa al inicio y le pide reproducir (`seekTo` + `playVideo`). Si el iPhone no
+           lo deja arrancar solo, se queda parado: no se agrega otro toque. */
+        if (repiteRef.current) { try { marcoRef.current?.contentWindow?.postMessage({ tlVideo: 'repite' }, '*'); } catch { /* sin marco */ } }
+      }
       if (d?.tlVideo === 'error') setFalloDe(url);
       if (d?.tlVideo === 'tiempo' && Number.isFinite(d.t)) alTiempo.current?.(d.t);
     };

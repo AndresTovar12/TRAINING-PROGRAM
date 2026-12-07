@@ -26,12 +26,16 @@ export function fechaDeLaSemana(posicion, hoy = new Date()) {
 
 /**
  * Un día de la tira. `puntos`: los colores de sus sesiones (hasta 3). `hecho`: todo lo de ese día terminado (palomita).
- * `empezada`: dejó una a medias (el punto lleva un anillo). `deshabilitado`: ese día no hay nada que abrir (se ve apagado).
- * `inerte`: tampoco se toca, pero se ve igual que los demás (Home sin plan, 2 nov 2026: la tira es la misma y los días solo marcan lo que hizo).
+ * `empezada`: dejó una a medias (el punto lleva un anillo).
+ * Verse apagado y no recibir toques son dos cosas aparte (7 dic 2026: en Entrenar, el día sin sesión se ve tenue pero se toca y sale «Sin sesión este día»):
+ *   `apagado`: se ve tenue, y se toca y se marca como los demás.
+ *   `deshabilitado`: se ve tenue y NO se toca.
+ *   `inerte`: no se toca, pero se ve igual que los demás (Home sin plan, 2 nov 2026: la tira es la misma y los días solo marcan lo que hizo).
  */
-export function BotonDeDia({ corto, numero, puesto = false, esHoy = false, puntos = [], hecho = false, empezada = false, deshabilitado = false, inerte = false, onClick, etiqueta }) {
+export function BotonDeDia({ corto, numero, puesto = false, esHoy = false, puntos = [], hecho = false, empezada = false, apagado = false, deshabilitado = false, inerte = false, onClick, etiqueta }) {
   const sinToque = deshabilitado || inerte;
-  const color = puesto ? '#fff' : esHoy ? KP.blue : deshabilitado ? '#C2C7D0' : KP.ink;
+  const tenue = apagado || deshabilitado;
+  const color = puesto ? '#fff' : esHoy ? KP.blue : tenue ? '#C2C7D0' : KP.ink;
   return (
     <button
       type="button" onClick={sinToque ? undefined : onClick} disabled={sinToque} aria-pressed={puesto} aria-label={etiqueta}
@@ -42,7 +46,7 @@ export function BotonDeDia({ corto, numero, puesto = false, esHoy = false, punto
         background: puesto ? UI.azul : 'transparent', color, boxShadow: puesto ? UI.azulSombra : esHoy ? `inset 0 0 0 2px ${KP.blue}` : 'none', /* estilo-ok: aro de «hoy» en la tira de días (pieza aprobada) */
       }}
     >
-      <span style={{ fontSize: 12.5, fontWeight: 600, color: puesto ? 'rgba(255,255,255,0.85)' : esHoy ? KP.blue : deshabilitado ? '#C2C7D0' : KP.ink2 }}>{corto}</span>
+      <span style={{ fontSize: 12.5, fontWeight: 600, color: puesto ? 'rgba(255,255,255,0.85)' : esHoy ? KP.blue : tenue ? '#C2C7D0' : KP.ink2 }}>{corto}</span>
       <span style={{ fontSize: 21, fontWeight: 800, lineHeight: 1.1, ...NUM_STYLE }}>{numero}</span>
       <span aria-hidden="true" style={{ display: 'flex', alignItems: 'center', gap: 3, height: 10 }}>
         {hecho
