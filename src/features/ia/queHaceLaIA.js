@@ -43,4 +43,4 @@ export function queHaceLaIA(profile) {
  * app: el servidor se presenta con esta dirección, y una IA conectada por
  * otra (una vista previa de Vercel, localhost) no le cuadraría.
  */
-export const LIGA_MCP = import.meta.env.VITE_MCP_URL || 'https://training-program-kappa.vercel.app/mcp';
+export const LIGA_MCP = import.meta.env.VITE_MCP_URL || 'https://app.traininglabapp.com/mcp';
