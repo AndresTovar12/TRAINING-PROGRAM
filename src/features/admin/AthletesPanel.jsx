@@ -46,6 +46,8 @@ import NavegadorDelPlan from '@/components/NavegadorDelPlan';
 import DentroDelDia from '@/features/admin/DentroDelDia';
 import ListaDesplegable from '@/components/ListaDesplegable';
 import BotonEntendido from '@/components/BotonEntendido';
+import { renderSVG } from 'uqr';
+import { URL_APP_STORE } from '@/lib/appStore';
 import { useMoverPlan, ReglasDelPlan, ControlesDelPlan, MoverAquiBoton, EditarEsteDiaBoton } from '@/features/admin/MoverElPlan';
 import { useAvisosVistos } from '@/lib/useAvisosVistos';
 import { useAviso } from '@/components/AvisoPasajero';
@@ -1806,6 +1808,25 @@ function PrimerosPasos({ clave, onAgregar, onIrA, onAbrirPerfil, compu }) {
   );
 }
 
+/* «Lleva la app en tu iPhone» (7 dic 2026): una tarjeta APARTE, debajo de los primeros pasos y solo en la compu: el QR al App Store. Su «Entendido» la quita
+   para siempre (aviso `app-iphone`). No toca los cuatro pasos. El QR se hace aquí con `uqr`, como `MostrarQR`: ningún servicio de QR externo. */
+function AppEnTuIphone() {
+  const { listo, visto, marcar } = useAvisosVistos();
+  const svg = useMemo(() => renderSVG(URL_APP_STORE, { ecc: 'M', border: 2 }), []);
+  if (!listo || visto('app-iphone')) return null;
+  return (
+    <section
+      aria-label="Lleva la app en tu iPhone"
+      style={{ display: 'flex', alignItems: 'center', gap: 14, background: UI.tarjeta, borderRadius: UI.rTarjeta, padding: '12px 14px', marginBottom: 16, boxShadow: UI.sombraGrupo }}
+    >
+      <div data-qr-app role="img" aria-label="Código QR para descargar la app" style={{ width: 64, height: 64, flex: 'none', borderRadius: 6, overflow: 'hidden', background: '#fff' }} dangerouslySetInnerHTML={{ __html: svg }} />
+      <div style={{ flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: 800, color: T.text }}>Lleva la app en tu iPhone</div>
+      <BotonEntendido color={KP.blue} onClick={() => marcar('app-iphone')} />
+      <style>{'[data-qr-app] svg{display:block;width:100%;height:100%}'}</style>
+    </section>
+  );
+}
+
 export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAbrirPerfil }) {
   const { profile, user } = useAuth();
   const { t, salud } = usePalabras();
@@ -2102,6 +2123,7 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
         {!viendoComo && !isMaster && (
           <PrimerosPasos clave={recarga} onAgregar={abrirAgregar} onIrA={onIrA} onAbrirPerfil={onAbrirPerfil} compu={isDesktop} />
         )}
+        {!viendoComo && !isMaster && isDesktop && <AppEnTuIphone />}
         {/* Alguien se unió al equipo de un atleta suyo: se lo dice su coach principal. */}
         <AvisosDelCoach avisos={avisos} onEntendido={avisoEntendido} />
         {!modoTabla && !selected && (

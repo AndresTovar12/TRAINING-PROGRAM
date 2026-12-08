@@ -1,4 +1,5 @@
-import { Check, ChevronLeft, ChevronRight, Dumbbell, Loader2 } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Dumbbell, Loader2, Monitor } from 'lucide-react';
+import { useAviso } from '@/components/AvisoPasajero';
 import { FONT, KP } from '@/lib/theme';
 import { MOVIMIENTOS_DE_CELEBRACION } from '@/lib/celebracion';
 import { useBarraDeEstadoClara } from '@/lib/barraDeEstado';
@@ -17,7 +18,12 @@ import { DENTRO } from '@/lib/capas';
    lo supone. Con «reducir movimiento» todo aparece ya puesto. La barra del iPhone va en blanco sobre lo azul.
 
    `genero`: 'm' | 'h' | null. `coach`: `{ nombre, oficio, avatar }` (con entrenador) o null. `pastillas`: textos de lo que ya quedó. `via`: 'apple' | 'google' |
-   'usuario'. `onCambiar`: abre la hoja del usuario de Mi perfil. */
+   'usuario'. `onCambiar`: abre la hoja del usuario de Mi perfil.
+
+   `versionWeb` (7 dic 2026): SOLO al coach en el teléfono, la frase ya con las palabras de su oficio («Crea tus planes en la versión web» / «…tus programas…» al
+   fisio). Sale como una tarjeta blanca chica entre la línea y las pastillas; tocar la dirección la COPIA (no la abre) y avisa «Link copiado.». */
+
+const DIRECCION_WEB = 'app.traininglabapp.com';
 
 const AZUL = '#1E40E0';
 const MARCA = "'Bricolage Grotesque', 'Inter', system-ui, sans-serif";
@@ -34,7 +40,30 @@ function Titulo({ nombre, genero, esCoach }) {
   return <>Te damos la bienvenida a {marca}{n}.</>;
 }
 
-export default function Bienvenida({ nombre, genero = null, esCoach = false, coach = null, pastillas = [], via = 'usuario', usuario = '', ocupado = false, onIr, onCambiar, onAtras, compu = false }) {
+function VersionWeb({ frase }) {
+  const { avisa } = useAviso();
+  const copia = async () => {
+    try {
+      await navigator.clipboard.writeText(`https://${DIRECCION_WEB}`);
+      avisa('Link copiado.');
+    } catch { /* sin portapapeles: la dirección va escrita en la tarjeta */ }
+  };
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#fff', color: KP.ink, borderRadius: 20, padding: '12px 14px', ...sube(1.75) }}>
+      <span style={{ width: 40, height: 40, borderRadius: '50%', background: AZUL, color: '#fff', display: 'grid', placeItems: 'center', flex: 'none' }}>
+        <Monitor size={20} strokeWidth={2.2} />
+      </span>
+      <div style={{ fontSize: 16, fontWeight: 800, lineHeight: 1.25 }}>
+        {frase}:{' '}
+        <button type="button" onClick={copia} style={{ border: 'none', background: 'none', padding: 0, margin: 0, fontFamily: FONT, fontSize: 16, fontWeight: 800, lineHeight: 1.25, color: AZUL, textDecoration: 'underline', textUnderlineOffset: 2, cursor: 'pointer', touchAction: 'manipulation' }}>
+          {DIRECCION_WEB}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function Bienvenida({ nombre, genero = null, esCoach = false, versionWeb = null, coach = null, pastillas = [], via = 'usuario', usuario = '', ocupado = false, onIr, onCambiar, onAtras, compu = false }) {
   useBarraDeEstadoClara(true);
   const conGenero = !esCoach && (genero === 'm' || genero === 'h');
   const linea = esCoach ? 'Tu app está lista. Tus primeros pasos te esperan en tu panel.' : coach ? `${coach.nombre.split(' ')[0]} ya te ve en su lista.` : 'Tu app está lista para tus entrenos.';
@@ -96,6 +125,8 @@ export default function Bienvenida({ nombre, genero = null, esCoach = false, coa
               </div>
             </div>
           )}
+
+          {esCoach && versionWeb && <VersionWeb frase={versionWeb} />}
 
           {pastillas.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 14, ...sube(1.85) }}>
