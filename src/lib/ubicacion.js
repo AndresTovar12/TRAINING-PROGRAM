@@ -43,6 +43,15 @@ const MAXIMO_VENTANA_RITMO_S = 30;
 const SIN_PUNTOS_RITMO_S = 10;
 /** El ritmo que se ve es la mediana de los últimos cálculos (uno por punto): no brinca con un punto malo. */
 const CALCULOS_PARA_SUAVIZAR = 3;
+/** Tras reanudar (`sp`) o tras un hueco del GPS, el ritmo sale con estos segundos y metros desde ese punto, y la ventana crece hasta `VENTANA_RITMO_S` (8 dic 2026:
+    antes esperaba 20 s completos y quedaba en blanco más de 10 s corriendo). */
+export const RITMO_TRAS_CORTE_S = 8;
+export const RITMO_TRAS_CORTE_M = 15;
+/** Al arrancar la carrera: nada de ritmo hasta tener estos segundos y metros. */
+export const RITMO_AL_ARRANCAR_S = 10;
+export const RITMO_AL_ARRANCAR_M = 20;
+/** Dos puntos seguidos con más de esto (s) entre ellos: un hueco del GPS (un túnel). El ritmo vuelve a medir desde el punto de después. */
+const HUECO_RITMO_S = 5;
 
 const fuenteDelNavegador = {
   nombre: 'navegador',
@@ -211,8 +220,12 @@ const mediana = (xs) => {
   return o.length % 2 ? o[k] : (o[k - 1] + o[k]) / 2;
 };
 
-/** El ritmo (s/km) con el que terminó `m[j]`: la ruta de la ventana entre el punto más cercano a `VENTANA_RITMO_S` s atrás (sin pasar de `MAXIMO_VENTANA_RITMO_S`) y este. `null`: parado o sin dónde medir. `corte`: no se mira antes de este punto. */
-function ritmoHasta(m, j, corte) {
+/**
+ * El ritmo (s/km) con el que terminó `m[j]`: la ruta de la ventana entre el punto más cercano a `VENTANA_RITMO_S` s atrás (sin pasar de `MAXIMO_VENTANA_RITMO_S`) y este.
+ * `null`: parado o sin dónde medir. `corte`: no se mira antes de este punto; si no alcanza para 20 s, la ventana arranca en él, con un mínimo: tras una pausa o un
+ * hueco, `RITMO_TRAS_CORTE_S` s y `RITMO_TRAS_CORTE_M` m; al arrancar la carrera (corte 0), `RITMO_AL_ARRANCAR_S` s y `RITMO_AL_ARRANCAR_M` m.
+ */
+function ritmoHasta(m, j, corte, alArrancar) {
   const fin = m[j];
   for (let i = j - 1; i >= corte; i -= 1) {
     const dt = fin.t - m[i].t;
@@ -221,7 +234,12 @@ function ritmoHasta(m, j, corte) {
     const dd = fin.dist - m[i].dist;
     return dd >= MINIMO_RITMO_M ? (dt / dd) * 1000 : null;
   }
-  return null;
+  // La ventana todavía no llega a 20 s: crece desde el corte.
+  if (j <= corte) return null;
+  const dt = fin.t - m[corte].t;
+  const dd = fin.dist - m[corte].dist;
+  const [minS, minM] = alArrancar ? [RITMO_AL_ARRANCAR_S, RITMO_AL_ARRANCAR_M] : [RITMO_TRAS_CORTE_S, RITMO_TRAS_CORTE_M];
+  return dt >= minS && dd >= minM ? (dt / dd) * 1000 : null;
 }
 
 /**
@@ -231,19 +249,23 @@ function ritmoHasta(m, j, corte) {
  *    segundos, `null` si avanzó menos de `MINIMO_RITMO_M` m. Lo que se ve es la mediana de los últimos 3 cálculos (uno por punto). Nada de esto cruza una pausa (`sp`)
  *    y, sin un punto entre 20 y 30 s atrás (un túnel), no hay ritmo: perder la señal no lo inventa. `ahora` (opcional): el segundo del entreno en que se mira (el
  *    mismo eje de `t`, sin pausas); con más de `SIN_PUNTOS_RITMO_S` s sin puntos nuevos tampoco hay ritmo (si no, el último se quedaría pegado mientras no llegan puntos).
+ *    Desde el 8 dic 2026: tras una pausa o un hueco del GPS el ritmo sale a los 8 s y 15 m (la ventana crece hasta 20 s); al arrancar, a los 10 s y 20 m; y con
+ *    `parado` (3 s sin rebote y sin avance claro, de `pasoDeCarrera`) es `null` de inmediato.
  *  - `kms`: los kilómetros completos `[{ n, dur }]` (el del motor, sin el trozo final).
  */
-export function enVivo(muestras, ahora = null) {
+export function enVivo(muestras, ahora = null, { parado = false } = {}) {
   const m = completaMuestras(muestras).filter((x) => typeof x.dist === 'number');
   if (m.length < 2) return { distanciaM: 0, ritmoSKm: null, kms: [] };
   const ultima = m[m.length - 1];
+  // El corte: el primer punto tras la última pausa (`sp`) o tras el último hueco del GPS; sin ninguno, el arranque.
   let corte = 0;
-  for (let i = m.length - 1; i > 0; i -= 1) if (m[i].sp) { corte = i; break; }
+  for (let i = m.length - 1; i > 0; i -= 1) if (m[i].sp || m[i].t - m[i - 1].t > HUECO_RITMO_S) { corte = i; break; }
   const calculos = [];
-  for (let j = Math.max(corte, m.length - CALCULOS_PARA_SUAVIZAR); j < m.length; j += 1) calculos.push(ritmoHasta(m, j, corte));
+  for (let j = Math.max(corte, m.length - CALCULOS_PARA_SUAVIZAR); j < m.length; j += 1) calculos.push(ritmoHasta(m, j, corte, corte === 0));
   const validos = calculos.filter((x) => x != null);
   const sinPuntos = typeof ahora === 'number' && ahora - ultima.t > SIN_PUNTOS_RITMO_S;
-  const ritmoSKm = !sinPuntos && validos.length * 2 > calculos.length ? Math.round(mediana(validos)) : null;
+  // `parado` (8 dic 2026, lo dice `pasoDeCarrera`: 3 s sin rebote y sin avance claro): el ritmo se apaga de inmediato, no se queda congelado.
+  const ritmoSKm = !parado && !sinPuntos && validos.length * 2 > calculos.length ? Math.round(mediana(validos)) : null;
   const kms = vueltasPorKm(muestras).filter((v) => v.dist >= 990).map((v) => ({ n: v.n, dur: v.dur }));
   return { distanciaM: Math.round(ultima.dist), ritmoSKm, kms };
 }

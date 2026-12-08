@@ -62,7 +62,7 @@ const horaDeAhora = () => {
    para empezar» enseña la hora en grande en vez del mapa y arranca el cronómetro sin GPS. Con mapa, «INICIAR» espera a que el GPS esté listo (en Aura los primeros
    segundos daban ritmos absurdos); «Empezar sin GPS» (en Ajustes) sigue ahí por si la señal no llega. */
 export default function PantallaDeCarrera({ userId, crono, pendiente = null, actividad = null, alEmpezar, alMinimizar, alCambiarDeporte, alGuardado }) {
-  const { cronometro, segundos, muestras } = crono;
+  const { cronometro, segundos, muestras, parado } = crono;
   const { avisa } = useAviso();
   const barra = useBarraDeLaApp();
   /* EMPEZAR. Una actividad sin mapa (pádel, gimnasio) también se sigue en silencio para la línea de los stickers (sección 8b). Sin preguntar desde el 3 dic 2026:
@@ -117,7 +117,7 @@ export default function PantallaDeCarrera({ userId, crono, pendiente = null, act
     const id = setInterval(() => setTic((t) => t + 1), 15000);
     return () => clearInterval(id);
   }, [pendiente, conMapa]);
-  const vivo = useMemo(() => enVivo(muestras, segundos), [muestras, segundos]); // `segundos`: sin puntos nuevos por un rato, el último ritmo ya no es de ahora
+  const vivo = useMemo(() => enVivo(muestras, segundos, { parado }), [muestras, segundos, parado]); // `segundos`: sin puntos nuevos por un rato, el último ritmo ya no es de ahora
   const km = vivo.distanciaM / 1000;
   const promedio = km > 0.05 ? segundos / km : null;
   const corriendoLibre = !!cronometro;

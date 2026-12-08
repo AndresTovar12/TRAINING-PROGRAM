@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { agregaPunto, enVivo, trazoDeRuta, textoDeRitmo, usaGps, VENTANA_RITMO_S, MINIMO_RITMO_M } from '../src/lib/ubicacion.js';
 import { analizaTraza, reproduceTraza } from '../src/lib/trazaGps.js';
-import { calle, caminar, correr, pararDeGolpe, tunel } from './trazas-sinteticas.mjs';
+import { calle, caminar, correr, correrPararCorrer, pararDeGolpe, paradoConDeriva, telefonoFirme, tunel } from './trazas-sinteticas.mjs';
 import { preparaEntreno, construyeActividad } from '../src/lib/metricas/construye.js';
 import { entrenoLibre, cronometroNuevo, pausa, reanuda, segundosDe } from '../src/lib/entrenoLibre.js';
 import { carreraNueva, pasoDeCarrera } from '../src/lib/pasoDeCarrera.js';
@@ -115,10 +115,11 @@ assert.ok(Math.abs(enVivo(sinVel).ritmoSKm - 300) <= 3, `ritmo sin velocidad ${e
   const rParejo = reproduceTraza(parejo, { conRitmo: true });
   const ritmosParejo = rango(rParejo.ritmos, parejo.filas, 25);
   dentro(ritmosParejo, 298, 308, 'correr a 3.3 m/s');
+  dentro(rango(rParejo.ritmos, parejo.filas, 13), 295, 310, 'correr a 3.3 m/s desde los 13 s');
   const parejo300 = correr();
   dentro(rango(reproduceTraza(parejo300, { conRitmo: true }).ritmos, parejo300.filas, 25), 298, 308, 'correr a 5:00');
-  // Antes de tener 20 s de ruta no hay ritmo: nada se inventa.
-  assert.ok(rango(rParejo.ritmos, parejo.filas, -1, 19).every((x) => x == null), 'con menos de 20 s de ruta no hay ritmo');
+  // Al arrancar, antes de tener 10 s y 20 m de ruta no hay ritmo (8 dic 2026; antes eran 20 s): nada se inventa.
+  assert.ok(rango(rParejo.ritmos, parejo.filas, -1, 9.9).every((x) => x == null), 'con menos de 10 s de ruta no hay ritmo');
 
   // 2. HOY: la velocidad del iPhone 15 % más baja que el avance real. El ritmo sigue en 5:03 (con la velocidad habría salido 5:56).
   const lenta = { ...parejo, filas: parejo.filas.map((f) => ({ ...f, vel: Math.round(f.vel * 0.85 * 100) / 100 })) };
@@ -181,8 +182,9 @@ assert.ok(Math.abs(enVivo(sinVel).ritmoSKm - 300) <= 3, `ritmo sin velocidad ${e
     const sinMarca = e.muestras.slice(0, 55).map(({ sp, ...x }) => x);
     const falso = enVivo(sinMarca).ritmoSKm;
     assert.ok(falso < 250, `sin marcar la pausa el ritmo saldría falso (${falso})`);
-    assert.ok(despues.slice(0, 19).every((r) => r == null), `tras reanudar no hay ritmo hasta tener 20 s: ${despues.slice(0, 22).join(',')}`);
-    dentro(despues.slice(23), 298, 308, 'pasados 20 s de reanudar');
+    // Desde el 8 dic 2026 el ritmo sale a los 8 s y 15 m del primer punto tras la pausa (antes, 20 s) y nunca mide el salto de la pausa.
+    assert.ok(despues.slice(0, 8).every((r) => r == null), `tras reanudar no hay ritmo antes de 8 s: ${despues.slice(0, 22).join(',')}`);
+    dentro(despues.slice(10), 298, 308, 'pasados 10 s de reanudar');
     console.log(`  ritmo en vivo tras una pausa con 80 m caminados: sin ritmo ${despues.findIndex((r) => r != null)} s, luego ${despues[30]} s/km (sin marcar la pausa saldría ${falso})`);
   }
 
@@ -333,6 +335,97 @@ assert.equal(reanuda(cp, 3000).pausas, 2000);
     if (e.sinReanudarAntesDe != null) assert.ok(!r.reanudas.some((x) => x < e.sinReanudarAntesDe), `${nombre}: se reanudó a los ${r.reanudas.join(', ')} s`);
     if (e.reanudaAntesDe != null) assert.ok(r.reanudas.some((x) => x >= (e.sinReanudarAntesDe ?? 0) && x <= e.reanudaAntesDe), `${nombre}: reanuda a los ${r.reanudas.join(', ') || '—'} s (tope ${e.reanudaAntesDe})`);
   }
+}
+
+/* RESPALDO DEL GPS, METROS, DISTANCIA Y RITMO (8 dic 2026). La carrera de Andrés junto a Aura, con el teléfono firme en la mano: pausa en falso corriendo,
+   la distancia bajó (1.57 → 1.56 km), el ritmo en blanco más de 10 s al reanudar y congelado en 5:23 ya casi parado. Como Strava: el acelerómetro pausa y el
+   GPS reanuda solo; al reanudar se suma la línea recta. Las pruebas a-g del encargo. */
+{
+  const nunca = (xs) => xs.every((d, i) => i === 0 || d >= xs[i - 1]);
+  const dentro = (xs, lo, hi, texto) => { assert.ok(xs.length > 0, `${texto}: sin puntos`); assert.ok(xs.every((x) => x != null && x >= lo && x <= hi), `${texto}: ${xs.join(',')} (se pedía ${lo}-${hi})`); };
+  const ritmoEn = (r, filas, desde) => { const i = filas.findIndex((f, k) => f.t >= desde && r.ritmos[k] != null); return i < 0 ? null : { t: filas[i].t, i }; };
+  const resultados = [];
+
+  // a. Corre 60 s a 3.3 m/s con el teléfono firme (rebote 0.08 g): no pausa y suma los metros (±2 %).
+  {
+    const t = telefonoFirme();
+    const r = reproduceTraza(t);
+    const real = (t.filas.at(-1).t - t.filas[0].t) * 3.3;
+    assert.equal(r.pausas.length, 0, `a: teléfono firme pausó a los ${r.pausas.join(', ')} s`);
+    assert.ok(Math.abs(r.distanciaM - real) <= real * 0.02, `a: suma ${r.distanciaM} m de ${Math.round(real)}`);
+    resultados.push(`a) teléfono firme 60 s: 0 pausas, ${r.distanciaM} m de ${Math.round(real)} (${((r.distanciaM / real - 1) * 100).toFixed(1)} %)`);
+  }
+  // b. Lo mismo, pero ya en pausa (una pausa en falso a los 20 s): reanuda en ≤ 4 s y recupera los metros con la línea recta.
+  {
+    const t = telefonoFirme({ segundos: 81 });
+    const r = reproduceTraza(t, { pausaForzadaEn: 20, conRitmo: true });
+    const real = (t.filas.at(-1).t - t.filas[0].t) * 3.3;
+    const tarda = r.reanudas.length ? Math.round((r.reanudas[0] - 20) * 10) / 10 : null;
+    assert.ok(tarda != null && tarda <= 4, `b: reanuda a los ${tarda} s de la pausa`);
+    assert.deepEqual(r.pausas, [20], `b: pausó otra vez a los ${r.pausas.slice(1).join(', ')} s`);
+    assert.ok(Math.abs(r.distanciaM - real) <= real * 0.02, `b: suma ${r.distanciaM} m de ${Math.round(real)}`);
+    assert.ok(nunca(r.distancias), 'b: la distancia bajó');
+    const e = ritmoEn(r, t.filas, r.reanudas[0]);
+    assert.ok(e && e.t - r.reanudas[0] <= 10, `b: el ritmo vuelve a los ${e ? e.t - r.reanudas[0] : '—'} s de reanudar`);
+    dentro(r.ritmos.slice(e.i), 295, 310, 'b: ritmo tras reanudar');
+    resultados.push(`b) pausa en falso con el teléfono firme: reanuda a los ${tarda} s (motivo ${r.marchas.find((x) => x.a === 'en-marcha')?.motivo}), ${r.distanciaM} m de ${Math.round(real)} (${((r.distanciaM / real - 1) * 100).toFixed(1)} %)`);
+  }
+  // c. Parado con el GPS de error 25 m inventando 0.9 m/s: pausa en ≤ 2 s y suma menos de 5 m en 60 s.
+  {
+    const t = paradoConDeriva();
+    const r = reproduceTraza(t);
+    const tarda = Math.round((r.pausas[0] - 20) * 10) / 10;
+    const iParo = t.filas.findIndex((f) => f.t >= 20);
+    const suma = r.distancias.at(-1) - r.distancias[iParo - 1];
+    assert.ok(r.pausas.length >= 1 && tarda <= 2, `c: pausa a los ${tarda} s de parar`);
+    assert.equal(r.reanudas.length, 0, `c: se reanudó solo a los ${r.reanudas.join(', ')} s`);
+    assert.ok(suma < 5, `c: parado suma ${suma} m`);
+    resultados.push(`c) parado con GPS de 25 m: pausa a los ${tarda} s, suma ${suma} m en 60 s, 0 reanudas`);
+  }
+  // d. Pausa y reanudar: la distancia nunca baja entre dos muestras (y en ninguna traza de `scripts/trazas/`).
+  {
+    const t = correrPararCorrer();
+    const r = reproduceTraza(t);
+    assert.ok(r.pausas.length >= 1 && r.reanudas.length >= 1, `d: pausas ${r.pausas} · reanudas ${r.reanudas}`);
+    assert.ok(nunca(r.distancias), `d: la distancia bajó: ${r.distancias.join(',')}`);
+    const carpeta = new URL('./trazas/', import.meta.url);
+    const nombres = (existsSync(carpeta) ? readdirSync(carpeta) : []).filter((n) => n.endsWith('.json'));
+    for (const n of nombres) assert.ok(nunca(reproduceTraza(JSON.parse(readFileSync(new URL(n, carpeta), 'utf8'))).distancias), `d: en ${n} la distancia bajó`);
+    resultados.push(`d) correr-parar-correr: pausa ${r.pausas[0]} s, reanuda ${r.reanudas[0]} s, la distancia nunca baja (también en las ${nombres.length} trazas de scripts/trazas/)`);
+  }
+  // e. Reanudar corriendo: hay ritmo en ≤ 10 s, entre 4:55 y 5:10 a 3.3 m/s.
+  {
+    const t = correrPararCorrer();
+    const r = reproduceTraza(t, { conRitmo: true });
+    const e = ritmoEn(r, t.filas, r.reanudas[0]);
+    const tarda = e ? Math.round((e.t - r.reanudas[0]) * 10) / 10 : null;
+    assert.ok(tarda != null && tarda <= 10, `e: el ritmo vuelve a los ${tarda} s`);
+    const tras = r.ritmos.slice(e.i);
+    dentro(tras, 295, 310, 'e: ritmo tras reanudar');
+    resultados.push(`e) reanudar corriendo: ritmo a los ${tarda} s de reanudar, ${Math.min(...tras)}-${Math.max(...tras)} s/km`);
+  }
+  // f. Parar de golpe: ritmo null en ≤ 4 s (con y sin pausa automática).
+  {
+    const t = pararDeGolpe();
+    const tardas = [true, false].map((pausaAutomatica) => {
+      const r = reproduceTraza(t, { conRitmo: true, pausaAutomatica });
+      const i = t.filas.findIndex((f, k) => f.t >= 30 && r.ritmos[k] == null);
+      assert.ok(r.ritmos.slice(i).every((x) => x == null), `f: el ritmo vuelve parado (${pausaAutomatica ? 'con' : 'sin'} pausa automática)`);
+      return Math.round((t.filas[i].t - 30) * 10) / 10;
+    });
+    assert.ok(tardas.every((x) => x <= 4), `f: el ritmo pasa a null a los ${tardas.join(' / ')} s`);
+    resultados.push(`f) parar de golpe: ritmo null a los ${tardas[0]} s (con pausa automática) y ${tardas[1]} s (sin ella)`);
+  }
+  // g. Primer minuto parejo a 3.3 m/s: ningún ritmo fuera de 4:45-5:20.
+  {
+    const t = correr({ vel: 3.3, segundos: 61 });
+    const r = reproduceTraza(t, { conRitmo: true });
+    const vistos = r.ritmos.filter((x) => x != null);
+    assert.ok(vistos.length > 40, `g: solo ${vistos.length} ritmos en el primer minuto`);
+    assert.ok(vistos.every((x) => x >= 285 && x <= 320), `g: ritmos ${Math.min(...vistos)}-${Math.max(...vistos)}`);
+    resultados.push(`g) primer minuto a 3.3 m/s: primer ritmo a los ${t.filas[r.ritmos.findIndex((x) => x != null)].t} s, todos entre ${Math.min(...vistos)} y ${Math.max(...vistos)} s/km`);
+  }
+  console.log(`  ${resultados.join('\n  ')}`);
 }
 
 // LA RUTA EN SILENCIO (sección 8b): precisión baja hasta que se mueve de verdad, alta mientras se mueve, baja tras 3 min quieto.

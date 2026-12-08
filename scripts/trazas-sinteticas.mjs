@@ -248,6 +248,32 @@ export const caminarLento = () => traza({
   paradas: [[30, 50]], esperado: { pausaAntesDe: 33, sinReanudarAntesDe: 50, reanudaAntesDe: 53 },
 });
 
+/* RESPALDO DEL GPS (8 dic 2026): la carrera de Andrés junto a Aura, con el teléfono firme en la mano (casi sin rebote). Solo en memoria (no se escriben). ------ */
+
+/** Rebote del teléfono firme en la mano corriendo: debajo de `REBOTE_MINIMO` (0.12 g). */
+export const REBOTE_FIRME = 0.08;
+
+/** a) / b) Corre a 3.3 m/s todo el rato con el teléfono firme (rebote 0.08 g). */
+export const telefonoFirme = ({ segundos = 61 } = {}) => traza({
+  nombre: 'corriendo-telefono-firme', deporte: 'correr', desplazamiento: 'pie', segundos, semilla: 61,
+  nota: '8 dic: corre a 3.3 m/s con el teléfono firme en la mano: rebote 0.08 g, debajo del mínimo.', real: corre(3.3), rebote: () => REBOTE_FIRME,
+});
+
+/** c) Corre 20 s y se queda parado 60 s; el GPS con error 25 m inventa 0.9 m/s. */
+export const paradoConDeriva = () => traza({
+  nombre: 'parado-con-deriva', deporte: 'correr', desplazamiento: 'pie', segundos: 80, semilla: 62,
+  nota: '8 dic: corre 20 s a 3.3 m/s y para a los 20 s; parado, el GPS con error de 25 m inventa 0.9 m/s.',
+  real: (t) => (t < 20 ? corre(3.3)(t) : { y: 66, vel: null, gps: 'deriva' }), rebote: (k) => (k <= 20 ? REBOTE.corriendo : REBOTE.parado), paradas: [[20, 80]],
+});
+
+/** d) / e) Corre 30 s, se para 20 s (buen GPS) y vuelve a correr 40 s a 3.3 m/s, con el rebote de correr. */
+export const correrPararCorrer = () => traza({
+  nombre: 'correr-parar-correr', deporte: 'correr', desplazamiento: 'pie', segundos: 90, semilla: 63,
+  nota: '8 dic: corre 30 s, se para 20 s con buen GPS y vuelve a correr 40 s, a 3.3 m/s.',
+  real: (t) => (t < 30 ? corre(3.3)(t) : t < 50 ? { y: 99, vel: 0.1, gps: 'bueno' } : corre(3.3, 50, 99)(t)),
+  rebote: (k) => (k > 30 && k <= 50 ? REBOTE.parado : REBOTE.corriendo), paradas: [[30, 50]],
+});
+
 /** Las que se escriben en `scripts/trazas/`. */
 export const ESCRITAS = [
   calle, podometroCallado, girarElTelefono, pararDeGolpe, moverElTelefono, volverACorrer, tunel, biciSemaforo, biciLecturaMala,

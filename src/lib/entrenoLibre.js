@@ -56,6 +56,10 @@ export const reanuda = (c, ahora = Date.now()) => {
        un brinco suelto del GPS no la mueve). Mover el teléfono con las manos da rebote pero no avance: no reanuda.
      · Sin GPS bueno (ningún punto con error ≤ 20 m en los últimos 10 s, un túnel): reanuda con rebote solo, 3 s seguidos. Perder la señal nunca pausa.
      · Los metros: sin rebote, el GPS no suma distancia aunque todavía no se haya pausado (`agregaPunto` con 'quieto').
+     RESPALDO DEL GPS (8 dic 2026, la carrera de Andrés junto a Aura: con el teléfono firme en la mano casi no hay rebote y pausaba en falso). Como Strava
+     («Improving Auto-Pause for Everyone», 2014): el acelerómetro pausa y el GPS reanuda solo. «AVANCE CLARO» = el desplazamiento real entre puntos de error
+     ≤ 20 m (no la velocidad del iPhone) va a ≥ 1.5 m/s (`AVANCE_CLARO`), paso a paso, sin huecos de más de 2 s: desde ≥ 1 s cuenta para NO pausar y para
+     sumar los metros aunque no haya rebote; 3 s seguidos REANUDAN sin rebote (motivo 'avance-gps', el tiempo no se regresa: arranca ahora).     `parado` (para el ritmo en vivo): 3 s sin rebote y sin avance claro.
    SOBRE RUEDAS O EN EL AGUA ('ruedas': bici, patines, surf, remo, kayak): el GPS, con la barra alta. Velocidad = desplazamiento de los últimos 5 s entre el
      tiempo (no la velocidad que da el iPhone, que parado inventa ~0.9 m/s). Pausar: < 1.0 m/s 3 s seguidos y el sensor no dice «en bici». Reanudar: > 2.0 m/s
      2 s seguidos. Sin lecturas en 5 s no decide nada. El rebote no se usa.
@@ -98,6 +102,14 @@ const VENTANA_S = 5;
 /** Avance real a pie: la mediana de los pasos de cada segundo, en m/s. 0.6 desde el 5 nov 2026 (antes 1.2: caminar lento no se reanudaba nunca), igual para
     correr y caminar. El rebote sigue siendo obligatorio para reanudar. */
 const AVANCE_A_PIE = 0.6;
+/** El respaldo del GPS a pie (8 dic 2026): «avance claro» = cada paso entre lecturas buenas ≥ esto (m/s), y el desplazamiento de la ventana también. */
+export const AVANCE_CLARO = 1.5;
+/** Avance claro desde hace este tiempo (s): ya no pausa y suma los metros. */
+const AVANCE_CLARO_PARA_SEGUIR_S = 1;
+/** Avance claro desde hace este tiempo (s) o más: reanuda sin rebote. */
+export const AVANCE_CLARO_PARA_REANUDAR_S = 3;
+/** Sin rebote este tiempo (s) y sin avance claro: parado para el ritmo en vivo (se apaga de inmediato). */
+const SIN_REBOTE_PARA_PARADO_S = 3;
 /** El error (m) de una lectura que sí sirve: ≤ 20 para el avance a pie y el «GPS bueno»; ≤ 30 para el desplazamiento de 5 s (con mucho error, entre edificios,
     también cuenta: antes se descartaba y la pausa tardaba hasta 17 s). */
 const ERROR_BUENO = 20;
@@ -142,29 +154,57 @@ function avanzaAPie(lecturas, ahoraS) {
 }
 
 /**
+ * El AVANCE CLARO a pie: desde cuándo (s) las últimas lecturas buenas (error ≤ 20 m) avanzan, cada paso a ≥ `AVANCE_CLARO` m/s y sin huecos de más de 2 s,
+ * con el desplazamiento de los últimos 3 s (o los que haya) también a ≥ `AVANCE_CLARO`. `null`: no hay (la última lectura buena es de hace más de 2 s, o
+ * el último paso es lento). Sale de los puntos, nunca de la velocidad que da el iPhone.
+ */
+function avanceClaroDesde(lecturas, ahoraS) {
+  const buenas = lecturas.filter((x) => conLugar(x) && x.pre <= ERROR_BUENO);
+  const ultima = buenas.at(-1);
+  if (!ultima || ahoraS - ultima.t > HUECO_MAXIMO_S) return null;
+  let desde = null;
+  for (let i = buenas.length - 1; i > 0; i -= 1) {
+    const dt = buenas[i].t - buenas[i - 1].t;
+    if (dt <= 0 || dt > HUECO_MAXIMO_S || metros(buenas[i - 1], buenas[i]) / dt < AVANCE_CLARO) break;
+    desde = buenas[i - 1].t;
+  }
+  if (desde == null) return null;
+  const base = buenas.find((x) => x.t >= desde && ultima.t - x.t <= AVANCE_CLARO_PARA_REANUDAR_S) ?? buenas.at(-2);
+  const dt = ultima.t - base.t;
+  return dt > 0 && metros(base, ultima) / dt >= AVANCE_CLARO ? desde : null;
+}
+
+/**
  * ¿Quieto o en marcha? `familia`: 'pie' | 'ruedas'. `senal`: lo de `senales` (`lib/sensorDeMovimiento.js`) o `null` (la web). `lecturas`: las del GPS
  * `{ t (s), lat, lon, pre, vel? }`. Devuelve `{ quieto, mueve, metros }`: `quieto`/`mueve` son `{ desde (s), motivo }` o `null` (el motivo: 'sin-rebote',
- * 'rebote+avance', 'sin-gps', 'gps-lento', 'gps-rapido'); `metros`: 'quieto' (el punto no suma), 'mueve' o `null` (las reglas del GPS de `agregaPunto`).
+ * 'rebote+avance', 'sin-gps', 'avance-gps', 'gps-lento', 'gps-rapido'); `parado`: a pie con rebote, 3 s sin rebote y sin avance claro (el ritmo en vivo
+ * se apaga); `metros`: 'quieto' (el punto no suma), 'mueve' o `null` (las reglas del GPS de `agregaPunto`).
  * `conVelocidad`: bici y patines (`pausaConVelocidad`): con lectura buena cuenta la velocidad del iPhone.
  */
 export function decideMarcha(familia, senal, lecturas, ahoraS, { conVelocidad = false } = {}) {
   const u = UMBRALES_DE_PAUSA[familia];
-  if (!u) return { quieto: null, mueve: null, metros: null };
+  if (!u) return { quieto: null, mueve: null, parado: false, metros: null };
   const s = (ms) => (ms == null ? null : ms / 1000);
   if (familia === 'pie' && senal?.reboteVivo) {
     const sin = senal.sinReboteDesde != null ? ahoraS - s(senal.sinReboteDesde) : 0;
     const con = senal.reboteDesde != null ? ahoraS - s(senal.reboteDesde) : 0;
-    const quieto = sin >= SIN_REBOTE_PARA_PAUSAR_S ? { desde: s(senal.sinReboteDesde), motivo: 'sin-rebote' } : null;
+    const claroDesde = avanceClaroDesde(lecturas, ahoraS);
+    const claro = claroDesde != null && ahoraS - claroDesde >= AVANCE_CLARO_PARA_SEGUIR_S;
+    // Pausar: sin rebote 1.5 s, salvo que el GPS diga que avanza claro (el teléfono firme en la mano casi no rebota).
+    const quieto = sin >= SIN_REBOTE_PARA_PAUSAR_S && !claro ? { desde: s(senal.sinReboteDesde), motivo: 'sin-rebote' } : null;
     const gpsBueno = lecturas.some((x) => conLugar(x) && x.pre <= ERROR_BUENO && ahoraS - x.t <= GPS_BUENO_S);
     let mueve = null;
     if (senal.rebota && gpsBueno && con >= REBOTE_PARA_REANUDAR_S && avanzaAPie(lecturas, ahoraS)) mueve = { desde: s(senal.reboteDesde), motivo: 'rebote+avance' };
     if (senal.rebota && !gpsBueno && con >= REBOTE_SIN_GPS_S) mueve = { desde: s(senal.reboteDesde), motivo: 'sin-gps' };
-    return { quieto, mueve, metros: !senal.rebota ? 'quieto' : (mueve ? 'mueve' : null) };
+    // Respaldo del GPS: avance claro 3 s seguidos reanuda sin rebote. El tiempo no se regresa: arranca ahora (los metros, con la línea recta, `agregaPunto`).
+    if (!mueve && claroDesde != null && ahoraS - claroDesde >= AVANCE_CLARO_PARA_REANUDAR_S) mueve = { desde: ahoraS, motivo: 'avance-gps' };
+    const parado = sin >= SIN_REBOTE_PARA_PARADO_S && !claro;
+    return { quieto, mueve, parado, metros: claro ? 'mueve' : !senal.rebota ? 'quieto' : (mueve ? 'mueve' : null) };
   }
   // Sobre ruedas (o a pie sin acelerómetro): el desplazamiento de 5 s.
   const lista = lecturas.filter((x) => conLugar(x) && x.pre <= ERROR_QUE_SIRVE);
   const ultima = lista.at(-1);
-  if (!ultima || ahoraS - ultima.t > SIN_SENAL_S) return { quieto: null, mueve: null, metros: null };
+  if (!ultima || ahoraS - ultima.t > SIN_SENAL_S) return { quieto: null, mueve: null, parado: false, metros: null };
   const v5 = lista.map((_, i) => velocidadDe5s(lista, i));
   // Bici y patines: con lectura buena, la velocidad del iPhone; con error de más de 20 m, el desplazamiento de 5 s.
   const conVel = (i) => conVelocidad && familia === 'ruedas' && lista[i].pre <= ERROR_BUENO && typeof lista[i].vel === 'number' && lista[i].vel >= 0;
@@ -176,7 +216,7 @@ export function decideMarcha(familia, senal, lecturas, ahoraS, { conVelocidad = 
   const necesita = soloVel ? LENTO_CON_VELOCIDAD_S : LENTO_PARA_PAUSAR_S;
   const quieto = lento != null && ultima.t - lento >= necesita && !senal?.enBici ? { desde: lento, motivo: 'gps-lento' } : null;
   const mueve = rapido != null && ultima.t - rapido >= RAPIDO_PARA_REANUDAR_S ? { desde: rapido, motivo: 'gps-rapido' } : null;
-  return { quieto, mueve, metros: null };
+  return { quieto, mueve, parado: false, metros: null };
 }
 
 /**

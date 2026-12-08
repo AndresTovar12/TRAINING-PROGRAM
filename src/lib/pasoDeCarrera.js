@@ -28,20 +28,23 @@ export const carreraNueva = (cronometro, muestras = []) => ({
 /**
  * Un punto `{ lat, lon, precision, vel?, ... }` que llegó a la hora `ahoraMs`, o `null` (un aviso del sensor: solo se decide la pausa). `sensor`: lo que se sabe
  * del sensor de movimiento (`sensorDeMovimiento.js`) o `null` (la web). `pausaAutomatica`: el ajuste. Devuelve el estado nuevo (los mismos objetos si nada
- * cambió) con `accion` ('pausa' | 'reanuda' | null), `marcha` (el cambio de marcha, `{ a: 'quieto' | 'en-marcha', motivo }`, para la traza) y `v` (lo que dijo
+ * cambió) con `accion` ('pausa' | 'reanuda' | null), `parado` (para `enVivo`: el ritmo se apaga), `marcha` (el cambio de marcha, `{ a: 'quieto' | 'en-marcha', motivo }`, para la traza) y `v` (lo que dijo
  * `decideMarcha` para los metros).
  */
 export function pasoDeCarrera(e, punto, ahoraMs, { sensor = null, pausaAutomatica = true } = {}) {
   let { cronometro: c, muestras, lecturas, metros, arranque, reanudadoEn = null, pausadoEn = null, pausasAlUltimo } = e;
   const base = { lecturas, metros, arranque, reanudadoEn, pausadoEn, pausasAlUltimo };
-  if (!c) return { ...e, ...base, accion: null, marcha: null, v: null };
+  if (!c) return { ...e, ...base, accion: null, marcha: null, v: null, parado: false };
   const ahoraS = ahoraMs / 1000;
   if (punto && typeof punto.lat === 'number') {
     lecturas = [...lecturas.filter((x) => ahoraS - x.t <= RECUERDA_S), { t: ahoraS, vel: punto.vel, pre: punto.precision, lat: punto.lat, lon: punto.lon }];
   }
   const familia = familiaDe(c);
+  const lee = familia && !sinPausaAutomatica(c) ? decideMarcha(familia, sensor ? senales(sensor, ahoraMs) : null, lecturas, ahoraS, { conVelocidad: pausaConVelocidad(c) }) : null;
+  // `parado` (8 dic 2026): 3 s sin rebote y sin avance claro; el ritmo en vivo se apaga (`enVivo`). Vale aunque la pausa automática esté apagada.
+  const parado = !!lee?.parado;
   // «Pausa automática» apagada (o nadar, que no la tiene): nada de esto corre (ni la pausa ni «sin rebote no suma»); la ruta, con las reglas del GPS.
-  const m = familia && pausaAutomatica && !sinPausaAutomatica(c) ? decideMarcha(familia, sensor ? senales(sensor, ahoraMs) : null, lecturas, ahoraS, { conVelocidad: pausaConVelocidad(c) }) : null;
+  const m = pausaAutomatica ? lee : null;
   const v = m?.metros ? { v: m.metros } : null;
   let accion = null;
   let marcha = null;
@@ -49,15 +52,22 @@ export function pasoDeCarrera(e, punto, ahoraMs, { sensor = null, pausaAutomatic
     const estado = c.pausadoEn == null ? 'corriendo' : (c.automatica ? 'pausa' : null);
     const d = estado ? decidePausaAutomatica(estado, m, ahoraS, { reanudadoEnS: reanudadoEn != null ? reanudadoEn / 1000 : null, pausadoEnS: pausadoEn != null ? pausadoEn / 1000 : null }) : null;
     if (d?.accion === 'pausa') {
-      // La pausa cuenta desde que se detuvo (nunca antes de que arrancara o se reanudara). Lo anotado en esos segundos se quita: el tiempo de la ruta no va
-      // hacia atrás.
-      const desde = Math.min(ahoraMs, Math.max(Math.round(d.desde * 1000), arranque ?? 0, c.inicio));
+      // La pausa cuenta desde que se detuvo (nunca antes de que arrancara o se reanudara). Lo anotado PARADO en esos segundos (`q`, cero metros) se quita: el
+      // tiempo de la ruta no va hacia atrás. LO YA CONTADO NO SE QUITA (8 dic 2026: la distancia bajó de 1.57 a 1.56 km con una pausa en falso): si en esos
+      // segundos hay un punto que sumó metros, la pausa empieza en él, y la distancia en pantalla nunca baja.
+      let desde = Math.min(ahoraMs, Math.max(Math.round(d.desde * 1000), arranque ?? 0, c.inicio));
+      const tope = segundosDe(pausa(c, desde), ahoraMs);
+      let corta = muestras.length;
+      while (corta > 0 && muestras[corta - 1].t > tope && muestras[corta - 1].q) corta -= 1;
+      const ultimaQueda = muestras[corta - 1];
+      if (ultimaQueda && ultimaQueda.t > tope) {
+        desde = Math.min(ahoraMs, c.inicio + (c.pausas ?? 0) + ultimaQueda.t * 1000);
+      }
       c = pausa(c, desde, { automatica: true });
-      const tope = segundosDe(c, ahoraMs);
-      const quedan = muestras.filter((x) => x.t <= tope);
+      const quedan = muestras.slice(0, corta);
       return {
         cronometro: c, muestras: quedan.length === muestras.length ? muestras : quedan, lecturas, metros, arranque, reanudadoEn, pausadoEn: ahoraMs, pausasAlUltimo,
-        accion: 'pausa', marcha: { a: 'quieto', motivo: d.motivo }, v,
+        accion: 'pausa', marcha: { a: 'quieto', motivo: d.motivo }, v, parado,
       };
     }
     if (d?.accion === 'reanuda') {
@@ -68,7 +78,7 @@ export function pasoDeCarrera(e, punto, ahoraMs, { sensor = null, pausaAutomatic
       marcha = { a: 'en-marcha', motivo: d.motivo };
     }
   }
-  const sigue = { cronometro: c, lecturas, metros, arranque, reanudadoEn, pausadoEn, pausasAlUltimo, accion, marcha, v };
+  const sigue = { cronometro: c, lecturas, metros, arranque, reanudadoEn, pausadoEn, pausasAlUltimo, accion, marcha, v, parado };
   if (c.pausadoEn != null || !punto) return { ...sigue, muestras }; // en pausa (o sin punto) no se mide
   // A la ruta: 'quieto' (sin rebote no suma) o 'mueve'; sin decir nada, las reglas del GPS.
   // Si desde el último punto hubo una pausa (a mano o automática), este queda marcado: en la pausa no llegan puntos y el tiempo no cuenta.
