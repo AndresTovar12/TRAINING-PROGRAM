@@ -110,7 +110,7 @@ export function herramientasDeMedios(server: McpServer, quien: Quien) {
       })).min(1).max(50),
       confirmado: z.boolean().optional().describe('true = la persona ya vio la lista «archivo → ejercicio» (o lo que se reemplaza) y dijo que sí.'),
     },
-    annotations: ESCRIBE,
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }, // con reemplazar: true quita medios existentes
   }, seguro(async ({ medios, confirmado }: any) => {
     const ficha = await fichas()
     // Primero se revisa TODO (sin escribir): qué va a dónde y qué se reemplazaría.
