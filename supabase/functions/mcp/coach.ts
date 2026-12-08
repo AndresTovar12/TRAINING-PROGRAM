@@ -1505,7 +1505,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
       ? 'Cambia un ejercicio del repertorio. Los de la app los ven todos los coaches.'
       : 'Cambia un ejercicio. Si es tuyo, se cambia. Si es de la app, se guarda TU versión (solo la ven tú y tus atletas), igual que "Mi versión" en la app.',
     inputSchema: { ejercicio: z.string().describe('Nombre exacto o id.'), nombre: z.string().optional(), ...CAMPOS_EJERCICIO },
-    annotations: ESCRIBE,
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }, // sobrescribe la ficha del ejercicio
   }, seguro(async (a: any) => {
     const { filas } = await repertorioConFicha(quien)
     const e = filas.find((f) => f.id === a.ejercicio) ?? filas.find((f) => mismoTexto(f.name, a.ejercicio))

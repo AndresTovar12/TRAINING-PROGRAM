@@ -415,7 +415,7 @@ export function herramientasDeMisPlanes(server: McpServer, quien: Quien) {
       decide_tu: DECIDE_TU,
       ...PARAM_DE,
     },
-    annotations: ESCRIBE,
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }, // con reemplazar_a cambia algo ya guardado
   }, seguro(async (a: any) => {
     const { nombre, descripcion, carpeta, desde_atleta, fases_elegidas, fase, semana, dia, solo_tipos, sin_tipos, tipo, sesiones, fases, sin_ficha_ok, sin_cantidad_ok, estructura_ok, decide_tu, de, reemplazar_a, confirmado } = a
     if (!String(nombre ?? '').trim()) throw new Aviso('Falta el nombre con el que se guarda.')
@@ -545,7 +545,7 @@ export function herramientasDeMisPlanes(server: McpServer, quien: Quien) {
       descripcion: z.string().optional().describe('La descripción nueva ("" la quita).'),
       carpeta: CARPETA.describe('La carpeta a donde se muda ("sin carpeta" la saca de su carpeta). Sin esto, se queda donde está.'),
     },
-    annotations: ESCRIBE,
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }, // cambia nombre, descripción o carpeta
   }, seguro(async ({ item, tipo, nombre, descripcion, carpeta }: any) => {
     if (nombre === undefined && descripcion === undefined && carpeta === undefined) throw new Aviso('¿Qué cambio? Manda "nombre", "descripcion" o "carpeta".')
     if (nombre !== undefined && !String(nombre).trim()) throw new Aviso('El nombre no puede quedar vacío.')
