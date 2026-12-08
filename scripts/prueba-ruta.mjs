@@ -425,6 +425,39 @@ assert.equal(reanuda(cp, 3000).pausas, 2000);
     assert.ok(vistos.every((x) => x >= 285 && x <= 320), `g: ritmos ${Math.min(...vistos)}-${Math.max(...vistos)}`);
     resultados.push(`g) primer minuto a 3.3 m/s: primer ritmo a los ${t.filas[r.ritmos.findIndex((x) => x != null)].t} s, todos entre ${Math.min(...vistos)} y ${Math.max(...vistos)} s/km`);
   }
+  // h / i (8 dic 2026, el hueco del 2bcbe29): parado 120 s con GPS de error 8 m (≤ 20: sí cuenta) que brinca al azar cada segundo, sin rebote. Antes con
+  // sigma 2 m daba 7 reanudas en falso y ~40 m. h: brincos sueltos alrededor del lugar; i: deriva (cada punto = 0.8 × el anterior + ruido).
+  {
+    const azar = (semilla) => () => { semilla = (semilla + 0x6D2B79F5) | 0; let x = Math.imul(semilla ^ (semilla >>> 15), 1 | semilla); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+    const gauss = (r) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+    const porLon = metrosPorGradoLat * Math.cos(19.4 * Math.PI / 180);
+    const parado = (sigma, semilla, deriva) => {
+      const r = azar(semilla);
+      let dx = 0; let dy = 0;
+      const filas = [];
+      const eventos = [{ t: 0, tipo: 'enciende' }, { t: 0.05, tipo: 'inicio', actividad: true, pasos: true, hayRebote: true, permiso: 'si' }];
+      for (let k = 0; k < 120; k += 1) {
+        if (deriva) { dx = 0.8 * dx + gauss(r) * sigma; dy = 0.8 * dy + gauss(r) * sigma; } else { dx = gauss(r) * sigma; dy = gauss(r) * sigma; }
+        filas.push({ t: k + 0.4, lat: 19.4 + dy / metrosPorGradoLat, lon: -99.1 + dx / porLon, pre: 8, vel: Math.round(Math.hypot(dx, dy) * 50) / 100 });
+        eventos.push({ t: k + 1, tipo: 'rebote', en: k + 1, valor: 0.02 });
+      }
+      return { formato: 'traza-gps/3', deporte: 'correr', desplazamiento: 'pie', inicioMs: 0, filas, eventos: eventos.sort((a, b) => a.t - b.t) };
+    };
+    for (const deriva of [false, true]) {
+      const partes = [];
+      for (const sigma of [1, 2, 3]) {
+        let reanudas = 0; let peor = 0;
+        for (let sorteo = 1; sorteo <= 20; sorteo += 1) {
+          const rr = reproduceTraza(parado(sigma, sorteo * 7919 + sigma * 31 + (deriva ? 5 : 0), deriva));
+          reanudas += rr.reanudas.length; peor = Math.max(peor, rr.distanciaM);
+          assert.equal(rr.reanudas.length, 0, `${deriva ? 'i' : 'h'}: sigma ${sigma}, sorteo ${sorteo}: se reanudó solo a los ${rr.reanudas.join(', ')} s`);
+          assert.ok(rr.distanciaM < 5, `${deriva ? 'i' : 'h'}: sigma ${sigma}, sorteo ${sorteo}: suma ${rr.distanciaM} m`);
+        }
+        partes.push(`sigma ${sigma} m: ${reanudas} reanudas, máximo ${peor} m`);
+      }
+      resultados.push(`${deriva ? 'i) parado con deriva' : 'h) parado con brincos'} (error 8 m, 20 sorteos): ${partes.join(' · ')}`);
+    }
+  }
   console.log(`  ${resultados.join('\n  ')}`);
 }
 

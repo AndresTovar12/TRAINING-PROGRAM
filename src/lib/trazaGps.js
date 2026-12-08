@@ -121,7 +121,7 @@ export function reproduceTraza(traza, { sinSensor = false, pausaAutomatica = tru
     // `pausaForzadaEn` (s, solo pruebas): una pausa automática puesta a la fuerza en ese segundo (la «pausa en falso» del 8 dic 2026), para ver cómo sale de ella.
     if (pausaForzadaEn != null && f.t >= pausaForzadaEn && e.cronometro.pausadoEn == null && !pausas.length) {
       const ms = inicioMs + pausaForzadaEn * 1000;
-      e = { ...e, cronometro: pausa(e.cronometro, ms, { automatica: true }), pausadoEn: ms };
+      e = { ...e, cronometro: pausa(e.cronometro, ms, { automatica: true, lugar: e.lecturas.at(-1) ?? null }), pausadoEn: ms };
       pausas.push(pausaForzadaEn);
     }
     const punto = { lat: f.lat, lon: f.lon, precision: f.pre, ...(typeof f.vel === 'number' ? { vel: f.vel } : {}), ...(typeof f.rumbo === 'number' ? { rumbo: f.rumbo } : {}) };

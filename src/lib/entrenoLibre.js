@@ -39,10 +39,13 @@ export function distanciaEnMetros(texto, deporte) {
 export const cronometroNuevo = (deporte, ahora = Date.now()) => ({ deporte, inicio: ahora, pausadoEn: null, pausas: 0 });
 export const estaPausado = (c) => c?.pausadoEn != null;
 /** Pausa. `automatica`: la puso la app porque te detuviste (se ve «Pausa automática» y se quita sola al volver a moverte). */
-export const pausa = (c, ahora = Date.now(), { automatica = false } = {}) => (estaPausado(c) ? c : { ...c, pausadoEn: ahora, ...(automatica ? { automatica: true } : {}) });
+/** `lugar` `{ lat, lon }` (8 dic 2026): dónde estaba al pausar sola; para reanudar por GPS hay que alejarse de ahí (`LEJOS_DE_LA_PAUSA_M`). */
+export const pausa = (c, ahora = Date.now(), { automatica = false, lugar = null } = {}) => (estaPausado(c) ? c : {
+  ...c, pausadoEn: ahora, ...(automatica ? { automatica: true } : {}), ...(automatica && lugar ? { lugarDePausa: { lat: lugar.lat, lon: lugar.lon, ...(typeof lugar.t === 'number' ? { t: lugar.t } : {}) } } : {}),
+});
 export const reanuda = (c, ahora = Date.now()) => {
   if (!estaPausado(c)) return c;
-  const { automatica: _a, ...resto } = c;
+  const { automatica: _a, lugarDePausa: _l, ...resto } = c;
   return { ...resto, pausadoEn: null, pausas: c.pausas + Math.max(0, ahora - c.pausadoEn) };
 };
 
@@ -58,8 +61,9 @@ export const reanuda = (c, ahora = Date.now()) => {
      · Los metros: sin rebote, el GPS no suma distancia aunque todavía no se haya pausado (`agregaPunto` con 'quieto').
      RESPALDO DEL GPS (8 dic 2026, la carrera de Andrés junto a Aura: con el teléfono firme en la mano casi no hay rebote y pausaba en falso). Como Strava
      («Improving Auto-Pause for Everyone», 2014): el acelerómetro pausa y el GPS reanuda solo. «AVANCE CLARO» = el desplazamiento real entre puntos de error
-     ≤ 20 m (no la velocidad del iPhone) va a ≥ 1.5 m/s (`AVANCE_CLARO`), paso a paso, sin huecos de más de 2 s: desde ≥ 1 s cuenta para NO pausar y para
-     sumar los metros aunque no haya rebote; 3 s seguidos REANUDAN sin rebote (motivo 'avance-gps', el tiempo no se regresa: arranca ahora).     `parado` (para el ritmo en vivo): 3 s sin rebote y sin avance claro.
+     ≤ 20 m (no la velocidad del iPhone) va a ≥ 1.5 m/s (`AVANCE_CLARO`), paso a paso, sin huecos de más de 2 s, y en línea recta (neto ≥ 80 % del camino,
+     `AVANCE_CLARO_RECTO`: el GPS parado brinca en zigzag). Con 3 s así no pausa y suma los metros aunque no haya rebote, y REANUDA sin rebote si además
+     ya está a ≥ 10 m de donde se pausó (`LEJOS_DE_LA_PAUSA_M`; motivo 'avance-gps', el tiempo no se regresa: arranca ahora).     `parado` (para el ritmo en vivo): 3 s sin rebote y sin avance claro.
    SOBRE RUEDAS O EN EL AGUA ('ruedas': bici, patines, surf, remo, kayak): el GPS, con la barra alta. Velocidad = desplazamiento de los últimos 5 s entre el
      tiempo (no la velocidad que da el iPhone, que parado inventa ~0.9 m/s). Pausar: < 1.0 m/s 3 s seguidos y el sensor no dice «en bici». Reanudar: > 2.0 m/s
      2 s seguidos. Sin lecturas en 5 s no decide nada. El rebote no se usa.
@@ -104,8 +108,14 @@ const VENTANA_S = 5;
 const AVANCE_A_PIE = 0.6;
 /** El respaldo del GPS a pie (8 dic 2026): «avance claro» = cada paso entre lecturas buenas ≥ esto (m/s), y el desplazamiento de la ventana también. */
 export const AVANCE_CLARO = 1.5;
-/** Avance claro desde hace este tiempo (s): ya no pausa y suma los metros. */
-const AVANCE_CLARO_PARA_SEGUIR_S = 1;
+/** Avance claro desde hace este tiempo (s): ya no pausa y suma los metros. 3 s desde el 8 dic 2026 (antes 1): con 1 s, dos brincos del GPS parado bastaban. */
+const AVANCE_CLARO_PARA_SEGUIR_S = 3;
+/** En la ventana de 3 s, el desplazamiento neto (primer punto al último) debe ser al menos esta parte del camino punto a punto: un zigzag no es avance. */
+export const AVANCE_CLARO_RECTO = 0.8;
+/** En la ventana, el paso más largo no puede pasar de esto × el más corto (8 dic 2026: brincos al azar a veces quedaban en línea, pero nunca parejos). */
+export const PASOS_PAREJOS = 2;
+/** Reanudar por GPS ('avance-gps') pide además que el último punto esté al menos a esto (m) de donde se pausó (como Strava). */
+export const LEJOS_DE_LA_PAUSA_M = 10;
 /** Avance claro desde hace este tiempo (s) o más: reanuda sin rebote. */
 export const AVANCE_CLARO_PARA_REANUDAR_S = 3;
 /** Sin rebote este tiempo (s) y sin avance claro: parado para el ritmo en vivo (se apaga de inmediato). */
@@ -119,6 +129,11 @@ const metros = (a, b) => {
   const x = (b.lon - a.lon) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);
   const y = (b.lat - a.lat) * rad;
   return Math.sqrt(x * x + y * y) * 6371000;
+};
+/** De `a` a `b` en metros, hacia el este y hacia el norte. */
+const plano = (a, b) => {
+  const rad = Math.PI / 180;
+  return [(b.lon - a.lon) * rad * Math.cos(((a.lat + b.lat) / 2) * rad) * 6371000, (b.lat - a.lat) * rad * 6371000];
 };
 const conLugar = (x) => typeof x?.t === 'number' && typeof x.lat === 'number' && typeof x.lon === 'number' && typeof x.pre === 'number';
 
@@ -169,9 +184,43 @@ function avanceClaroDesde(lecturas, ahoraS) {
     desde = buenas[i - 1].t;
   }
   if (desde == null) return null;
-  const base = buenas.find((x) => x.t >= desde && ultima.t - x.t <= AVANCE_CLARO_PARA_REANUDAR_S) ?? buenas.at(-2);
-  const dt = ultima.t - base.t;
-  return dt > 0 && metros(base, ultima) / dt >= AVANCE_CLARO ? desde : null;
+  // La ventana: los últimos 3 s (o los que haya). Tiene que ir a algún lado: neto ≥ 80 % del camino punto a punto y ≥ `AVANCE_CLARO` m/s.
+  // (+ 0.01: con decimales, 6.4 − 3.4 da 3.0000000000000004 y la ventana se quedaba en 2 s.)
+  const i0 = buenas.findIndex((x) => x.t >= desde && ultima.t - x.t <= AVANCE_CLARO_PARA_REANUDAR_S + 0.01);
+  const ventana = buenas.slice(i0 < 0 ? -2 : i0);
+  const dt = ultima.t - ventana[0].t;
+  const neto = metros(ventana[0], ultima);
+  const camino = ventana.slice(1).reduce((suma, x, k) => suma + metros(ventana[k], x), 0);
+  // Y cada paso hacia adelante (su avance en la dirección neta ≥ `AVANCE_CLARO` m/s): el brinco del GPS parado va y viene.
+  const [ex, ey] = plano(ventana[0], ultima).map((v) => v / (neto || 1));
+  const avances = ventana.slice(1).map((x, k) => { const [px, py] = plano(ventana[k], x); return (px * ex + py * ey) / Math.max(1e-6, x.t - ventana[k].t); });
+  const adelante = avances.every((v) => v >= AVANCE_CLARO);
+  // Y parejos (el más largo ≤ `PASOS_PAREJOS` × el más corto): corriendo, el GPS avanza parecido cada segundo; los brincos de un GPS parado, no.
+  const parejos = Math.max(...avances) <= PASOS_PAREJOS * Math.min(...avances);
+  return dt > 0 && neto / dt >= AVANCE_CLARO && neto >= AVANCE_CLARO_RECTO * camino && adelante && parejos ? desde : null;
+}
+
+/**
+ * ¿Ya se alejó? La última lectura buena a `LEJOS_DE_LA_PAUSA_M` m o más de `lugar` (donde se pausó) Y, si hay al menos 3 lecturas buenas EN LA PAUSA antes de
+ * la ventana de 3 s, a esos mismos metros del BORDE de su nube (centro y radio = la más lejana): un GPS parado que deriva da vueltas cerca de donde estaba y
+ * en 3 s parece correr; alguien que arrancó sale de la nube.
+ */
+function lejosDe(lugar, lecturas) {
+  const buenas = lecturas.filter((x) => conLugar(x) && x.pre <= ERROR_BUENO);
+  const ultima = buenas.at(-1);
+  if (!lugar || !ultima || metros(lugar, ultima) < LEJOS_DE_LA_PAUSA_M) return false;
+  // Alejándose: en la ventana de 3 s, cada punto más lejos de la pausa que el anterior (la deriva va y viene).
+  const ventana = buenas.filter((x) => ultima.t - x.t <= AVANCE_CLARO_PARA_REANUDAR_S + 0.01);
+  if (!ventana.every((x, k) => k === 0 || metros(lugar, x) > metros(lugar, ventana[k - 1]))) return false;
+  // La nube: las lecturas de la pausa antes de la ventana; recién pausado (menos de 3), todas las de antes de la ventana (para quien corría, el borde de
+  // adelante de esa nube queda junto a la pausa: pide casi lo mismo que los 10 m).
+  const antes = buenas.filter((x) => ultima.t - x.t > AVANCE_CLARO_PARA_REANUDAR_S + 0.01);
+  const enPausa = antes.filter((x) => typeof lugar.t !== 'number' || x.t >= lugar.t);
+  const nube = enPausa.length >= 3 ? enPausa : antes;
+  if (nube.length < 3) return false; // los primeros segundos de la carrera: todavía no se sabe dónde estaba (queda el rebote)
+  const centro = { lat: nube.reduce((a, x) => a + x.lat, 0) / nube.length, lon: nube.reduce((a, x) => a + x.lon, 0) / nube.length };
+  const radio = Math.max(...nube.map((x) => metros(centro, x)));
+  return metros(centro, ultima) >= radio + LEJOS_DE_LA_PAUSA_M;
 }
 
 /**
@@ -179,9 +228,9 @@ function avanceClaroDesde(lecturas, ahoraS) {
  * `{ t (s), lat, lon, pre, vel? }`. Devuelve `{ quieto, mueve, metros }`: `quieto`/`mueve` son `{ desde (s), motivo }` o `null` (el motivo: 'sin-rebote',
  * 'rebote+avance', 'sin-gps', 'avance-gps', 'gps-lento', 'gps-rapido'); `parado`: a pie con rebote, 3 s sin rebote y sin avance claro (el ritmo en vivo
  * se apaga); `metros`: 'quieto' (el punto no suma), 'mueve' o `null` (las reglas del GPS de `agregaPunto`).
- * `conVelocidad`: bici y patines (`pausaConVelocidad`): con lectura buena cuenta la velocidad del iPhone.
+ * `conVelocidad`: bici y patines (`pausaConVelocidad`): con lectura buena cuenta la velocidad del iPhone. `lugarDePausa`: dónde se pausó sola (`pausa`).
  */
-export function decideMarcha(familia, senal, lecturas, ahoraS, { conVelocidad = false } = {}) {
+export function decideMarcha(familia, senal, lecturas, ahoraS, { conVelocidad = false, lugarDePausa = null } = {}) {
   const u = UMBRALES_DE_PAUSA[familia];
   if (!u) return { quieto: null, mueve: null, parado: false, metros: null };
   const s = (ms) => (ms == null ? null : ms / 1000);
@@ -190,14 +239,19 @@ export function decideMarcha(familia, senal, lecturas, ahoraS, { conVelocidad = 
     const con = senal.reboteDesde != null ? ahoraS - s(senal.reboteDesde) : 0;
     const claroDesde = avanceClaroDesde(lecturas, ahoraS);
     const claro = claroDesde != null && ahoraS - claroDesde >= AVANCE_CLARO_PARA_SEGUIR_S;
+    // Al arrancar (o al llegar la señal) todavía no hay 3 s de puntos: si el avance claro empieza en el primer punto bueno que hay, tampoco pausa. Sumar
+    // metros y reanudar sí piden la ventana completa.
+    const primera = lecturas.find((x) => conLugar(x) && x.pre <= ERROR_BUENO);
+    const arrancando = claroDesde != null && claroDesde === primera?.t;
     // Pausar: sin rebote 1.5 s, salvo que el GPS diga que avanza claro (el teléfono firme en la mano casi no rebota).
-    const quieto = sin >= SIN_REBOTE_PARA_PAUSAR_S && !claro ? { desde: s(senal.sinReboteDesde), motivo: 'sin-rebote' } : null;
+    const quieto = sin >= SIN_REBOTE_PARA_PAUSAR_S && !claro && !arrancando ? { desde: s(senal.sinReboteDesde), motivo: 'sin-rebote' } : null;
     const gpsBueno = lecturas.some((x) => conLugar(x) && x.pre <= ERROR_BUENO && ahoraS - x.t <= GPS_BUENO_S);
     let mueve = null;
     if (senal.rebota && gpsBueno && con >= REBOTE_PARA_REANUDAR_S && avanzaAPie(lecturas, ahoraS)) mueve = { desde: s(senal.reboteDesde), motivo: 'rebote+avance' };
     if (senal.rebota && !gpsBueno && con >= REBOTE_SIN_GPS_S) mueve = { desde: s(senal.reboteDesde), motivo: 'sin-gps' };
     // Respaldo del GPS: avance claro 3 s seguidos reanuda sin rebote. El tiempo no se regresa: arranca ahora (los metros, con la línea recta, `agregaPunto`).
-    if (!mueve && claroDesde != null && ahoraS - claroDesde >= AVANCE_CLARO_PARA_REANUDAR_S) mueve = { desde: ahoraS, motivo: 'avance-gps' };
+    // Y alejarse ≥ `LEJOS_DE_LA_PAUSA_M` de donde se pausó (sin ese lugar, no reanuda por GPS: queda el rebote).
+    if (!mueve && claroDesde != null && ahoraS - claroDesde >= AVANCE_CLARO_PARA_REANUDAR_S && lejosDe(lugarDePausa, lecturas)) mueve = { desde: ahoraS, motivo: 'avance-gps' };
     const parado = sin >= SIN_REBOTE_PARA_PARADO_S && !claro;
     return { quieto, mueve, parado, metros: claro ? 'mueve' : !senal.rebota ? 'quieto' : (mueve ? 'mueve' : null) };
   }
