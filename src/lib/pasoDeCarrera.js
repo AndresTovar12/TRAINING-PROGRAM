@@ -40,7 +40,7 @@ export function pasoDeCarrera(e, punto, ahoraMs, { sensor = null, pausaAutomatic
     lecturas = [...lecturas.filter((x) => ahoraS - x.t <= RECUERDA_S), { t: ahoraS, vel: punto.vel, pre: punto.precision, lat: punto.lat, lon: punto.lon }];
   }
   const familia = familiaDe(c);
-  const lee = familia && !sinPausaAutomatica(c) ? decideMarcha(familia, sensor ? senales(sensor, ahoraMs) : null, lecturas, ahoraS, { conVelocidad: pausaConVelocidad(c) }) : null;
+  const lee = familia && !sinPausaAutomatica(c) ? decideMarcha(familia, sensor ? senales(sensor, ahoraMs) : null, lecturas, ahoraS, { conVelocidad: pausaConVelocidad(c), lugarDePausa: c.lugarDePausa ?? null }) : null;
   // `parado` (8 dic 2026): 3 s sin rebote y sin avance claro; el ritmo en vivo se apaga (`enVivo`). Vale aunque la pausa automática esté apagada.
   const parado = !!lee?.parado;
   // «Pausa automática» apagada (o nadar, que no la tiene): nada de esto corre (ni la pausa ni «sin rebote no suma»); la ruta, con las reglas del GPS.
@@ -63,7 +63,8 @@ export function pasoDeCarrera(e, punto, ahoraMs, { sensor = null, pausaAutomatic
       if (ultimaQueda && ultimaQueda.t > tope) {
         desde = Math.min(ahoraMs, c.inicio + (c.pausas ?? 0) + ultimaQueda.t * 1000);
       }
-      c = pausa(c, desde, { automatica: true });
+      // Dónde estaba al pausar (la última lectura buena): reanudar por GPS pide alejarse de ahí (`LEJOS_DE_LA_PAUSA_M`).
+      c = pausa(c, desde, { automatica: true, lugar: lecturas.filter((x) => x.pre <= 20).at(-1) ?? null });
       const quedan = muestras.slice(0, corta);
       return {
         cronometro: c, muestras: quedan.length === muestras.length ? muestras : quedan, lecturas, metros, arranque, reanudadoEn, pausadoEn: ahoraMs, pausasAlUltimo,
