@@ -23,6 +23,9 @@ import {
 } from '@/features/inicio/cuentaNueva';
 import CajasDelCodigo from '@/features/inicio/CajasDelCodigo';
 import Bienvenida from '@/features/inicio/Bienvenida';
+import { pidePrimeraDescarga } from '@/lib/primeraDescarga';
+import { enLaApp } from '@/lib/nativo';
+import { modoDePalabras, traduce } from '@/lib/palabras';
 import { DibujoCodigo, DibujoEjercicios, DibujoEquipo, DibujoPunto } from '@/features/inicio/Dibujos';
 import HojaDeUsuario from '@/features/profile/HojaDeUsuario';
 import fotoFuerza from '@/assets/landing/fuerza.webp';
@@ -440,6 +443,8 @@ export default function Inicio({ modo = 'nuevo', codigo = '', onVolver, onCodigo
 
   async function terminar() {
     setOcupado(true);
+    // El atleta que creó su cuenta en la página web ve «Descarga la app» una vez, antes de su inicio (7 dic 2026; ver `lib/primeraDescarga.js`).
+    if (!esCoach && !enLaApp()) pidePrimeraDescarga();
     const { error: e } = await updateProfile({ inicio_paso: null });
     if (e) { setError(e.message); setOcupado(false); }
     // Con `inicio_paso` en null, App.jsx abre su app: esto se desmonta solo.
@@ -1194,6 +1199,7 @@ export default function Inicio({ modo = 'nuevo', codigo = '', onVolver, onCodigo
         nombre={parteNombre(profile?.full_name).nombre}
         genero={profile?.genero ?? null}
         esCoach={esCoach}
+        versionWeb={esCoach && !compu ? traduce('Crea tus planes en la versión web', modoDePalabras(profile?.profesion)) : null}
         coach={esCoach ? null : coachDe}
         pastillas={pastillas}
         via={via}
