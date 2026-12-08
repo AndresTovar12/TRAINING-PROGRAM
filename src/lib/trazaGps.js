@@ -17,7 +17,7 @@
    hasta 3 horas) y nunca se sube. */
 
 import { carreraNueva, pasoDeCarrera } from './pasoDeCarrera.js';
-import { cronometroNuevo, familiaDelDeporte, segundosDe } from './entrenoLibre.js';
+import { cronometroNuevo, familiaDelDeporte, pausa, segundosDe } from './entrenoLibre.js';
 import { enVivo, metrosEntrePuntos } from './ubicacion.js';
 import { conActividad, conInicio, conPasos, conPermiso, conRebote, sensorNuevo, sinPasos } from './sensorDeMovimiento.js';
 
@@ -89,7 +89,7 @@ export function eventosDeV1(filas) {
  * `conRitmo` (6 nov 2026): además `ritmos`, el ritmo de ahora (`enVivo`, s/km o `null`) tal como se vería después de cada fila (cuesta una pasada por fila: solo para pruebas).
  * Devuelve `{ distanciaM, pausas: [s desde el inicio], reanudas: [s], marchas: [{ t, a, motivo }], metros: [los contados después de cada fila], muestras, ritmos? }`.
  */
-export function reproduceTraza(traza, { sinSensor = false, pausaAutomatica = true, conRitmo = false } = {}) {
+export function reproduceTraza(traza, { sinSensor = false, pausaAutomatica = true, conRitmo = false, pausaForzadaEn = null } = {}) {
   if (!FORMATOS_QUE_SE_LEEN.includes(traza?.formato)) throw new Error(`traza con formato ${traza?.formato}`);
   const inicioMs = traza.inicioMs ?? 0;
   const deporte = traza.deporte ?? 'correr';
@@ -105,6 +105,7 @@ export function reproduceTraza(traza, { sinSensor = false, pausaAutomatica = tru
   const marchas = [];
   const metros = [];
   const ritmos = [];
+  const distancias = []; // la distancia en pantalla después de cada punto (8 dic 2026: nunca debe bajar)
   const anota = (t) => {
     if (e.accion === 'pausa') pausas.push(t);
     if (e.accion === 'reanuda') reanudas.push(t);
@@ -117,13 +118,20 @@ export function reproduceTraza(traza, { sinSensor = false, pausaAutomatica = tru
       k += 1;
       if (ev.tipo === 'rebote') { e = pasoDeCarrera(e, null, inicioMs + ev.t * 1000, { sensor, pausaAutomatica }); anota(ev.t); }
     }
+    // `pausaForzadaEn` (s, solo pruebas): una pausa automática puesta a la fuerza en ese segundo (la «pausa en falso» del 8 dic 2026), para ver cómo sale de ella.
+    if (pausaForzadaEn != null && f.t >= pausaForzadaEn && e.cronometro.pausadoEn == null && !pausas.length) {
+      const ms = inicioMs + pausaForzadaEn * 1000;
+      e = { ...e, cronometro: pausa(e.cronometro, ms, { automatica: true }), pausadoEn: ms };
+      pausas.push(pausaForzadaEn);
+    }
     const punto = { lat: f.lat, lon: f.lon, precision: f.pre, ...(typeof f.vel === 'number' ? { vel: f.vel } : {}), ...(typeof f.rumbo === 'number' ? { rumbo: f.rumbo } : {}) };
     e = pasoDeCarrera(e, punto, inicioMs + f.t * 1000, { sensor, pausaAutomatica });
     anota(f.t);
     metros.push(e.metros);
-    if (conRitmo) ritmos.push(enVivo(e.muestras, segundosDe(e.cronometro, inicioMs + f.t * 1000)).ritmoSKm);
+    if (conRitmo) ritmos.push(enVivo(e.muestras, segundosDe(e.cronometro, inicioMs + f.t * 1000), { parado: e.parado }).ritmoSKm);
+    distancias.push(enVivo(e.muestras).distanciaM);
   }
-  return { distanciaM: enVivo(e.muestras).distanciaM, pausas, reanudas, marchas, metros, muestras: e.muestras, ...(conRitmo ? { ritmos } : {}) };
+  return { distanciaM: enVivo(e.muestras).distanciaM, pausas, reanudas, marchas, metros, distancias, muestras: e.muestras, ...(conRitmo ? { ritmos } : {}) };
 }
 
 const percentil = (xs, p) => { if (!xs.length) return null; const o = [...xs].sort((a, b) => a - b); return o[Math.min(o.length - 1, Math.floor(p * o.length))]; };
@@ -180,11 +188,18 @@ export function analizaTraza(traza, r = reproduceTraza(traza)) {
 let actual = null;
 let reloj = null;
 
+/* Para el DUEÑO viene encendida si nunca la ha tocado (8 dic 2026): así cada carrera suya deja su traza para revisar la pausa y el ritmo. Si la apaga, se queda
+   apagada ('0'). Quien sabe si la cuenta es del dueño lo dice con `trazaPorOmision` (`useCronometroLibre`). */
+let encendidaPorOmision = false;
+export function trazaPorOmision(si) { encendidaPorOmision = !!si; }
 export function trazaEncendida() {
-  try { return localStorage.getItem(LLAVE_ENCENDIDA) === '1'; } catch { return false; }
+  try {
+    const v = localStorage.getItem(LLAVE_ENCENDIDA);
+    return v === '1' || (v == null && encendidaPorOmision);
+  } catch { return false; }
 }
 export function ponTrazaEncendida(si) {
-  try { if (si) localStorage.setItem(LLAVE_ENCENDIDA, '1'); else localStorage.removeItem(LLAVE_ENCENDIDA); } catch { /* sin almacenamiento: no se graba */ }
+  try { localStorage.setItem(LLAVE_ENCENDIDA, si ? '1' : '0'); } catch { /* sin almacenamiento: no se graba */ }
 }
 
 function guarda() {

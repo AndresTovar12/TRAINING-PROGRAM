@@ -32,7 +32,8 @@ for (const ruta of archivos) {
   if (ruta.endsWith('perfilColumnas.js')) continue;
   const texto = readFileSync(ruta, 'utf8');
   for (const m of texto.matchAll(/from\((['"])profiles\1\)([^;]*?);/gs)) {
-    const cadena = m[2];
+    // Hasta la siguiente consulta: sin «;» al final de una línea, la cadena llegaba a la de otra tabla (falso positivo con `compras`, 8 dic 2026).
+    const cadena = m[2].split(/\bfrom\(/)[0];
     if (/\.select\(\s*(['"`])\s*\*\s*\1/.test(cadena)) culpables.push(`${ruta}: select('*') sobre profiles`);
     for (const s of cadena.matchAll(/\.select\(\s*(['"`])([^'"`]*)\1/g)) if (/\bemail\b/.test(s[2])) culpables.push(`${ruta}: pide email a profiles`);
   }
