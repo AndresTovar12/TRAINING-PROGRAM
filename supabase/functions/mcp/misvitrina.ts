@@ -163,7 +163,7 @@ export function herramientasDeMiVitrina(server: McpServer, quien: Quien) {
       tecnica: z.boolean().optional().describe('Si incluye corrección de técnica por video (solo programa y rutina).'),
       confirmado: CONFIRMADO,
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }, // cambia la página pública de venta
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }, // cambia una ficha ya publicada (página pública)
   }, seguro(async (a: any) => {
     const planes = await misPlanesEnVenta()
     const existente = a.plan ? buscarPlan(planes, a.plan) : null
