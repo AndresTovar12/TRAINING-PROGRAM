@@ -180,6 +180,14 @@ Deno.serve(async (req) => {
     await admin.from('exercise_media').update({ created_by: quienPide }).eq('created_by', objetivo)
   }
 
+  /* Sus planes en venta se borran con él (8 dic 2026). Aquí no tiene compras (el candado de
+     arriba lo garantiza), así que nadie pierde nada. Sin esto la llave los dejaba SIN DUEÑO y
+     publicados: seguirían a la venta sin coach. */
+  const { error: eVitrina } = await admin.from('vitrina_planes').delete().eq('coach_id', objetivo)
+  if (eVitrina) {
+    return json({ error: `No se pudieron borrar sus planes en venta: ${eVitrina.message}` }, 500, origin)
+  }
+
   // Un solo borrado: auth.users arrastra el resto por CASCADE.
   const { error } = await admin.auth.admin.deleteUser(objetivo)
   if (error) {

@@ -52,11 +52,10 @@ export function herramientasDeMedios(server: McpServer, quien: Quien) {
 
   server.registerTool('pedir_subida', {
     title: 'Pedir permiso para subir un archivo',
-    description: `SOLO para agentes que pueden subir archivos (Claude Code, Codex, Hermes); en un chat sin archivos usa ligas (${PLATAFORMAS.join(', ')}) con poner_medio_a_ejercicio. `
-      + 'Por cada archivo devuelve "subir_a" (PUT, vale 6 horas) y "url". Sube así: curl -X PUT -H "Content-Type: <tipo_de_contenido>" -H "Cache-Control: '
-      + `${CACHE_ETERNO}" --upload-file <archivo> "<subir_a>" (el tamaño debe ser EXACTO al declarado). Después ponlo con poner_medio_a_ejercicio y la "url". `
-      + 'Si tienes ffmpeg, antes ponle el índice al video para que el primer cuadro salga al instante: ffmpeg -i entrada -c copy -movflags +faststart salida.mp4 (y declara el tamaño de salida). '
-      + 'Antes de un lote, enséñale a la persona UNA vez la lista «archivo → ejercicio» y espera su sí; un archivo que no encaje con ningún ejercicio, pregúntalo en esa misma lista.',
+    description: `Para agentes que pueden subir archivos (Claude Code, Codex, Hermes); en un chat sin archivos van ligas (${PLATAFORMAS.join(', ')}) con poner_medio_a_ejercicio. `
+      + 'Por cada archivo devuelve "subir_a" (PUT, vale 6 horas) y "url". La subida es: curl -X PUT -H "Content-Type: <tipo_de_contenido>" -H "Cache-Control: '
+      + `${CACHE_ETERNO}" --upload-file <archivo> "<subir_a>" (el tamaño debe ser EXACTO al declarado). Luego la "url" va en poner_medio_a_ejercicio. `
+      + 'Un video con el índice al inicio (ffmpeg -i entrada -c copy -movflags +faststart salida.mp4) muestra el primer cuadro al instante; el tamaño declarado es el del archivo final. ',
     inputSchema: {
       archivos: z.array(z.object({
         ejercicio: z.string().describe('El ejercicio (nombre exacto del repertorio o su id).'),
@@ -100,7 +99,7 @@ export function herramientasDeMedios(server: McpServer, quien: Quien) {
     title: 'Poner un video o una foto en un ejercicio',
     description: `Pone en un ejercicio un video o foto: la "url" de pedir_subida (después de subirlo) o una liga de ${PLATAFORMAS.join(', ')}. `
       + 'rol: ejemplo (cómo se hace), explicacion (el video que explica) o portada. Por defecto AGREGA. Va en lote, con el resultado de cada uno; si uno falla, los demás siguen. '
-      + 'Más de uno a la vez, reemplazar (reemplazar: true) o quitar lo que ya estaba piden confirmado: true; sin él te devuelve la lista para enseñársela a la persona.',
+      + 'Más de uno a la vez, reemplazar (reemplazar: true) o quitar lo que ya estaba piden confirmado: true; sin él devuelve la lista.',
     inputSchema: {
       medios: z.array(z.object({
         ejercicio: z.string(),
@@ -109,9 +108,9 @@ export function herramientasDeMedios(server: McpServer, quien: Quien) {
         tipo: z.enum(['video', 'foto']).optional().describe('Si no se dice: foto para la portada, video para lo demás.'),
         reemplazar: z.boolean().optional().describe('true para quitar los que ya tenía con ese rol (o la portada) y dejar este. Pide confirmado.'),
       })).min(1).max(50),
-      confirmado: z.boolean().optional().describe('true solo después de enseñarle a la persona la lista «archivo → ejercicio» (o lo que se reemplaza) y que diga que sí.'),
+      confirmado: z.boolean().optional().describe('true = la persona ya vio la lista «archivo → ejercicio» (o lo que se reemplaza) y dijo que sí.'),
     },
-    annotations: ESCRIBE,
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }, // con reemplazar: true quita medios existentes
   }, seguro(async ({ medios, confirmado }: any) => {
     const ficha = await fichas()
     // Primero se revisa TODO (sin escribir): qué va a dónde y qué se reemplazaría.

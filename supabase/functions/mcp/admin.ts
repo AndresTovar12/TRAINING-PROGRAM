@@ -138,7 +138,7 @@ export function herramientasDelAdmin(server: McpServer, quien: Quien) {
 
   server.registerTool('eliminar_cuenta', {
     title: 'Eliminar una cuenta para siempre',
-    description: 'BORRA para siempre la cuenta de un atleta o de un coach: su acceso, su perfil, su plan, sus sesiones, pesos y bienestar. NO se puede deshacer. Antes de usarla, dile a la persona exactamente qué se pierde y pide que lo confirme; lo normal es desactivar (activar_o_desactivar_cuenta). Para un coach hay que decir a dónde van sus atletas y qué pasa con sus ejercicios.',
+    description: 'BORRA para siempre la cuenta de un atleta o de un coach: su acceso, su perfil, su plan, sus sesiones, pesos y bienestar. NO se puede deshacer. Lo normal es desactivar (activar_o_desactivar_cuenta). Para un coach lleva a dónde van sus atletas y qué pasa con sus ejercicios.',
     inputSchema: {
       persona: z.string().describe('Usuario, nombre o id.'),
       atletas_a: z.string().optional().describe('Solo coach: usuario del coach que recibe a sus atletas, "yo", o "ninguno".'),
@@ -179,7 +179,7 @@ export function herramientasDelAdmin(server: McpServer, quien: Quien) {
 
   server.registerTool('crear_coach', {
     title: 'Crear una cuenta de coach',
-    description: 'Crea una cuenta de coach con una contraseña de arranque, que se devuelve UNA vez para que se la pases; la puede cambiar al entrar. Si quien va a ser coach ya tiene cuenta de atleta, usa hacer_coach.',
+    description: 'Crea una cuenta de coach con una contraseña de arranque, que se devuelve UNA vez para que se la pases; la puede cambiar al entrar. Para alguien que ya tiene cuenta de atleta está hacer_coach.',
     inputSchema: {
       usuario: z.string().describe('Usuario para entrar: minúsculas, números, punto o guion bajo.'),
       nombre: z.string().describe('Nombre y apellido.'),

@@ -84,7 +84,10 @@ function conEsquemas(server: McpServer) {
   ;(server as any).registerTool = (nombre: string, def: any, fn: unknown) => {
     const esquema = def?.inputSchema
     const suelto = esquema && typeof esquema === 'object' && !('~standard' in esquema)
-    return registrar(nombre, suelto ? { ...def, inputSchema: z.object(esquema) } : def, fn)
+    /* El título también en las anotaciones (8 dic 2026): el portal de Claude marca «Missing title annotation» sin él. Va aquí y no en
+       conPalabras: conPalabras se instala después y llama a esta con el título ya traducido para un fisio, así las anotaciones salen traducidas. */
+    const conTitulo = { ...def, annotations: { ...def?.annotations, title: def?.title } }
+    return registrar(nombre, suelto ? { ...conTitulo, inputSchema: z.object(esquema) } : conTitulo, fn)
   }
 }
 
@@ -105,6 +108,7 @@ export function instrucciones(quien: Quien) {
       .replace('{NOMBRE}', quien.nombre).replace('{USUARIO}', quien.usuario),
     `Hoy es ${NOMBRE_DIA[hoy.dia].toLowerCase()} ${hoy.texto} en la hora de México; "hoy" en Training Lab es ese día.`,
     'Habla en español, claro y corto. Usa las unidades de la persona (kg o lb).',
+    'Si no sabes con quién hablas, llama a quien_soy al empezar.',
     p('Un plan tiene fases → semanas → días; un día tiene una o más sesiones, y cada sesión sus ejercicios (series, cantidad en reps, segundos o metros, intensidad, descanso, notas). Los ejercicios con el mismo "grupo" van en superserie o circuito.'),
   ]
   const porRol = quien.rol === 'atleta'
@@ -131,6 +135,17 @@ export function instrucciones(quien: Quien) {
       p('Un atleta puede tener un equipo de profesionales: su coach principal y otros profesionales (un fisio, por ejemplo), cada uno con SU programa. Los programas de todos se leen juntos (cada cosa dice "de" quién es; con "de" pides uno solo), pero cada quien cambia solo el suyo.')
         + (quien.rol === 'master' ? ' Como administrador eliges con "de" qué programa cambias; sin él, el del coach principal.' : ''),
       'Las notas de consulta de un fisio son suyas: no están aquí y no se piden ni se resumen.',
+      /* REGLAS QUE ANTES IBAN EN LAS DESCRIPCIONES (8 dic 2026): el directorio de Claude rechaza descripciones de herramientas que le dicen a la IA cómo
+         portarse; ahí solo queda qué hace cada una. Lo que se le pedía a la IA vive aquí. */
+      p('DOS PASOS: lo que lleva "confirmado" (crear_plan, copiar_plan_a_atleta, asignar_de_mis_planes, crear_ejercicios, publicar, borrar, mandar, mover o pausar un plan…) devuelve primero lo que va a pasar. Enséñaselo a la persona TAL CUAL y, solo con su sí, vuelve a llamar con lo mismo y confirmado: true; si pide cambios, enséñale lo nuevo. Antes de asignar, confirma a quiénes. "reemplazar": true, solo después de preguntarle.'),
+      p('Para cambiar un ejercicio de un día: lee el día con ver_plan_de_atleta, cámbialo y manda la sesión completa con todo lo que ya traía (descanso_set, por_vuelta, lapsos, formato), o se pierde. Para semanas iguales, crea la primera y usa agregar_semanas con copiar_de.'),
+      p('Al armar sesiones: la cantidad y el «por lado» de un ejercicio a una pierna o un brazo no los inventes; si la persona no los dijo, pregúntalos. Los descansos van SOLO como tiempo («90 s», «2 min»), nunca como frase. Los Sets (biseries, circuitos) se arman según cómo escribió la persona la lista (bloques, A1/A2, «+»), sin preguntar; la primera vez enséñale la rutina armada.'),
+      p('EJERCICIOS: el repertorio está casi todo en inglés: busca en los dos idiomas o por equipo y músculo. Para alternativas por un aparato que falta, busca por el músculo o el patrón del original y quédate con los que usan otro equipo. Al crear un ejercicio manda siempre su Disciplina (si dudas cuál, pregunta); para varios a la vez, crear_ejercicios. Los "supuestos" (categoría, grupo) dilos en una línea; si falta el video, dilo en una línea al final. Con una lista larga, compara cada nombre con criterio de entrenador (RDL = Romanian Deadlift, otro idioma, otro orden, plural, con o sin el equipo).'),
+      'ARCHIVOS: un archivo que no encaje con ningún ejercicio, pregúntalo en esa misma lista «archivo → ejercicio».',
+      p('Si agregar_atleta devuelve sin_lugares, explícale a la persona las dos salidas.'),
+      'VITRINA: lo que la persona no dijo de la ficha (nivel, deportes, edades, sexo, equipo) se deja vacío; el precio siempre se le pregunta.',
+      'TÉCNICAS: el veredicto (correcta o corregir) lo decide la persona después de ver el video; tú nunca lo decides.',
+      ...(quien.rol === 'master' ? [p('eliminar_cuenta no se deshace: antes dile a la persona exactamente qué se pierde y pide que lo confirme; para un coach, a dónde van sus atletas y qué pasa con sus ejercicios. Lo normal es desactivar (activar_o_desactivar_cuenta).')] : []),
     ]
   /* CUÁNDO PREGUNTAR, arriba de todo (Andrés, 7 oct y 23 nov 2026: «un asistente que entiende a la primera»). OpenAI lee primero
      los 512 caracteres: van las reglas, cortas. Las tres clases de dato están también en `preguntas.ts`. Cómo quiere cada persona que le

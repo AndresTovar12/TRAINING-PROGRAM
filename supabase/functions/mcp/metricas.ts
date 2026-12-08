@@ -76,7 +76,7 @@ export function herramientasDeMetricas(server: McpServer, quien: Quien) {
 
   server.registerTool('ver_metricas_de_atleta', {
     title: 'Ver las métricas de un atleta',
-    description: 'El resumen de las MÉTRICAS DEL RELOJ de un atleta, como lo ve su coach en la pestaña Métricas: condición (lo que su cuerpo ya aguanta), fatiga (lo que trae encima) y forma (cómo llega hoy) con su lectura, cuánto subió la condición en la semana, la carga de cada semana, esta semana contra la pasada, las zonas de pulso de las últimas 4 semanas (fácil, medio, duro), su recuperación (pulso en reposo, HRV y sueño contra lo normal de ESE atleta) y sus últimos entrenos. Salen de entrenos del Apple Watch, Garmin, Strava, archivos o entrenos libres de la app. No es un diagnóstico: una señal para preguntarle cómo está. Para el detalle de un entreno: ver_entrenos_de_atleta y abrir_entreno_de_atleta.',
+    description: 'El resumen de las MÉTRICAS DEL RELOJ de un atleta, como lo ve su coach en la pestaña Métricas: condición (lo que su cuerpo ya aguanta), fatiga (lo que trae encima) y forma (cómo llega hoy) con su lectura, cuánto subió la condición en la semana, la carga de cada semana, esta semana contra la pasada, las zonas de pulso de las últimas 4 semanas (fácil, medio, duro), su recuperación (pulso en reposo, HRV y sueño contra lo normal de ESE atleta) y sus últimos entrenos. Salen de entrenos del Apple Watch, Garmin, Strava, archivos o entrenos libres de la app. No es un diagnóstico: es una señal. Para el detalle de un entreno: ver_entrenos_de_atleta y abrir_entreno_de_atleta.',
     inputSchema: { atleta: z.string().describe('El atleta: su usuario (@juan), su nombre o su id.') },
     annotations: SOLO_LEER,
   }, seguro(async ({ atleta }: any) => {

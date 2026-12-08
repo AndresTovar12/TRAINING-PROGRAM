@@ -8,7 +8,8 @@ import {
 import { desplazamientoDe } from '@/lib/actividades';
 import { pasoDeCarrera } from '@/lib/pasoDeCarrera';
 import { sigueMovimiento } from '@/lib/movimientoNativo';
-import { anotaEnTraza, anotaSensorEnTraza, cierraTraza, empiezaTraza, grabaTraza, trazaEncendida } from '@/lib/trazaGps';
+import { anotaEnTraza, anotaSensorEnTraza, cierraTraza, empiezaTraza, grabaTraza, trazaEncendida, trazaPorOmision } from '@/lib/trazaGps';
+import { useAuth } from '@/contexts/AuthContext';
 import { enLaApp } from '@/lib/nativo';
 import { useEstadoOpcional, useStorageOpcional } from '@/contexts/AppStateContext';
 import { usePlanOpcional } from '@/contexts/PlanContext';
@@ -89,6 +90,9 @@ export function useUbicacionActual(activo) {
 
 /** El cronómetro de quien entró: `{ cronometro, segundos, inicia, pausa, reanuda, termina, descarta }`. `termina()` devuelve lo que hace falta para guardar y lo deja listo para borrarse con `descarta()`. */
 export function useCronometroLibre(userId) {
+  // «Guardar traza del GPS» viene encendida para el dueño (8 dic 2026), si nunca la ha tocado.
+  const { profile } = useAuth();
+  trazaPorOmision(!!profile?.is_owner);
   const [cronometro, setCronometro] = useState(() => (userId ? lee(userId) : null)); // (si cambia la persona, la app se vuelve a armar: no hace falta volver a leer)
   const [ahora, setAhora] = useState(() => Date.now());
 
@@ -117,6 +121,8 @@ export function useCronometroLibre(userId) {
   // Lo que la pausa automática y la ruta van llevando entre punto y punto (`pasoDeCarrera`): las lecturas del GPS, los metros contados, cuándo arrancó o se
   // reanudó, cuándo fue la última pausa automática y lo que llevaba de pausas al último punto (para marcar el primero tras una pausa).
   const enCurso = useRef({ lecturas: [], metros: 0, arranque: cronometro?.inicio ?? 0, reanudadoEn: null, pausadoEn: null, pausasAlUltimo: cronometro?.pausas ?? 0 });
+  // `parado` (8 dic 2026, `pasoDeCarrera`): 3 s sin rebote y sin avance claro. La pantalla lo pasa a `enVivo` y el ritmo se apaga de inmediato.
+  const [parado, setParado] = useState(false);
   const procesa = useRef(null); // lo que se hace con cada punto (o con cada aviso de rebote, sin punto): ver abajo
   const ruta = useRef(muestras);
   const cambiaYa = useRef(cambia);
@@ -177,6 +183,7 @@ export function useCronometroLibre(userId) {
         if (p) anotaEnTraza(p, e.v, ahora);
         if (e.marcha) anotaSensorEnTraza({ tipo: 'marcha', datos: e.marcha }, ahora);
       }
+      setParado(!!e.parado);
       if (e.cronometro !== c) { vivo.current = e.cronometro; cambiaYa.current(e.cronometro); }
       if (e.muestras !== ruta.current) {
         ruta.current = e.muestras;
@@ -210,6 +217,7 @@ export function useCronometroLibre(userId) {
     cronometro,
     segundos: segundosDe(cronometro, ahora),
     muestras,
+    parado,
     // `actividad`: la que eligió (`lib/actividades.js`): su nombre e ícono se ven mientras corre y se guardan como título del entreno.
     // `silencio`: una actividad sin mapa: se sigue en silencio para los stickers de ruta (si dijo que sí a su recorrido).
     inicia: (deporte, { gps = false, silencio = false, actividad = null } = {}) => {
