@@ -2,7 +2,8 @@ import { useState, useRef, useEffect, useCallback, lazy, Suspense } from 'react'
 import { ChevronRight, Dumbbell, Loader2, Lock, LogOut, Sparkles, UserCog, RefreshCw } from 'lucide-react';
 import { useNewVersion } from '@/lib/useNewVersion';
 import { useAuth } from '@/contexts/AuthContext';
-import { useIsDesktop } from '@/lib/useViewport';
+import { enLaApp } from '@/lib/nativo';
+import { hayPrimeraDescarga, olvidaPrimeraDescarga } from '@/lib/primeraDescarga';
 import { reclamarInvitacion } from '@/lib/api';
 import { cargaPosters } from '@/lib/posters';
 import { AppStateProvider } from '@/contexts/AppStateContext';
@@ -318,19 +319,31 @@ function CuentaDesactivada() {
   );
 }
 
+// Se carga aparte: es de la tienda y solo la ve una vez el atleta nuevo de la web.
+const DescargaLaApp = lazy(() => import('@/features/tienda/CompraLista').then((m) => ({ default: m.DescargaLaApp })));
+
+/** «Descarga la app» UNA vez, antes de su app, al atleta que acaba de crear su cuenta en la web (ver `lib/primeraDescarga.js`). */
+function PrimeraDescarga({ children }) {
+  const [muestra, setMuestra] = useState(hayPrimeraDescarga);
+  useEffect(() => { if (muestra) olvidaPrimeraDescarga(); }, [muestra]);
+  if (muestra) return <><Suspense fallback={null}><DescargaLaApp alSeguirEnLaWeb={() => setMuestra(false)} /></Suspense><UpdateBanner /></>;
+  return children;
+}
+
 /**
  * Puerta de entrada para quien NO tiene sesion.
  *
- * En computadora se muestra primero la pagina de presentacion, porque ahi suele llegar gente que todavia no conoce la app y una pantalla de contraseña sola no
- * le dice nada. Sus «Iniciar sesión» y «Crear cuenta» abren LA PUERTA en una tarjeta centrada. En telefono NO hay presentacion: la primera pantalla es la
- * puerta (inicio nuevo, 30 oct 2026): Apple, Google, o «Usar usuario y contraseña» → «Entra con tu usuario» → «¿Nueva aquí? Crea tu cuenta».
+ * Primero la pagina de presentacion, porque ahi suele llegar gente que todavia no conoce la app y una pantalla de contraseña sola no le dice nada. En
+ * computadora sus «Iniciar sesión» y «Crear cuenta» abren LA PUERTA en una tarjeta centrada. En telefono (7 dic 2026; antes ahi no habia presentacion) la
+ * presentacion manda a descargar la app y su «Iniciar sesión» abre la puerta: Apple, Google, o «Usar usuario y contraseña» → «Entra con tu usuario» →
+ * «¿Nueva aquí? Crea tu cuenta». Dentro de la app del iPhone no sale: ahi ya se tiene la app.
  */
 function Entrada({ codigo, onCodigoUsado }) {
-  const esCompu = useIsDesktop();
   // Con un link o QR de equipo (`?unirse=`) se salta la presentación: quien llega ahí viene a entrar o a crear su cuenta con ese código.
   const [pantalla, setPantalla] = useState(codigo ? 'puerta' : null); // null (presentación) | 'puerta' | 'usuario' | 'register'
 
-  if (esCompu && pantalla === null) {
+  const conPresentacion = !enLaApp();
+  if (conPresentacion && pantalla === null) {
     return (
       <LandingPage
         onEntrar={() => setPantalla('puerta')}
@@ -355,7 +368,7 @@ function Entrada({ codigo, onCodigoUsado }) {
     <AuthScreen
       key={pantalla ?? 'puerta'}
       empezar={pantalla === 'usuario' ? 'usuario' : 'puerta'}
-      onVolver={esCompu && !codigo ? () => setPantalla(null) : undefined}
+      onVolver={conPresentacion && !codigo ? () => setPantalla(null) : undefined}
       onCrearCuenta={() => setPantalla('register')}
       aviso={codigo ? 'Para unirte al equipo, entra a tu cuenta o crea una: el código ya va puesto.' : undefined}
     />
@@ -608,6 +621,7 @@ export default function App() {
   // Todos los atletas usan la misma app completa; su plan viene de la
   // tabla `plans` (el de Andres migrado verbatim, el resto asignado por admin).
   return (
+    <PrimeraDescarga>
     <PalabrasProvider perfil={profile}>
       <AppStateProvider>
         <PlanProvider>
@@ -627,5 +641,6 @@ export default function App() {
         </PlanProvider>
       </AppStateProvider>
     </PalabrasProvider>
+    </PrimeraDescarga>
   );
 }

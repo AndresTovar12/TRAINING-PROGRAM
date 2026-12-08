@@ -13,6 +13,7 @@ import {
 import { MENSAJES } from '@/lib/reclamo';
 import { diaLargo } from '@/lib/entradaAlPlan';
 import { Marco } from './PiezasDeTienda';
+import { URL_APP_STORE, INSIGNIA_APP_STORE } from '@/lib/appStore';
 import CuandoEmpiezas from './CuandoEmpiezas';
 
 /* COMPRA CONFIRMADA (encargo «Compra y dinero», 26 nov 2026; dibujos web-4-listo-*, web-cuenta-4 a 8, web-5-cuando-* y web-6-descarga-*).
@@ -22,7 +23,6 @@ import CuandoEmpiezas from './CuandoEmpiezas';
    salir a Apple o Google y al volver con sesión la app regresa aquí (`App.jsx`).
    Casos: liga vencida («Mandarme otra liga», solo al correo del pago); liga ya usada («Esta compra ya tiene cuenta. Entra con ella.»); con sesión se reclama sola. */
 
-const URL_APP_STORE = import.meta.env.VITE_APP_STORE_URL || 'https://apps.apple.com/mx/search?term=Training%20Lab';
 const esAndroid = () => /android/i.test(navigator.userAgent ?? '');
 
 function llavesDeLaLiga() {
@@ -109,13 +109,22 @@ function Descarga({ entrada, conQueEntra, alSeguirEnLaWeb }) {
       )}
       <Tarjeta estilo={{ alignItems: 'center', textAlign: 'center', padding: '26px 20px' }}>
         <a href={URL_APP_STORE} target="_blank" rel="noreferrer" aria-label="Descárgalo en el App Store">
-          <img src="https://tools.applemarketingtools.com/api/badges/download-on-the-app-store/black/es-mx" alt="Descárgalo en el App Store" style={{ height: 56, display: 'block' }} />
+          <img src={INSIGNIA_APP_STORE} alt="Descárgalo en el App Store" style={{ height: 56, display: 'block' }} />
         </a>
         <div style={{ fontSize: 16, fontWeight: 500, color: KP.ink2, lineHeight: 1.5 }}>{conQueEntra}</div>
       </Tarjeta>
       {esCompu && <Boton tipo="secundario" ancho onClick={alSeguirEnLaWeb}>Seguir en la web</Boton>}
     </div>
   );
+}
+
+/* La misma «Descarga la app», sin cambiarle nada, para el atleta que acaba de crear su cuenta en la página web (7 dic 2026). Sale UNA vez: después de la
+   bienvenida, al tocar «Ir a mi app» (ver `PrimeraDescarga` en App.jsx). En la compu «Seguir en la web» la cierra. */
+export function DescargaLaApp({ alSeguirEnLaWeb }) {
+  const { user, profile } = useAuth();
+  const proveedor = user?.app_metadata?.provider;
+  const conQueEntra = proveedor === 'apple' ? 'Entra con Apple, igual que aquí. Tu plan ya está ahí.' : proveedor === 'google' ? 'Entra con Google, igual que aquí. Tu plan ya está ahí.' : `Entra con tu usuario${profile?.username ? ` @${profile.username}` : ''}. Tu plan ya está ahí.`;
+  return <Marco ancho={560}><div style={{ fontFamily: FONT, color: KP.ink }}><Descarga entrada={null} conQueEntra={conQueEntra} alSeguirEnLaWeb={alSeguirEnLaWeb} /></div></Marco>;
 }
 
 export default function CompraLista() {
