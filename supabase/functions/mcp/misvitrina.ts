@@ -26,7 +26,7 @@ import { DEPORTES, EQUIPOS, chipsDeParaQuien, edadesValidas, idDeRango, marcados
 
 const ESTADOS = ['borrador', 'publicado', 'retirado'] as const
 const FUENTE = z.enum(['programa', 'rutina', 'workout', 'clase'])
-const CONFIRMADO = z.boolean().optional().describe('Solo después de enseñarle a la persona lo que va a pasar y que diga que sí. Sin esto, no hace nada y te devuelve lo que pasaría.')
+const CONFIRMADO = z.boolean().optional().describe('true = la persona ya vio lo que va a pasar y dijo que sí. Sin esto, no hace nada y devuelve lo que pasaría.')
 const CAMPOS = 'id, coach_id, programa_guardado_id, plantilla_id, slug, titulo, descripcion, para_quien, objetivo, nivel, deportes, foto_url, video_url, tipo, precio_mxn, ventana_semanas, chat, tecnica, estado, version_n, publicada_en, contenido, edades, sexo, equipo, creado_en, actualizado_en'
 
 const pesos = (n: number) => `$${Number(n).toLocaleString('es-MX')}`
@@ -139,8 +139,8 @@ export function herramientasDeMiVitrina(server: McpServer, quien: Quien) {
       'Crea (o cambia) la ficha de un plan en Mi vitrina. Un plan NUEVO nace como BORRADOR y nadie lo ve: aquí no se publica nada (para eso, publicar_en_vitrina).',
       'Para uno nuevo manda "desde" (lo guardado en Mis planes que se vende: un programa, una rutina, un workout o una clase; búscalo con ver_mis_planes) o "biblioteca": true ("todas mis clases", una membresía que da acceso a todas las clases de Mis planes, también las que agregues después), más el "precio_mxn".',
       'Un programa y una rutina pueden ser membresía mensual o pago único (mínimo $500). Un workout o una clase suelta SIEMPRE es pago único (mínimo $100) y la biblioteca SIEMPRE membresía (mínimo $100); esos no llevan chat ni técnica. El comprador ve a lo más un mes hacia adelante ("ventana_semanas" de 1 a 4; 4 si no se dice).',
-      'La ficha dice para quién es: "nivel", "deportes", "edades" (rangos como "18-30" o "60+"), "sexo" y "equipo". Lo que la persona no dijo, déjalo vacío: no lo inventes. El PRECIO nunca lo inventes: pregúntalo.',
-      'Para cambiar uno que ya existe manda "plan" (su liga, su nombre o su id). Si ya está PUBLICADO, el cambio se ve al momento en su página: no se hace sin "confirmado": true (pregúntale antes a la persona); sin eso te devuelve lo que cambiaría.',
+      'La ficha dice para quién es: "nivel", "deportes", "edades" (rangos como "18-30" o "60+"), "sexo" y "equipo". Lo que no se manda queda vacío.',
+      'Para cambiar uno que ya existe manda "plan" (su liga, su nombre o su id). Si ya está PUBLICADO, el cambio se ve al momento en su página: no se hace sin "confirmado": true ; sin eso devuelve lo que cambiaría.',
       'No puede subir la foto ni el video de presentación.',
     ].join(' '),
     inputSchema: {
@@ -152,7 +152,7 @@ export function herramientasDeMiVitrina(server: McpServer, quien: Quien) {
       descripcion: z.string().optional().describe('Qué es, en pocas líneas. Sin esto, la de lo guardado.'),
       objetivo: z.string().optional().describe('El objetivo, en una línea.'),
       nivel: z.enum(['todos', 'principiante', 'intermedio', 'avanzado']).optional(),
-      deportes: z.array(z.string()).optional().describe('Deporte o disciplina (ej.: "fuerza", "running", "pilates"). Mira las opciones en el aviso si te equivocas.'),
+      deportes: z.array(z.string()).optional().describe('Deporte o disciplina (ej.: "fuerza", "running", "pilates"). Si no es una opción válida, el aviso trae las opciones.'),
       edades: z.array(z.string()).optional().describe('Rangos de edad: "15-18", "18-30", "60+"… Sin esto, todas las edades.'),
       sexo: z.enum(['todos', 'mujeres', 'hombres']).optional(),
       equipo: z.array(z.string()).optional().describe('El equipo (aparatos o lugar) que necesita el plan (ej.: "gym", "casa", "sin_equipo", "reformer", "bici", "cancha").'),
@@ -274,7 +274,7 @@ export function herramientasDeMiVitrina(server: McpServer, quien: Quien) {
     title: 'Publicar un plan en la vitrina',
     description: [
       'Pone un plan a la venta: lo vuelve PÚBLICO en su liga (cualquiera con la liga lo ve) con el precio que tiene su ficha. Guarda una COPIA de lo que hoy tiene en Mis planes: si lo cambias allá después, no se mueve lo vendido hasta que vuelvas a publicar (también para "Publicar cambios" de uno ya publicado).',
-      'Sin "confirmado": true NO publica y te devuelve lo que va a pasar (nombre, precio, para quién, liga): enséñaselo a la persona y pregúntale si lo publica. Con confirmado: true publica.',
+      'Sin "confirmado": true NO publica y devuelve lo que va a pasar (nombre, precio, para quién, liga). Con confirmado: true publica.',
       'Si los cobros todavía no están abiertos, se publica igual pero el botón de comprar dice «Pronto».',
     ].join(' '),
     inputSchema: { plan: z.string().describe('Su liga, su nombre o su id (ver_mi_vitrina).'), confirmado: CONFIRMADO },
@@ -311,7 +311,7 @@ export function herramientasDeMiVitrina(server: McpServer, quien: Quien) {
 
   server.registerTool('retirar_de_vitrina', {
     title: 'Retirar un plan de la vitrina',
-    description: 'Deja de mostrar un plan publicado en tu página y deja de venderse. Quien ya lo paga lo conserva hasta que deje de pagar. Se puede volver a publicar después. Sin "confirmado": true NO lo retira y te devuelve lo que pasaría: pregúntale antes a la persona.',
+    description: 'Deja de mostrar un plan publicado en tu página y deja de venderse. Quien ya lo paga lo conserva hasta que deje de pagar. Se puede volver a publicar después. Sin "confirmado": true NO lo retira y devuelve lo que pasaría.',
     inputSchema: { plan: z.string().describe('Su liga, su nombre o su id (ver_mi_vitrina).'), confirmado: CONFIRMADO },
     annotations: BORRA,
   }, seguro(async ({ plan, confirmado }: any) => {
@@ -334,7 +334,7 @@ export function herramientasDeMiVitrina(server: McpServer, quien: Quien) {
 
   server.registerTool('borrar_borrador_de_vitrina', {
     title: 'Borrar un borrador de la vitrina',
-    description: 'Borra un plan de tu vitrina que NUNCA se publicó. Uno que ya se publicó no se borra: se retira. Antes de borrar, di qué borrador se va.',
+    description: 'Borra un plan de tu vitrina que NUNCA se publicó. Uno que ya se publicó no se borra: se retira.',
     inputSchema: { plan: z.string().describe('Su liga, su nombre o su id (ver_mi_vitrina).') },
     annotations: BORRA,
   }, seguro(async ({ plan }: any) => {

@@ -187,7 +187,7 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
 
   server.registerTool('ver_mi_plan', {
     title: 'Ver mi plan',
-    description: 'Tu plan de entrenamiento en resumen: título, fases con sus semanas, en qué fase, semana y día vas hoy, y cuántas sesiones llevas hechas. Para ver los ejercicios de un día usa ver_mi_dia. Si además del de tu coach tienes el programa de otros profesionales de tu equipo (por ejemplo tu fisio), los da todos juntos, cada uno con de quién es; con "de" pides solo uno.',
+    description: 'Tu plan de entrenamiento en resumen: título, fases con sus semanas, en qué fase, semana y día vas hoy, y cuántas sesiones llevas hechas. Los ejercicios de un día están en ver_mi_dia. Si además del de tu coach tienes el programa de otros profesionales de tu equipo (por ejemplo tu fisio), los da todos juntos, cada uno con de quién es; con "de" pides solo uno.',
     inputSchema: { de: DE },
     annotations: SOLO_LEER,
   }, seguro(async ({ de }: any) => {
@@ -365,7 +365,7 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
 
   server.registerTool('anotar_entrenamiento', {
     title: 'Anotar lo que entrené',
-    description: 'Anota en Training Lab lo que hiciste en una sesión, igual que si lo escribieras en la app: el peso que usaste y lo que hiciste (reps, segundos, metros…) por ejercicio, notas, y si ya terminaste la sesión. Sin fecha ni día, es la sesión de HOY. Antes de anotar, si no sabes qué ejercicios tiene el día, usa ver_mi_dia. No borra lo que ya había: solo pone encima lo que mandas. Con programas de varios profesionales se anota en el que tenga esa sesión; si hay más de uno posible, di de cuál con "de".',
+    description: 'Anota en Training Lab lo que hiciste en una sesión, igual que si lo escribieras en la app: el peso que usaste y lo que hiciste (reps, segundos, metros…) por ejercicio, notas, y si ya terminaste la sesión. Sin fecha ni día, es la sesión de HOY. Los nombres de los ejercicios del día salen en ver_mi_dia. No borra lo que ya había: solo pone encima lo que mandas. Con programas de varios profesionales se anota en el que tenga esa sesión; si hay más de uno posible, "de" dice en cuál.',
     inputSchema: {
       ...DIA_ARGS,
       de: DE,
