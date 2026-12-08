@@ -23,3 +23,8 @@
 /.well-known/apple-app-site-association
   Content-Type: application/json
   Cache-Control: public, max-age=3600
+
+# Verificación del dominio para OpenAI (apps de ChatGPT, 8 dic 2026): solo el token, en texto.
+/.well-known/openai-apps-challenge
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: no-store
