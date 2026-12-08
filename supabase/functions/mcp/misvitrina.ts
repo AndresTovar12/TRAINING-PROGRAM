@@ -163,7 +163,7 @@ export function herramientasDeMiVitrina(server: McpServer, quien: Quien) {
       tecnica: z.boolean().optional().describe('Si incluye corrección de técnica por video (solo programa y rutina).'),
       confirmado: CONFIRMADO,
     },
-    annotations: ESCRIBE,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }, // cambia la página pública de venta
   }, seguro(async (a: any) => {
     const planes = await misPlanesEnVenta()
     const existente = a.plan ? buscarPlan(planes, a.plan) : null
@@ -278,7 +278,7 @@ export function herramientasDeMiVitrina(server: McpServer, quien: Quien) {
       'Si los cobros todavía no están abiertos, se publica igual pero el botón de comprar dice «Pronto».',
     ].join(' '),
     inputSchema: { plan: z.string().describe('Su liga, su nombre o su id (ver_mi_vitrina).'), confirmado: CONFIRMADO },
-    annotations: { ...ESCRIBE, destructiveHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }, // cambia la página pública de venta
   }, seguro(async ({ plan, confirmado }: any) => {
     const planes = await misPlanesEnVenta()
     const p = buscarPlan(planes, plan)
@@ -313,7 +313,7 @@ export function herramientasDeMiVitrina(server: McpServer, quien: Quien) {
     title: 'Retirar un plan de la vitrina',
     description: 'Deja de mostrar un plan publicado en tu página y deja de venderse. Quien ya lo paga lo conserva hasta que deje de pagar. Se puede volver a publicar después. Sin "confirmado": true NO lo retira y devuelve lo que pasaría.',
     inputSchema: { plan: z.string().describe('Su liga, su nombre o su id (ver_mi_vitrina).'), confirmado: CONFIRMADO },
-    annotations: BORRA,
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }, // cambia la página pública de venta
   }, seguro(async ({ plan, confirmado }: any) => {
     const planes = await misPlanesEnVenta()
     const p = buscarPlan(planes, plan)
