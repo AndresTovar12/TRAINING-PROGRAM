@@ -37,14 +37,14 @@ export const BORRA = { readOnlyHint: false, destructiveHint: true, idempotentHin
 
 export const ATLETA = z.string().describe('El atleta: su usuario (@juan), su nombre o su id.')
 export const SIN_FICHA_OK = z.array(z.string()).optional()
-  .describe('Solo después de preguntar: nombres de ejercicios que la persona confirmó que van TAL CUAL, sin ficha del catálogo (o que ya vienen de un plan que existe). Sin esto, un ejercicio que no está en el catálogo con su nombre exacto no se guarda: la herramienta te dice qué preguntar.')
+  .describe('Nombres de ejercicios que la persona confirmó que van TAL CUAL, sin ficha del catálogo (o que ya vienen de un plan que existe). Sin esto, un ejercicio que no está en el catálogo con su nombre exacto no se guarda: la herramienta devuelve qué preguntar.')
 export const SIN_CANTIDAD_OK = z.array(z.string()).optional()
   .describe('Nombres de ejercicios que la persona dijo que van SIN repeticiones ni tiempo. Sin esto, a un ejercicio sin "cantidad" se le pone 3 × 10 y se dice en "supuestos".')
 export const ESTRUCTURA_OK = z.boolean().optional()
-  .describe('true para no listar en "supuestos" las biseries, triseries o circuitos que armaste (la persona ya los confirmó o los pidió así). Agrupa con "grupo" según cómo escribió la lista.')
+  .describe('true para no listar en "supuestos" las biseries, triseries o circuitos que armaste (la persona ya los confirmó o los pidió así).')
 /* «Decide tú» (23 nov 2026): no se guarda en Training Lab; la IA lo recuerda en su memoria y lo manda en cada llamada. */
 export const DECIDE_TU = z.boolean().optional()
-  .describe('true si la persona te pidió que decidas tú (lo recuerdas tú): un ejercicio con UN solo parecido en el catálogo se toma como ese, sin preguntar, y se dice en "supuestos".')
+  .describe('true si la persona te pidió que decidas tú: un ejercicio con UN solo parecido en el catálogo se toma como ese, sin preguntar, y se dice en "supuestos".')
 export const FASE = z.coerce.string().optional()
   .describe('La fase: su número (1, 2…) o su nombre. En una rutina que se repite no hace falta.')
 
@@ -68,28 +68,28 @@ const EJERCICIO = z.object({
   nombre: z.string().optional().describe('Nombre del ejercicio. Si es del repertorio, escríbelo EXACTO para que se ligue a su ficha y su video.'),
   nota: z.string().optional().describe('En vez de un ejercicio, una nota o separador (ej.: "Calentamiento"). Sin nombre.'),
   series: z.union([z.number(), z.string()]).optional().describe('Series = cuántas VUELTAS se repite su Set (no es un Set). Si va en grupo, las vueltas del grupo. 3 si no se dice.'),
-  cantidad: z.union([z.number(), z.string()]).optional().describe('Cuánto por serie: "8-10", 12, 30… La unidad va aparte. Si la persona no la dijo, NO la inventes ni la dejes vacía en silencio: pregúntala (la herramienta te la pide y no guarda sin ella).'),
+  cantidad: z.union([z.number(), z.string()]).optional().describe('Cuánto por serie: "8-10", 12, 30… La unidad va aparte. Si falta, la herramienta la pide y no guarda sin ella.'),
   unidad: z.enum(['reps', 'seg', 'min', 'm', 'km', 'yd', 'cal', 'cluster']).optional().describe('reps si no se dice. "cluster" es para reps en bloques con una pausa corta entre ellos: la cantidad se escribe "2+2+2" y la pausa va en "entre_bloques".'),
   entre_bloques: z.string().optional().describe('Solo con unidad "cluster": los segundos de pausa entre los bloques, "15" o un rango "15-30". La pausa entre las series sigue siendo "descanso".'),
-  intensidad: z.string().optional().describe('La carga, escrita EXACTO así para que el editor la reconozca. Fuerza: "75%" (porcentaje del 1RM; la app lo pasa a kilos), "20 kg". Esfuerzo: "85% intensidad" (porcentaje de esfuerzo SIN 1RM: nunca se pasa a kilos; úsalo cuando la persona dice "al 85% de intensidad" en cardio o en un ejercicio sin 1RM), "RPE 8", "RIR 2". Cardio: "4:34-5:00 min/km" (ritmo de carrera, un tiempo o un rango), "Zona 4" (zona de frecuencia cardiaca, 1 a 5), "250 W" (vatios), "1:45 /100 m" (ritmo de nado). Una carga sola por ejercicio; si la persona dio dos ("75% / RPE 8") se guarda como texto tal cual.'),
-  descanso: z.string().optional().describe('SOLO el tiempo: "90 s", "2 min", "60-90 s". Nunca una frase como "30 segundos antes del siguiente ejercicio": el atleta solo tiene cuenta regresiva si es un tiempo.'),
-  descanso_set: z.string().optional().describe('Lo que se descansa al TERMINAR el Set entero, antes de empezar el siguiente, SOLO el tiempo: "2 min", "90 s" (nunca una frase). Es distinto de "descanso", que es el de entre las series de este ejercicio. En un grupo (superserie, circuito) vale para todo el Set. No lo mandes si no hay descanso entre Sets. Si el día ya lo traía (ver_plan_de_atleta), mándalo igual o se pierde.'),
+  intensidad: z.string().optional().describe('La carga, escrita EXACTO así para que el editor la reconozca. Fuerza: "75%" (porcentaje del 1RM; la app lo pasa a kilos), "20 kg". Esfuerzo: "85% intensidad" (porcentaje de esfuerzo SIN 1RM: nunca se pasa a kilos; es el que corresponde cuando la persona dice "al 85% de intensidad" en cardio o en un ejercicio sin 1RM), "RPE 8", "RIR 2". Cardio: "4:34-5:00 min/km" (ritmo de carrera, un tiempo o un rango), "Zona 4" (zona de frecuencia cardiaca, 1 a 5), "250 W" (vatios), "1:45 /100 m" (ritmo de nado). Una carga sola por ejercicio; si la persona dio dos ("75% / RPE 8") se guarda como texto tal cual.'),
+  descanso: z.string().optional().describe('SOLO el tiempo: "90 s", "2 min", "60-90 s". Una frase como "30 segundos antes del siguiente ejercicio" no sirve: el atleta solo tiene cuenta regresiva si es un tiempo.'),
+  descanso_set: z.string().optional().describe('Lo que se descansa al TERMINAR el Set entero, antes de empezar el siguiente, SOLO el tiempo: "2 min", "90 s" (no una frase). Es distinto de "descanso", que es el de entre las series de este ejercicio. En un grupo (superserie, circuito) vale para todo el Set. Vacío si no hay descanso entre Sets. Si el día ya lo traía (ver_plan_de_atleta), y no se manda, se pierde.'),
   notas: z.string().optional(),
   indicaciones: z.string().optional().describe('Claves técnicas para el atleta.'),
   lleva_peso: z.boolean().optional().describe('Si el atleta anota peso aquí. Si no se dice, la app lo deduce del nombre.'),
-  grupo: z.coerce.number().optional().describe('El SET del ejercicio. En la app un «Set» es un BLOQUE: un ejercicio solo (sin grupo), una biserie (2 con el mismo número), una triserie (3) o un circuito (4 o más); las «series» son cuántas vueltas se repite ese Set. Así que «un set cada uno» = cada ejercicio en su propio Set (sin grupo), NO «una serie». Ejercicios SEGUIDOS con el mismo número van juntos en un Set. Si la persona separó la lista en bloques (línea en blanco, viñetas, A1/A2, «+»), cada bloque de 2 o más es una biserie, triserie o circuito (1, 2, 3…); los que van solos, sin grupo. Al SEPARAR ejercicios que iban juntos, cada uno queda en su propio Set salvo que la persona diga que van juntos (ej.: separar «A + B» en una biserie = los dos con el mismo número, y NO meterlos al grupo de otros). No lo preguntes: así lo escribió; la primera vez la herramienta te devuelve la rutina armada para que se la enseñes.'),
-  por_lado: z.boolean().optional().describe('true si la cantidad es por cada lado (cada pierna, cada brazo): la app lo enseña como "10 reps por lado". false si es en total. En un ejercicio a una pierna o un brazo (pistol squat, step ups, búlgara, zancadas, remo a una mano) la persona tiene que decirlo: si no lo dijo, la herramienta te lo pide y no guarda.'),
+  grupo: z.coerce.number().optional().describe('El SET del ejercicio. En la app un «Set» es un BLOQUE: un ejercicio solo (sin grupo), una biserie (2 con el mismo número), una triserie (3) o un circuito (4 o más); las «series» son cuántas vueltas se repite ese Set. Así que «un set cada uno» = cada ejercicio en su propio Set (sin grupo), NO «una serie». Ejercicios SEGUIDOS con el mismo número van juntos en un Set. Si la persona separó la lista en bloques (línea en blanco, viñetas, A1/A2, «+»), cada bloque de 2 o más es una biserie, triserie o circuito (1, 2, 3…); los que van solos, sin grupo. Al SEPARAR ejercicios que iban juntos, cada uno queda en su propio Set salvo que la persona diga que van juntos (ej.: separar «A + B» en una biserie = los dos con el mismo número, y NO meterlos al grupo de otros). La primera vez la herramienta devuelve la rutina armada.'),
+  por_lado: z.boolean().optional().describe('true si la cantidad es por cada lado (cada pierna, cada brazo): la app lo enseña como "10 reps por lado". false si es en total. En un ejercicio a una pierna o un brazo (pistol squat, step ups, búlgara, zancadas, remo a una mano) si la persona no lo dijo, la herramienta lo pide y no guarda.'),
   por_vuelta: z.array(z.object({
     cantidad: z.union([z.number(), z.string()]).optional().describe('Cuánto en ESA vuelta: 10, "8-10"… En la misma unidad del ejercicio.'),
     intensidad: z.string().optional().describe('La carga de ESA vuelta, con las mismas formas que "intensidad": "60%", "85% intensidad", "RPE 8", "RIR 2", "20 kg", "Zona 3"…'),
-  })).optional().describe('Solo si las reps o la carga CAMBIAN de una vuelta a otra (pirámides, series de aproximación): una entrada por cada vez que se repite ("series"), en orden. Si todas las vueltas son iguales, no lo mandes. Si el día ya lo traía (ver_plan_de_atleta), mándalo igual o se pierde. No se combina con "formato".'),
+  })).optional().describe('Solo si las reps o la carga CAMBIAN de una vuelta a otra (pirámides, series de aproximación): una entrada por cada vez que se repite ("series"), en orden. Vacío si todas las vueltas son iguales. Si el día ya lo traía (ver_plan_de_atleta), y no se manda, se pierde. No se combina con "formato".'),
   lapsos: z.array(z.object({
-    cantidad: z.union([z.number(), z.string()]).optional().describe('Cuánto en ESE lapso: 800, "8-10", 2… Si la persona no lo dijo, pregúntalo.'),
+    cantidad: z.union([z.number(), z.string()]).optional().describe('Cuánto en ESE lapso: 800, "8-10", 2… Si falta, la herramienta la pide.'),
     unidad: z.enum(['reps', 'seg', 'min', 'm', 'km', 'yd', 'cal']).optional().describe('La unidad de ESE lapso (puede cambiar de uno a otro: 1 km, luego 500 m, luego 4 min). Si falta, la del ejercicio.'),
     intensidad: z.string().optional().describe('La carga de ESE lapso, con las mismas formas que "intensidad": "4:34-5:00 min/km", "Zona 4", "85% intensidad", "250 W", "20 kg"…'),
-    descanso: z.string().optional().describe('Lo que descansa al terminar ESE lapso, SOLO el tiempo: "1 min", "90 s" (nunca una frase). Sin descanso, no lo mandes.'),
-  })).optional().describe('Un ejercicio con VARIOS TRAMOS SEGUIDOS, cada uno con su cantidad, su carga y su descanso: correr 800 m a 4:34-5:00 y luego 2 min a 6:39-7:00; remar 500 m y luego 1 min suave. Es UN ejercicio con varios lapsos, NO varios ejercicios repetidos ni un "formato". En un grupo (superserie o circuito), si UN ejercicio trae lapsos, el Set entero se arma en lapsos y los demás quedan con uno solo. Las "series" dicen cuántas veces se repite el Set. No se combina con "por_vuelta" ni con "formato". Si el día ya los traía (ver_plan_de_atleta), mándalos igual o se pierden.'),
-  formato: FORMATO.optional().describe('Formato con reloj de ESTE grupo (o del ejercicio si va solo): AMRAP, EMOM, Tabata, intervalos, fartlek… Basta ponerlo en UN ejercicio del grupo y vale para todos. Sustituye a "series". Si el día ya lo traía (ver_plan_de_atleta), mándalo igual o se pierde.'),
+    descanso: z.string().optional().describe('Lo que descansa al terminar ESE lapso, SOLO el tiempo: "1 min", "90 s" (no una frase). Vacío si no hay descanso.'),
+  })).optional().describe('Un ejercicio con VARIOS TRAMOS SEGUIDOS, cada uno con su cantidad, su carga y su descanso: correr 800 m a 4:34-5:00 y luego 2 min a 6:39-7:00; remar 500 m y luego 1 min suave. Es UN ejercicio con varios lapsos, NO varios ejercicios repetidos ni un "formato". En un grupo (superserie o circuito), si UN ejercicio trae lapsos, el Set entero se arma en lapsos y los demás quedan con uno solo. Las "series" dicen cuántas veces se repite el Set. No se combina con "por_vuelta" ni con "formato". Si el día ya los traía (ver_plan_de_atleta), y no se mandan, se pierden.'),
+  formato: FORMATO.optional().describe('Formato con reloj de ESTE grupo (o del ejercicio si va solo): AMRAP, EMOM, Tabata, intervalos, fartlek… Basta ponerlo en UN ejercicio del grupo y vale para todos. Sustituye a "series". Si el día ya lo traía (ver_plan_de_atleta), y no se manda, se pierde.'),
 })
 
 /* LOS EDITORES NUEVOS (conector v2, 23 nov 2026). Las opciones salen de los catálogos de los editores (`guiaDeEscritura`), no de una lista
@@ -121,7 +121,7 @@ const SETS_DE_EJ = z.array(z.object({ veces: TEXTO.optional(), ejercicios: z.arr
 const TRAMO = z.object({ cuanto: z.string(), intensidad: z.string().optional() }).passthrough()
 const PIEZA = z.object({
   pieza: z.string().describe(`La pieza, como en «Agregar» del editor. ${GUIA.piezas}.`),
-  deporte: z.string().optional().describe('Solo Triatlón: nado, bici o correr (o usa la pieza con prefijo, ej. "bici-continua").'),
+  deporte: z.string().optional().describe('Solo Triatlón: nado, bici o correr (o la pieza con prefijo, ej. "bici-continua").'),
   cuanto: z.string().optional().describe('Cuánto: «15 min», «5 km», «400 m», «20 cal». En Intervalos es el total; en Transición, «limite».'),
   intensidad: z.string().optional().describe(`${GUIA.intensidades}. Ej.: «zona 2», «4:20-4:30» (min/km), «1:45 /100 m», «250-280 W», «140-150 pulsaciones», «RPE 7», «al máximo», «libre», «en 0:45».`),
   forma: z.string().optional().describe('Calentamiento y Enfriamiento: trote, guiado (un video) o ejercicios. En Triatlón también nado o bici.'),
@@ -494,7 +494,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('ver_plan_de_atleta', {
     title: 'Ver el plan de un atleta',
-    description: 'El plan de un atleta. Sin fase: el resumen (fases, semanas, qué sesión hay cada día y dónde va). Con fase y semana: el detalle completo de esa semana, ejercicio por ejercicio, listo para editarlo. Úsala SIEMPRE antes de cambiar un plan. Si el atleta tiene un equipo de profesionales (su coach y otros, como un fisio), el resumen trae el programa de cada uno, con de quién es; el detalle es de UN programa: el tuyo, o el que pidas con "de".',
+    description: 'El plan de un atleta. Sin fase: el resumen (fases, semanas, qué sesión hay cada día y dónde va). Con fase y semana: el detalle completo de esa semana, ejercicio por ejercicio, listo para editarlo. Sirve para revisarlo antes de cambiarlo. Si el atleta tiene un equipo de profesionales (su coach y otros, como un fisio), el resumen trae el programa de cada uno, con de quién es; el detalle es de UN programa: el tuyo, o el que pidas con "de".',
     inputSchema: {
       atleta: ATLETA,
       fase: FASE,
@@ -644,7 +644,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('ver_catalogos', {
     title: 'Ver categorías, Disciplinas y tipos de sesión',
-    description: 'Tus catálogos: las categorías de ejercicio, los grupos musculares, el equipo del ejercicio que más se usa, las DISCIPLINAS (qué arma cada una: léelo antes de elegir la de una sesión o de un ejercicio) y los TIPOS DE SESIÓN (la etiqueta de color del calendario). Lo guardado (programas, rutinas, workouts, clases) está en ver_mis_planes.',
+    description: 'Tus catálogos: las categorías de ejercicio, los grupos musculares, el equipo del ejercicio que más se usa, las DISCIPLINAS (qué arma cada una; sirve para elegir la de una sesión o de un ejercicio) y los TIPOS DE SESIÓN (la etiqueta de color del calendario). Lo guardado (programas, rutinas, workouts, clases) está en ver_mis_planes.',
     inputSchema: {},
     annotations: SOLO_LEER,
   }, seguro(async () => {
@@ -738,7 +738,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('crear_plan', {
     title: 'Crear el plan de un atleta',
-    description: 'Crea el plan de un atleta. Dos tipos: "rutina" (una semana que se repite siempre; manda "sesiones") o "fases" (manda "fases", cada una con sus semanas y cada semana con sus sesiones). Cada sesión lleva su día. Para no repetir semanas iguales: crea la primera y luego usa agregar_semanas con copiar_de. Si el atleta ya tiene plan, falla, salvo con reemplazar: true (el plan anterior queda en el historial y se puede recuperar). EN DOS PASOS: la primera llamada NO guarda: te devuelve, TODO JUNTO, las dudas que bloquean (ejercicios que no están en el catálogo) o, si no hay, la VISTA PREVIA (semana por semana, supuestos y así lo verá el atleta). Enséñasela a la persona y, con su sí, vuelve a llamar con lo mismo y confirmado: true. Si el plan sale de un documento (un PDF), NO revises ejercicio por ejercicio en varias rondas: compara una vez con ver_nombres_del_repertorio, arma el plan completo y llama aquí; las dudas que queden vuelven todas en un solo mensaje. Cada ejercicio va con su nombre EXACTO del catálogo. La cantidad que falte (3 × 10), «por lado» y las biseries se suponen y vuelven en "supuestos": díselos a la persona en UNA línea que termine en «¿Cambio algo?». Running, Cycling, Swimming, Triatlón, Híbrido y Deporte van con "disciplina" y "piezas" / "sets" / "deporte" en palabras; la respuesta trae "asi_lo_vera_el_atleta": enséñaselo.',
+    description: 'Crea el plan de un atleta. Dos tipos: "rutina" (una semana que se repite siempre; manda "sesiones") o "fases" (manda "fases", cada una con sus semanas y cada semana con sus sesiones). Cada sesión lleva su día. Para semanas iguales, agregar_semanas con copiar_de repite la primera. Si el atleta ya tiene plan, falla, salvo con reemplazar: true (el plan anterior queda en el historial y se puede recuperar). EN DOS PASOS: la primera llamada NO guarda: te devuelve, TODO JUNTO, las dudas que bloquean (ejercicios que no están en el catálogo) o, si no hay, la VISTA PREVIA (semana por semana, supuestos y así lo verá el atleta). La misma llamada con confirmado: true lo hace. Si el plan sale de un documento (un PDF), NO revises ejercicio por ejercicio en varias rondas: compara una vez con ver_nombres_del_repertorio, arma el plan completo y llama aquí; las dudas que queden vuelven todas en un solo mensaje. Cada ejercicio va con su nombre EXACTO del catálogo. La cantidad que falte (3 × 10), «por lado» y las biseries se suponen y vuelven en "supuestos". Running, Cycling, Swimming, Triatlón, Híbrido y Deporte van con "disciplina" y "piezas" / "sets" / "deporte" en palabras; la respuesta trae "asi_lo_vera_el_atleta".',
     inputSchema: {
       atleta: ATLETA,
       titulo: z.string().describe('Título del plan.'),
@@ -746,7 +746,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
       sesiones: z.array(SESION_CON_DIA).optional().describe('Solo para "rutina": las sesiones de la semana que se repite.'),
       fases: FASES,
       reemplazar: z.boolean().optional().describe('true para reemplazar el plan que ya tiene.'),
-      confirmado: z.boolean().optional().describe('true SOLO después de enseñarle a la persona la vista previa (la primera respuesta) y que diga que sí. Sin esto no se guarda nada.'),
+      confirmado: z.boolean().optional().describe('true = la persona ya vio la vista previa (la primera respuesta) y dijo que sí. Sin esto no se guarda nada.'),
       sin_ficha_ok: SIN_FICHA_OK,
       sin_cantidad_ok: SIN_CANTIDAD_OK,
       estructura_ok: ESTRUCTURA_OK,
@@ -832,7 +832,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('editar_dia', {
     title: 'Cambiar las sesiones de un día',
-    description: 'Reemplaza TODAS las sesiones de un día de la semana, en una semana de una fase, por las que mandes. Para cambiar un solo ejercicio: lee el día con ver_plan_de_atleta, cámbialo y manda la sesión completa. "sesiones": [] deja el día sin sesión. En una rutina que se repite no hace falta fase ni semana. Cada ejercicio NUEVO va con su nombre EXACTO del catálogo (búscalo antes con buscar_ejercicios). Solo frena por un ejercicio que no está en el catálogo (te dice qué preguntar, todo en un mensaje). La cantidad que falte (3 × 10), «por lado» y las biseries se suponen y vuelven en "supuestos": díselos a la persona en UNA línea que termine en «¿Cambio algo?». Running, Cycling, Swimming, Triatlón, Híbrido y Deporte van con "disciplina" y "piezas" / "sets" / "deporte" en palabras; la respuesta trae "asi_lo_vera_el_atleta": enséñaselo. Lo que ya estaba en el día no se vuelve a preguntar.',
+    description: 'Reemplaza TODAS las sesiones de un día de la semana, en una semana de una fase, por las que mandes. Para cambiar un solo ejercicio va la sesión completa (como la da ver_plan_de_atleta) con el cambio. "sesiones": [] deja el día sin sesión. En una rutina que se repite no hace falta fase ni semana. Cada ejercicio NUEVO va con su nombre EXACTO del catálogo. Solo frena por un ejercicio que no está en el catálogo (devuelve qué falta saber, todo junto). La cantidad que falte (3 × 10), «por lado» y las biseries se suponen y vuelven en "supuestos". Running, Cycling, Swimming, Triatlón, Híbrido y Deporte van con "disciplina" y "piezas" / "sets" / "deporte" en palabras; la respuesta trae "asi_lo_vera_el_atleta". Lo que ya estaba en el día no se vuelve a preguntar.',
     inputSchema: {
       atleta: ATLETA,
       fase: FASE,
@@ -1137,7 +1137,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('agregar_atleta', {
     title: 'Agregar un atleta',
-    description: 'Agrega un atleta con su nombre y apellido (sin correo) y devuelve su link de invitación. Desde ya aparece en tu lista y se le puede armar el plan; él o ella elige su usuario y contraseña al abrir el link. El link no caduca. Cada profesional puede agregar 5 atletas gratis a mano (quien compra un plan no cuenta); al llegar al tope devuelve `sin_lugares` y hay que explicarle las dos salidas.',
+    description: 'Agrega un atleta con su nombre y apellido (sin correo) y devuelve su link de invitación. Desde ya aparece en tu lista y se le puede armar el plan; él o ella elige su usuario y contraseña al abrir el link. El link no caduca. Cada profesional puede agregar 5 atletas gratis a mano (quien compra un plan no cuenta); al llegar al tope devuelve `sin_lugares` con las dos salidas.',
     inputSchema: { nombre: z.string(), apellido: z.string() },
     annotations: ESCRIBE,
   }, seguro(async ({ nombre, apellido }: any) => {
@@ -1181,7 +1181,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
   /* PAUSAR, REANUDAR Y MOVER EL PLAN (p79, 26 oct 2026)                  */
   /* ================================================================ */
 
-  const CONFIRMA_EQUIPO = z.boolean().optional().describe('Solo después de enseñarle a la persona lo que va a pasar y que diga que sí. Sin esto no hace nada y te devuelve lo que pasaría.')
+  const CONFIRMA_EQUIPO = z.boolean().optional().describe('true = la persona ya vio lo que va a pasar y dijo que sí. Sin esto no hace nada y devuelve lo que pasaría.')
 
   /** El puntero del atleta en el programa que ESTA persona cambia, puesto al día igual que la app (`MoverElPlan`). */
   async function punteroDelAtleta(atleta: string, de?: string | null) {
@@ -1269,7 +1269,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('invitar_al_equipo_de_un_atleta', {
     title: 'Invitar a un profesional al equipo de un atleta',
-    description: 'Invita a otro profesional (un fisio, un nutriólogo, otro coach…) al equipo de un atleta TUYO. Queda PENDIENTE hasta que el profesional acepta; el atleta lo ve en su equipo. Sin "confirmado": true no invita a nadie y te devuelve lo que pasaría: enséñaselo a la persona y pregúntale.',
+    description: 'Invita a otro profesional (un fisio, un nutriólogo, otro coach…) al equipo de un atleta TUYO. Queda PENDIENTE hasta que el profesional acepta; el atleta lo ve en su equipo. Sin "confirmado": true no invita a nadie y devuelve lo que pasaría.',
     inputSchema: { atleta: ATLETA, profesional: z.string().describe('Su usuario (@beto) o su código de invitación.'), confirmado: CONFIRMA_EQUIPO },
     annotations: ESCRIBE,
   }, seguro(async ({ atleta, profesional, confirmado }: any) => {
@@ -1364,7 +1364,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     // La ficha de los editores nuevos (migraciones 07 y 08). Las opciones salen de la ficha de la app (`fichaDelEjercicio.js`).
     // Con los nombres de la app (1 dic 2026); el nombre interno («pesas», «correr») también se entiende, pero nunca se enseña.
     disciplinas: z.array(z.string()).optional()
-      .describe(`La Disciplina del ejercicio: decide cómo lo ve el atleta al entrenar (qué se anota: reps y kilos, km y ritmo, minutos y vatios…). MUY importante: si dudas cuál, pregunta. Opciones: ${ORDEN_DE_FAMILIAS.map((d: string) => `${(FAMILIAS as any)[d].nombre} (${(FAMILIAS as any)[d].detalle})`).join('; ')}. [] = ninguna a propósito.`),
+      .describe(`La Disciplina del ejercicio: decide cómo lo ve el atleta al entrenar (qué se anota: reps y kilos, km y ritmo, minutos y vatios…). Opciones: ${ORDEN_DE_FAMILIAS.map((d: string) => `${(FAMILIAS as any)[d].nombre} (${(FAMILIAS as any)[d].detalle})`).join('; ')}. [] = ninguna a propósito.`),
     unidad: z.enum(MEDIDAS_DE_FICHA.map((m: any) => m.valor) as [string, ...string[]]).optional()
       .describe(`Cómo se mide: ${MEDIDAS_DE_FICHA.map((m: any) => `${m.valor} (${m.etiqueta})`).join(', ')}.`),
     carga: z.enum(Object.keys(CARGAS_DE_FICHA) as [string, ...string[]]).optional()
@@ -1429,7 +1429,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('crear_ejercicio', {
     title: 'Crear un ejercicio',
-    description: 'Agrega UN ejercicio a tu repertorio. Para varios a la vez (los de un PDF o un plan), usa crear_ejercicios: enseña la tabla antes de crear. Basta el nombre: sin categoría ni grupo muscular, se toman del ejercicio más parecido y vuelven en "supuestos" (díselo en una línea). La Disciplina sí importa (decide cómo lo ve el atleta al entrenar): mándala siempre. NO preguntes por video, foto ni nota: si falta el video, dilo en una línea al final. Opcional: equipo del ejercicio, nota, liga de video, disciplinas, unidad, carga, guiado.',
+    description: 'Agrega UN ejercicio a tu repertorio. Para varios a la vez (los de un PDF o un plan) está crear_ejercicios. Basta el nombre: sin categoría ni grupo muscular, se toman del ejercicio más parecido y vuelven en "supuestos". La Disciplina decide cómo lo ve el atleta al entrenar. Video, foto y nota son opcionales. Opcional: equipo del ejercicio, nota, liga de video, disciplinas, unidad, carga, guiado.',
     inputSchema: {
       nombre: z.string(),
       ...CAMPOS_EJERCICIO,
@@ -1454,10 +1454,10 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
      viera nada. Ahora la primera llamada NO crea: devuelve la tabla de cómo quedará cada ficha; con el sí de la persona, se manda confirmado: true. */
   server.registerTool('crear_ejercicios', {
     title: 'Crear varios ejercicios (enseñando antes)',
-    description: 'Crea VARIOS ejercicios del repertorio de una vez (hasta 60), por ejemplo los que faltan de un PDF. Sin confirmado: true NO crea nada: devuelve la tabla de cómo quedará cada ficha (nombre, Disciplina, categoría, equipo del ejercicio, video). Enséñasela a la persona TAL CUAL y espera su sí; luego vuelve a llamar con lo mismo y confirmado: true. Mándale a cada uno su Disciplina (decide cómo lo ve el atleta al entrenar). Los que ya existen se saltan y se dicen.',
+    description: 'Crea VARIOS ejercicios del repertorio de una vez (hasta 60), por ejemplo los que faltan de un PDF. Sin confirmado: true NO crea nada: devuelve la tabla de cómo quedará cada ficha (nombre, Disciplina, categoría, equipo del ejercicio, video). La misma llamada con confirmado: true los crea. Cada uno lleva su Disciplina (decide cómo lo ve el atleta al entrenar). Los que ya existen se saltan y se dicen.',
     inputSchema: {
       ejercicios: z.array(z.object({ nombre: z.string(), ...CAMPOS_EJERCICIO, sin_datos: z.boolean().optional() })).min(1).max(60),
-      confirmado: z.boolean().optional().describe('true SOLO después de enseñar la tabla y que la persona diga que sí.'),
+      confirmado: z.boolean().optional().describe('true = la persona ya vio la tabla y dijo que sí.'),
     },
     annotations: ESCRIBE,
   }, seguro(async ({ ejercicios, confirmado }: any) => {

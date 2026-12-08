@@ -117,7 +117,7 @@ export const tieneVideo = (e: any, medios?: Map<string, string>) => !!(e.video_l
 export function herramientasComunes(server: McpServer, quien: Quien) {
   server.registerTool('quien_soy', {
     title: 'Quién soy en Training Lab',
-    description: 'Dice con qué cuenta de Training Lab estás conectado: nombre, usuario, si eres atleta, coach o administrador, tu oficio (si eres profesional), tu coach y los otros profesionales de tu equipo de profesionales, como un fisio (si eres atleta), la unidad de peso que usas y qué día es hoy para la app. Úsala al empezar si no sabes con quién hablas.',
+    description: 'Dice con qué cuenta de Training Lab estás conectado: nombre, usuario, si eres atleta, coach o administrador, tu oficio (si eres profesional), tu coach y los otros profesionales de tu equipo de profesionales, como un fisio (si eres atleta), la unidad de peso que usas y qué día es hoy para la app. Sirve al empezar, para saber con quién se habla.',
     inputSchema: {},
     annotations: SOLO_LEER,
   }, seguro(async () => {
@@ -151,7 +151,7 @@ export function herramientasComunes(server: McpServer, quien: Quien) {
 
   server.registerTool('buscar_ejercicios', {
     title: 'Buscar ejercicios del repertorio',
-    description: 'Busca en el repertorio de ejercicios de Training Lab (los de la app y los del coach). Sirve para encontrar un ejercicio por nombre, por categoría, por equipo del ejercicio (el aparato) o por músculo, y para proponer ALTERNATIVAS cuando falta un aparato: busca por el músculo o el patrón del original y quédate con los que usan otro equipo. Devuelve cada ejercicio con su video («sin video» si no tiene) y su Disciplina. Para REVISAR lo que creaste (cuántos, cuáles sin Disciplina o sin video), usa creados_por_mi, desde, sin_video y sin_disciplina: la respuesta sale de lo guardado, no de la conversación. Para comparar una lista larga contra el repertorio, mejor ver_nombres_del_repertorio. El repertorio está casi todo en INGLÉS ("squat", "pull down"): busca en los dos idiomas o por equipo y músculo. La categoría y el músculo cuentan también lo secundario (primero salen los principales).',
+    description: 'Busca en el repertorio de ejercicios de Training Lab (los de la app y los del coach). Sirve para encontrar un ejercicio por nombre, por categoría, por equipo del ejercicio (el aparato) o por músculo, y para proponer ALTERNATIVAS cuando falta un aparato: por el músculo o el patrón del original salen los que usan otro equipo. Devuelve cada ejercicio con su video («sin video» si no tiene) y su Disciplina. Para REVISAR lo que creaste (cuántos, cuáles sin Disciplina o sin video), sirven creados_por_mi, desde, sin_video y sin_disciplina: la respuesta sale de lo guardado, no de la conversación. Para comparar una lista larga contra el repertorio está ver_nombres_del_repertorio. El repertorio está casi todo en INGLÉS ("squat", "pull down"); la búsqueda no traduce. La categoría y el músculo cuentan también lo secundario (primero salen los principales).',
     inputSchema: {
       texto: z.string().optional().describe('Palabras a buscar en el nombre, la descripción, el equipo del ejercicio o los músculos. Ej.: "squat", "remo", "mancuerna". Plural o singular da igual.'),
       categoria: z.string().optional().describe('Categoría (principal o secundaria), ej.: Hipertrofia, Fuerza, Potencia, Pliometría, Atlético, Core, Movilidad, Acondicionamiento.'),
@@ -229,7 +229,7 @@ export function herramientasComunes(server: McpServer, quien: Quien) {
      estaban («Romanian Dead Lift» es «RDL»). La búsqueda compara palabras; la IA sabe que RDL es Romanian Deadlift, pero necesita ver la lista entera. */
   server.registerTool('ver_nombres_del_repertorio', {
     title: 'Ver todos los nombres del repertorio',
-    description: 'La lista COMPLETA de nombres de ejercicios del repertorio (los de la app y los tuyos), sin más datos. Úsala PRIMERO cuando tengas una lista larga de ejercicios (un PDF, un plan escrito, una foto): compara TÚ cada nombre contra esta lista, con criterio de entrenador (abreviaturas como RDL = Romanian Deadlift, otro idioma, otro orden de palabras, plural, con o sin el equipo). Así sabes de una vez cuáles existen, cuáles tienen parecidos y cuáles no. Después usa el nombre EXACTO de la lista.',
+    description: 'La lista COMPLETA de nombres de ejercicios del repertorio (los de la app y los tuyos), sin más datos. Sirve para comparar de una vez una lista larga de ejercicios (un PDF, un plan escrito, una foto) contra el repertorio: cuáles existen, cuáles tienen parecidos y cuáles no. Los planes ligan cada ejercicio por su nombre EXACTO de esta lista.',
     inputSchema: {},
     annotations: SOLO_LEER,
   }, seguro(async () => {

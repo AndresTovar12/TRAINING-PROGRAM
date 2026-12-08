@@ -18,7 +18,7 @@ import { SOLO_LEER } from './coach.ts'
  */
 
 const ENVIA = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } as const
-const CONFIRMADO = z.boolean().optional().describe('Solo después de enseñarle a la persona EXACTAMENTE lo que se va a mandar y que diga que sí. Sin esto, no manda nada y te devuelve lo que mandaría.')
+const CONFIRMADO = z.boolean().optional().describe('true = la persona ya vio EXACTAMENTE lo que se va a mandar y dijo que sí. Sin esto, no manda nada y devuelve lo que mandaría.')
 const MAX_TEXTO = 4000
 
 /** «mié 14 oct · 9:05», en la hora de México. */
@@ -86,7 +86,7 @@ export function herramientasDeMensajes(server: McpServer, quien: Quien) {
 
   server.registerTool('leer_conversacion', {
     title: 'Leer mi conversación con un atleta',
-    description: 'Los mensajes entre tú y un atleta, de los más viejos a los más nuevos (los últimos 30 si no dices; hasta 100). Para ver más atrás, manda "antes" con el valor de "anterior". Las fotos, videos y notas de voz solo se mencionan (la IA no los ve); las técnicas traen su ejercicio y su estado. Leer NO marca los mensajes como «vistos» para el atleta.',
+    description: 'Los mensajes entre tú y un atleta, de los más viejos a los más nuevos (los últimos 30 si no dices; hasta 100). Para ver más atrás: "antes" con el valor de "anterior". Las fotos, videos y notas de voz solo se mencionan (la IA no los ve); las técnicas traen su ejercicio y su estado. Leer NO marca los mensajes como «vistos» para el atleta.',
     inputSchema: {
       atleta: z.string().describe('El atleta: su usuario (@juan), su nombre o su id.'),
       limite: z.coerce.number().optional().describe('Cuántos mensajes (30 si no se dice; máximo 100).'),
@@ -116,7 +116,7 @@ export function herramientasDeMensajes(server: McpServer, quien: Quien) {
 
   server.registerTool('enviar_mensaje', {
     title: 'Mandarle un mensaje a un atleta',
-    description: 'Le manda un mensaje de TEXTO a un atleta: lo verá en su app como un mensaje tuyo (y se le avisa). Lo mandado solo se puede borrar desde la app. Sin "confirmado": true NO manda nada y te devuelve el mensaje exacto que mandaría: enséñaselo a la persona y pregúntale si lo manda; si pide cambios, vuelve a mostrárselo. Con confirmado: true lo manda. Hasta 4000 caracteres; no manda archivos.',
+    description: 'Le manda un mensaje de TEXTO a un atleta: lo verá en su app como un mensaje tuyo (y se le avisa). Lo mandado solo se puede borrar desde la app. Sin "confirmado": true NO manda nada y devuelve el mensaje exacto que mandaría. Con confirmado: true lo manda. Hasta 4000 caracteres; no manda archivos.',
     inputSchema: {
       atleta: z.string().describe('El atleta: su usuario (@juan), su nombre o su id.'),
       texto: z.string().describe('El mensaje, tal cual se va a mandar.'),
@@ -178,7 +178,7 @@ export function herramientasDeMensajes(server: McpServer, quien: Quien) {
 
   server.registerTool('responder_tecnica', {
     title: 'Contestar la técnica de un atleta',
-    description: 'Contesta el video de una serie que mandó un atleta: "correcta" (le llega «Técnica correcta») o "corregir" con tu texto (le llega como corrección, y puede mandar otro intento). SOLO si la persona YA VIO el video y decidió qué contestar: la IA no lo ve y nunca debe decidir el veredicto sola. Sin "confirmado": true NO manda nada y te devuelve lo que mandaría: enséñaselo a la persona.',
+    description: 'Contesta el video de una serie que mandó un atleta: "correcta" (le llega «Técnica correcta») o "corregir" con tu texto (le llega como corrección, y puede mandar otro intento). El veredicto es de la persona, que ve el video en la app: la IA no lo ve. Sin "confirmado": true NO manda nada y devuelve lo que mandaría.',
     inputSchema: {
       tecnica: z.string().describe('El id de la técnica (ver_tecnicas_por_revisar).'),
       veredicto: z.enum(['correcta', 'corregir']),
