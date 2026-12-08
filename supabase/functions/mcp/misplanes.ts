@@ -326,7 +326,7 @@ export function herramientasDeMisPlanes(server: McpServer, quien: Quien) {
 
   server.registerTool('abrir_de_mis_planes', {
     title: 'Abrir algo de Mis planes',
-    description: 'Lee lo de dentro de algo guardado en Mis planes. Un workout o una clase: sus sesiones y ejercicios. Una rutina semanal: sus días (pide "dia" para ver los ejercicios de uno). Un programa: sus fases; pide "fase" para ver sus semanas, "semana" para ver sus días y "dia" para ver los ejercicios. Así no se trae todo de golpe.',
+    description: 'Lee lo de dentro de algo guardado en Mis planes. Un workout o una clase: sus sesiones y ejercicios. Una rutina semanal: sus días (con "dia", los ejercicios de uno). Un programa: sus fases; con "fase" salen sus semanas, con "semana" sus días y con "dia" los ejercicios. Así no se trae todo de golpe.',
     inputSchema: {
       item: z.string().describe('El nombre o el id de lo guardado (ver_mis_planes).'),
       tipo: TIPO.optional().describe('Qué es en Mis planes (programa, rutina, workout o clase), para distinguir dos cosas con el mismo nombre.'),
@@ -389,14 +389,14 @@ export function herramientasDeMisPlanes(server: McpServer, quien: Quien) {
     description: [
       'Guarda algo en Mis planes (una copia: no cambia ningún plan de ningún atleta). Para ACTUALIZAR algo que ya está guardado (que quede igual al plan de un atleta, o con cambios) manda "reemplazar_a" con su nombre o id: se cambia su contenido y NO se crea otro. Sin "reemplazar_a", se guarda uno NUEVO. Un día guardado es un WORKOUT y una semana guardada es una RUTINA. Dos caminos:',
       '(1) Del plan de un atleta: manda "desde_atleta". Sin más, guarda su plan entero como PROGRAMA (o como rutina si es una rutina semanal); con "fases_elegidas", solo esas fases; con "fase" + "semana", UNA semana como rutina; con "fase" + "semana" + "dia", ese día como workout (o clase, si trae video). Con "solo_tipos" o "sin_tipos" (ej.: solo "gym", o sin "correr") se quedan o se quitan las sesiones de ese tipo en la copia.',
-      '(2) Armarlo desde cero, sin atleta: manda "tipo" (programa, rutina o workout) y su contenido igual que en crear_plan ("fases" para un programa, "sesiones" para una rutina o un workout). Cada ejercicio va con su nombre EXACTO del catálogo (búscalo antes con buscar_ejercicios); si falta algo (un ejercicio que no está en el catálogo, la cantidad, el "por lado", confirmar las biseries) NO guarda y te devuelve las preguntas para que se las hagas a la persona TODAS JUNTAS.',
+      '(2) Armarlo desde cero, sin atleta: manda "tipo" (programa, rutina o workout) y su contenido igual que en crear_plan ("fases" para un programa, "sesiones" para una rutina o un workout). Cada ejercicio va con su nombre EXACTO del catálogo; si falta algo (un ejercicio que no está en el catálogo, la cantidad, el "por lado", confirmar las biseries) NO guarda y devuelve las preguntas, TODAS JUNTAS.',
       'Una clase con video no se puede crear aquí (la IA no sube videos): solo se guarda una que ya viene en el día de un atleta. Para dárselo a uno o varios atletas: asignar_de_mis_planes.',
     ].join(' '),
     inputSchema: {
       nombre: z.string().describe('Cómo se llamará en Mis planes. Con "reemplazar_a", el nombre que queda (puede ser el mismo).'),
       // 1 dic 2026: «Gallos Negros» quedó guardado cuatro veces porque no había forma de actualizar uno guardado.
       reemplazar_a: z.string().optional().describe('El nombre o id de algo YA guardado en Mis planes cuyo contenido se reemplaza por este (mismo tipo: programa por programa, rutina por rutina, workout por workout). Su carpeta se queda. Pide confirmado: true.'),
-      confirmado: z.boolean().optional().describe('Con "reemplazar_a": true SOLO después de decirle a la persona qué se reemplaza y que diga que sí.'),
+      confirmado: z.boolean().optional().describe('Con "reemplazar_a": true = la persona ya sabe qué se reemplaza y dijo que sí.'),
       descripcion: z.string().optional().describe('Una descripción corta (opcional).'),
       carpeta: CARPETA,
       desde_atleta: z.string().optional().describe('Camino 1: el atleta de cuyo plan sale (usuario, nombre o id).'),
@@ -415,7 +415,7 @@ export function herramientasDeMisPlanes(server: McpServer, quien: Quien) {
       decide_tu: DECIDE_TU,
       ...PARAM_DE,
     },
-    annotations: ESCRIBE,
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }, // con reemplazar_a cambia algo ya guardado
   }, seguro(async (a: any) => {
     const { nombre, descripcion, carpeta, desde_atleta, fases_elegidas, fase, semana, dia, solo_tipos, sin_tipos, tipo, sesiones, fases, sin_ficha_ok, sin_cantidad_ok, estructura_ok, decide_tu, de, reemplazar_a, confirmado } = a
     if (!String(nombre ?? '').trim()) throw new Aviso('Falta el nombre con el que se guarda.')
@@ -537,7 +537,7 @@ export function herramientasDeMisPlanes(server: McpServer, quien: Quien) {
 
   server.registerTool('cambiar_en_mis_planes', {
     title: 'Cambiar algo de Mis planes',
-    description: 'Cambia el nombre, la descripción o la carpeta de algo guardado en Mis planes. Para cambiar la carpeta manda "carpeta" (su nombre o ruta); para sacarlo de su carpeta manda "carpeta": "sin carpeta". El CONTENIDO se cambia con guardar_en_mis_planes y "reemplazar_a" (no crea otro).',
+    description: 'Cambia el nombre, la descripción o la carpeta de algo guardado en Mis planes. "carpeta" (su nombre o ruta) lo cambia de carpeta; "carpeta": "sin carpeta" lo saca de la suya. El CONTENIDO se cambia con guardar_en_mis_planes y "reemplazar_a" (no crea otro).',
     inputSchema: {
       item: z.string().describe('El nombre o el id de lo guardado.'),
       tipo: TIPO.optional().describe('Qué es en Mis planes (programa, rutina, workout o clase), para distinguir dos cosas con el mismo nombre.'),
@@ -545,7 +545,7 @@ export function herramientasDeMisPlanes(server: McpServer, quien: Quien) {
       descripcion: z.string().optional().describe('La descripción nueva ("" la quita).'),
       carpeta: CARPETA.describe('La carpeta a donde se muda ("sin carpeta" la saca de su carpeta). Sin esto, se queda donde está.'),
     },
-    annotations: ESCRIBE,
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }, // cambia nombre, descripción o carpeta
   }, seguro(async ({ item, tipo, nombre, descripcion, carpeta }: any) => {
     if (nombre === undefined && descripcion === undefined && carpeta === undefined) throw new Aviso('¿Qué cambio? Manda "nombre", "descripcion" o "carpeta".')
     if (nombre !== undefined && !String(nombre).trim()) throw new Aviso('El nombre no puede quedar vacío.')
@@ -602,7 +602,7 @@ export function herramientasDeMisPlanes(server: McpServer, quien: Quien) {
 
   server.registerTool('borrar_de_mis_planes', {
     title: 'Borrar algo de Mis planes',
-    description: 'Borra algo guardado en Mis planes. Los planes de atletas donde ya se usó no cambian (eran una copia). Lo borrado NO se puede recuperar: antes de borrar, di qué se va a borrar.',
+    description: 'Borra algo guardado en Mis planes. Los planes de atletas donde ya se usó no cambian (eran una copia). Lo borrado NO se puede recuperar.',
     inputSchema: {
       item: z.string().describe('El nombre o el id de lo guardado.'),
       tipo: TIPO.optional().describe('Qué es en Mis planes (programa, rutina, workout o clase), para distinguir dos cosas con el mismo nombre.'),
@@ -627,22 +627,22 @@ export function herramientasDeMisPlanes(server: McpServer, quien: Quien) {
   server.registerTool('asignar_de_mis_planes', {
     title: 'Dar algo de Mis planes a uno o varios atletas',
     description: [
-      'Le da una COPIA de algo guardado en Mis planes a uno o varios atletas (cambiar Mis planes después no mueve lo que ya recibieron, ni al revés). Confirma con la persona a quiénes se lo das antes de llamar.',
-      'Un PROGRAMA o una RUTINA se vuelve el plan del atleta, empieza en su semana 1 y REEMPLAZA el que tuviera con este profesional: si alguno ya tiene plan y no mandas "reemplazar": true, NO se asigna a nadie y te devuelve quiénes ya tienen plan, para que se lo preguntes a la persona (el plan anterior queda en el historial y se recupera con deshacer_cambio_del_plan).',
+      'Le da una COPIA de algo guardado en Mis planes a uno o varios atletas (cambiar Mis planes después no mueve lo que ya recibieron, ni al revés).',
+      'Un PROGRAMA o una RUTINA se vuelve el plan del atleta, empieza en su semana 1 y REEMPLAZA el que tuviera con este profesional: si alguno ya tiene plan y no mandas "reemplazar": true, NO se asigna a nadie y te devuelve quiénes ya tienen plan (el plan anterior queda en el historial y se recupera con deshacer_cambio_del_plan).',
       'Una RUTINA con "fase" y/o "semana" NO reemplaza el plan: va DENTRO de esa semana del plan que ya tiene cada atleta (esa semana se queda con los días de la rutina).',
       'Un WORKOUT o una CLASE se pone en un día de la semana de su plan ("dia" es obligatorio): por defecto en la semana en que va HOY cada atleta ("fase" y "semana" eligen una en concreto); si ese día ya tiene sesión, se AGREGA como otra, o con "si_hay_sesion": "reemplazar" ocupa el lugar de la primera. Quien no tiene plan se salta y se te dice.',
       'Cada atleta se procesa por separado: si a uno le falla, los demás siguen.',
-      'Un PROGRAMA o una RUTINA va EN DOS PASOS: la primera llamada no asigna nada y te devuelve la VISTA PREVIA (a quiénes, semana por semana). Enséñasela a la persona y, con su sí, vuelve a llamar con lo mismo y confirmado: true.',
+      'Un PROGRAMA o una RUTINA va EN DOS PASOS: la primera llamada no asigna nada y te devuelve la VISTA PREVIA (a quiénes, semana por semana). La misma llamada con confirmado: true lo hace.',
     ].join(' '),
     inputSchema: {
       item: z.string().describe('El nombre o el id de lo guardado (ver_mis_planes).'),
       tipo: TIPO.optional().describe('Qué es en Mis planes (programa, rutina, workout o clase), para distinguir dos cosas con el mismo nombre.'),
       atletas: z.array(z.string()).min(1).describe('Los atletas: su usuario (@juan), su nombre o su id. Uno o varios.'),
       titulo: z.string().optional().describe('Programa o rutina: cómo se llamará el plan del atleta. Sin esto, el nombre de lo guardado.'),
-      reemplazar: z.boolean().optional().describe('Programa o rutina: true para reemplazar el plan que ya tengan (solo después de preguntarle a la persona).'),
+      reemplazar: z.boolean().optional().describe('Programa o rutina: true para reemplazar el plan que ya tengan.'),
       dia: z.string().optional().describe('Workout o clase: el día de la semana (lunes … domingo). Obligatorio para ellos.'),
       si_hay_sesion: z.enum(['agregar', 'reemplazar']).optional().describe('Workout o clase: qué hacer si ese día ya tiene sesión. "agregar" si no se dice.'),
-      confirmado: z.boolean().optional().describe('Programa o rutina: true SOLO después de enseñarle a la persona la vista previa (la primera respuesta) y que diga que sí.'),
+      confirmado: z.boolean().optional().describe('Programa o rutina: true = la persona ya vio la vista previa (la primera respuesta) y dijo que sí.'),
       fase: FASE.describe('Workout o clase: la fase en que se pone (sin esto, la semana en que va hoy cada atleta). Rutina: con fase y/o semana, va dentro de esa semana en vez de reemplazar el plan.'),
       semana: z.coerce.number().optional().describe('Workout o clase: el número de semana (sin esto, la semana en que va hoy cada atleta). Rutina: la semana donde va.'),
       ...PARAM_DE,
@@ -730,7 +730,7 @@ export function herramientasDeMisPlanes(server: McpServer, quien: Quien) {
       'Crea (o reemplaza) el plan de UN atleta copiando todo o parte de otro plan, en un solo paso y sin pasar por Mis planes. La fuente es el plan de otro atleta ("desde_atleta") o un programa o una rutina guardados ("desde_mis_planes").',
       'Con "fases_elegidas" copias solo esas fases; con "solo_tipos" o "sin_tipos" se quedan o se quitan las sesiones de ese tipo en la copia (ej.: "hazle uno igual a esa fase de fuerza, sin los workouts de velocidad" = fases_elegidas ["Fuerza"] y sin_tipos ["correr"], o solo_tipos ["gym"]).',
       'Si el atleta ya tiene plan y no mandas "reemplazar": true, no hace nada y te lo dice (el plan anterior queda en el historial). Es una copia: no cambia el plan de origen.',
-      'EN DOS PASOS: la primera llamada no copia nada y te devuelve la VISTA PREVIA (semana por semana). Enséñasela a la persona y, con su sí, vuelve a llamar con lo mismo y confirmado: true.',
+      'EN DOS PASOS: la primera llamada no copia nada y te devuelve la VISTA PREVIA (semana por semana). La misma llamada con confirmado: true lo hace.',
     ].join(' '),
     inputSchema: {
       atleta: z.string().describe('El atleta que recibe el plan: su usuario (@juan), su nombre o su id.'),
@@ -740,8 +740,8 @@ export function herramientasDeMisPlanes(server: McpServer, quien: Quien) {
       fases_elegidas: z.array(z.coerce.string()).optional().describe('Solo estas fases (números o nombres). Sin esto, todas.'),
       solo_tipos: z.array(z.string()).optional().describe('Conserva solo las sesiones de estos TIPOS DE SESIÓN (la etiqueta de color, ej.: ["Gym"]).'),
       sin_tipos: z.array(z.string()).optional().describe('Quita las sesiones de estos TIPOS DE SESIÓN (la etiqueta de color, ej.: ["Correr", "Cancha"]).'),
-      reemplazar: z.boolean().optional().describe('true para reemplazar el plan que ya tenga (solo después de preguntarle a la persona).'),
-      confirmado: z.boolean().optional().describe('true SOLO después de enseñarle a la persona la vista previa (la primera respuesta) y que diga que sí.'),
+      reemplazar: z.boolean().optional().describe('true para reemplazar el plan que ya tenga.'),
+      confirmado: z.boolean().optional().describe('true = la persona ya vio la vista previa (la primera respuesta) y dijo que sí.'),
       ...(esMaster ? { de_origen: z.string().optional().describe('Solo con desde_atleta: de qué profesional es el programa que se copia. Sin esto, el del coach principal.') } : {}),
       ...PARAM_DE,
     },
@@ -830,11 +830,11 @@ export function herramientasDeMisPlanes(server: McpServer, quien: Quien) {
   if (esMaster) {
     server.registerTool('marcar_demo_workout', {
       title: 'Marcar un workout como demostración',
-      description: 'Marca (o desmarca) un WORKOUT tuyo de Mis planes como DEMOSTRACIÓN: cualquier persona con cuenta lo ve en «Demo workout», dentro de Entrenar, y puede hacerlo. Solo el dueño de la app puede, solo un workout (no una clase) y es PÚBLICO: sin "confirmado": true NO lo marca y te devuelve lo que pasaría; pregúntale antes a la persona. Los que ya están marcados salen en ver_mis_planes con demo: true.',
+      description: 'Marca (o desmarca) un WORKOUT tuyo de Mis planes como DEMOSTRACIÓN: cualquier persona con cuenta lo ve en «Demo workout», dentro de Entrenar, y puede hacerlo. Solo el dueño de la app puede, solo un workout (no una clase) y es PÚBLICO: sin "confirmado": true NO lo marca y devuelve lo que pasaría. Los que ya están marcados salen en ver_mis_planes con demo: true.',
       inputSchema: {
         item: z.string().describe('El nombre o el id del workout (ver_mis_planes con tipo workout).'),
         demo: z.boolean().optional().describe('true para marcarlo (por defecto); false para quitarle la marca.'),
-        confirmado: z.boolean().optional().describe('Solo después de preguntarle a la persona y que diga que sí.'),
+        confirmado: z.boolean().optional().describe('true = la persona dijo que sí.'),
       },
       annotations: { ...ESCRIBE, destructiveHint: true },
     }, seguro(async ({ item, demo, confirmado }: any) => {
@@ -917,7 +917,7 @@ export function herramientasDeMisPlanes(server: McpServer, quien: Quien) {
 
   server.registerTool('borrar_carpeta', {
     title: 'Borrar una carpeta de Mis planes',
-    description: 'Borra una carpeta de Mis planes. Lo que tenía adentro (subcarpetas y cosas guardadas) NO se borra: sube un nivel, a la carpeta de arriba o a «Sin carpeta». Antes de borrar, di qué carpeta se va.',
+    description: 'Borra una carpeta de Mis planes. Lo que tenía adentro (subcarpetas y cosas guardadas) NO se borra: sube un nivel, a la carpeta de arriba o a «Sin carpeta».',
     inputSchema: { carpeta: z.string().describe('La carpeta: su nombre, su ruta o su id.'), confirmado: z.boolean().optional().describe(TEXTO_CONFIRMADO_BORRAR), },
     annotations: BORRA,
   }, seguro(async ({ carpeta, confirmado }: any) => {
