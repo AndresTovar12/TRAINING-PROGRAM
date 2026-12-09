@@ -48,7 +48,11 @@ export function ponPruebaDelReloj(si) {
 
 let ultima = '';
 
-/** `datos`: `{ deporte, titulo, detalle, tipo, finMs?, inicioMs?, fijoS? }` (`fijoS`: en pausa, los segundos que faltaban, quietos). Solo se manda cuando algo cambia. */
+/**
+ * `datos`: `{ deporte, titulo, detalle, tipo, finMs?, inicioMs?, fijoS? }` (`fijoS`: en pausa, los segundos que faltaban, quietos). Solo se manda cuando algo cambia.
+ * Desde el 8 dic 2026 también `{ clave, cola, sigueSolo, local, inicioEntrenoMs }` (`lib/relojGuiado.js`): el paso que es, lo que sigue (texto JSON), si pasa solo
+ * al acabar su tiempo y si el reloj puede darle «Listo» por su cuenta. Así el reloj sigue aunque la página duerma.
+ */
 export async function enviaAlReloj(datos) {
   if (!enLaApp()) return;
   const llave = JSON.stringify(datos);
@@ -71,13 +75,17 @@ export async function terminaEnReloj() {
   window.dispatchEvent(new CustomEvent(AVISO_RELOJ_TERMINO, { detail: { fin: Date.now() } }));
 }
 
-/** Escucha lo que llega del reloj: `alAccion('listo' | 'siguiente' | 'seguir')` y `alPulso(latidos)`. Devuelve cómo dejar de escuchar. */
+/**
+ * Escucha lo que llega del reloj: `alAccion('listo' | 'siguiente' | 'seguir', evento)` y `alPulso(latidos)`. Devuelve cómo dejar de escuchar.
+ * `evento` (reloj nuevo, 8 dic 2026): `{ accion, clave, t, id }` en un toque de un paso que el reloj pudo seguir solo; ese toque también queda en disco
+ * (`accionesGuardadasDelReloj`) hasta que la página lo confirma.
+ */
 export function escuchaReloj({ alAccion, alPulso, alMetros }) {
   if (!enLaApp()) return () => {};
   const manejadores = [];
   // Los metros del entreno del reloj, cada 2 s (4 dic 2026): el iPhone mide cada tramo restando.
   if (alMetros) EntrenoWatch.addListener('metros', (e) => alMetros(Number(e?.metros) || 0)).then((h) => manejadores.push(h)).catch(() => {});
-  EntrenoWatch.addListener('accion', (e) => alAccion?.(e?.accion)).then((h) => manejadores.push(h)).catch(() => {});
+  EntrenoWatch.addListener('accion', (e) => alAccion?.(e?.accion, e)).then((h) => manejadores.push(h)).catch(() => {});
   EntrenoWatch.addListener('pulso', (e) => alPulso?.(e?.bpm ?? null)).then((h) => manejadores.push(h)).catch(() => {});
   return () => { manejadores.forEach((h) => h?.remove?.()); };
 }
@@ -90,6 +98,26 @@ export async function estadoDelReloj() {
     const r = await alReloj('estado');
     return { ...r, emparejado: !!r?.emparejado, instalada: !!r?.instalada };
   } catch { return { emparejado: false, instalada: false, sinRespuesta: true }; }
+}
+
+/**
+ * Los toques del reloj que el plugin guardó en disco (8 dic 2026): `[{ id, accion, clave, t }]`, en el orden en que pasaron. Llegan aunque la página estuviera
+ * dormida; la página los aplica a su hora (`aplicaLoDelReloj`) y luego los confirma.
+ */
+export async function accionesGuardadasDelReloj() {
+  if (!enLaApp()) return [];
+  try {
+    const r = await alReloj('acciones');
+    return (Array.isArray(r?.acciones) ? r.acciones : [])
+      .map((a) => ({ id: String(a?.id ?? ''), accion: String(a?.accion ?? ''), clave: String(a?.clave ?? ''), t: Number(a?.t) }))
+      .filter((a) => a.id && a.clave && a.t > 0 && (a.accion === 'listo' || a.accion === 'siguiente'))
+      .sort((a, b) => a.t - b.t);
+  } catch { return []; }
+}
+/** Ya se aplicaron: el plugin los borra de su disco. */
+export async function confirmaAccionesDelReloj(ids) {
+  if (!enLaApp() || !ids?.length) return;
+  try { await alReloj('confirmaAcciones', { ids }); } catch { /* se quedan y se vuelven a leer: aplicarlos otra vez no hace nada */ }
 }
 
 /* ---- Sin el iPhone (parte 3) ---- */
