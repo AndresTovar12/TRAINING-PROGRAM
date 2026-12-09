@@ -118,6 +118,18 @@ struct TramoDelIphone: Decodable, Equatable {
     var tarde: Bool
 }
 
+/// Un paso de lo que sigue, como lo manda el iPhone (8 dic 2026, `colaDelReloj` en `lib/relojGuiado.js`). `auto`: al acabar su `seg` pasa solo al siguiente;
+/// `local`: el reloj puede darle «Listo» y avanzar sin el iPhone.
+struct PasoGuiado: Decodable, Equatable {
+    var clave: String
+    var tipo: String
+    var titulo: String
+    var detalle: String
+    var seg: Double?
+    var auto: Bool
+    var local: Bool
+}
+
 final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     /// Una sola instancia para toda la app: la usan las pantallas y el delegado que recibe el arranque desde el iPhone.
     static let compartido = ModeloDelEntreno()
@@ -189,6 +201,14 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     /// El tramo de la pantalla interactiva del iPhone (4 dic 2026): «2/4», el tiempo contra la meta, la barra y lo que falta. `nil` fuera de un tramo.
     @Published var tramo: TramoDelIphone?
     @Published var pulso = 0
+    /* EL RELOJ SIGUE AUNQUE EL IPHONE DUERMA (8 dic 2026, urgente). Con cada paso, el iPhone manda su clave y lo que sigue. Al acabar el tiempo de un descanso
+       o de un paso que pasa solo, el reloj enseña el siguiente sin esperar al iPhone; en un paso simple, su «Listo» avanza aquí mismo y viaja con su clave y su
+       hora (el iPhone lo guarda y, al despertar, la página queda en el mismo paso). Solo cuando el iPhone guía: el entreno propio del reloj no pasa por aquí. */
+    private var claveGuiada: String?
+    private var colaGuiada: [PasoGuiado] = []
+    private var sigueSolo = false
+    private var listoLocal = false
+    private var inicioEntrenoMs: Double?
     private var ultimaNoticia = Date()
     private var hapticoDe: Double?
     /// El 3, 2, 1 de un descanso o un paso por tiempo (1 dic 2026): el último segundo que ya vibró, para no repetirlo.
@@ -665,6 +685,12 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             hapticoDe = fin
             WKInterfaceDevice.current().play(.notification)
         }
+        // Se acabó el tiempo de un descanso o de un paso que pasa solo: el siguiente, sin esperar al iPhone (y los que también vencieron, cada uno a su hora).
+        var vueltas = 0
+        while activo, vueltas < 20, let fin = finMs, Date().timeIntervalSince1970 * 1000 >= fin, tipo == "descanso" || sigueSolo, !colaGuiada.isEmpty {
+            pasaAlSiguiente(desde: fin)
+            vueltas += 1
+        }
         // La cuenta regresiva en la muñeca (1 dic 2026, «pitidos al final del descanso»): un toque en 3, 2 y 1; el fuerte del cero es el de arriba.
         if activo, let fin = finMs { tresDosUno(fin: fin, ahora: Date().timeIntervalSince1970 * 1000) }
         // LA DISTANCIA EN VIVO AL IPHONE (4 dic 2026, pantalla del tramo): cada 2 s, los metros que lleva el entreno (los de Salud: GPS del reloj o
@@ -830,6 +856,11 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             self.fijoS = datos["fijoS"] as? Double
             self.boton = datos["boton"] as? String
             self.tramo = (datos["tramo"] as? String).flatMap { $0.data(using: .utf8) }.flatMap { try? JSONDecoder().decode(TramoDelIphone.self, from: $0) }
+            self.claveGuiada = datos["clave"] as? String
+            self.colaGuiada = (datos["cola"] as? String).flatMap { $0.data(using: .utf8) }.flatMap { try? JSONDecoder().decode([PasoGuiado].self, from: $0) } ?? []
+            self.sigueSolo = datos["sigueSolo"] as? Bool ?? false
+            self.listoLocal = datos["local"] as? Bool ?? false
+            if let inicio = datos["inicioEntrenoMs"] as? Double { self.inicioEntrenoMs = inicio }
             if !self.activo {
                 self.empiezaGuiado(configuracionDeApple(deporte: datos["deporte"] as? String ?? "otro", gps: ["correr", "caminar", "bici"].contains(datos["deporte"] as? String ?? "")),
                                    deporte: datos["deporte"] as? String ?? "otro")
@@ -883,6 +914,11 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
         fijoS = nil
         boton = nil
         tramo = nil
+        claveGuiada = nil
+        colaGuiada = []
+        sigueSolo = false
+        listoLocal = false
+        inicioEntrenoMs = nil
         titulo = "Training Lab"
         detalle = ""
         pulsoGuiado = []
@@ -900,9 +936,48 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     }
 
     /// Le avisa al iPhone qué se tocó en el reloj («listo», «siguiente») cuando el iPhone guía.
+    /// En un paso simple (8 dic 2026) el toque lleva su clave y su hora, y el reloj avanza aquí mismo: así no depende de que la página del iPhone esté despierta.
+    /// Si el iPhone no está al alcance, va por `transferUserInfo` (WatchConnectivity lo entrega después) en vez de perderse.
     func enviaAccion(_ accion: String) {
+        if (accion == "listo" || accion == "siguiente"), listoLocal, let clave = claveGuiada {
+            let ahora = ahoraMs()
+            let toque: [String: Any] = ["accion": accion, "clave": clave, "t": ahora, "id": UUID().uuidString]
+            let s = WCSession.default
+            if s.activationState == .activated {
+                if s.isReachable {
+                    s.sendMessage(toque, replyHandler: nil, errorHandler: { _ in _ = s.transferUserInfo(["accionGuiada": toque]) })
+                } else {
+                    _ = s.transferUserInfo(["accionGuiada": toque])
+                }
+            }
+            if !colaGuiada.isEmpty { pasaAlSiguiente(desde: ahora) }
+            return
+        }
         guard WCSession.default.activationState == .activated, WCSession.default.isReachable else { return }
         WCSession.default.sendMessage(["accion": accion], replyHandler: nil, errorHandler: nil)
+    }
+
+    /// Enseña el siguiente paso de la cola, empezando a la hora `hora` (ms): un descanso o un paso que pasa solo cuenta su tiempo desde ahí.
+    private func pasaAlSiguiente(desde hora: Double) {
+        guard !colaGuiada.isEmpty else { return }
+        let p = colaGuiada.removeFirst()
+        ultimaNoticia = Date() // el entreno sigue vivo aunque el iPhone duerma
+        claveGuiada = p.clave
+        titulo = p.titulo
+        detalle = p.detalle
+        tipo = p.tipo == "descanso" ? "descanso" : "trabajo"
+        boton = nil
+        tramo = nil
+        fijoS = nil
+        listoLocal = p.local
+        sigueSolo = p.tipo != "descanso" && p.auto
+        if p.auto, let seg = p.seg {
+            finMs = hora + seg * 1000
+            inicioMs = nil
+        } else {
+            finMs = nil
+            inicioMs = inicioEntrenoMs ?? inicioMs
+        }
     }
 
     // MARK: Al iPhone
