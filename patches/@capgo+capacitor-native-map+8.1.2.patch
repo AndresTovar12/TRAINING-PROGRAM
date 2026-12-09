@@ -23,7 +23,7 @@ index 049cd86..4fdf87b 100644
      /// no-op zoom clamps that would otherwise leave `isAdjustingRegion` set).
      static func regionsAreEqual(_ lhs: MKCoordinateRegion, _ rhs: MKCoordinateRegion) -> Bool {
 diff --git a/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/CapacitorAppleMaps.swift b/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/CapacitorAppleMaps.swift
-index 4b86a6b..00e0e32 100644
+index 4b86a6b..7e82524 100644
 --- a/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/CapacitorAppleMaps.swift
 +++ b/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/CapacitorAppleMaps.swift
 @@ -88,6 +88,8 @@ struct OverlayStyle {
@@ -64,7 +64,7 @@ index 4b86a6b..00e0e32 100644
      /// Name given to the marker-drag long-press recognizer, so the gesture
      /// delegate can let it receive touches on a marker while the map-surface
      /// recognizers decline them (letting MapKit select the pin / show its callout).
-@@ -256,7 +266,11 @@ public class Map: NSObject, UIGestureRecognizerDelegate {
+@@ -256,7 +266,19 @@ public class Map: NSObject, UIGestureRecognizerDelegate {
              self.mapView.layoutMargins = self.config.padding
              self.contentInsets = self.config.padding
              self.mapView.frame = CGRect(x: self.config.x, y: self.config.y, width: self.config.width, height: self.config.height)
@@ -72,12 +72,20 @@ index 4b86a6b..00e0e32 100644
 +            // Training Lab (parche, 8 dic 2026): con `giroDeBrujula`, la primera cámara ya lleva el giro de la brújula (nada que animar al abrir).
 +            let giro = self.config.giroDeBrujula ? NativeMapPlugin.HeadingFollow.suavizado : nil
 +            self.setCameraInternal(coordinate: self.config.center, zoom: self.config.zoom, animate: false, bearing: giro)
++            if self.config.giroDeBrujula {
++                if let giro = giro {
++                    let hace = NativeMapPlugin.HeadingFollow.en.map { String(format: "%.1f", Date().timeIntervalSince($0)) } ?? "?"
++                    registraTiempo(String(format: "mapa creado mirando a %.0f° (lectura de la brújula de hace %@ s)", giro, hace))
++                } else {
++                    registraTiempo("mapa creado al norte: la brújula todavía no tenía lectura")
++                }
++            }
 +            // Mientras Apple dibuja los primeros cuadros, el fondo es el del mapa (no el negro de la ventana).
 +            self.mapView.backgroundColor = Map.fondoDeEspera(self.config.colorScheme)
  
              // Emit onMapClick for taps that don't land on a marker. cancelsTouchesInView
              // stays false and the delegate allows simultaneous recognition so this
-@@ -292,10 +306,13 @@ public class Map: NSObject, UIGestureRecognizerDelegate {
+@@ -292,10 +314,13 @@ public class Map: NSObject, UIGestureRecognizerDelegate {
                  self.mapView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
                  webView.addSubview(self.mapView)
                  webView.sendSubviewToBack(self.mapView)
@@ -92,7 +100,7 @@ index 4b86a6b..00e0e32 100644
              self.targetView = self.getTargetContainer(refWidth: self.config.width, refHeight: self.config.height)
              if let target = self.targetView {
                  target.tag = Map.mapTag
-@@ -379,6 +396,20 @@ public class Map: NSObject, UIGestureRecognizerDelegate {
+@@ -379,6 +404,20 @@ public class Map: NSObject, UIGestureRecognizerDelegate {
              let latDelta = min(lonDelta * (height / max(width, 1)), 180.0)
              let span = MKCoordinateSpan(latitudeDelta: latDelta, longitudeDelta: lonDelta)
              let region = mapView.regionThatFits(MKCoordinateRegion(center: center, span: span))
@@ -339,7 +347,7 @@ index effe2c9..f42f47b 100644
 +    }
 +}
 diff --git a/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/Permissions.swift b/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/Permissions.swift
-index b88c508..230c2ef 100644
+index b88c508..7026855 100644
 --- a/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/Permissions.swift
 +++ b/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/Permissions.swift
 @@ -1,6 +1,8 @@
@@ -351,56 +359,56 @@ index b88c508..230c2ef 100644
  
  // MARK: - Location permission
  //
-@@ -52,6 +54,180 @@ extension NativeMapPlugin: CLLocationManagerDelegate {
+@@ -52,6 +54,188 @@ extension NativeMapPlugin: CLLocationManagerDelegate {
          }
      }
  
 +    // MARK: Brújula del teléfono (parche de Training Lab)
 +    // Hacia dónde apunta el iPhone, para girar el mapa como Apple Maps, Strava y Aura. Se avisa a la página con el evento `onHeading` (grados desde el norte).
 +
-+    /* LA BRÚJULA ENCENDIDA AL ABRIR LA APP (parche de Training Lab, 8 dic 2026). Al abrir la app o volver del fondo, y solo si el permiso de ubicación ya está
-+       dado, la brújula se enciende sin esperar a la página: cuando se abre el mapa ya se sabe hacia dónde apunta el iPhone y el mapa NACE mirando hacia allá
-+       (`giroDeBrujula` en la configuración del mapa), sin girar. Es la misma brújula de siempre (el `CLLocationManager` del mapa, que solo da rumbo, no GPS).
-+       Si ninguna pantalla la pide en 2 minutos, o la app se va al fondo, se apaga. */
-+    enum Brujula {
-+        static var pedidaPorPagina = false
-+        static var apaga: DispatchWorkItem?
-+    }
-+
++    /* LA BRÚJULA ENCENDIDA MIENTRAS LA APP ESTÁ ABIERTA (parche de Training Lab, 8-9 dic 2026). Al abrir la app o volver del fondo, y solo si el permiso de
++       ubicación ya está dado, la brújula se enciende sin esperar a la página, y se queda encendida todo el tiempo que la app esté abierta: cuando se abre el mapa
++       ya se sabe hacia dónde apunta el iPhone y el mapa NACE mirando hacia allá (`giroDeBrujula`), sin girar. Al irse la app al fondo se apaga y se BORRA el rumbo
++       guardado (9 dic 2026: si no, el mapa nacía con un rumbo viejo y luego giraba). La primera lectura al volver a encender se toma tal cual, sin suavizar.
++       Es la misma brújula de siempre (el `CLLocationManager` del mapa, que solo da rumbo, no GPS). `stopHeading` de la página ya no la apaga. */
 +    func calientaBrujula() {
 +        guard CLLocationManager.headingAvailable() else { return }
 +        let manager = ensureLocationManager()
 +        guard manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways else { return }
-+        manager.headingFilter = 2
++        enciendeBrujula(manager)
++        registraTiempo("brújula encendida al abrir la app")
++    }
++
++    /// Todas las lecturas (sin filtro de 2°): con el iPhone quieto, el suavizado llega al rumbo real en vez de quedarse a medio camino.
++    private func enciendeBrujula(_ manager: CLLocationManager) {
++        manager.headingFilter = kCLHeadingFilterNone
 +        manager.headingOrientation = .portrait
 +        manager.startUpdatingHeading()
-+        Brujula.apaga?.cancel()
-+        let apaga = DispatchWorkItem { [weak self] in if !Brujula.pedidaPorPagina { self?.locationManager?.stopUpdatingHeading() } }
-+        Brujula.apaga = apaga
-+        DispatchQueue.main.asyncAfter(deadline: .now() + 120, execute: apaga)
++    }
++
++    /// Apaga la brújula y borra lo que sabía: la próxima lectura será la primera (tal cual).
++    func apagaBrujula() {
++        locationManager?.stopUpdatingHeading()
++        HeadingFollow.suavizado = nil
++        HeadingFollow.precision = nil
++        HeadingFollow.en = nil
++        HeadingFollow.ultimoAvisado = nil
 +    }
 +
 +    @objc func brujulaAlAbrir() { DispatchQueue.main.async { self.calientaBrujula() } }
-+    @objc func brujulaAlFondo() { DispatchQueue.main.async { if !Brujula.pedidaPorPagina { self.locationManager?.stopUpdatingHeading() } } }
++    @objc func brujulaAlFondo() { DispatchQueue.main.async { self.apagaBrujula() } }
 +
 +    @objc func startHeading(_ call: CAPPluginCall) {
 +        guard CLLocationManager.headingAvailable() else { call.resolve(["disponible": false]); return }
 +        DispatchQueue.main.async {
-+            Brujula.pedidaPorPagina = true
-+            let manager = self.ensureLocationManager()
-+            manager.headingFilter = 2
-+            manager.headingOrientation = .portrait
-+            manager.startUpdatingHeading()
++            self.enciendeBrujula(self.ensureLocationManager())
 +            call.resolve(["disponible": true])
 +        }
 +    }
 +
++    /// La página ya no necesita el rumbo (cerró el mapa). La brújula se queda encendida mientras la app esté abierta (se apaga al irse al fondo).
 +    @objc func stopHeading(_ call: CAPPluginCall) {
-+        DispatchQueue.main.async {
-+            Brujula.pedidaPorPagina = false
-+            self.ensureLocationManager().stopUpdatingHeading()
-+            call.resolve()
-+        }
++        call.resolve()
 +    }
 +
 +    /// Qué mapas giran SOLOS con la brújula (los pide la página con `setHeadingFollow`) y el último rumbo suavizado.
@@ -409,6 +417,9 @@ index b88c508..230c2ef 100644
 +        static var suavizado: Double?
 +        /// Qué tan segura está la brújula (grados de error): el cono del corredor se abre más cuanto menos segura.
 +        static var precision: Double?
++        /// Cuándo llegó la última lectura (para los registros de tiempos) y el último rumbo que se le avisó a la página (solo se avisa si cambió 1° o más).
++        static var en: Date?
++        static var ultimoAvisado: Double?
 +    }
 +
 +    @objc func setHeadingFollow(_ call: CAPPluginCall) {
@@ -432,8 +443,10 @@ index b88c508..230c2ef 100644
 +            while diferencia < -180 { diferencia += 360 }
 +            suave = (previo + 0.4 * diferencia + 360).truncatingRemainder(dividingBy: 360)
 +        }
++        if HeadingFollow.suavizado == nil { registraTiempo(String(format: "primera lectura de la brújula: %.0f° (error %.0f°)", nuevo, newHeading.headingAccuracy)) }
 +        HeadingFollow.suavizado = suave
 +        HeadingFollow.precision = newHeading.headingAccuracy
++        HeadingFollow.en = Date()
 +        // 27 oct 2026: la brújula ya NO toca `mapView.camera` (antes copiaba la cámara con el centro VIEJO y la reasignaba cada 2°: peleaba con el movimiento
 +        // y el mapa giraba pero no avanzaba). Solo cambia el giro OBJETIVO de la cámara que sigue al corredor; quien la mueve es `SeguidorDeCamara`.
 +        // 30 oct 2026: es la ÚNICA mano que gira el mapa (la página ya no manda su rumbo atrasado: daba el tironcito de 2-3° en el carro). Yendo a más de
@@ -443,6 +456,9 @@ index b88c508..230c2ef 100644
 +            guard let seguidor = SeguidorDeCamara.todos[id], seguidor.rumboGps == nil else { continue }
 +            seguidor.giro = SeguidorDeCamara.acerca(seguidor.giro, a: suave)
 +        }
++        // A la página solo si cambió 1° o más (ahora llegan todas las lecturas, varias por segundo).
++        if let avisado = HeadingFollow.ultimoAvisado, abs(SeguidorDeCamara.diferencia(suave, avisado)) < 1 { return }
++        HeadingFollow.ultimoAvisado = suave
 +        notifyListeners("onHeading", data: ["heading": suave, "accuracy": newHeading.headingAccuracy])
 +    }
 +
@@ -532,7 +548,7 @@ index b88c508..230c2ef 100644
      public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
          guard let call = pendingPermissionCall,
                manager.authorizationStatus != .notDetermined else {
-@@ -62,3 +238,355 @@ extension NativeMapPlugin: CLLocationManagerDelegate {
+@@ -62,3 +246,370 @@ extension NativeMapPlugin: CLLocationManagerDelegate {
          pendingPermissionCall = nil
      }
  }
@@ -676,7 +692,7 @@ index b88c508..230c2ef 100644
 +        (desde + 0.4 * diferencia(desde, hacia) + 360).truncatingRemainder(dividingBy: 360)
 +    }
 +
-+    private static func diferencia(_ a: Double, _ b: Double) -> Double {
++    static func diferencia(_ a: Double, _ b: Double) -> Double {
 +        var d = (b - a).truncatingRemainder(dividingBy: 360)
 +        if d > 180 { d -= 360 }
 +        if d < -180 { d += 360 }
@@ -887,6 +903,21 @@ index b88c508..230c2ef 100644
 +        }
 +        CATransaction.commit()
 +    }
++}
++
++/// Training Lab (parche, 9 dic 2026): un registro con la hora y los segundos desde que se abrió la app, para medir los tiempos reales en el iPhone.
++/// Se ven en la app Consola de la Mac (iPhone conectado) buscando «TL-TIEMPOS».
++func registraTiempo(_ texto: String) {
++    var info = kinfo_proc()
++    var tamano = MemoryLayout<kinfo_proc>.stride
++    var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
++    var desde = "?"
++    if sysctl(&mib, u_int(mib.count), &info, &tamano, nil, 0) == 0 {
++        let t = info.kp_proc.p_un.__p_starttime
++        desde = String(format: "%.3f", Date().timeIntervalSince1970 - (Double(t.tv_sec) + Double(t.tv_usec) / 1_000_000))
++    }
++    let hora = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withTime, .withColonSeparatorInTime, .withFractionalSeconds])
++    NSLog("TL-TIEMPOS %@ (+%@ s desde que abrió) mapa: %@", hora, desde, texto)
 +}
 diff --git a/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/Snapshot.swift b/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/Snapshot.swift
 index 62b031d..45f2840 100644
