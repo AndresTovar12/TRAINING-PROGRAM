@@ -22,6 +22,9 @@ final class ReceptorDelReloj: NSObject, WCSessionDelegate {
     private let llaveConfirmados = "tl.reloj.confirmados"
     private let llaveEstado = "tl.reloj.estado"
     private let llavePlan = "tl.reloj.plan"
+    /// Los toques del reloj en un paso que pudo seguir solo (8 dic 2026, `lib/relojGuiado.js`): `[{ id, accion, clave, t }]`. Se guardan al llegar, aunque la web
+    /// esté dormida, y se quedan hasta que la web los confirma (`confirmaAcciones`). Repetirlos no hace nada: la web ignora un paso ya hecho.
+    private let llaveAcciones = "tl.reloj.acciones"
     private let disco = DispatchQueue(label: "tl.reloj.disco")
     private var contexto: [String: Any] = [:]
     private var arrancado = false
@@ -138,13 +141,41 @@ final class ReceptorDelReloj: NSObject, WCSessionDelegate {
     func sessionDidBecomeInactive(_ session: WCSession) {}
     func sessionDidDeactivate(_ session: WCSession) { WCSession.default.activate() }
 
+    /// Guarda un toque con clave y avisa a la web (si está despierta, lo usa al instante; si no, lo lee al despertar).
+    private func recibeAccionGuiada(_ m: [String: Any]) {
+        guard let accion = m["accion"] as? String, let clave = m["clave"] as? String, let t = m["t"] as? Double else { return }
+        let id = (m["id"] as? String) ?? UUID().uuidString
+        let toque: [String: Any] = ["id": id, "accion": accion, "clave": clave, "t": t]
+        disco.sync {
+            var lista = (UserDefaults.standard.array(forKey: llaveAcciones) as? [[String: Any]]) ?? []
+            guard !lista.contains(where: { ($0["id"] as? String) == id }) else { return }
+            lista.append(toque)
+            UserDefaults.standard.set(Array(lista.suffix(200)), forKey: llaveAcciones)
+        }
+        plugin?.avisa("accion", toque)
+    }
+
+    /// Los toques guardados, en orden.
+    var accionesGuardadas: [[String: Any]] { disco.sync { (UserDefaults.standard.array(forKey: llaveAcciones) as? [[String: Any]]) ?? [] } }
+
+    /// Ya los aplicó la web.
+    func confirmaAcciones(_ ids: [String]) {
+        disco.sync {
+            let lista = (UserDefaults.standard.array(forKey: llaveAcciones) as? [[String: Any]]) ?? []
+            UserDefaults.standard.set(lista.filter { !ids.contains(($0["id"] as? String) ?? "") }, forKey: llaveAcciones)
+        }
+    }
+
     func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
-        if let accion = message["accion"] as? String { plugin?.avisa("accion", ["accion": accion]) }
+        if message["clave"] != nil, message["accion"] != nil { recibeAccionGuiada(message) }
+        else if let accion = message["accion"] as? String { plugin?.avisa("accion", ["accion": accion]) }
         if let bpm = message["pulso"] as? Int { plugin?.avisa("pulso", ["bpm": bpm]) }
         if let m = message["metros"] as? Double { plugin?.avisa("metros", ["metros": m]) }
     }
 
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        // Un toque que no pudo ir como mensaje (el iPhone no estaba al alcance): llega en la fila de WatchConnectivity.
+        if let toque = userInfo["accionGuiada"] as? [String: Any] { recibeAccionGuiada(toque); return }
         guard let id = userInfo["id"] as? String, let resultado = userInfo["resultado"] as? String else { return }
         if guarda(id: id, resultado: resultado) { plugin?.avisa("resultado", ["id": id]) }
     }
@@ -174,7 +205,9 @@ public class EntrenoWatchPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "pendientes", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "confirma", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "avisaSubido", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "pasaAlTelefono", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "pasaAlTelefono", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "acciones", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "confirmaAcciones", returnType: CAPPluginReturnPromise)
     ]
 
     private let almacen = HKHealthStore()
@@ -227,11 +260,15 @@ public class EntrenoWatchPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func envia(_ call: CAPPluginCall) {
         var datos: [String: Any] = ["orden": "estado"]
-        for clave in ["titulo", "detalle", "tipo", "deporte", "boton", "tramo"] {
+        // `clave`, `cola`, `sigueSolo`, `local`, `inicioEntrenoMs` (8 dic 2026): lo que sigue, para que el reloj avance aunque la página duerma.
+        for clave in ["titulo", "detalle", "tipo", "deporte", "boton", "tramo", "clave", "cola"] {
             if let v = call.getString(clave) { datos[clave] = v }
         }
-        for clave in ["finMs", "inicioMs", "fijoS"] {
+        for clave in ["finMs", "inicioMs", "fijoS", "inicioEntrenoMs"] {
             if let v = call.getDouble(clave) { datos[clave] = v }
+        }
+        for clave in ["sigueSolo", "local"] {
+            if let v = call.getBool(clave) { datos[clave] = v }
         }
         receptor.mandaGuiado(datos)
         abreElReloj(deporte: datos["deporte"] as? String)
@@ -249,6 +286,17 @@ public class EntrenoWatchPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func termina(_ call: CAPPluginCall) {
         relojAbierto = false
         receptor.mandaGuiado(["orden": "fin"])
+        call.resolve()
+    }
+
+    /// Los toques del reloj guardados (8 dic 2026): la web los aplica a su hora al despertar.
+    @objc func acciones(_ call: CAPPluginCall) {
+        call.resolve(["acciones": receptor.accionesGuardadas])
+    }
+
+    @objc func confirmaAcciones(_ call: CAPPluginCall) {
+        let ids = (call.getArray("ids") as? [String]) ?? []
+        receptor.confirmaAcciones(ids)
         call.resolve()
     }
 
