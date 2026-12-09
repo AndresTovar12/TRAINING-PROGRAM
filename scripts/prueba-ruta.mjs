@@ -118,8 +118,8 @@ assert.ok(Math.abs(enVivo(sinVel).ritmoSKm - 300) <= 3, `ritmo sin velocidad ${e
   dentro(rango(rParejo.ritmos, parejo.filas, 13), 295, 310, 'correr a 3.3 m/s desde los 13 s');
   const parejo300 = correr();
   dentro(rango(reproduceTraza(parejo300, { conRitmo: true }).ritmos, parejo300.filas, 25), 298, 308, 'correr a 5:00');
-  // Al arrancar, antes de tener 10 s y 20 m de ruta no hay ritmo (8 dic 2026; antes eran 20 s): nada se inventa.
-  assert.ok(rango(rParejo.ritmos, parejo.filas, -1, 9.9).every((x) => x == null), 'con menos de 10 s de ruta no hay ritmo');
+  // Al arrancar, antes de tener 3 s y 5 m de ruta no hay ritmo (8 dic 2026: 3 s y 5 m, como Aura; antes 10 s y 20 m, y antes 20 s): nada se inventa.
+  assert.ok(rango(rParejo.ritmos, parejo.filas, -1, 2.9).every((x) => x == null), 'con menos de 3 s de ruta no hay ritmo');
 
   // 2. HOY: la velocidad del iPhone 15 % más baja que el avance real. El ritmo sigue en 5:03 (con la velocidad habría salido 5:56).
   const lenta = { ...parejo, filas: parejo.filas.map((f) => ({ ...f, vel: Math.round(f.vel * 0.85 * 100) / 100 })) };

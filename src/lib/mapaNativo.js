@@ -66,14 +66,16 @@ export function adelgazaRuta(puntos, max = MAX_PUNTOS_RUTA) {
   return salida;
 }
 
-/** Dónde se guarda la última ubicación conocida (la deja `useUbicacionActual`). */
+/** Dónde se guarda la última ubicación conocida (la deja `useUbicacionActual`): `{ lat, lon, en }` (`en`: la hora en ms, desde el 8 dic 2026). Solo centra el
+    mapa al abrir: el puntito nunca va ahí (sale cuando llega el GPS real). */
 export const LLAVE_ULTIMA_UBICACION = 'tl:ultima-ubicacion';
 
-/** La última ubicación guardada como `{lat, lng}`, o null. Recibe el texto tal cual (puro, para probarse). */
+/** La última ubicación guardada como `{lat, lng, en?}` (`en`: cuándo, en ms; las guardadas antes del 8 dic 2026 no la traen), o null. Recibe el texto tal cual
+    (puro, para probarse). */
 export function ubicacionGuardada(texto) {
   try {
     const g = JSON.parse(texto ?? 'null');
-    return g && esNumero(g.lat) && esNumero(g.lon) ? { lat: g.lat, lng: g.lon } : null;
+    return g && esNumero(g.lat) && esNumero(g.lon) ? { lat: g.lat, lng: g.lon, ...(esNumero(g.en) ? { en: g.en } : {}) } : null;
   } catch { return null; }
 }
 

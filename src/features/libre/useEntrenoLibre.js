@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { agregaPunto, fuenteDeUbicacion } from '@/lib/ubicacion';
-import { LLAVE_ULTIMA_UBICACION, leeUbicacionGuardada } from '@/lib/mapaNativo';
+import { LLAVE_ULTIMA_UBICACION } from '@/lib/mapaNativo';
 import { pideQueNoSeApague } from '@/lib/pantallaEncendida';
 import {
   cronometroNuevo, cronometroVigente, familiaDelDeporte, pausa as pausar, reanuda as reanudar, segundosDe,
@@ -64,21 +64,22 @@ export function useSenalGps(activo) {
 }
 
 /**
- * DÓNDE ESTÁS ahora, para centrar el mapa ANTES de salir (y no en el Zócalo). Arranca con la última ubicación conocida (guardada) y la va afinando con el GPS.
- * Devuelve `{ lat, lon }` o `null` si nunca se supo.
+ * DÓNDE ESTÁS ahora, ANTES de salir: el último punto REAL del GPS. Devuelve `{ lat, lon, pre?, vel?, rumbo? }` o `null` mientras no llega ninguno.
+ * Desde el 8 dic 2026 ya NO arranca con la ubicación guardada: esa solo centra el mapa al abrir (`inicioDelMapa`), sin puntito; el puntito sale cuando llega el
+ * GPS real, directo en su lugar. Si el GPS ya tenía un punto reciente (`fuenteDelTelefono` lo entrega al instante), ese es el primero.
  */
 export function useUbicacionActual(activo) {
-  const [punto, setPunto] = useState(() => { const g = leeUbicacionGuardada(); return g ? { lat: g.lat, lon: g.lng } : null; });
+  const [punto, setPunto] = useState(null);
   const fuente = fuenteDeUbicacion();
   const hay = fuente.disponible();
   useEffect(() => {
     if (!activo || !hay) return undefined;
     return fuente.sigue((p) => {
       if (!(p.precision <= 100)) return;
-      const nuevo = { lat: p.lat, lon: p.lon };
+      const nuevo = { lat: p.lat, lon: p.lon, en: Date.now() };
       // `pre`, `vel` y `rumbo` solo viajan al mapa (el círculo de precisión y el cono del punto); al teléfono se guarda solo el lugar.
       setPunto({
-        ...nuevo, ...(typeof p.precision === 'number' ? { pre: Math.round(p.precision) } : {}),
+        lat: p.lat, lon: p.lon, ...(typeof p.precision === 'number' ? { pre: Math.round(p.precision) } : {}),
         ...(typeof p.vel === 'number' ? { vel: p.vel } : {}), ...(typeof p.rumbo === 'number' ? { rumbo: p.rumbo } : {}),
       });
       try { localStorage.setItem(LLAVE_ULTIMA_UBICACION, JSON.stringify(nuevo)); } catch { /* sin almacenamiento: solo se pierde el «último lugar» */ }

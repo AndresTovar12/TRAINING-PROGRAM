@@ -12,7 +12,7 @@ import { guiadoDe, rutaDe } from '@/lib/stickers/ficha';
 import { cargaHistorial, cargaSesionHecha, quienProgramo } from '@/lib/stickers/carga';
 import { cuandoFue, ejerciciosDeLaSesion, filaDelRecordDelPlan, miles, numerosDeSesion, zonasSimples } from '@/lib/paginaDelEntreno';
 import { useTipoDeSesion } from '@/features/stickers/useTipoDeSesion';
-import { useProgramadoDeLaSesion } from '@/features/stickers/HojaDeSesion';
+import { useProgramadoDeLaSesion } from '@/features/stickers/programadoDeLaSesion';
 import AvisoDeStickers from '@/features/stickers/AvisoDeStickers';
 import PaginaDelEntreno, { LoQueHiciste, TuNota, TuPulso } from '@/features/libre/PaginaDelEntreno';
 import { RelojEnEntreno } from '@/features/reloj/TarjetasDelReloj';
