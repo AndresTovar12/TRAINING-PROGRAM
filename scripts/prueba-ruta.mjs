@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { agregaPunto, enVivo, trazoDeRuta, textoDeRitmo, usaGps, VENTANA_RITMO_S, MINIMO_RITMO_M } from '../src/lib/ubicacion.js';
-import { analizaTraza, reproduceTraza } from '../src/lib/trazaGps.js';
+import { analizaTraza, brincoDelGps, reproduceTraza } from '../src/lib/trazaGps.js';
 import { calle, caminar, correr, correrPararCorrer, pararDeGolpe, paradoConDeriva, telefonoFirme, tunel } from './trazas-sinteticas.mjs';
 import { preparaEntreno, construyeActividad } from '../src/lib/metricas/construye.js';
 import { entrenoLibre, cronometroNuevo, pausa, reanuda, segundosDe } from '../src/lib/entrenoLibre.js';
@@ -459,6 +459,26 @@ assert.equal(reanuda(cp, 3000).pausas, 2000);
     }
   }
   console.log(`  ${resultados.join('\n  ')}`);
+}
+
+/* LAS TRAZAS REALES (8 dic 2026): las que sube cada carrera con mapa y baja `node scripts/baja-trazas.mjs` a `scripts/trazas/reales/<cuenta>/` (fuera del
+   repositorio: son datos de personas). No se les exige nada: se reproducen y se dice, por cada una, las pausas en falso, el tiempo que contó el cronómetro
+   contra el total, la distancia y cuánto brinca el GPS parado y corriendo. Sin la carpeta (en el repositorio nunca está), no hace nada. */
+{
+  const reales = new URL('./trazas/reales/', import.meta.url);
+  const archivos = [];
+  const recorre = (u) => { for (const n of readdirSync(u, { withFileTypes: true })) { if (n.isDirectory()) recorre(new URL(`${n.name}/`, u)); else if (n.name.endsWith('.json')) archivos.push(new URL(n.name, u)); } };
+  if (existsSync(reales)) recorre(reales);
+  for (const u of archivos.sort()) {
+    const t = JSON.parse(readFileSync(u, 'utf8'));
+    const r = reproduceTraza(t);
+    const a = analizaTraza(t, r);
+    const b = brincoDelGps(t);
+    const nombre = u.pathname.split('/trazas/reales/')[1];
+    const mm = (x) => (x ? `${x[0]}/${x[1]} m` : '—');
+    console.log(`  real ${nombre} (${t.deporte}): ${r.distanciaM} m · cronómetro ${r.segundos} s de ${r.totalS} s · ${r.pausas.length} pausas, en falso: ${a.enFalso.length ? a.enFalso.join(', ') : 'ninguna'} · brinco del GPS parado ${mm(b.parado)}, corriendo ${mm(b.corriendo)} (p50/p90)`);
+  }
+  if (archivos.length) console.log(`  trazas reales: ${archivos.length}`);
 }
 
 // LA RUTA EN SILENCIO (sección 8b): precisión baja hasta que se mueve de verdad, alta mientras se mueve, baja tras 3 min quieto.

@@ -7,6 +7,8 @@ import { entrenoLibre } from '@/lib/entrenoLibre';
 import { sinNumerosDeLaRuta } from '@/lib/rutaSilenciosa';
 import { agregaALaCola, cambiaEnLaCola, cuentaDeLaCola, quitaDeLaCola, resultadoDe } from '@/lib/colaDelTelefono';
 import { TodaviaNo, esFaltaDeSenal, marcaConSenal } from '@/lib/senal';
+import { borraTrazaDelTelefono, trazaDe } from '@/lib/trazaGps';
+import { guardaTraza } from '@/lib/trazaGpsApi';
 
 /* El ENTRENO LIBRE contra la base (ver `lib/entrenoLibre.js`): una fila de `actividades` con origen `manual`. El atleta guarda lo suyo (la base lo permite) y su coach, si tiene,
    lo ve en Métricas como cualquier otro entreno.
@@ -112,16 +114,26 @@ export function filaLocalDeEntreno(cosa) {
  */
 export async function guardaEntrenoLibre({ atletaId, ...entreno }) {
   const cosa = { id: nuevoId(), tipo: TIPO_ENTRENO_LIBRE, usuario: atletaId, creadoEn: Date.now(), datos: preparaEntrenoLibre(entreno) };
+  // La traza del GPS de esta carrera (8 dic 2026, `lib/trazaGpsApi.js`): detrás del entreno, con su id. Nunca lanza ni detiene el guardado.
+  const traza = trazaDe(entreno.inicioMs);
+  const conTraza = (enLaCola) => (traza ? guardaTraza({
+    usuario: atletaId, entrenoId: cosa.id, traza, enLaCola, cliente: supabase, borra: () => borraTrazaDelTelefono(entreno.inicioMs),
+  }) : Promise.resolve(false));
   // Solo lo de quien entró va a SU cola (en «Ver como», el coach no guarda en la cola de su atleta: va directo, como antes).
   if (atletaId && atletaId === cuentaDeLaCola()) {
     // Quien espera el resultado se apunta ANTES de que la cola empiece a subirla.
     const resultado = resultadoDe(cosa.id, 8000);
     if (await agregaALaCola(cosa)) {
+      await conTraza(agregaALaCola);
       const r = await resultado;
       return r.estado === 'subida' && r.resultado ? r.resultado : filaLocalDeEntreno(cosa);
     }
   }
-  return subeEntrenoLibre(cosa, { desdeLaCola: false });
+  const fila = await subeEntrenoLibre(cosa, { desdeLaCola: false });
+  // Sin cola (la web, o el coach en «Ver como»): directo y sin esperar. En «Ver como» la sesión es del coach: no puede subir a la carpeta del atleta y se
+  // pierde en silencio (las políticas lo impiden a propósito).
+  conTraza(null);
+  return fila;
 }
 
 /** Cambia el nombre o la actividad de un entreno. Si todavía está en la cola, se cambia ahí (sube ya cambiado); si no, en el servidor. Devuelve la fila cambiada. */
