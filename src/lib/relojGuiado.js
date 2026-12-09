@@ -1,0 +1,124 @@
+/* EL RELOJ SIGUE AUNQUE LA PÁGINA DUERMA (8 dic 2026, urgente: «tras el descanso no aparece el siguiente ejercicio»).
+
+   EL PROBLEMA. En «Teléfono y reloj» el iPhone guía: decide cuándo acaba un descanso con un `setInterval` y un `setTimeout` de la página
+   (`EntrenoDelDia.jsx`). Con el iPhone bloqueado o en otra app la página no corre, nadie avisa al reloj y el reloj se quedaba en «Descanso» (solo vibraba).
+   Y lo que se tocaba en el reloj mientras tanto («Listo») no decía de qué paso era: al despertar podía cerrar el descanso en vez de la serie (o perderse).
+
+   EL ARREGLO, tres piezas puras (aquí) que usan la página y el reloj:
+     1. `colaDelReloj`: con cada paso, la página le manda al reloj LO QUE SIGUE (lo mismo que la pantalla bloqueada, `colaDeLaTarjeta`), con la clave de cada paso.
+        El reloj, al acabar un descanso con tiempo o un paso que pasa solo (`vencidoSolo`), enseña el siguiente sin esperar al iPhone; y en un paso «simple»
+        («Listo» sin nada más) avanza él mismo al tocar «Listo». Cada toque viaja con su CLAVE y su HORA y el iPhone lo guarda en disco (`EntrenoWatchPlugin`).
+     2. `alcanzaLoQueVencio`: al despertar, la página se pone al día con las HORAS REALES: el descanso que venció se cierra a la hora en que venció (no al
+        despertar), y un paso por tiempo que pasa solo arranca a esa hora y, si también venció, se marca a la suya. Igual que hizo el reloj.
+     3. `aplicaLoDelReloj`: los toques del reloj, en orden y cada uno a su hora, sobre ese avance. Un «Listo» de un paso ya hecho no hace nada (sin doble
+        «Listo»); uno de un paso que todavía no toca, tampoco (nada se salta).
+   Se prueba con `scripts/prueba-reloj-guiado.mjs`. El modo «solo reloj» no pasa por aquí (el reloj entrena solo y ya termina sus descansos). */
+import { colaDeLaTarjeta, textoDePiezas, aplicaAcciones } from './tarjetaEnVivo.js';
+import { empiezaPaso, leeAvance, saltaPaso, vistaDelEntreno } from './entreno.js';
+
+/** Cuántos pasos de lo que sigue van al reloj (después de uno que el reloj no puede seguir solo, ya no van más). */
+export const PASOS_AL_RELOJ = 12;
+
+/** ¿Este paso pasa solo al acabar su tiempo? (regla 4: un paso de la lista por tiempo, «Trote 10 min»). */
+export const pasaSoloPorTiempo = (p) => !!p && p.tipo === 'ejercicio' && !!p.pasaSola && p.termina?.por === 'tiempo' && segDe(p) > 0;
+const segDe = (p) => Number(p?.termina?.valor ?? p?.termina?.min) || 0;
+
+/**
+ * ¿El reloj puede dar «Listo» a este paso por su cuenta (sin la página)? Solo lo simple: un descanso, o un ejercicio que se cierra con «Listo» (reps o
+ * cantidad; sin cronómetro que arrancar, sin límite, sin distancia, sin la pantalla del Set con reloj). Lo demás lo sigue decidiendo el iPhone, como antes.
+ */
+export function listoEnElReloj(p) {
+  if (!p) return false;
+  if (p.tipo === 'descanso') return true;
+  if (p.tipo !== 'ejercicio') return false;
+  if (Number(p.limiteSeg) > 0) return false;
+  // Reps, una cantidad o «cuando estés listo»: se cierra con «Listo». Por tiempo (un cronómetro que arrancar) o por distancia (el tramo del iPhone), no.
+  const por = p.termina?.por ?? 'boton';
+  return por !== 'tiempo' && por !== 'distancia';
+}
+
+/**
+ * Lo que sigue después del paso `desde` (su índice en `plan.pasos`), para el reloj: `[{ clave, tipo, titulo, detalle, seg?, auto, local }]`.
+ * Sale de `colaDeLaTarjeta` (lo mismo que enseña la pantalla bloqueada): `tipo` 'descanso' | 'trabajo'; `seg`: lo que dura un descanso con tiempo o un paso
+ * que pasa solo; `auto`: al acabar su tiempo pasa solo al siguiente; `local`: el reloj puede darle «Listo» y avanzar sin el iPhone. Se corta en el primer
+ * paso que el reloj no puede pasar solo (ni por tiempo ni con su «Listo»): desde ahí manda el iPhone.
+ */
+export function colaDelReloj(plan, desde, { kilosDe = () => null, conPesoDe = () => true } = {}) {
+  const porClave = new Map((plan?.pasos ?? []).map((p) => [p.clave, p]));
+  const cola = [];
+  for (const t of colaDeLaTarjeta(plan, desde, { kilosDe, conPesoDe })) {
+    const p = porClave.get(t.clave);
+    if (!p || cola.length >= PASOS_AL_RELOJ) break;
+    if (p.tipo === 'descanso') {
+      const seg = Number(t.seg) || null;
+      cola.push({ clave: p.clave, tipo: 'descanso', titulo: 'Descanso', detalle: t.siguiente ?? '', ...(seg ? { seg } : null), auto: !!seg, local: true });
+      continue;
+    }
+    const auto = pasaSoloPorTiempo(p);
+    const local = !t.abrir && listoEnElReloj(p);
+    cola.push({
+      clave: p.clave, tipo: 'trabajo', titulo: t.ejercicio, detalle: [textoDePiezas(t.queHacer), t.pie].filter(Boolean).join(' · '),
+      ...(auto ? { seg: segDe(p) } : null), auto, local,
+    });
+    if (!auto && !local) break;
+  }
+  return cola;
+}
+
+/**
+ * La página se pone al día con las HORAS REALES hasta `ahora` (puro): mientras el paso actual sea un descanso con tiempo que ya venció, se cierra a la hora en
+ * que venció; un paso que pasa solo y al que se llegó así arranca a esa hora, y si también venció se marca a la suya. Igual que hizo el reloj.
+ * `llegoEn`: se acaba de llegar al paso actual avanzando a esa hora (un «Listo» del reloj), para que un paso que pasa solo arranque ahí.
+ * Devuelve el registro (el mismo objeto si nada cambió).
+ */
+export function alcanzaLoQueVencio(plan, registro, ahora, { kilosDe = () => null, conPesoDe = () => false, llegoEn = null } = {}) {
+  let r = registro ?? {};
+  let llego = llegoEn;
+  for (let vueltas = 0; vueltas < 200; vueltas += 1) {
+    const v = vistaDelEntreno(plan, r.entreno, ahora);
+    if (v.estado !== 'curso' || !v.actual) break;
+    const d = v.descanso;
+    if (d && d.vencido && d.fin != null) {
+      r = aplicaAcciones(plan, r, [{ accion: 'serieHecha', clave: d.paso.clave, t: d.fin }], { kilosDe, conPesoDe });
+      llego = d.fin;
+      continue;
+    }
+    const p = v.actual;
+    if (!pasaSoloPorTiempo(p)) break;
+    const empezo = leeAvance(r.entreno).empezados[p.clave];
+    if (empezo === undefined) {
+      if (llego == null || llego > ahora) break;
+      r = { ...r, entreno: empiezaPaso(plan, r.entreno, llego, p.clave) };
+      continue;
+    }
+    const fin = empezo + segDe(p) * 1000;
+    if (fin > ahora || leeAvance(r.entreno).pausas[p.clave] !== undefined) break;
+    r = aplicaAcciones(plan, r, [{ accion: 'serieHecha', clave: p.clave, t: fin }], { kilosDe, conPesoDe });
+    llego = fin;
+  }
+  return r;
+}
+
+/**
+ * Los toques del reloj (`[{ accion: 'listo' | 'siguiente', clave, t }]`), cada uno a SU hora y en orden, sobre el avance puesto al día (puro). Antes de cada
+ * uno, se alcanza lo que venció hasta su hora. Solo cuenta si su paso es el que tocaba a esa hora: uno ya hecho (repetido) o uno que no toca se ignora.
+ * Al final, al día hasta `ahora`. Devuelve `{ registro, aplicadas }` (`aplicadas`: cuántas cambiaron algo).
+ */
+export function aplicaLoDelReloj(plan, registro, acciones, ahora, { kilosDe = () => null, conPesoDe = () => false } = {}) {
+  let r = registro ?? {};
+  let aplicadas = 0;
+  const enOrden = [...(acciones ?? [])].filter((a) => a?.clave && Number(a.t) > 0).sort((a, b) => a.t - b.t);
+  for (const a of enOrden) {
+    const t = Number(a.t);
+    r = alcanzaLoQueVencio(plan, r, t, { kilosDe, conPesoDe });
+    const v = vistaDelEntreno(plan, r.entreno, t);
+    if (v.estado === 'fin' || v.actual?.clave !== a.clave) continue;
+    if (a.accion === 'listo') r = aplicaAcciones(plan, r, [{ accion: 'serieHecha', clave: a.clave, t }], { kilosDe, conPesoDe });
+    else if (a.accion === 'siguiente') r = { ...r, entreno: saltaPaso(plan, r.entreno, t, a.clave) };
+    else continue;
+    aplicadas += 1;
+    // Se llegó al siguiente avanzando a esa hora: si pasa solo, arranca ahí (como en la página).
+    r = alcanzaLoQueVencio(plan, r, t, { kilosDe, conPesoDe, llegoEn: t });
+  }
+  return { registro: alcanzaLoQueVencio(plan, r, ahora, { kilosDe, conPesoDe }), aplicadas };
+}

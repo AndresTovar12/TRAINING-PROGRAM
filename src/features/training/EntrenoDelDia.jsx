@@ -16,7 +16,8 @@ import { escuchaPantallaBloqueada, leePendientes, muestraEnPantallaBloqueada, qu
 import {
   aplicaAcciones, avisoDelDescanso, colaDeLaTarjeta, tarjetaDeDescanso, tarjetaDeSerie, tarjetaDeTerminado,
 } from '@/lib/tarjetaEnVivo';
-import { enviaAlReloj, escuchaReloj, terminaEnReloj } from '@/lib/relojApple';
+import { accionesGuardadasDelReloj, confirmaAccionesDelReloj, enviaAlReloj, escuchaReloj, terminaEnReloj } from '@/lib/relojApple';
+import { aplicaLoDelReloj, colaDelReloj, listoEnElReloj, pasaSoloPorTiempo } from '@/lib/relojGuiado';
 import { preparaAudio, pitido } from '@/lib/pitidos';
 import { isLoadedExercise, sinDuracion } from '@/lib/training-utils';
 import { cargaPorPorcentaje } from '@/lib/cargaPorcentaje';
@@ -392,7 +393,19 @@ export default function EntrenoDelDia({
     // El reloj recibe lo de siempre, más el deporte (para medir el pulso con el tipo de entreno correcto).
     // La interactiva: el reloj enseña el tramo (tiempo contra la meta, la barra y lo que falta), no el reloj del entreno.
     if (tramoDelReloj && !enDescanso) datos = { ...datos, tipo: 'tramo', tramo: tramoDelReloj, finMs: undefined, inicioMs: undefined };
-    if (conElReloj) enviaAlReloj({ ...datos, ...(botonDelReloj !== null && !enDescanso ? { boton: botonDelReloj } : null), deporte: plan?.deporte ?? 'otro' });
+    /* EL RELOJ SIGUE AUNQUE LA PÁGINA DUERMA (8 dic 2026, `lib/relojGuiado.js`): con cada paso va su clave y LO QUE SIGUE. Así, con el iPhone bloqueado, el reloj
+       pasa solo al acabar un descanso o un paso que pasa solo (`sigueSolo`), y en un paso simple (`local`) avanza con su «Listo». Cada toque vuelve con su clave
+       y su hora; al despertar, `ponteAlDia` deja la página en el mismo paso. En pausa, nada avanza solo. */
+    const pasoDelReloj = enDescanso ? vista.descanso.paso : paso;
+    claveDelReloj.current = pasoDelReloj?.clave ?? null;
+    const quieto = datos.tipo === 'pausa';
+    const alReloj = conElReloj && pasoDelReloj ? {
+      clave: pasoDelReloj.clave, inicioEntrenoMs: entreno.inicio,
+      cola: JSON.stringify(colaDelReloj(plan, pasoDelReloj.i, { kilosDe: kilosParaAviso, conPesoDe: conPeso })),
+      sigueSolo: !quieto && !enDescanso && pasaSoloPorTiempo(paso) && !!finDeLaCuenta,
+      local: !quieto && (enDescanso || (listoEnElReloj(paso) && !tramoDelReloj && botonDelReloj === null)),
+    } : null;
+    if (conElReloj) enviaAlReloj({ ...datos, ...alReloj, ...(botonDelReloj !== null && !enDescanso ? { boton: botonDelReloj } : null), deporte: plan?.deporte ?? 'otro' });
     if (tarjeta && tarjeta.estado === 'serie' && !tarjeta.finMs) tarjeta.inicioMs = entreno.inicio; // la isla chica cuenta el tiempo del entreno
     const iActual = enDescanso ? vista.descanso.paso.i : paso.i;
     const hechas = plan.pasos.filter((p) => p.tipo === 'ejercicio' && vista.estados[p.i] === 'hecho').length;
@@ -425,6 +438,47 @@ export default function EntrenoDelDia({
       setAhora(Date.now());
     };
   });
+  /* AL DESPERTAR, EN EL MISMO PASO QUE EL RELOJ (8 dic 2026, `lib/relojGuiado.js`). Primero, al instante (antes que el «termina solo» de 350 y 600 ms): lo que
+     venció mientras la página dormía se cierra a SU hora (un descanso, un paso que pasa solo), como lo hizo el reloj. Luego, los toques del reloj guardados en
+     disco, cada uno a su hora y una sola vez. Los de antes de que empezara este entreno se tiran. */
+  const ponteAlDia = useRef(null);
+  // Mientras se pone al día, el «termina solo» de 350 y 600 ms espera: si no, cerraría el descanso con la hora de ahora y le mandaría al reloj un paso de atrás.
+  const despertando = useRef(false);
+  useEffect(() => {
+    ponteAlDia.current = async () => {
+      const opciones = { kilosDe: kilosParaAviso, conPesoDe: conPeso };
+      const inicio = entreno?.inicio ?? null;
+      const aplica = (acciones) => {
+        if (!inicio || vista.completo) return false;
+        const ahoraMs = Date.now();
+        const { registro: nuevo } = aplicaLoDelReloj(plan, registro, acciones, ahoraMs, opciones);
+        if (nuevo === registro) return false;
+        onRegistro((prev) => aplicaLoDelReloj(plan, prev, acciones, Date.now(), opciones).registro);
+        setEnfoque(null);
+        setLlegando(true);
+        setAvanzo(true);
+        setAhora(ahoraMs);
+        return true;
+      };
+      if (!conElReloj) { aplica([]); return; }
+      despertando.current = true;
+      try {
+        // Lo del reloj y lo que venció, juntos y en una sola vez (cada cosa a su hora).
+        const guardadas = await accionesGuardadasDelReloj();
+        const deEste = guardadas.filter((x) => inicio && Number(x.t) >= inicio - 1000 && Number(x.t) <= Date.now() + 60000);
+        aplica(deEste);
+        if (guardadas.length) confirmaAccionesDelReloj(guardadas.map((x) => x.id).filter(Boolean));
+      } finally {
+        despertando.current = false;
+      }
+    };
+  });
+  useEffect(() => {
+    ponteAlDia.current?.();
+    const alVolver = () => { if (document.visibilityState === 'visible') ponteAlDia.current?.(); };
+    document.addEventListener('visibilitychange', alVolver);
+    return () => document.removeEventListener('visibilitychange', alVolver);
+  }, []);
   useEffect(() => {
     aplicaLoDeLaTarjeta.current?.();
     const alVolver = () => { if (document.visibilityState === 'visible') aplicaLoDeLaTarjeta.current?.(); };
@@ -567,7 +621,20 @@ export default function EntrenoDelDia({
   // Los metros de todo el entreno del reloj (le llegan cada 2 s): la interactiva los resta por tramo.
   const [metrosDelReloj, setMetrosDelReloj] = useState(null);
   const accionesDelReloj = useRef({});
-  useEffect(() => escuchaReloj({ alAccion: (a) => accionesDelReloj.current[a]?.(),
+  // El paso que el reloj tiene en pantalla (su clave): un toque del reloj de ESTE paso, con la página despierta, va por el camino de siempre.
+  const claveDelReloj = useRef(null);
+  useEffect(() => escuchaReloj({
+    // Un toque con clave (el reloj nuevo, 8 dic 2026): si es del paso que va y la página está a la vista, como siempre (y se borra del disco); si no (venía de
+    // cuando la página dormía, o el reloj ya iba en otro paso), se aplica a su hora con todo lo demás (`ponteAlDia`). Sin clave (reloj viejo): como siempre.
+    alAccion: (a, e) => {
+      if (!e?.clave) { accionesDelReloj.current[a]?.(); return; }
+      if (document.visibilityState === 'visible' && e.clave === claveDelReloj.current && (a === 'listo' || a === 'siguiente')) {
+        accionesDelReloj.current[a]?.();
+        if (e.id) confirmaAccionesDelReloj([e.id]);
+        return;
+      }
+      ponteAlDia.current?.();
+    },
     // Si el reloj vuelve a mandar datos, se regresa a «Teléfono y reloj» (auditoría del 4 dic).
     alPulso: (b) => { noticiaDelReloj.current = Date.now(); setRelojApagado(false); setPulsoDelReloj(b); },
     alMetros: (m) => { noticiaDelReloj.current = Date.now(); setRelojApagado(false); setMetrosDelReloj(m); },
@@ -601,7 +668,9 @@ export default function EntrenoDelDia({
   useEffect(() => { sigueDelDescanso.current = seguirDelDescanso; });
   useEffect(() => {
     if (!descansoVencido) return undefined;
-    const t = setTimeout(() => sigueDelDescanso.current?.(), 350);
+    let t;
+    const intenta = () => { if (despertando.current) t = setTimeout(intenta, 300); else sigueDelDescanso.current?.(); };
+    t = setTimeout(intenta, 350);
     return () => clearTimeout(t);
   }, [descansoVencido]);
   /* POR TIEMPO, PASA SOLO (regla 4 del entreno del atleta, 22 nov 2026): un paso de la lista que es por tiempo (Trote 10 min, un intervalo de 4 min en
@@ -624,7 +693,9 @@ export default function EntrenoDelDia({
   useEffect(() => { listoSolo.current = () => listo(); });
   useEffect(() => {
     if (!vencidoSolo) return undefined;
-    const t = setTimeout(() => listoSolo.current?.(), 600);
+    let t;
+    const intenta = () => { if (despertando.current) t = setTimeout(intenta, 300); else listoSolo.current?.(); };
+    t = setTimeout(intenta, 600);
     return () => clearTimeout(t);
   }, [vencidoSolo]);
   const masDescanso = () => escribe((prev) => ({ ...prev, entreno: sumaDescanso(plan, prev?.entreno, 30) }));
