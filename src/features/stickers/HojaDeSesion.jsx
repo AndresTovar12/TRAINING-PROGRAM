@@ -1,29 +1,9 @@
 import { useCallback, useRef } from 'react';
-import { usePlanOpcional } from '@/contexts/PlanContext';
-import { useStorage } from '@/contexts/AppStateContext';
-import { historialDePeso } from '@/lib/training-utils';
 import { cargaEntrenoDeSesion, cargaHistorial, coachDe } from '@/lib/stickers/carga';
 import { tituloDeLaHoja } from '@/lib/stickers/catalogo';
-import { recordDelPlan, seriesProgramadas } from '@/lib/stickers/plan';
 import HojaDeStickers from './HojaDeStickers';
 import { useTipoDeSesion } from './useTipoDeSesion';
-
-/** Lo PROGRAMADO de una sesión (sin `dia`, nada): `{ programadas, record }`, con los kilos más altos que había levantado en cada ejercicio ANTES de esta sesión,
- *  en el programa que se está viendo (`ComoPrograma`, si va envuelta). Lo usan esta hoja y la página del workout (`ResumenDeSesion`). */
-export function useProgramadoDeLaSesion({ dia, registro, sesionId }) {
-  const plan = usePlanOpcional();
-  const [sesiones] = useStorage(plan?.claveDe ? plan.claveDe('wr:sessions') : 'wr:sessions', {});
-  if (!dia) return {};
-  const llave = String(sesionId ?? '').split('#')[0];
-  // Lo de ANTES de esta sesión, en el orden del plan (fase 7: al abrir un workout viejo, lo que levantó después no le quita su récord).
-  const mejorAntes = (ejercicio) => {
-    const todo = historialDePeso(plan?.phases ?? [], sesiones, ejercicio, plan?.kind);
-    const aqui = todo.findIndex((r) => r.id === llave);
-    const antes = (aqui >= 0 ? todo.slice(0, aqui) : todo.filter((r) => r.id !== llave)).map((r) => r.kilos);
-    return antes.length ? Math.max(...antes) : null;
-  };
-  return { programadas: seriesProgramadas(dia), record: recordDelPlan({ day: dia, registro, mejorAntes }) };
-}
+import { useProgramadoDeLaSesion } from './programadoDeLaSesion';
 
 /* LA HOJA DE STICKERS de una sesión guiada del plan: la que se abre desde el final del entreno y desde el día en el plan (28 oct 2026; sustituye a HojaDelSello).
    Busca los datos (con reloj o sin él, ver `lib/stickers/carga.js`), el @usuario del coach y el historial del año, y abre la hoja. El nombre es el de la sesión

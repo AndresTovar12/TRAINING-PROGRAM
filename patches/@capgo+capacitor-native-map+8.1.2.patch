@@ -23,7 +23,7 @@ index 049cd86..4fdf87b 100644
      /// no-op zoom clamps that would otherwise leave `isAdjustingRegion` set).
      static func regionsAreEqual(_ lhs: MKCoordinateRegion, _ rhs: MKCoordinateRegion) -> Bool {
 diff --git a/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/CapacitorAppleMaps.swift b/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/CapacitorAppleMaps.swift
-index 4b86a6b..30fc355 100644
+index 4b86a6b..00e0e32 100644
 --- a/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/CapacitorAppleMaps.swift
 +++ b/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/CapacitorAppleMaps.swift
 @@ -88,6 +88,8 @@ struct OverlayStyle {
@@ -35,7 +35,54 @@ index 4b86a6b..30fc355 100644
  }
  
  // MARK: - Config
-@@ -296,6 +298,9 @@ public class Map: NSObject, UIGestureRecognizerDelegate {
+@@ -115,6 +117,9 @@ struct NativeMapConfig {
+     let rotateEnabled: Bool
+     let pitchEnabled: Bool
+     let padding: UIEdgeInsets
++    /// Training Lab (parche, 8 dic 2026): el mapa NACE mirando hacia donde apunta el iPhone (el último rumbo de la brújula, ya encendida desde que se abrió la
++    /// app), sin girar después. Sin brújula todavía, mira al norte como antes.
++    let giroDeBrujula: Bool
+ 
+     init(fromJSObject obj: JSObject) throws {
+         guard let centerObj = obj["center"] as? JSObject,
+@@ -146,6 +151,7 @@ struct NativeMapConfig {
+         self.rotateEnabled = gestures["rotate"] as? Bool ?? true
+         self.pitchEnabled = gestures["pitch"] as? Bool ?? true
+         self.padding = NativeMapConfig.parsePadding(obj["padding"])
++        self.giroDeBrujula = obj["giroDeBrujula"] as? Bool ?? false
+     }
+ }
+ 
+@@ -156,6 +162,10 @@ struct NativeMapConfig {
+ /// `@capacitor/google-maps`.
+ public class Map: NSObject, UIGestureRecognizerDelegate {
+     static let mapTag = 99999
++    /// Training Lab (parche, 8 dic 2026): el color de fondo mientras Apple dibuja los primeros cuadros (el del mapa oscuro o claro, no el negro de la ventana).
++    static func fondoDeEspera(_ esquema: String) -> UIColor {
++        esquema == "dark" ? UIColor(red: 0.13, green: 0.13, blue: 0.14, alpha: 1) : UIColor(red: 0.96, green: 0.95, blue: 0.93, alpha: 1)
++    }
+     /// Name given to the marker-drag long-press recognizer, so the gesture
+     /// delegate can let it receive touches on a marker while the map-surface
+     /// recognizers decline them (letting MapKit select the pin / show its callout).
+@@ -256,7 +266,11 @@ public class Map: NSObject, UIGestureRecognizerDelegate {
+             self.mapView.layoutMargins = self.config.padding
+             self.contentInsets = self.config.padding
+             self.mapView.frame = CGRect(x: self.config.x, y: self.config.y, width: self.config.width, height: self.config.height)
+-            self.setCameraInternal(coordinate: self.config.center, zoom: self.config.zoom, animate: false)
++            // Training Lab (parche, 8 dic 2026): con `giroDeBrujula`, la primera cámara ya lleva el giro de la brújula (nada que animar al abrir).
++            let giro = self.config.giroDeBrujula ? NativeMapPlugin.HeadingFollow.suavizado : nil
++            self.setCameraInternal(coordinate: self.config.center, zoom: self.config.zoom, animate: false, bearing: giro)
++            // Mientras Apple dibuja los primeros cuadros, el fondo es el del mapa (no el negro de la ventana).
++            self.mapView.backgroundColor = Map.fondoDeEspera(self.config.colorScheme)
+ 
+             // Emit onMapClick for taps that don't land on a marker. cancelsTouchesInView
+             // stays false and the delegate allows simultaneous recognition so this
+@@ -292,10 +306,13 @@ public class Map: NSObject, UIGestureRecognizerDelegate {
+                 self.mapView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                 webView.addSubview(self.mapView)
+                 webView.sendSubviewToBack(self.mapView)
+-                ToBackCompositor.acquireTransparentWebView(webView)
++                ToBackCompositor.acquireTransparentWebView(webView, fondo: Map.fondoDeEspera(self.config.colorScheme))
                  self.targetView = webView
                  self.mapView.isHidden = !self.isMapVisible
              } else {
@@ -45,7 +92,7 @@ index 4b86a6b..30fc355 100644
              self.targetView = self.getTargetContainer(refWidth: self.config.width, refHeight: self.config.height)
              if let target = self.targetView {
                  target.tag = Map.mapTag
-@@ -379,6 +384,20 @@ public class Map: NSObject, UIGestureRecognizerDelegate {
+@@ -379,6 +396,20 @@ public class Map: NSObject, UIGestureRecognizerDelegate {
              let latDelta = min(lonDelta * (height / max(width, 1)), 180.0)
              let span = MKCoordinateSpan(latitudeDelta: latDelta, longitudeDelta: lonDelta)
              let region = mapView.regionThatFits(MKCoordinateRegion(center: center, span: span))
@@ -67,7 +114,7 @@ index 4b86a6b..30fc355 100644
          } else if coordinate != nil {
              mapView.setCenter(center, animated: animate)
 diff --git a/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/CapacitorAppleMapsPlugin.swift b/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/CapacitorAppleMapsPlugin.swift
-index 4b47502..874f7b3 100644
+index 4b47502..78f8db1 100644
 --- a/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/CapacitorAppleMapsPlugin.swift
 +++ b/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/CapacitorAppleMapsPlugin.swift
 @@ -14,6 +14,13 @@ public class NativeMapPlugin: CAPPlugin, CAPBridgedPlugin, MKMapViewDelegate {
@@ -98,7 +145,18 @@ index 4b47502..874f7b3 100644
      func toBackMap(containing point: CGPoint, in webView: WKWebView) -> Map? {
          mapsLock.lock()
          let candidates = maps.values.filter { $0.toBack && $0.isMapVisible }
-@@ -193,6 +207,7 @@ public class NativeMapPlugin: CAPPlugin, CAPBridgedPlugin, MKMapViewDelegate {
+@@ -120,6 +134,10 @@ public class NativeMapPlugin: CAPPlugin, CAPBridgedPlugin, MKMapViewDelegate {
+             name: UIApplication.didBecomeActiveNotification,
+             object: nil
+         )
++        // Training Lab (parche, 8 dic 2026): la brújula se enciende al abrir la app y al volver del fondo (`calientaBrujula`); al irse al fondo se apaga.
++        NotificationCenter.default.addObserver(self, selector: #selector(brujulaAlAbrir), name: UIApplication.didBecomeActiveNotification, object: nil)
++        NotificationCenter.default.addObserver(self, selector: #selector(brujulaAlFondo), name: UIApplication.didEnterBackgroundNotification, object: nil)
++        DispatchQueue.main.async { if UIApplication.shared.applicationState == .active { self.calientaBrujula() } }
+     }
+ 
+     deinit {
+@@ -193,6 +211,7 @@ public class NativeMapPlugin: CAPPlugin, CAPBridgedPlugin, MKMapViewDelegate {
                  return
              }
              self.mapsLock.unlock()
@@ -281,7 +339,7 @@ index effe2c9..f42f47b 100644
 +    }
 +}
 diff --git a/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/Permissions.swift b/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/Permissions.swift
-index b88c508..31e5864 100644
+index b88c508..230c2ef 100644
 --- a/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/Permissions.swift
 +++ b/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/Permissions.swift
 @@ -1,6 +1,8 @@
@@ -293,16 +351,42 @@ index b88c508..31e5864 100644
  
  // MARK: - Location permission
  //
-@@ -52,6 +54,153 @@ extension NativeMapPlugin: CLLocationManagerDelegate {
+@@ -52,6 +54,180 @@ extension NativeMapPlugin: CLLocationManagerDelegate {
          }
      }
  
 +    // MARK: Brújula del teléfono (parche de Training Lab)
 +    // Hacia dónde apunta el iPhone, para girar el mapa como Apple Maps, Strava y Aura. Se avisa a la página con el evento `onHeading` (grados desde el norte).
 +
++    /* LA BRÚJULA ENCENDIDA AL ABRIR LA APP (parche de Training Lab, 8 dic 2026). Al abrir la app o volver del fondo, y solo si el permiso de ubicación ya está
++       dado, la brújula se enciende sin esperar a la página: cuando se abre el mapa ya se sabe hacia dónde apunta el iPhone y el mapa NACE mirando hacia allá
++       (`giroDeBrujula` en la configuración del mapa), sin girar. Es la misma brújula de siempre (el `CLLocationManager` del mapa, que solo da rumbo, no GPS).
++       Si ninguna pantalla la pide en 2 minutos, o la app se va al fondo, se apaga. */
++    enum Brujula {
++        static var pedidaPorPagina = false
++        static var apaga: DispatchWorkItem?
++    }
++
++    func calientaBrujula() {
++        guard CLLocationManager.headingAvailable() else { return }
++        let manager = ensureLocationManager()
++        guard manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways else { return }
++        manager.headingFilter = 2
++        manager.headingOrientation = .portrait
++        manager.startUpdatingHeading()
++        Brujula.apaga?.cancel()
++        let apaga = DispatchWorkItem { [weak self] in if !Brujula.pedidaPorPagina { self?.locationManager?.stopUpdatingHeading() } }
++        Brujula.apaga = apaga
++        DispatchQueue.main.asyncAfter(deadline: .now() + 120, execute: apaga)
++    }
++
++    @objc func brujulaAlAbrir() { DispatchQueue.main.async { self.calientaBrujula() } }
++    @objc func brujulaAlFondo() { DispatchQueue.main.async { if !Brujula.pedidaPorPagina { self.locationManager?.stopUpdatingHeading() } } }
++
 +    @objc func startHeading(_ call: CAPPluginCall) {
 +        guard CLLocationManager.headingAvailable() else { call.resolve(["disponible": false]); return }
 +        DispatchQueue.main.async {
++            Brujula.pedidaPorPagina = true
 +            let manager = self.ensureLocationManager()
 +            manager.headingFilter = 2
 +            manager.headingOrientation = .portrait
@@ -313,6 +397,7 @@ index b88c508..31e5864 100644
 +
 +    @objc func stopHeading(_ call: CAPPluginCall) {
 +        DispatchQueue.main.async {
++            Brujula.pedidaPorPagina = false
 +            self.ensureLocationManager().stopUpdatingHeading()
 +            call.resolve()
 +        }
@@ -447,7 +532,7 @@ index b88c508..31e5864 100644
      public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
          guard let call = pendingPermissionCall,
                manager.authorizationStatus != .notDetermined else {
-@@ -62,3 +211,355 @@ extension NativeMapPlugin: CLLocationManagerDelegate {
+@@ -62,3 +238,355 @@ extension NativeMapPlugin: CLLocationManagerDelegate {
          pendingPermissionCall = nil
      }
  }
@@ -869,6 +954,29 @@ index 62b031d..45f2840 100644
      private func multiPointPath(_ shape: MKMultiPoint, snapshot: MKMapSnapshotter.Snapshot, closed: Bool) -> CGPath {
          let path = CGMutablePath()
          let points = shape.points()
+diff --git a/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/ToBackCompositor.swift b/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/ToBackCompositor.swift
+index fbd2080..b32eb85 100644
+--- a/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/ToBackCompositor.swift
++++ b/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/ToBackCompositor.swift
+@@ -31,7 +31,8 @@ enum ToBackCompositor {
+         states[ObjectIdentifier(webView)] = state
+     }
+ 
+-    static func acquireTransparentWebView(_ webView: WKWebView?) {
++    /// `fondo` (parche de Training Lab, 8 dic 2026): lo que se ve detrás mientras el mapa dibuja sus primeros cuadros, en vez del negro de la ventana.
++    static func acquireTransparentWebView(_ webView: WKWebView?, fondo: UIColor = .clear) {
+         guard let webView = webView else { return }
+         DispatchQueue.main.async {
+             var state = state(for: webView)
+@@ -66,7 +67,7 @@ enum ToBackCompositor {
+                 }
+             }
+             clearBackgrounds(webView)
+-            webView.superview?.backgroundColor = .clear
++            webView.superview?.backgroundColor = fondo
+             webView.setNeedsLayout()
+             webView.layoutIfNeeded()
+             setState(state, for: webView)
 diff --git a/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/ViewHelpers.swift b/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/ViewHelpers.swift
 index 7348e3b..c94dafd 100644
 --- a/node_modules/@capgo/capacitor-native-map/ios/Sources/NativeMapPlugin/ViewHelpers.swift

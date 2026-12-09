@@ -33,13 +33,19 @@ const arr = (x) => (Array.isArray(x) ? x : []);
    Cada pieza que se baja para armar el plan (los programas, lo pegado, el equipo, las compras, el repertorio, las versiones, los medios, el master) se guarda en el teléfono al
    llegar (`tl:plan:<id>:<pieza>`). SOLO SE USA SIN SEÑAL: si se sabe que no hay, de una vez; si no, cuando la pieza no llega por falta de señal. Con señal siempre se pide
    al servidor (como antes) y en cuanto vuelve la señal se vuelve a pedir todo. La copia del plan NUNCA se escribe en la base: aquí solo se lee para dibujar, y la app del
-   atleta no guarda planes (eso lo hace el editor del coach, que lee el plan del servidor, no de aquí). Solo en la app de iPhone y solo en la app propia (no en «Ver como»). */
-async function deLaBaseOLaCopia({ conCopia, clave, pide, alUsarCopia, vacioNoSirve = false }) {
+   atleta no guarda planes (eso lo hace el editor del coach, que lee el plan del servidor, no de aquí). Solo en la app de iPhone y solo en la app propia (no en «Ver como»).
+   AL ABRIR, LA COPIA PRIMERO (8 dic 2026, la app tardaba ~5.5 s en abrir): en la PRIMERA carga (`copiaPrimero`) la copia se dibuja de una vez, aunque haya señal, y
+   enseguida se pide todo al servidor por el camino de cuando vuelve la señal (`vuelta`: sin «cargando», lo nuevo reemplaza a la copia al llegar). */
+async function deLaBaseOLaCopia({ conCopia, clave, pide, alUsarCopia, vacioNoSirve = false, copiaPrimero = false }) {
   if (!conCopia) return pide();
   const deLaCopia = async () => {
     const copia = await leeDelTelefono(clave);
     return copia && typeof copia === 'object' && 'valor' in copia ? copia : null;
   };
+  if (copiaPrimero) {
+    const copia = await deLaCopia();
+    if (copia) { alUsarCopia(true); return copia.valor; }
+  }
   if (!haySenalAhora()) {
     const copia = await deLaCopia();
     if (copia) { alUsarCopia(); return copia.valor; }
@@ -152,7 +158,16 @@ export function PlanProvider({ children }) {
   // Sube cada vez que vuelve la señal después de dibujar con la copia: se vuelve a pedir todo al servidor.
   const [vuelta, setVuelta] = useState(0);
   const conPiezasDeLaCopia = useRef(false);
-  const marcaCopia = useCallback(() => { conPiezasDeLaCopia.current = true; }, []);
+  // `primero`: se dibujó con la copia al abrir (con señal): se pide todo al servidor una vez, ya. Sin señal, al volver (como siempre).
+  const refrescoPedido = useRef(false);
+  const marcaCopia = useCallback((primero) => {
+    conPiezasDeLaCopia.current = true;
+    if (primero !== true || refrescoPedido.current) return;
+    refrescoPedido.current = true;
+    setTimeout(() => { if (!haySenalAhora()) return; conPiezasDeLaCopia.current = false; setVuelta((n) => n + 1); }, 0);
+  }, []);
+  // Solo la primera carga va con la copia primero; los refrescos (`vuelta`) piden al servidor primero, como siempre.
+  const copiaPrimero = conCopia && vuelta === 0;
   useEffect(() => alVolverLaSenal(() => {
     if (!conPiezasDeLaCopia.current) return;
     conPiezasDeLaCopia.current = false;
@@ -196,7 +211,7 @@ export function PlanProvider({ children }) {
     (async () => {
       try {
         const { rows, pegadas, nombres } = await deLaBaseOLaCopia({
-          conCopia, clave: llaveDeCopia('programas'), alUsarCopia: marcaCopia,
+          conCopia, clave: llaveDeCopia('programas'), alUsarCopia: marcaCopia, copiaPrimero,
           pide: async () => {
             // Las pegadas van aparte y sin tumbar nada: si fallan, el atleta ve sus programas (salvo por falta de señal: entonces mejor la copia, que sí las trae).
             const [r, p] = await Promise.all([getProgramas(userId), getSesionesPegadas(userId).catch((e) => { if (esFaltaDeSenal(e)) throw e; return []; })]);
@@ -218,18 +233,18 @@ export function PlanProvider({ children }) {
       }
     })();
     return () => { cancelled = true; };
-  }, [userId, conCopia, llaveDeCopia, marcaCopia, vuelta]);
+  }, [userId, conCopia, llaveDeCopia, marcaCopia, vuelta, copiaPrimero]);
 
   /* Los planes que COMPRÓ, aparte y sin hacer esperar al resto: llegan cuando llegan y la app ya está pintada con lo demás. Quien ve la app de otro persona («Ver como»)
      no trae las compras de esa persona: la función solo contesta por quien entró. */
   useEffect(() => {
     let cancelled = false;
     if (!userId || soloLectura) { setComprados([]); return undefined; }
-    deLaBaseOLaCopia({ conCopia, clave: llaveDeCopia('compras'), alUsarCopia: marcaCopia, pide: leeMisCompras })
+    deLaBaseOLaCopia({ conCopia, clave: llaveDeCopia('compras'), alUsarCopia: marcaCopia, copiaPrimero, pide: leeMisCompras })
       .then((c) => { if (!cancelled) { setComprados(c ?? []); setComprasFallo(false); } })
       .catch(() => { if (!cancelled) setComprasFallo(true); });
     return () => { cancelled = true; };
-  }, [userId, soloLectura, conCopia, llaveDeCopia, marcaCopia, vuelta]);
+  }, [userId, soloLectura, conCopia, llaveDeCopia, marcaCopia, vuelta, copiaPrimero]);
   const reintentaCompras = useCallback(async () => {
     try { setComprados(await leeMisCompras()); setComprasFallo(false); } catch { setComprasFallo(true); }
   }, []);
@@ -237,11 +252,11 @@ export function PlanProvider({ children }) {
   // Repertorio para media viva (best-effort: si falla, la app sigue sin media)
   useEffect(() => {
     let cancelled = false;
-    deLaBaseOLaCopia({ conCopia, clave: llaveDeCopia('ejercicios'), alUsarCopia: marcaCopia, pide: listExercises })
+    deLaBaseOLaCopia({ conCopia, clave: llaveDeCopia('ejercicios'), alUsarCopia: marcaCopia, copiaPrimero, pide: listExercises })
       .then((rows) => { if (!cancelled) setExercisesBase(rows ?? []); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [conCopia, llaveDeCopia, marcaCopia, vuelta]);
+  }, [conCopia, llaveDeCopia, marcaCopia, vuelta, copiaPrimero]);
 
   // Las versiones que hicieron suyas el coach principal y el equipo de esta
   // persona. Se aplican encima del repertorio, así que el atleta ve el video y
@@ -256,10 +271,10 @@ export function PlanProvider({ children }) {
         if (esFaltaDeSenal(e)) throw e; // sin señal, mejor la copia que la lista vacía de abajo
         return principalId ? listExerciseOverrides(principalId) : [];
       }));
-    deLaBaseOLaCopia({ conCopia, clave: llaveDeCopia('versiones'), alUsarCopia: marcaCopia, pide })
+    deLaBaseOLaCopia({ conCopia, clave: llaveDeCopia('versiones'), alUsarCopia: marcaCopia, copiaPrimero, pide })
       .then((rows) => { if (!cancelled) setOverridesTodas(rows ?? []); }).catch(() => {});
     return () => { cancelled = true; };
-  }, [userId, principalId, perfil?.role, perfil?.id, conCopia, llaveDeCopia, marcaCopia, vuelta]);
+  }, [userId, principalId, perfil?.role, perfil?.id, conCopia, llaveDeCopia, marcaCopia, vuelta, copiaPrimero]);
 
   // Videos extra: ángulos, versiones por género y videos puestos a mano para
   // un atleta. Se piden todos de una vez porque son pocas filas y así el
@@ -270,18 +285,18 @@ export function PlanProvider({ children }) {
     // Se depende del repertorio SIN versiones aplicadas a propósito: los ids
     // son los mismos con o sin ellas, y colgarse de la lista ya fusionada haría
     // que cada carga de versiones dispare otra consulta de medios sin motivo.
-    deLaBaseOLaCopia({ conCopia, clave: llaveDeCopia('medios'), alUsarCopia: marcaCopia, pide: () => listExerciseMedia(exercisesBase.map((e) => e.id)) })
+    deLaBaseOLaCopia({ conCopia, clave: llaveDeCopia('medios'), alUsarCopia: marcaCopia, copiaPrimero, pide: () => listExerciseMedia(exercisesBase.map((e) => e.id)) })
       .then((rows) => { if (!cancelled) setMediasTodas(rows ?? []); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [exercisesBase, conCopia, llaveDeCopia, marcaCopia]);
+  }, [exercisesBase, conCopia, llaveDeCopia, marcaCopia, copiaPrimero]);
 
   useEffect(() => {
     let cancelled = false;
-    deLaBaseOLaCopia({ conCopia, clave: llaveDeCopia('master'), alUsarCopia: marcaCopia, pide: getMasterId, vacioNoSirve: true })
+    deLaBaseOLaCopia({ conCopia, clave: llaveDeCopia('master'), alUsarCopia: marcaCopia, copiaPrimero, pide: getMasterId, vacioNoSirve: true })
       .then((id) => { if (!cancelled) setMasterId(id); }).catch(() => {});
     return () => { cancelled = true; };
-  }, [conCopia, llaveDeCopia, marcaCopia, vuelta]);
+  }, [conCopia, llaveDeCopia, marcaCopia, vuelta, copiaPrimero]);
 
   /* Un programa por plan activo. Los de equipo solo cuentan mientras esa persona
      siga en el equipo (si el atleta la quita, su programa se esconde; la base no
