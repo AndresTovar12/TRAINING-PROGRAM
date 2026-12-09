@@ -8,8 +8,7 @@ import {
 import { desplazamientoDe } from '@/lib/actividades';
 import { pasoDeCarrera } from '@/lib/pasoDeCarrera';
 import { sigueMovimiento } from '@/lib/movimientoNativo';
-import { anotaEnTraza, anotaSensorEnTraza, cierraTraza, empiezaTraza, grabaTraza, trazaEncendida, trazaPorOmision } from '@/lib/trazaGps';
-import { useAuth } from '@/contexts/AuthContext';
+import { anotaEnTraza, anotaSensorEnTraza, cierraTraza, empiezaTraza, grabaTraza } from '@/lib/trazaGps';
 import { enLaApp } from '@/lib/nativo';
 import { useEstadoOpcional, useStorageOpcional } from '@/contexts/AppStateContext';
 import { usePlanOpcional } from '@/contexts/PlanContext';
@@ -90,9 +89,6 @@ export function useUbicacionActual(activo) {
 
 /** El cronómetro de quien entró: `{ cronometro, segundos, inicia, pausa, reanuda, termina, descarta }`. `termina()` devuelve lo que hace falta para guardar y lo deja listo para borrarse con `descarta()`. */
 export function useCronometroLibre(userId) {
-  // «Guardar traza del GPS» viene encendida para el dueño (8 dic 2026), si nunca la ha tocado.
-  const { profile } = useAuth();
-  trazaPorOmision(!!profile?.is_owner);
   const [cronometro, setCronometro] = useState(() => (userId ? lee(userId) : null)); // (si cambia la persona, la app se vuelve a armar: no hace falta volver a leer)
   const [ahora, setAhora] = useState(() => Date.now());
 
@@ -151,7 +147,7 @@ export function useCronometroLibre(userId) {
   // Se recargó la página a media carrera grabando su traza: se sigue grabando la misma.
   const inicioConGps = cronometro?.gps ? cronometro.inicio : null;
   useEffect(() => {
-    if (inicioConGps != null && trazaEncendida() && !grabaTraza(inicioConGps)) empiezaTraza({ deporte: vivo.current?.deporte, desplazamiento: vivo.current?.desplazamiento ?? null, actividad: vivo.current?.actividad?.id ?? null, inicioMs: inicioConGps, app: enLaApp() ? 'iphone' : 'web' });
+    if (inicioConGps != null && !grabaTraza(inicioConGps)) empiezaTraza({ deporte: vivo.current?.deporte, desplazamiento: vivo.current?.desplazamiento ?? null, actividad: vivo.current?.actividad?.id ?? null, inicioMs: inicioConGps, app: enLaApp() ? 'iphone' : 'web' });
   }, [inicioConGps]);
   useEffect(() => {
     if (!conGps) return undefined;
@@ -230,8 +226,8 @@ export function useCronometroLibre(userId) {
         ...(gps ? { desplazamiento: (actividad ? desplazamientoDe(actividad) : null) ?? familiaDelDeporte(deporte) } : {}),
       };
       enCurso.current = { lecturas: [], metros: 0, arranque: nuevo.inicio, reanudadoEn: null, pausadoEn: null, pausasAlUltimo: 0 };
-      // «Guardar traza del GPS» (cuentas de prueba, Ajustes de la carrera): esta carrera se graba punto por punto.
-      if (gps && trazaEncendida()) empiezaTraza({ deporte, desplazamiento: nuevo.desplazamiento ?? null, actividad: actividad?.id ?? null, inicioMs: nuevo.inicio, app: enLaApp() ? 'iphone' : 'web' });
+      // Toda carrera con mapa graba su traza (8 dic 2026, `lib/trazaGps.js`): al guardarla sube sola (`lib/trazaGpsApi.js`).
+      if (gps) empiezaTraza({ deporte, desplazamiento: nuevo.desplazamiento ?? null, actividad: actividad?.id ?? null, inicioMs: nuevo.inicio, app: enLaApp() ? 'iphone' : 'web' });
       cambia(nuevo);
     },
     pausa: () => cambia(pausar(cronometro)),

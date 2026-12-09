@@ -1,7 +1,8 @@
 /* LA TRAZA DEL GPS (2 nov 2026, bug «parado en la calle sumó 50 m»). Para probar con lo que pasó de verdad en la calle, y no con ruido inventado.
 
-   Solo cuentas de prueba (y el dueño): en «Ajustes de la carrera», «Guardar traza del GPS». Con eso, en una carrera con GPS se anota cada punto y cada aviso
-   del sensor de movimiento, y «Exportar la última traza» la entrega como archivo JSON (en el iPhone, el menú de compartir: Archivos, AirDrop…).
+   DESDE EL 8 DIC 2026, TODA CARRERA CON MAPA, DE CUALQUIER CUENTA, la graba (sin interruptor ni nada en pantalla): cada punto y cada aviso del sensor de
+   movimiento. Al guardar la carrera sube sola, comprimida, al bucket privado `trazas` (`lib/trazaGpsApi.js`; con la cola del teléfono si no hay señal) y se
+   borra del teléfono. Solo el dueño la puede leer y se borra sola a los 90 días (función `limpia-trazas`). `scripts/baja-trazas.mjs` las baja para revisarlas.
    `scripts/prueba-ruta.mjs` la reproduce con `reproduceTraza`: los avisos del sensor pasan por las mismas funciones que en el teléfono
    (`lib/sensorDeMovimiento.js`) y cada punto por `pasoDeCarrera`. Lo mismo que hace la carrera.
 
@@ -13,8 +14,8 @@
        `cadencia?` y `ritmo?`. Además, cada cambio de marcha que decidió la carrera: 'marcha' `{ a: 'quieto' | 'en-marcha', motivo }` (solo para leerlo: la
        prueba lo vuelve a decidir).
      · `paradas` (opcional, se escribe a mano): `[[desde, hasta], …]`, las veces que de verdad se detuvo. Sin ellas, la prueba las estima con el GPS (`analizaTraza`).
-   Las `traza-gps/1` y `/2` (builds 79 y 80) se siguen leyendo (sin rebote: mandan las reglas del GPS). Vive en el teléfono (`localStorage`, solo la última,
-   hasta 3 horas) y nunca se sube. */
+   Las `traza-gps/1` y `/2` (builds 79 y 80) se siguen leyendo (sin rebote: mandan las reglas del GPS). Mientras se graba vive en el teléfono (`localStorage`,
+   solo la última, hasta 3 horas). */
 
 import { carreraNueva, pasoDeCarrera } from './pasoDeCarrera.js';
 import { cronometroNuevo, familiaDelDeporte, pausa, segundosDe } from './entrenoLibre.js';
@@ -23,7 +24,7 @@ import { conActividad, conInicio, conPasos, conPermiso, conRebote, sensorNuevo, 
 
 export const FORMATO_DE_TRAZA = 'traza-gps/3';
 const FORMATOS_QUE_SE_LEEN = ['traza-gps/1', 'traza-gps/2', FORMATO_DE_TRAZA];
-const LLAVE_ENCENDIDA = 'ajustes:traza-gps';
+const LLAVE_ENCENDIDA = 'ajustes:traza-gps'; // el interruptor de antes (hasta el 8 dic 2026): se borra al arrancar
 const LLAVE_TRAZA = 'tl:traza-gps';
 const MAXIMO_DE_FILAS = 3 * 3600;
 const MAXIMO_DE_EVENTOS = 6 * 3600;
@@ -131,7 +132,11 @@ export function reproduceTraza(traza, { sinSensor = false, pausaAutomatica = tru
     if (conRitmo) ritmos.push(enVivo(e.muestras, segundosDe(e.cronometro, inicioMs + f.t * 1000), { parado: e.parado }).ritmoSKm);
     distancias.push(enVivo(e.muestras).distanciaM);
   }
-  return { distanciaM: enVivo(e.muestras).distanciaM, pausas, reanudas, marchas, metros, distancias, muestras: e.muestras, ...(conRitmo ? { ritmos } : {}) };
+  // `segundos`: el tiempo que contó el cronómetro (sin pausas) al último punto; `totalS`: de la primera a la última fila.
+  const ultimaFila = traza.filas?.at(-1);
+  const segundos = ultimaFila ? segundosDe(e.cronometro, inicioMs + ultimaFila.t * 1000) : 0;
+  const totalS = ultimaFila ? Math.round(ultimaFila.t - traza.filas[0].t) : 0;
+  return { distanciaM: enVivo(e.muestras).distanciaM, pausas, reanudas, marchas, metros, distancias, segundos, totalS, muestras: e.muestras, ...(conRitmo ? { ritmos } : {}) };
 }
 
 const percentil = (xs, p) => { if (!xs.length) return null; const o = [...xs].sort((a, b) => a - b); return o[Math.min(o.length - 1, Math.floor(p * o.length))]; };
@@ -163,6 +168,26 @@ export function paradasDe(traza) {
 }
 
 /**
+ * CUÁNTO BRINCA EL GPS (8 dic 2026, para las trazas reales): parado, el paso de cada segundo (m) dentro de las paradas; corriendo, cuánto se sale cada punto de
+ * la mitad entre el de antes y el de después (m). Solo lecturas de error ≤ 20 m. Percentiles 50/90, o `null`.
+ */
+export function brincoDelGps(traza, paradas = paradasDe(traza)) {
+  const buenas = (traza?.filas ?? []).filter((f) => f.pre <= 20);
+  const enParada = (t) => paradas.some((p) => t >= p.desde && t <= p.hasta);
+  const parado = [];
+  const corriendo = [];
+  for (let i = 1; i < buenas.length; i += 1) {
+    const [a, b] = [buenas[i - 1], buenas[i]];
+    if (b.t - a.t > 2) continue;
+    if (enParada(a.t) && enParada(b.t)) parado.push(metrosEntrePuntos(a, b) / (b.t - a.t));
+    const c = buenas[i + 1];
+    if (c && c.t - b.t <= 2 && !enParada(a.t) && !enParada(b.t) && !enParada(c.t)) corriendo.push(metrosEntrePuntos(b, { lat: (a.lat + c.lat) / 2, lon: (a.lon + c.lon) / 2 }));
+  }
+  const dos = (xs) => (xs.length ? [percentil(xs, 0.5), percentil(xs, 0.9)].map((x) => Math.round(x * 10) / 10) : null);
+  return { parado: dos(parado), corriendo: dos(corriendo) };
+}
+
+/**
  * Lo que dio una traza, parada por parada (puro): `{ paradas: [{ desde, hasta, pausaS, reanudaS }], enFalso: [s], rebote: { parado, enMarcha } }`. `pausaS`:
  * segundos desde que se detuvo hasta la pausa (`null` si no pausó); `reanudaS`: desde que arrancó hasta que se reanudó. `enFalso`: pausas fuera de toda
  * parada. `rebote`: el rebote (g, percentiles 10/50/90) parado y en marcha, para ajustar `REBOTE_MINIMO`.
@@ -188,19 +213,7 @@ export function analizaTraza(traza, r = reproduceTraza(traza)) {
 let actual = null;
 let reloj = null;
 
-/* Para el DUEÑO viene encendida si nunca la ha tocado (8 dic 2026): así cada carrera suya deja su traza para revisar la pausa y el ritmo. Si la apaga, se queda
-   apagada ('0'). Quien sabe si la cuenta es del dueño lo dice con `trazaPorOmision` (`useCronometroLibre`). */
-let encendidaPorOmision = false;
-export function trazaPorOmision(si) { encendidaPorOmision = !!si; }
-export function trazaEncendida() {
-  try {
-    const v = localStorage.getItem(LLAVE_ENCENDIDA);
-    return v === '1' || (v == null && encendidaPorOmision);
-  } catch { return false; }
-}
-export function ponTrazaEncendida(si) {
-  try { localStorage.setItem(LLAVE_ENCENDIDA, si ? '1' : '0'); } catch { /* sin almacenamiento: no se graba */ }
-}
+try { localStorage.removeItem(LLAVE_ENCENDIDA); } catch { /* sin almacenamiento (las pruebas de Node) */ }
 
 function guarda() {
   clearTimeout(reloj);
@@ -248,6 +261,21 @@ export function anotaSensorEnTraza(aviso, ahoraMs) {
 export function cierraTraza() {
   guarda();
   actual = null;
+}
+
+/** La traza de la carrera que arrancó en `inicioMs` (la que se graba o la última guardada), o `null`. */
+export function trazaDe(inicioMs) {
+  const t = actual?.inicioMs === inicioMs ? actual : ultimaTraza();
+  return t?.inicioMs === inicioMs && t.filas?.length ? t : null;
+}
+
+/** Ya va en la cola o ya subió: se borra del teléfono (la de esa carrera; si es otra, se deja). */
+export function borraTrazaDelTelefono(inicioMs) {
+  if (actual?.inicioMs === inicioMs) { clearTimeout(reloj); reloj = null; actual = null; }
+  try {
+    const t = JSON.parse(localStorage.getItem(LLAVE_TRAZA) ?? 'null');
+    if (t?.inicioMs === inicioMs) localStorage.removeItem(LLAVE_TRAZA);
+  } catch { /* sin almacenamiento */ }
 }
 
 /** «traza-gps-2026-11-02-1834.json» (la hora en que empezó, la del teléfono). */
