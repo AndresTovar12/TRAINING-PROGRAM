@@ -1,5 +1,5 @@
 diff --git a/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift b/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift
-index f26aeba..16e1d92 100644
+index f26aeba..d584c45 100644
 --- a/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift
 +++ b/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift
 @@ -54,7 +54,8 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
@@ -12,7 +12,7 @@ index f26aeba..16e1d92 100644
      ]
      private var locationManager: CLLocationManager?
      private var geofenceLocationManager: CLLocationManager?
-@@ -101,6 +102,49 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -101,6 +102,51 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
          DispatchQueue.main.async {
              _ = self.ensureGeofenceLocationManager()
          }
@@ -44,9 +44,11 @@ index f26aeba..16e1d92 100644
 +        m.distanceFilter = kCLDistanceFilterNone
 +        m.activityType = .fitness
 +        m.pausesLocationUpdatesAutomatically = false
++        delegadoDelCalentador.primero = true
 +        m.startUpdatingLocation()
 +        calentador = m
 +        calentadoDesde = Date()
++        registraTiempoGps("GPS encendido al abrir la app")
 +        let apaga = DispatchWorkItem { [weak self] in self?.apagaElCalentador() }
 +        apagaCalentador = apaga
 +        DispatchQueue.main.asyncAfter(deadline: .now() + Self.calentadorDuraS, execute: apaga)
@@ -62,7 +64,7 @@ index f26aeba..16e1d92 100644
      }
  
      @objc func start(_ call: CAPPluginCall) {
-@@ -126,13 +170,21 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -126,13 +172,21 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
              self.locationHeaders = self.stringHeaders(from: call.getObject("headers"))
              self.minIntervalMs = max(0, call.getDouble("minIntervalMs") ?? 0)
              self.lastPostedLocationTime = nil
@@ -86,13 +88,21 @@ index f26aeba..16e1d92 100644
  
              let background = call.getString("backgroundMessage") != nil
              self.allowStale = call.getBool("stale") ?? false
-@@ -145,11 +197,23 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -145,11 +199,31 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
                      return
                  }
              }
 -            return self.startUpdatingLocation()
 +            self.startUpdatingLocation()
 +            // Training Lab (parche, 8 dic 2026): el último punto del GPS que ya estaba encendido, al instante (si es de hace menos de 5 s).
++            if calentado != nil {
++                let ultimo = manager.location
++                let edad = ultimo.map { String(format: "%.1f s, error %.0f m", -$0.timestamp.timeIntervalSinceNow, $0.horizontalAccuracy) } ?? "sin punto"
++                let encendido = calentadoDesde.map { String(format: "%.1f", Date().timeIntervalSince($0)) } ?? "?"
++                registraTiempoGps("la carrera adoptó el GPS encendido hace \(encendido) s (último punto: \(edad))")
++            } else {
++                registraTiempoGps("la carrera encendió el GPS desde cero (no estaba encendido)")
++            }
 +            if calentado != nil, let ultimo = manager.location, -ultimo.timestamp.timeIntervalSinceNow < 5 {
 +                self.locationManager(manager, didUpdateLocations: [ultimo])
 +            }
@@ -112,7 +122,7 @@ index f26aeba..16e1d92 100644
          let externalPower = [
              .full,
              .charging
-@@ -159,6 +223,21 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -159,6 +233,21 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
                  ? kCLLocationAccuracyBestForNavigation
                  : kCLLocationAccuracyBest
          )
@@ -134,7 +144,7 @@ index f26aeba..16e1d92 100644
          var distanceFilter = call.getDouble("distanceFilter")
          // It appears that setting manager.distanceFilter to 0 can prevent
          // subsequent location updates. See issue #88.
-@@ -169,6 +248,8 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -169,6 +258,8 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
          manager.allowsBackgroundLocationUpdates = background
          manager.showsBackgroundLocationIndicator = background
          manager.pausesLocationUpdatesAutomatically = false
@@ -143,7 +153,7 @@ index f26aeba..16e1d92 100644
      }
  
      private func handlePermissions(_ manager: CLLocationManager, background: Bool) -> Bool {
-@@ -1079,3 +1160,10 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -1079,3 +1170,30 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
      }
  
  }
@@ -151,6 +161,26 @@ index f26aeba..16e1d92 100644
 +/// Training Lab (parche, 8 dic 2026): el delegado del GPS encendido al abrir la app. No hace nada con los puntos: solo mantiene el GPS con señal hasta que la
 +/// carrera lo adopta (`start`).
 +final class DelegadoDelCalentador: NSObject, CLLocationManagerDelegate {
-+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {}
++    var primero = true
++    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
++        guard primero, let p = locations.last else { return }
++        primero = false
++        registraTiempoGps(String(format: "primer punto del GPS encendido al abrir (error %.0f m)", p.horizontalAccuracy))
++    }
 +    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
++}
++
++/// Training Lab (parche, 9 dic 2026): un registro con la hora y los segundos desde que se abrió la app, para medir los tiempos reales en el iPhone.
++/// Se ven en la app Consola de la Mac (iPhone conectado) buscando «TL-TIEMPOS».
++func registraTiempoGps(_ texto: String) {
++    var info = kinfo_proc()
++    var tamano = MemoryLayout<kinfo_proc>.stride
++    var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
++    var desde = "?"
++    if sysctl(&mib, u_int(mib.count), &info, &tamano, nil, 0) == 0 {
++        let t = info.kp_proc.p_un.__p_starttime
++        desde = String(format: "%.3f", Date().timeIntervalSince1970 - (Double(t.tv_sec) + Double(t.tv_usec) / 1_000_000))
++    }
++    let hora = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withTime, .withColonSeparatorInTime, .withFractionalSeconds])
++    NSLog("TL-TIEMPOS %@ (+%@ s desde que abrió) gps: %@", hora, desde, texto)
 +}
