@@ -140,7 +140,7 @@ prueba('guardar, borrar y ver las llaves tampoco esperan más de 3 s', async () 
 seccion('3. La carga del perfil al entrar (la de AuthContext)');
 /** Una carga con el almacén de verdad y un servidor falso. `servidor`: 'contesta' | 'cuelga' (nunca) | 'tarda' (cuando se suelte) | 'sin-senal'. */
 function carga(uid, { servidor = 'contesta', haySenal = true } = {}) {
-  const c = { pedidos: [], perfil: null, deLaCopia: null, fallas: [], suelta: null };
+  const c = { pedidos: [], perfil: null, deLaCopia: null, fallas: [], suelta: null, entregas: [] };
   c.cancela = cargaElPerfil({
     uid,
     leeCopia: () => leeDelTelefono(`tl:perfil:${uid}`),
@@ -152,19 +152,23 @@ function carga(uid, { servidor = 'contesta', haySenal = true } = {}) {
       return Promise.resolve({ data: perfilDe(uid), error: null, status: 200 });
     },
     haySenal: () => haySenal,
-    alPerfil: (perfil, { deLaCopia }) => { c.perfil = perfil; c.deLaCopia = deLaCopia; },
+    alPerfil: (perfil, { deLaCopia }) => { c.perfil = perfil; c.deLaCopia = deLaCopia; c.entregas.push({ t: reloj.ahora, deLaCopia }); },
     alFalla: () => { c.fallas.push(reloj.ahora); },
   });
   return c;
 }
-prueba('Preferences contesta: entra con el perfil del servidor sin esperar ningún tope', async () => {
+prueba('con copia y señal: entra AL INSTANTE con la copia y luego la reemplaza el perfil del servidor (8 dic 2026)', async () => {
   modo('contesta');
   const uid = id('d');
   telefono.datos.set(`tl:perfil:${uid}`, JSON.stringify(perfilDe(uid)));
   const inicio = reloj.ahora;
-  const c = carga(uid);
+  const c = carga(uid, { servidor: 'tarda' });
   await vueltas();
-  assert.deepEqual(c.pedidos, [inicio]);
+  assert.deepEqual(c.entregas, [{ t: inicio, deLaCopia: true }], 'la copia no salió de inmediato');
+  assert.deepEqual(c.pedidos, [inicio], 'con señal también se pide al servidor');
+  c.suelta();
+  await vueltas();
+  assert.deepEqual(c.entregas.map((x) => x.deLaCopia), [true, false]);
   assert.deepEqual(c.perfil, perfilDe(uid));
   assert.equal(c.deLaCopia, false);
   await avanza(TOPE_DE_LA_CARGA_MS * 2);

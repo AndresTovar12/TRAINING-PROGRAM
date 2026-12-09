@@ -29,6 +29,8 @@ console.log('Dónde abre el mapa');
 await prueba('ubicación guardada: lee el texto de localStorage o regresa null', () => {
   assert.deepEqual(ubicacionGuardada('{"lat":21.16,"lon":-86.85,"t":5}'), { lat: 21.16, lng: -86.85 });
   assert.equal(ubicacionGuardada(null), null);
+  // Desde el 8 dic 2026 se guarda también la hora (`en`, ms).
+  assert.deepEqual(ubicacionGuardada('{"lat":21.16,"lon":-86.85,"en":1796780000000}'), { lat: 21.16, lng: -86.85, en: 1796780000000 });
   assert.equal(ubicacionGuardada('basura{'), null);
   assert.equal(ubicacionGuardada('{"lat":"x","lon":1}'), null);
 });

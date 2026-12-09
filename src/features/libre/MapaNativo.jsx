@@ -134,7 +134,7 @@ export default function MapaNativo({ muestras, sigue = true, interactivo = false
       if (r != null) e.rumbo = r;
       return e.rumbo;
     };
-    const ponCamara = async ({ donde = null, salto = false, duracion = 0.8 } = {}) => {
+    const ponCamara = async ({ donde = null, salto = false, duracion = 0.8, sinPunto = false } = {}) => {
       const pitch = e.en3d ? ANGULO_3D : 0;
       /* EL GIRO TIENE UNA SOLA MANO (30 oct 2026): si la brújula gira este mapa (`setHeadingFollow`), la página NO manda rumbo: el suyo llegaba atrasado por el
          puente y, en el carro, el mapa regresaba 2-3° y volvía a avanzar. El iPhone gira con la brújula (o con el rumbo del GPS yendo a más de 2 m/s, ver el
@@ -146,7 +146,7 @@ export default function MapaNativo({ muestras, sigue = true, interactivo = false
           await puenteDelMapa().followCamera({
             id, ...(donde ? { lat: donde.lat, lng: donde.lng } : {}), ...(curso != null ? { course: curso } : {}),
             ...(typeof donde?.precision === 'number' ? { accuracy: donde.precision } : {}),
-            zoom: ZOOM_SIGUE, pitch, ...(heading != null ? { heading } : {}), duration: duracion, jump: salto, marcador,
+            zoom: ZOOM_SIGUE, pitch, ...(heading != null ? { heading } : {}), duration: duracion, jump: salto, marcador: marcador && !sinPunto,
           });
           return;
         } catch (err) {
@@ -179,11 +179,18 @@ export default function MapaNativo({ muestras, sigue = true, interactivo = false
       if (!e.vivo || !e.listo) return;
       const { puntos: ruta, sigue: sigueAhora } = dato.current;
       if (!sigueAhora || !e.siguiendo) { if (marcador) mueveSoloAlCorredor(ruta); return; } // en el resumen, o movió el mapa con el dedo
-      // Sin puntos todavía (antes de salir), la última ubicación conocida; sin nada, no se mueve.
-      const donde = ruta.at(-1) ?? (e.conocido ? e.centroInicial : null);
-      if (!donde) return;
+      /* SIN PUNTO REAL TODAVÍA (8 dic 2026): el mapa ya abrió en la última ubicación guardada; ahí se queda la cámara, SIN puntito (no es dónde estás). El primer
+         punto real del GPS llega de golpe: el puntito aparece directo en su lugar, sin deslizarse desde la ubicación guardada. */
+      const real = ruta.at(-1) ?? null;
+      if (!real) {
+        if (primera && e.conocido) ponCamara({ salto: true, duracion: 0, sinPunto: true }).catch((err) => console.warn('Mapa nativo (cámara):', err));
+        return;
+      }
+      const donde = real;
+      const primerReal = !e.yaHayPunto;
+      e.yaHayPunto = true;
       // Sin ubicación al abrir, el mapa estaba en todo México: la primera llega de golpe (sin animar desde tan lejos).
-      const salto = primera || e.necesitaZoom;
+      const salto = primera || e.necesitaZoom || primerReal;
       // Menos de un metro es el temblor del GPS: no se mueve (salvo que haya cambiado la precisión: el círculo del punto se encoge al mejorar la señal).
       const mismaPrecision = Math.abs((donde.precision ?? 0) - (e.ultimaPrecision ?? 0)) < 3;
       if (!salto && e.ultimoCentro && metrosEntre(e.ultimoCentro, donde) < 1 && mismaPrecision) return;
@@ -267,6 +274,9 @@ export default function MapaNativo({ muestras, sigue = true, interactivo = false
           // Como Aura: edificios en 3D y brújula, pero sin letreros de negocios. Sin gestos cuando no es interactivo para no robar el scroll.
           mapType: 'standard', colorScheme: ESQUEMA, showsPointsOfInterest: false, showsCompass: !(pantallaCompleta && dato.current.sigue), showsBuildings: true, showsScale: false, showsTraffic: false,
           gestures: { scroll: interactivo, zoom: interactivo, rotate: false, pitch: false },
+          // El mapa grande que sigue NACE mirando hacia donde apunta el iPhone (8 dic 2026; la brújula ya está encendida desde que se abrió la app, parche del
+          // plugin): antes nacía al norte y la brújula lo giraba ~2 s al abrir. Un iPhone con el plugin viejo lo ignora.
+          giroDeBrujula: pantallaCompleta && dato.current.sigue && !e.norteArriba,
         },
       }, () => avisaListo());
       let mapa;

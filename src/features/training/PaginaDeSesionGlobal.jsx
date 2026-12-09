@@ -9,7 +9,7 @@ import { sinDuracion } from '@/lib/sesiones';
 import { guiadoDe } from '@/lib/stickers/ficha';
 import { filaDelRecordDelPlan, miles } from '@/lib/paginaDelEntreno';
 import { desdeKilos, etiquetaUnidad } from '@/lib/unidades';
-import { useProgramadoDeLaSesion } from '@/features/stickers/HojaDeSesion';
+import { useProgramadoDeLaSesion } from '@/features/stickers/programadoDeLaSesion';
 import CelebracionLibre from '@/features/libre/CelebracionLibre';
 import ResumenDeSesion from './ResumenDeSesion';
 

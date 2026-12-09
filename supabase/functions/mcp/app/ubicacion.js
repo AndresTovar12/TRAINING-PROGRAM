@@ -48,8 +48,8 @@ const CALCULOS_PARA_SUAVIZAR = 3;
 export const RITMO_TRAS_CORTE_S = 8;
 export const RITMO_TRAS_CORTE_M = 15;
 /** Al arrancar la carrera: nada de ritmo hasta tener estos segundos y metros. */
-export const RITMO_AL_ARRANCAR_S = 10;
-export const RITMO_AL_ARRANCAR_M = 20;
+export const RITMO_AL_ARRANCAR_S = 3;
+export const RITMO_AL_ARRANCAR_M = 5;
 /** Dos puntos seguidos con más de esto (s) entre ellos: un hueco del GPS (un túnel). El ritmo vuelve a medir desde el punto de después. */
 const HUECO_RITMO_S = 5;
 

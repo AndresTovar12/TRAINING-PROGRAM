@@ -57,6 +57,9 @@ const horaDeAhora = () => {
 /* `actividad`: la que eligió (`lib/actividades.js`; desde el 23 oct 2026, Activity Tracker): su nombre y su ícono se ven aquí, y si NO lleva mapa (gimnasio, pádel) «listo
    para empezar» enseña la hora en grande en vez del mapa y arranca el cronómetro sin GPS. Con mapa, «INICIAR» espera a que el GPS esté listo (en Aura los primeros
    segundos daban ritmos absurdos); «Empezar sin GPS» (en Ajustes) sigue ahí por si la señal no llega. */
+/** Cada cuánto se publica la carrera en la pantalla bloqueada (Live Activity) y en el reloj. */
+const CADA_PUBLICA_MS = 2000;
+
 export default function PantallaDeCarrera({ userId, crono, pendiente = null, actividad = null, alEmpezar, alMinimizar, alCambiarDeporte, alGuardado }) {
   const { cronometro, segundos, muestras, parado } = crono;
   const { avisa } = useAviso();
@@ -114,7 +117,7 @@ export default function PantallaDeCarrera({ userId, crono, pendiente = null, act
   const pulso = usePulsoDelReloj(corriendoLibre);
 
   /* La pantalla bloqueada, la isla dinámica y el Apple Watch: tiempo, distancia y ritmo. Con el GPS del teléfono corriendo, la app sigue despierta aunque se bloquee la pantalla, así que se
-     actualiza cada 10 s (el cronómetro avanza solo, con la hora de inicio, que no cambia mientras no se pause). Pausa y reanudar se mandan al instante.
+     actualiza cada 2 s (el cronómetro avanza solo, con la hora de inicio, que no cambia mientras no se pause). Pausa y reanudar se mandan al instante.
      Desde el 2 nov 2026 la pantalla bloqueada es la tarjeta negra de la vista de mapa: los números van sin unidad (la etiqueta la lleva) y, en pausa, el tiempo fijo. */
   const vivos = useRef({});
   useEffect(() => { vivos.current = { km, ritmo: vivo.ritmoSKm, promedio, segundos, nombre, deporte, enBici, enAgua, cronometro, pulso, crono }; });
@@ -137,7 +140,10 @@ export default function PantallaDeCarrera({ userId, crono, pendiente = null, act
       enviaAlReloj({ ...alReloj, deporte: v.deporte });
     };
     publica();
-    const id = setInterval(publica, 10000);
+    // Cada 2 s (8 dic 2026; antes 10): la distancia y el ritmo de la pantalla bloqueada casi al día. El reloj de la tarjeta cuenta solo (`inicioMs`), no
+    // necesita esto. Apple no publica un tope para lo que la app actualiza ella misma, pero frena a quien actualiza muy seguido: 2 s y no 1. Si nada cambió, no
+    // se manda nada (`muestraEnPantallaBloqueada` y `enviaAlReloj` comparan con lo último).
+    const id = setInterval(publica, CADA_PUBLICA_MS);
     return () => clearInterval(id);
   }, [corriendoLibre, pausado, automatica]);
   useEffect(() => () => { quitaDePantallaBloqueada(); terminaEnReloj(); }, []);

@@ -1,5 +1,5 @@
 diff --git a/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift b/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift
-index f26aeba..0f0945a 100644
+index f26aeba..16e1d92 100644
 --- a/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift
 +++ b/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift
 @@ -54,7 +54,8 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
@@ -12,7 +12,90 @@ index f26aeba..0f0945a 100644
      ]
      private var locationManager: CLLocationManager?
      private var geofenceLocationManager: CLLocationManager?
-@@ -149,7 +150,15 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -101,6 +102,49 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+         DispatchQueue.main.async {
+             _ = self.ensureGeofenceLocationManager()
+         }
++        // Training Lab (parche, 8 dic 2026): el GPS se enciende al abrir la app (ver `calienta`).
++        NotificationCenter.default.addObserver(self, selector: #selector(appActiva), name: UIApplication.didBecomeActiveNotification, object: nil)
++        NotificationCenter.default.addObserver(self, selector: #selector(appAlFondo), name: UIApplication.didEnterBackgroundNotification, object: nil)
++        DispatchQueue.main.async { if UIApplication.shared.applicationState == .active { self.calienta() } }
++    }
++
++    // MARK: GPS encendido al abrir la app (parche de Training Lab, 8 dic 2026)
++    // En cuanto la app se abre o vuelve del segundo plano, y SOLO si el permiso de ubicación ya está dado (aquí nunca se pide), el GPS se enciende sin esperar a la
++    // página: así, cuando la carrera lo pide, ya tiene señal. Es el MISMO GPS: `start` adopta este `CLLocationManager` en vez de crear otro (nunca hay dos
++    // encendidos) y entrega al instante su último punto. Si nadie lo pide en 2 minutos, o la app se va al fondo sin carrera, se apaga solo.
++    private var calentador: CLLocationManager?
++    private var calentadoDesde: Date?
++    private var apagaCalentador: DispatchWorkItem?
++    private let delegadoDelCalentador = DelegadoDelCalentador()
++    private static let calentadorDuraS: TimeInterval = 120
++
++    @objc private func appActiva() { DispatchQueue.main.async { self.calienta() } }
++    @objc private func appAlFondo() { DispatchQueue.main.async { self.apagaElCalentador() } }
++
++    private func calienta() {
++        guard locationManager == nil, calentador == nil else { return }
++        let m = CLLocationManager()
++        guard m.authorizationStatus == .authorizedWhenInUse || m.authorizationStatus == .authorizedAlways else { return }
++        m.delegate = delegadoDelCalentador
++        m.desiredAccuracy = kCLLocationAccuracyBest
++        m.distanceFilter = kCLDistanceFilterNone
++        m.activityType = .fitness
++        m.pausesLocationUpdatesAutomatically = false
++        m.startUpdatingLocation()
++        calentador = m
++        calentadoDesde = Date()
++        let apaga = DispatchWorkItem { [weak self] in self?.apagaElCalentador() }
++        apagaCalentador = apaga
++        DispatchQueue.main.asyncAfter(deadline: .now() + Self.calentadorDuraS, execute: apaga)
++    }
++
++    private func apagaElCalentador() {
++        apagaCalentador?.cancel()
++        apagaCalentador = nil
++        calentador?.stopUpdatingLocation()
++        calentador?.delegate = nil
++        calentador = nil
++        calentadoDesde = nil
+     }
+ 
+     @objc func start(_ call: CAPPluginCall) {
+@@ -126,13 +170,21 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+             self.locationHeaders = self.stringHeaders(from: call.getObject("headers"))
+             self.minIntervalMs = max(0, call.getDouble("minIntervalMs") ?? 0)
+             self.lastPostedLocationTime = nil
++            // Training Lab (parche, 8 dic 2026): si el GPS ya está encendido desde que se abrió la app (`calienta`), se usa ESE (no se reinicia ni hay dos).
++            let calentado = self.calentador
++            let calentadoDesde = self.calentadoDesde
++            self.apagaCalentador?.cancel()
++            self.apagaCalentador = nil
++            self.calentador = nil
++            self.calentadoDesde = nil
+             // Create fresh location manager and initialize date
+-            self.locationManager = CLLocationManager()
++            self.locationManager = calentado ?? CLLocationManager()
+             guard let manager = self.locationManager else {
+                 return call.reject("Failed to create location manager")
+             }
+             manager.delegate = self
+-            self.created = Date()
++            // Con el GPS ya encendido, valen los puntos desde que se encendió (no los guardados de antes).
++            self.created = calentadoDesde ?? Date()
+ 
+             let background = call.getString("backgroundMessage") != nil
+             self.allowStale = call.getBool("stale") ?? false
+@@ -145,11 +197,23 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+                     return
+                 }
+             }
+-            return self.startUpdatingLocation()
++            self.startUpdatingLocation()
++            // Training Lab (parche, 8 dic 2026): el último punto del GPS que ya estaba encendido, al instante (si es de hace menos de 5 s).
++            if calentado != nil, let ultimo = manager.location, -ultimo.timestamp.timeIntervalSinceNow < 5 {
++                self.locationManager(manager, didUpdateLocations: [ultimo])
++            }
          }
      }
  
@@ -29,7 +112,7 @@ index f26aeba..0f0945a 100644
          let externalPower = [
              .full,
              .charging
-@@ -159,6 +168,21 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -159,6 +223,21 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
                  ? kCLLocationAccuracyBestForNavigation
                  : kCLLocationAccuracyBest
          )
@@ -51,7 +134,7 @@ index f26aeba..0f0945a 100644
          var distanceFilter = call.getDouble("distanceFilter")
          // It appears that setting manager.distanceFilter to 0 can prevent
          // subsequent location updates. See issue #88.
-@@ -169,6 +193,8 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -169,6 +248,8 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
          manager.allowsBackgroundLocationUpdates = background
          manager.showsBackgroundLocationIndicator = background
          manager.pausesLocationUpdatesAutomatically = false
@@ -60,3 +143,14 @@ index f26aeba..0f0945a 100644
      }
  
      private func handlePermissions(_ manager: CLLocationManager, background: Bool) -> Bool {
+@@ -1079,3 +1160,10 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+     }
+ 
+ }
++
++/// Training Lab (parche, 8 dic 2026): el delegado del GPS encendido al abrir la app. No hace nada con los puntos: solo mantiene el GPS con señal hasta que la
++/// carrera lo adopta (`start`).
++final class DelegadoDelCalentador: NSObject, CLLocationManagerDelegate {
++    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {}
++    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
++}
