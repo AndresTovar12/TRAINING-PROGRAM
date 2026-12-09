@@ -44,15 +44,19 @@ let foto = Object.freeze({ usuario: null, cosas: Object.freeze([]), enVuelo: nul
 let fotoDeLaCola = { usuario: null, cosas: [], enVuelo: null };
 let delEstado = { usuario: null, cosas: 0 };
 
+/** Lo que sube por la cola pero NO se enseña (8 dic 2026): la traza del GPS. No cuenta en «N cosas por subir», ni en el aviso al cerrar sesión. */
+export const TIPOS_QUE_NO_SE_VEN = new Set(['traza-gps']);
+
 function rehaceFoto() {
   const deEsta = delEstado.usuario && delEstado.usuario === fotoDeLaCola.usuario ? delEstado.cosas : 0;
+  const visibles = fotoDeLaCola.cosas.filter((c) => !TIPOS_QUE_NO_SE_VEN.has(c.tipo));
   foto = Object.freeze({
     usuario: fotoDeLaCola.usuario,
-    cosas: fotoDeLaCola.cosas,
-    enVuelo: fotoDeLaCola.enVuelo,
+    cosas: Object.freeze(visibles),
+    enVuelo: visibles.some((c) => c.id === fotoDeLaCola.enVuelo) ? fotoDeLaCola.enVuelo : null,
     delEstado: deEsta,
-    porSubir: fotoDeLaCola.cosas.length + deEsta,
-    rechazadas: Object.freeze(fotoDeLaCola.cosas.filter((c) => c.rechazo)),
+    porSubir: visibles.length + deEsta,
+    rechazadas: Object.freeze(visibles.filter((c) => c.rechazo)),
   });
   for (const f of [...escuchas]) { try { f(); } catch { /* una pantalla que falla no apaga a las demás */ } }
 }
