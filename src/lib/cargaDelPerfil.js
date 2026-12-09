@@ -4,8 +4,9 @@
    EL CAMINO (el mismo de antes, 17 oct y 1 nov 2026):
      1. En la app de iPhone, la copia del perfil que dejó la última entrada (`leeCopia`). Su lectura tiene su propio tope de 3 s (`lib/almacenDelTelefono.js`):
         si el teléfono no contesta, se sigue sin copia.
-     2. Sin señal y con copia: la copia, de una vez.
-     3. Si no, el servidor, hasta 3 veces (esperando 2 y 4 s). Si un intento falla por señal y hay copia, la copia.
+     2. Con copia: la copia, DE UNA VEZ (8 dic 2026: antes, con señal, se esperaba al servidor y la app se quedaba en «Cargando tu perfil…» lo que tardara la red).
+        Con señal, además se le pide el perfil al servidor y, al llegar, reemplaza al de la copia (y se guarda como copia nueva).
+     3. Sin copia, el servidor, hasta 3 veces (esperando 2 y 4 s).
      4. Si no se logra, `alFalla`: «Cargando tu perfil…» deja de girar y ofrece «Reintentar» y «Salir» (auditoría p43).
 
    EL TOPE DE 15 S. Pase lo que pase en medio (el teléfono, el servidor o cualquier otra espera que no conteste), a los 15 s sin perfil también `alFalla`.
@@ -40,7 +41,8 @@ export function cargaElPerfil({ uid, leeCopia = null, pide, haySenal = () => tru
     try { copia = leeCopia ? await leeCopia() : null; } catch { copia = null; }
     if (cancelada) return;
     const sirve = copia?.id === uid;
-    if (sirve && !haySenal()) { entrega(copia, true); return; }
+    if (sirve) entrega(copia, true);
+    if (sirve && !haySenal()) return;
     for (let intento = 0; intento < INTENTOS_DEL_PERFIL && !cancelada; intento += 1) {
       if (intento > 0) await espera(intento * 2000);
       if (cancelada) return;
@@ -50,15 +52,15 @@ export function cargaElPerfil({ uid, leeCopia = null, pide, haySenal = () => tru
         if (!error && data) { entrega(data, false); return; }
         if (error && esFaltaDeSenal(error, status)) {
           alSinSenal();
-          if (sirve) { entrega(copia, true); return; }
+          if (sirve) return; // ya se ve la copia: en cuanto vuelva la señal se lee el de verdad (AuthContext)
         }
       } catch {
-        /* sin señal: se reintenta (o, con copia, se usa la copia) */
+        /* sin señal: se reintenta (con copia, ya se ve la copia) */
         if (cancelada) return;
-        if (sirve) { alSinSenal(); entrega(copia, true); return; }
+        if (sirve) { alSinSenal(); return; }
       }
     }
-    if (cancelada) return;
+    if (cancelada || sirve) return; // con la copia puesta no hay nada que avisar
     temporizador.quita(tope);
     alFalla();
   })();

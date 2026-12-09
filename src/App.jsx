@@ -22,10 +22,7 @@ import UnirseAlEquipo from '@/features/auth/UnirseAlEquipo';
 import Inicio, { CuentaEnCamino } from '@/features/inicio/Inicio';
 import { esInvitado, invitacionPendiente, marcaInvitado, olvidaInvitacionPendiente } from '@/features/inicio/marcas';
 import { correoPorConfirmarDe, cuentaNaciendo } from '@/features/inicio/cuentaNueva';
-import LandingPage from '@/features/landing/LandingPage';
 import TrainingApp from '@/features/training/TrainingApp';
-import AdminApp from '@/features/admin/AdminApp';
-import ProfileScreen from '@/features/profile/ProfileScreen';
 import PermisoIA from '@/features/ia/PermisoIA';
 import { rutaDeTienda } from '@/lib/tiendaApi';
 import { compraPendiente, ligaDeCompra } from '@/lib/compraApi';
@@ -35,6 +32,11 @@ import { AvisoDeLaCola, AvisoSinConexion } from '@/components/SinConexion';
 
 // La tienda pública (`/@usuario`, `/@usuario/plan`): la ve cualquiera, con o sin cuenta. Va aparte para que quien solo usa la app no la baje.
 const TiendaPublica = lazy(() => import('@/features/tienda/TiendaPublica'));
+/* QUE ABRA RÁPIDO (8 dic 2026, la app tardaba ~5.5 s en abrir): el panel del coach, la presentación de la web y «Mi perfil» se bajan SOLO cuando se usan. Antes
+   iban en el mismo archivo que todo lo demás y el iPhone leía ~3 MB de código antes de dibujar nada; un atleta leía el panel del coach completo sin usarlo. */
+const AdminApp = lazy(() => import('@/features/admin/AdminApp'));
+const LandingPage = lazy(() => import('@/features/landing/LandingPage'));
+const ProfileScreen = lazy(() => import('@/features/profile/ProfileScreen'));
 const Catalogo = lazy(() => import('@/features/catalogo/Catalogo'));
 import { FONT, KP, UI, oficioCorto } from '@/lib/theme';
 import { Fijo } from '@/components/PantallaCompleta';
@@ -222,7 +224,7 @@ function AccountMenu({ perfil, onPerfil }) {
         </div>
       )}
     </Fijo>
-    {profileOpen && <ProfileScreen enfoque={typeof profileOpen === 'string' ? profileOpen : null} onClose={() => setProfileOpen(false)} />}
+    {profileOpen && <Suspense fallback={null}><ProfileScreen enfoque={typeof profileOpen === 'string' ? profileOpen : null} onClose={() => setProfileOpen(false)} /></Suspense>}
     </>
   );
 }
@@ -345,10 +347,12 @@ function Entrada({ codigo, onCodigoUsado }) {
   const conPresentacion = !enLaApp();
   if (conPresentacion && pantalla === null) {
     return (
-      <LandingPage
-        onEntrar={() => setPantalla('puerta')}
-        onRegistrarse={() => setPantalla('puerta')}
-      />
+      <Suspense fallback={<Splash />}>
+        <LandingPage
+          onEntrar={() => setPantalla('puerta')}
+          onRegistrarse={() => setPantalla('puerta')}
+        />
+      </Suspense>
     );
   }
   /* Crear la cuenta con usuario y contraseña: el inicio, una pregunta por pantalla (ver `features/inicio`). Se abre desde «¿Nueva aquí? Crea tu cuenta»; con
@@ -606,7 +610,7 @@ export default function App() {
   if (profile.role === 'admin') {
     return (
       <PalabrasProvider perfil={profile}>
-        <AdminApp onAbrirPerfil={setPerfilDelCoach} />
+        <Suspense fallback={<Splash />}><AdminApp onAbrirPerfil={setPerfilDelCoach} /></Suspense>
         {/* Un coach también puede conectar su propio Apple Watch (Mi perfil → Dispositivos), y lo que entrene libre en el reloj le llega igual. */}
         <SincronizaReloj />
         <RecibeDelReloj />
