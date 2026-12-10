@@ -15,8 +15,9 @@ import { usePlanOpcional } from '@/contexts/PlanContext';
 import { vibra } from '@/lib/avisosNativos';
 import { TIPO_ENTRENO_LIBRE, conPendientes, cuentaDeEntrenos, entrenosRecientes, guardaEntrenoLibre, paginaDeEntrenos } from '@/lib/entrenoLibreApi';
 import {
-  descartaCarreraNativa, escuchaCarreraNativa, estadoDeCarreraNativa, guardaLaBandeja, pausaCarreraNativa, reanudaCarreraNativa,
+  descartaCarreraNativa, escuchaCarreraNativa, estadoDeCarreraNativa, guardaLaBandeja, pausaCarreraNativa, reanudaCarreraNativa, sigueFinDelReloj,
 } from '@/lib/carreraNativa';
+import { avisaQueTerminoElReloj } from '@/lib/relojApple';
 import { useCola } from '@/lib/colaDelTelefono';
 import { guardaEnElTelefono, leeDelTelefono } from '@/lib/almacenDelTelefono';
 import { alVolverLaSenal, haySenalAhora } from '@/lib/senal';
@@ -137,6 +138,8 @@ export function useCronometroLibre(userId) {
     };
     estadoDeCarreraNativa().then((r) => { if (r) adopta(r.cronometro); }).catch(() => {});
     guardaLaBandeja(guardaEntradaNativa(userId)).catch(() => {});
+    // El reloj que acompañó la carrera ya guardó su entreno: la app va por el pulso, como cuando lo cerraba la página.
+    sigueFinDelReloj(avisaQueTerminoElReloj);
     const quita = escuchaCarreraNativa('estado', (e) => adopta(e.cronometro ?? null));
     return () => { vigente = false; quita(); };
   }, [userId]);

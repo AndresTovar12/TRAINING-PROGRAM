@@ -103,6 +103,10 @@ export default function EntrenoLibre({ userId, unidadPeso = 'kg', variante = 'co
   const [eligiendo, setEligiendo] = useState(false);
   // La pantalla de carrera nativa (Entrega 2): si esta app la trae y no falló al abrir. Una carrera que ya va en el iPhone siempre se ve con ella.
   const [nativaFallo, setNativaFallo] = useState(false);
+  /* Con INICIAR en la pantalla nativa, `empieza` no corre aquí: en cuanto el cronómetro reflejado es de la carrera nativa, la actividad pendiente se limpia. Si
+     no, al terminar volvía «antes de salir» un instante (revisión de la Entrega 2, punto E). */
+  const corriendoNativa = !!crono.cronometro?.nativa;
+  if (corriendoNativa && pendiente) setPendiente(null);
   const usaNativa = carreraNativaSabida() === true && (!nativaFallo || !!crono.cronometro?.nativa);
   const elige = (act) => { setEligioAMano(true); setPendiente(act); setHoja('cronometro'); setEligiendo(false); };
   const eligeDeporte = (d) => elige(actividadDeDeporte(d));
