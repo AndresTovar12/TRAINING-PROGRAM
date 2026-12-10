@@ -1,5 +1,5 @@
 diff --git a/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift b/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift
-index f26aeba..223d8d3 100644
+index f26aeba..98347e0 100644
 --- a/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift
 +++ b/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift
 @@ -54,7 +54,10 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
@@ -14,13 +14,14 @@ index f26aeba..223d8d3 100644
      ]
      private var locationManager: CLLocationManager?
      private var geofenceLocationManager: CLLocationManager?
-@@ -101,6 +104,51 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -101,6 +104,79 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
          DispatchQueue.main.async {
              _ = self.ensureGeofenceLocationManager()
          }
 +        // Training Lab (parche, 8 dic 2026): el GPS se enciende al abrir la app (ver `calienta`).
 +        NotificationCenter.default.addObserver(self, selector: #selector(appActiva), name: UIApplication.didBecomeActiveNotification, object: nil)
 +        NotificationCenter.default.addObserver(self, selector: #selector(appAlFondo), name: UIApplication.didEnterBackgroundNotification, object: nil)
++        NotificationCenter.default.addObserver(self, selector: #selector(appVuelve), name: UIApplication.willEnterForegroundNotification, object: nil)
 +        DispatchQueue.main.async { if UIApplication.shared.applicationState == .active { self.calienta() } }
 +    }
 +
@@ -35,7 +36,34 @@ index f26aeba..223d8d3 100644
 +    private static let calentadorDuraS: TimeInterval = 120
 +
 +    @objc private func appActiva() { DispatchQueue.main.async { self.calienta() } }
-+    @objc private func appAlFondo() { DispatchQueue.main.async { self.apagaElCalentador() } }
++    @objc private func appAlFondo() { DispatchQueue.main.async { self.apagaElCalentador(); self.pausaAlFondo() } }
++    @objc private func appVuelve() { DispatchQueue.main.async { self.reanudaAlVolver() } }
++
++    /* SIN ENTRENO EN CURSO, EL GPS SE DETIENE CUANDO LA APP SE VA AL FONDO DE VERDAD (parche de Training Lab, 10 dic 2026; revisión de la tanda 2). Se hace aquí,
++       con `didEnterBackground` (no con «inactiva»: el centro de control, las notificaciones o el aviso del permiso también la dejan inactiva), y sin depender de la
++       página, que puede dormirse antes de enterarse. Se detienen las lecturas pero se CONSERVA el mismo `CLLocationManager` (nunca hay otro, y la página no se
++       entera: sigue «encendido»); con `willEnterForeground` vuelve a leer solo. Con el permiso sin decidir (el aviso del sistema en pantalla) no se toca nada. */
++    private var pausadoPorFondo = false
++
++    private func pausaAlFondo() {
++        guard let manager = locationManager, !enSegundoPlano, isUpdatingLocation, manager.authorizationStatus != .notDetermined else { return }
++        manager.stopUpdatingLocation()
++        isUpdatingLocation = false
++        pausadoPorFondo = true
++        registraTiempoGps("app al fondo sin entreno en curso: GPS detenido")
++    }
++
++    private func reanudaAlVolver() {
++        guard pausadoPorFondo else { return }
++        pausadoPorFondo = false
++        guard locationManager != nil else { return }
++        startUpdatingLocation()
++        registraTiempoGps("app de vuelta: GPS leyendo otra vez (el mismo)")
++    }
++
++    /// El `CLLocationManager` que pidió el permiso mientras el aviso sigue en pantalla: si `stop` lo soltara, iOS podría cerrar el aviso. Se guarda hasta que la
++    /// persona contesta (`didChangeAuthorization`).
++    private var retenidoPorPermiso: CLLocationManager?
 +
 +    private func calienta() {
 +        guard locationManager == nil, calentador == nil else { return }
@@ -66,7 +94,7 @@ index f26aeba..223d8d3 100644
      }
  
      @objc func start(_ call: CAPPluginCall) {
-@@ -126,13 +174,21 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -126,13 +202,21 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
              self.locationHeaders = self.stringHeaders(from: call.getObject("headers"))
              self.minIntervalMs = max(0, call.getDouble("minIntervalMs") ?? 0)
              self.lastPostedLocationTime = nil
@@ -90,7 +118,7 @@ index f26aeba..223d8d3 100644
  
              let background = call.getString("backgroundMessage") != nil
              self.allowStale = call.getBool("stale") ?? false
-@@ -145,11 +201,31 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -145,11 +229,31 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
                      return
                  }
              }
@@ -124,7 +152,7 @@ index f26aeba..223d8d3 100644
          let externalPower = [
              .full,
              .charging
-@@ -159,6 +235,55 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -159,6 +263,57 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
                  ? kCLLocationAccuracyBestForNavigation
                  : kCLLocationAccuracyBest
          )
@@ -151,6 +179,8 @@ index f26aeba..223d8d3 100644
 +            if let manager = self.locationManager {
 +                manager.allowsBackgroundLocationUpdates = activo
 +                manager.showsBackgroundLocationIndicator = activo
++                // Apple describe «propiedad en true y luego startUpdatingLocation en primer plano»: se vuelve a llamar (no reinicia nada, sigue la misma lectura).
++                if activo, self.isUpdatingLocation { manager.startUpdatingLocation() }
 +            }
 +            registraTiempoGps(activo ? "GPS en segundo plano: SÍ (entreno en curso)" : "GPS en segundo plano: no (sin entreno en curso)")
 +            call.resolve()
@@ -180,7 +210,7 @@ index f26aeba..223d8d3 100644
          var distanceFilter = call.getDouble("distanceFilter")
          // It appears that setting manager.distanceFilter to 0 can prevent
          // subsequent location updates. See issue #88.
-@@ -166,9 +291,11 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -166,9 +321,11 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
              distanceFilter = kCLDistanceFilterNone
          }
          manager.distanceFilter = distanceFilter ?? kCLDistanceFilterNone
@@ -194,15 +224,36 @@ index f26aeba..223d8d3 100644
      }
  
      private func handlePermissions(_ manager: CLLocationManager, background: Bool) -> Bool {
-@@ -199,6 +326,7 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -197,8 +354,15 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+         DispatchQueue.main.async {
+             self.stopUpdatingLocation()
  
-             self.locationManager?.delegate = nil
+-            self.locationManager?.delegate = nil
++            // Con el permiso sin decidir (el aviso en pantalla), el manager se guarda hasta que la persona conteste: soltarlo puede cerrar el aviso.
++            if let manager = self.locationManager, manager.authorizationStatus == .notDetermined {
++                self.retenidoPorPermiso = manager
++            } else {
++                self.locationManager?.delegate = nil
++            }
              self.locationManager = nil
 +            self.enSegundoPlano = false
++            self.pausadoPorFondo = false
              self.created = nil
              self.locationBackendUrl = nil
              self.locationHeaders = [:]
-@@ -1079,3 +1207,30 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -894,6 +1058,11 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+         _ manager: CLLocationManager,
+         didChangeAuthorization status: CLAuthorizationStatus
+     ) {
++        // Training Lab (parche, 10 dic 2026): ya contestó el permiso: el manager guardado para no cerrar el aviso ya no hace falta.
++        if manager === retenidoPorPermiso, status != .notDetermined {
++            retenidoPorPermiso?.delegate = nil
++            retenidoPorPermiso = nil
++        }
+         if pendingPermissionRequestCall != nil && status != .notDetermined {
+             resolvePendingPermissionRequest()
+         }
+@@ -1079,3 +1248,30 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
      }
  
  }
