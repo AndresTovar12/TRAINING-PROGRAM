@@ -87,6 +87,12 @@ final class PantallaDeCarreraNativa {
         sincroniza()
     }
 
+    /// Solo el alto (al abrir): el ● se queda como estaba. Solo `ponAltoBarra` (el aviso `altoDeBarra` de la página) pone o quita el ● (revisión del build 166).
+    func ponSoloAltoBarra(_ alto: CGFloat) {
+        modelo.altoBarra = max(0, alto)
+        acomoda()
+    }
+
     /// `alto`: de la orilla de arriba de la barra al fondo de la pantalla. `circulo`: el ● que sobresale (con su aro), o `nil`.
     func ponAltoBarra(_ alto: CGFloat, circulo: (centro: CGPoint, radio: CGFloat)? = nil) {
         modelo.altoBarra = max(0, alto)
