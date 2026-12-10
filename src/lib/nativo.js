@@ -10,6 +10,7 @@
 
 import { Capacitor } from '@capacitor/core';
 import { usaFuenteDeUbicacion } from './ubicacion.js';
+import { carreraNativaDisponible, cierraCarreraNativa } from './carreraNativa.js';
 
 export const enLaApp = () => Capacitor.isNativePlatform();
 
@@ -70,7 +71,14 @@ async function enciende(reintento = false) {
     const arranque = plugin.start(
       { requestPermissions: true, stale: false, distanceFilter: 0, accuracy: nivelPuesto },
       (p, error) => {
-        if (error) { aTodas((e) => e.alError?.(error.code === 'NOT_AUTHORIZED' ? 'negado' : 'sin_senal')); return; }
+        if (error) {
+          /* «Ya estaba encendido» (ALREADY_STARTED, revisión de la Entrega 2, punto 11): el plugin lo contesta POR AQUÍ (`callback(null, error)`), no como
+             excepción: el `catch` de abajo nunca lo veía. Una escucha que quedó de antes (la página se recargó): se suelta y se arranca otra vez, una sola vez.
+             Si vuelve a pasar, se dice «sin señal» como cualquier otro error. */
+          if (error.code === 'ALREADY_STARTED' && !reintento) { reinicia(); return; }
+          aTodas((e) => e.alError?.(error.code === 'NOT_AUTHORIZED' ? 'negado' : 'sin_senal'));
+          return;
+        }
         if (!p) return;
         // `vel` (m/s) y `rumbo` (grados) los mide el iPhone: el ritmo de ahora sale de la velocidad, mucho más estable que distancia entre tiempo.
         const punto = {
@@ -85,17 +93,16 @@ async function enciende(reintento = false) {
     );
     ajustaFondo();
     await arranque;
-  } catch (e) {
-    // El plugin ya tenía el GPS encendido (un arranque que quedó de antes): se apaga y se arranca otra vez, una sola vez, en vez de decir «Sin señal de GPS».
-    if (!reintento && /ALREADY_STARTED/.test(String(e?.code ?? e?.message ?? e))) {
-      await plugin?.stop?.().catch?.(() => {});
-      if (encendido) return enciende(true);
-      return undefined;
-    }
+  } catch {
     encendido = false;
     aTodas((x) => x.alError?.('sin_senal'));
   }
-  return undefined;
+}
+
+/** Suelta la escucha que quedó de antes y arranca otra (`ALREADY_STARTED`). Si mientras tanto se soltó la última pantalla, no arranca nada. */
+async function reinicia() {
+  await plugin?.stop?.().catch?.(() => {});
+  if (encendido) enciende(true);
 }
 
 /** La última ubicación que ya tiene el iPhone, si es de hace 30 s o menos (`{ lat, lon, precision }`), o `null`. Para el punto azul al instante; nunca la de la app. */
@@ -167,6 +174,10 @@ export async function iniciaNativo() {
 
   // El código del mapa de Apple se baja desde ya (en iPhone): así, al abrir un mapa, no se gastan segundos del tiempo de espera en descargarlo.
   if (Capacitor.getPlatform() === 'ios') import('@capgo/capacitor-native-map').catch(() => {});
+
+  /* La carrera con mapa nativa (Entrega 2, `lib/carreraNativa.js`): se pregunta desde ya si la trae esta app (así la pantalla de carrera sabe cuál usar sin
+     esperar), y si la página se recargó con la pantalla nativa a la vista, se cierra (una carrera en curso sigue; la página la vuelve a abrir cuando toque). */
+  if (Capacitor.getPlatform() === 'ios') carreraNativaDisponible().then((ok) => { if (ok) cierraCarreraNativa(); }).catch(() => {});
 
   /* Cada paso por su lado (2 nov 2026): antes iban uno detrás de otro, y si un plugin no contestaba, los de después (los links que abren la app, quitar la
      pantalla de inicio) se quedaban esperándolo. Nadie espera a estos pasos: la app se dibuja sin ellos. */

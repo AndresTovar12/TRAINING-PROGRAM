@@ -130,6 +130,34 @@ final class ReceptorDelReloj: NSObject, WCSessionDelegate {
         WCSession.default.sendMessage(["subido": id], replyHandler: nil, errorHandler: nil)
     }
 
+    private let almacen = HKHealthStore()
+    /// Ya se le pidió al reloj que abriera su app en este entreno (la página o la carrera nativa, Entrega 2).
+    var relojAbierto = false
+
+    /// Pide al reloj que abra su app y empiece a medir (así el pulso fluye sin tener que abrirla a mano). Solo una vez por entreno.
+    func abreLaAppDelReloj(deporte: String?) {
+        guard !relojAbierto, WCSession.isSupported(), WCSession.default.isWatchAppInstalled, HKHealthStore.isHealthDataAvailable() else { return }
+        relojAbierto = true
+        let config = HKWorkoutConfiguration()
+        switch deporte {
+        case "correr": config.activityType = .running; config.locationType = .outdoor
+        case "caminar": config.activityType = .walking; config.locationType = .outdoor
+        case "bici": config.activityType = .cycling; config.locationType = .outdoor
+        // Nadar en el iPhone va con mapa y no pregunta dónde: el reloj acompaña sin suponer una alberca (y Salud pide el lugar en toda natación).
+        case "natacion": config.activityType = .swimming; config.locationType = .outdoor; config.swimmingLocationType = .openWater
+        case "remo": config.activityType = .rowing; config.locationType = .indoor
+        case "fuerza": config.activityType = .traditionalStrengthTraining; config.locationType = .indoor
+        case "hiit": config.activityType = .highIntensityIntervalTraining; config.locationType = .indoor
+        case "yoga": config.activityType = .yoga; config.locationType = .indoor
+        case "funcional": config.activityType = .functionalStrengthTraining; config.locationType = .indoor
+        default: config.activityType = .other; config.locationType = .indoor
+        }
+        // Antes del iPhone con iOS 17 esta llamada no existe: ahí el reloj se abre a mano (el pulso fluye cuando abres la app del reloj).
+        if #available(iOS 17.0, *) {
+            almacen.startWatchApp(with: config) { _, _ in }
+        }
+    }
+
     // MARK: WCSessionDelegate
 
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
@@ -169,7 +197,11 @@ final class ReceptorDelReloj: NSObject, WCSessionDelegate {
     func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
         if message["clave"] != nil, message["accion"] != nil { recibeAccionGuiada(message) }
         else if let accion = message["accion"] as? String { plugin?.avisa("accion", ["accion": accion]) }
-        if let bpm = message["pulso"] as? Int { plugin?.avisa("pulso", ["bpm": bpm]) }
+        if let bpm = message["pulso"] as? Int {
+            plugin?.avisa("pulso", ["bpm": bpm])
+            // La carrera nativa (Entrega 2, `CarreraEnVivo.swift`) lo lee directo, aunque la página duerma.
+            DispatchQueue.main.async { NotificationCenter.default.post(name: Notification.Name("TLRelojPulso"), object: nil, userInfo: ["bpm": bpm]) }
+        }
         if let m = message["metros"] as? Double { plugin?.avisa("metros", ["metros": m]) }
     }
 
@@ -210,33 +242,7 @@ public class EntrenoWatchPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "confirmaAcciones", returnType: CAPPluginReturnPromise)
     ]
 
-    private let almacen = HKHealthStore()
-    private var relojAbierto = false
     private let receptor = ReceptorDelReloj.compartido
-
-    /// Pide al reloj que abra su app y empiece a medir (así el pulso fluye sin tener que abrirla a mano). Solo una vez por entreno.
-    private func abreElReloj(deporte: String?) {
-        guard !relojAbierto, WCSession.isSupported(), WCSession.default.isWatchAppInstalled, HKHealthStore.isHealthDataAvailable() else { return }
-        relojAbierto = true
-        let config = HKWorkoutConfiguration()
-        switch deporte {
-        case "correr": config.activityType = .running; config.locationType = .outdoor
-        case "caminar": config.activityType = .walking; config.locationType = .outdoor
-        case "bici": config.activityType = .cycling; config.locationType = .outdoor
-        // Nadar en el iPhone va con mapa y no pregunta dónde: el reloj acompaña sin suponer una alberca (y Salud pide el lugar en toda natación).
-        case "natacion": config.activityType = .swimming; config.locationType = .outdoor; config.swimmingLocationType = .openWater
-        case "remo": config.activityType = .rowing; config.locationType = .indoor
-        case "fuerza": config.activityType = .traditionalStrengthTraining; config.locationType = .indoor
-        case "hiit": config.activityType = .highIntensityIntervalTraining; config.locationType = .indoor
-        case "yoga": config.activityType = .yoga; config.locationType = .indoor
-        case "funcional": config.activityType = .functionalStrengthTraining; config.locationType = .indoor
-        default: config.activityType = .other; config.locationType = .indoor
-        }
-        // Antes del iPhone con iOS 17 esta llamada no existe: ahí el reloj se abre a mano (el pulso fluye cuando abres la app del reloj).
-        if #available(iOS 17.0, *) {
-            almacen.startWatchApp(with: config) { _, _ in }
-        }
-    }
 
     override public func load() {
         receptor.plugin = self
@@ -271,7 +277,7 @@ public class EntrenoWatchPlugin: CAPPlugin, CAPBridgedPlugin {
             if let v = call.getBool(clave) { datos[clave] = v }
         }
         receptor.mandaGuiado(datos)
-        abreElReloj(deporte: datos["deporte"] as? String)
+        receptor.abreLaAppDelReloj(deporte: datos["deporte"] as? String)
         call.resolve()
     }
 
@@ -284,7 +290,7 @@ public class EntrenoWatchPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func termina(_ call: CAPPluginCall) {
-        relojAbierto = false
+        receptor.relojAbierto = false
         receptor.mandaGuiado(["orden": "fin"])
         call.resolve()
     }

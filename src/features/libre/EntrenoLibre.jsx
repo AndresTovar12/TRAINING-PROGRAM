@@ -18,6 +18,8 @@ import HojaDeDemos from './HojaDeDemos';
 import OpcionesDeEntrenar from './OpcionesDeEntrenar';
 import PantallaDelCronometro from './PantallaDelCronometro';
 import PantallaDeCarrera from './PantallaDeCarrera';
+import PantallaDeCarreraNativa from './PantallaDeCarreraNativa';
+import { carreraNativaSabida } from '@/lib/carreraNativa';
 import ResumenLibre from './ResumenLibre';
 import HistorialCompleto from './HistorialCompleto';
 import TusEntrenos from './TusEntrenos';
@@ -99,6 +101,9 @@ export default function EntrenoLibre({ userId, unidadPeso = 'kg', variante = 'co
      Al elegir otra actividad con mapa, el mismo mapa sigue; una sin mapa quita el mapa como antes (la pantalla pasa a la hora en grande).
      Abierta desde otros lados (Entrenar → «Todas las actividades»: `hoja === 'elegir'`), detrás se ve esa pantalla. */
   const [eligiendo, setEligiendo] = useState(false);
+  // La pantalla de carrera nativa (Entrega 2): si esta app la trae y no falló al abrir. Una carrera que ya va en el iPhone siempre se ve con ella.
+  const [nativaFallo, setNativaFallo] = useState(false);
+  const usaNativa = carreraNativaSabida() === true && (!nativaFallo || !!crono.cronometro?.nativa);
   const elige = (act) => { setEligioAMano(true); setPendiente(act); setHoja('cronometro'); setEligiendo(false); };
   const eligeDeporte = (d) => elige(actividadDeDeporte(d));
   // Cerrar del todo. En el punto, avisa para que la barra lo quite.
@@ -135,8 +140,10 @@ export default function EntrenoLibre({ userId, unidadPeso = 'kg', variante = 'co
   /* Hay un entreno en curso en el Apple Watch, empezado ahí sin el iPhone (parte 3.6): el reloj sigue mandando y aquí no se empieza otro. */
   const enElReloj = useRelojEnCurso();
   const { avisa } = useAviso();
+  const conNativa = usaNativa && ((!!pendiente && !enCurso && !!pendiente.gps) || (enCurso && !!crono.cronometro.nativa));
+  const AVISO_RELOJ_EN_CURSO = 'Tienes un entreno en curso en tu reloj. Termínalo ahí: aquí aparece solo.';
   const empieza = ({ gps, silencio }) => {
-    if (enElReloj) { avisa('Tienes un entreno en curso en tu reloj. Termínalo ahí: aquí aparece solo.'); return; }
+    if (enElReloj) { avisa(AVISO_RELOJ_EN_CURSO); return; }
     crono.inicia(pendiente.deporte, { gps, silencio, actividad: pendiente });
     setPendiente(null);
   };
@@ -165,8 +172,21 @@ export default function EntrenoLibre({ userId, unidadPeso = 'kg', variante = 'co
       {comoMontada && pendiente && (
         <HojaComoTeMueves abierta={comoAbierta} actividad={pendiente} alElegir={(d) => editaPropia({ ...pendiente, desplazamiento: d })} alCerrar={() => setEligiendo(true)} />
       )}
+      {/* LA CARRERA CON MAPA EN EL IPHONE ES NATIVA (Entrega 2, `PantallaDeCarreraNativa`): la pantalla y la carrera viven en Swift. Mientras la lista o
+          «¿Cómo te mueves?» están encima, la nativa se esconde (`tapado`). Si no abre (una app vieja, un fallo), la de la página de siempre (`nativaFallo`). */}
+      {hoja === 'cronometro' && conNativa && (
+        <PantallaDeCarreraNativa
+          userId={userId} pendiente={enCurso ? null : pendiente?.deporte ?? null} actividad={enCurso ? null : pendiente}
+          tapado={listaAbierta || comoAbierta} avisoAlIniciar={enElReloj ? AVISO_RELOJ_EN_CURSO : null}
+          alEmpezar={empieza}
+          alMinimizar={cierra}
+          alCambiarDeporte={() => setEligiendo(true)}
+          alGuardado={alGuardar}
+          alFallar={() => setNativaFallo(true)}
+        />
+      )}
       {/* La pantalla se queda montada debajo de las dos hojas (la lista y «¿Cómo te mueves?»): el velo tapa «INICIAR» y los botones del mapa. */}
-      {hoja === 'cronometro' && ((pendiente && !enCurso) || (enCurso && crono.cronometro.gps)) && (
+      {hoja === 'cronometro' && !conNativa && ((pendiente && !enCurso) || (enCurso && crono.cronometro.gps)) && (
         <PantallaDeCarrera
           userId={userId} crono={crono} pendiente={enCurso ? null : pendiente?.deporte ?? null} actividad={enCurso ? null : pendiente}
           ultimo={ultimaSalida(filas, pendiente?.deporte ?? crono.cronometro?.deporte)}

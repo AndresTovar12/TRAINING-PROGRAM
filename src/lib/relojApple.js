@@ -75,6 +75,11 @@ export async function terminaEnReloj() {
   window.dispatchEvent(new CustomEvent(AVISO_RELOJ_TERMINO, { detail: { fin: Date.now() } }));
 }
 
+/** El reloj ya terminó por fuera (la carrera nativa le dijo «fin» desde el iPhone, Entrega 2): `SincronizaReloj` va por el pulso igual que siempre. */
+export function avisaQueTerminoElReloj(fin = Date.now()) {
+  window.dispatchEvent(new CustomEvent(AVISO_RELOJ_TERMINO, { detail: { fin } }));
+}
+
 /**
  * Escucha lo que llega del reloj: `alAccion('listo' | 'siguiente' | 'seguir', evento)` y `alPulso(latidos)`. Devuelve cómo dejar de escuchar.
  * `evento` (reloj nuevo, 8 dic 2026): `{ accion, clave, t, id }` en un toque de un paso que el reloj pudo seguir solo; ese toque también queda en disco
