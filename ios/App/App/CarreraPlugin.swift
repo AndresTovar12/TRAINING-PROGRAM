@@ -9,7 +9,7 @@ import Capacitor
      · `abre({ usuario, id, nombre, icono, color, gps, deporte, desplazamiento, pausaAutomatica, tipoDeMapa, avisoAlIniciar, altoBarra })`: «antes de salir»
        con esa actividad, o la carrera que va. → { ok, cronometro } (`ok: false`: no se pudo enseñar; la página usa su pantalla).
      · `muestra` / `oculta` / `cierra`: enseñar, esconder (la carrera sigue) y cerrar (antes de salir suelta el GPS).
-     · `altoDeBarra({ alto })`: lo que mide la barra de la app (antes de salir la vista termina arriba de ella).
+     · `altoDeBarra({ alto, cx, cy, r })`: lo que mide la barra de la app y su ● (antes de salir la vista termina arriba de ella, con un hueco para el ●).
      · `estado` → { cronometro, visible } · `pausa` · `reanuda` · `descarta`.
      · `bandeja` → { entradas: [texto JSON] }: carreras terminadas que la página todavía no guarda. `confirma({ id })`: ya quedó guardada. `fallo({ id, texto })`.
    Avisos: `estado` { cronometro, visible } (arrancó, pausó, siguió, terminó), `terminada` { id } (hay que guardarla), `minimizada`, `eligeActividad`,
@@ -40,6 +40,8 @@ public class CarreraPlugin: CAPPlugin, CAPBridgedPlugin, OyenteDeCarrera {
     override public func load() {
         DispatchQueue.main.async {
             self.carrera.oyente = self
+            // El mapa se crea desde ya (revisión de la Entrega 2, punto B): al abrir la carrera ya está y el punto sale sin esperar.
+            _ = MapaDeApple.compartido
             if let vc = self.bridge?.viewController { self.pantalla.instala(en: vc) }
             // El GPS de la página ya está cargado: si la carrera venía de antes (se restauró al abrir la app), se le vuelve a pedir.
             self.carrera.restaura()
@@ -86,8 +88,16 @@ public class CarreraPlugin: CAPPlugin, CAPBridgedPlugin, OyenteDeCarrera {
         enMain(call) { self.pantalla.oculta(); self.carrera.cierra(); return nil }
     }
 
+    /// `{ alto, cx?, cy?, r? }`: lo que mide la barra (desde su orilla de arriba) y el ● que sobresale (centro y radio, en puntos de la pantalla).
     @objc func altoDeBarra(_ call: CAPPluginCall) {
-        enMain(call) { self.pantalla.ponAltoBarra(CGFloat(call.getDouble("alto") ?? 0)); return nil }
+        enMain(call) {
+            var circulo: (centro: CGPoint, radio: CGFloat)?
+            if let x = call.getDouble("cx"), let y = call.getDouble("cy"), let r = call.getDouble("r"), r > 0 {
+                circulo = (CGPoint(x: x, y: y), CGFloat(r))
+            }
+            self.pantalla.ponAltoBarra(CGFloat(call.getDouble("alto") ?? 0), circulo: circulo)
+            return nil
+        }
     }
 
     @objc func estado(_ call: CAPPluginCall) {

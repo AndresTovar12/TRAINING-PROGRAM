@@ -66,6 +66,9 @@ final class CarreraEnVivo {
     private var cambiosSinGuardar = false
     private var ultimoPulso = Date.distantPast
     private var avisoAlIniciar: String?
+    /// Cuándo llegó el punto azul (`pantalla.aqui`): uno de hace más de 30 s ya no se enseña.
+    private var aquiEn: Date?
+    private static let aquiVigenteS = 30.0
     private let disco = DispatchQueue(label: "tl.carrera.disco")
 
     private static let pausaLargaMs = 5.0 * 60 * 1000
@@ -94,8 +97,9 @@ final class CarreraEnVivo {
             self.ultimoPulso = Date()
             self.pantalla.pulso = bpm > 0 ? bpm : nil
         }
-        nc.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.guardaYa() }
-        nc.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in self?.guardaYa() }
+        // Al irse al fondo o al cerrarse: se escribe ya y se espera (iOS puede suspender la app en cuanto regresa de aquí).
+        nc.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.guardaYa(sincrono: true) }
+        nc.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in self?.guardaYa(sincrono: true) }
     }
 
     private var ahoraMs: Double { Date().timeIntervalSince1970 * 1000 }
@@ -112,10 +116,21 @@ final class CarreraEnVivo {
             actividad = a
             fase = .antes
             pantalla.problema = nil
+            ponPuntoAlInstante()
             pideGps(quiere: true, enCurso: false)
             arrancaTic()
         }
         refresca()
+    }
+
+    /// EL PUNTO AZUL AL INSTANTE (revisión de la Entrega 2, punto B; la regla de la tanda 2): uno viejo (más de 30 s) se quita, y si el iPhone ya tiene una
+    /// ubicación de 30 s o menos con 100 m de error o menos, sale en el acto. Los puntos del GPS la afinan después.
+    private func ponPuntoAlInstante() {
+        if let en = aquiEn, Date().timeIntervalSince(en) > Self.aquiVigenteS { pantalla.aqui = nil; aquiEn = nil }
+        guard pantalla.aqui == nil, let l = CLLocationManager().location, -l.timestamp.timeIntervalSinceNow <= Self.aquiVigenteS,
+              l.horizontalAccuracy >= 0, l.horizontalAccuracy <= 100 else { return }
+        pantalla.aqui = Punto(lat: l.coordinate.latitude, lon: l.coordinate.longitude, precision: l.horizontalAccuracy)
+        aquiEn = l.timestamp
     }
 
     /// «INICIAR».
@@ -142,14 +157,16 @@ final class CarreraEnVivo {
     }
 
     func pausa() {
-        guard fase == .enCurso, var e = estado, e.cronometro.pausadoEn == nil else { return }
+        // Mientras se guarda («Finalizar»), nada la mueve (revisión de la Entrega 2, punto D).
+        guard fase == .enCurso, !pantalla.guardando, var e = estado, e.cronometro.pausadoEn == nil else { return }
         e.cronometro = e.cronometro.pausa(ahoraMs)
         estado = e
         cambio(importante: true)
     }
 
     func reanuda() {
-        guard fase == .enCurso, var e = estado, e.cronometro.pausadoEn != nil else { return }
+        // Mientras se guarda, no sigue: si la página alcanzaba a guardarla, quedaba guardada Y corriendo, con «Guardando…» pegado (revisión, punto D).
+        guard fase == .enCurso, !pantalla.guardando, var e = estado, e.cronometro.pausadoEn != nil else { return }
         // «Finalizar» la había dejado en la bandeja y la página no pudo guardarla: sigue corriendo, se quita de la bandeja.
         if let id = terminando { borraDeLaBandeja(id); terminando = nil }
         let ahora = ahoraMs
@@ -205,8 +222,9 @@ final class CarreraEnVivo {
     func descarta() {
         guard fase == .enCurso else { return }
         if let id = terminando { borraDeLaBandeja(id) }
-        termina()
+        // Primero «descartada» y luego el `estado` vacío de `termina`: ese desmonta la pantalla de la página y ya no lo oiría (revisión, punto F).
         oyente?.avisa("descartada", [:])
+        termina()
     }
 
     /// Se acabó la carrera (guardada o descartada): GPS y sensor sueltos, fuera de la pantalla bloqueada y del reloj, nada en el disco.
@@ -222,12 +240,13 @@ final class CarreraEnVivo {
         pantalla.visible = false
         ajustaGpsYSensor()
         detieneTic()
+        pantalla.aqui = nil
+        aquiEn = nil
         PantallaBloqueadaDeCarrera.quita()
-        // El reloj guarda su entreno en Salud; la página va por el pulso (`AVISO_RELOJ_TERMINO`), como cuando lo cerraba ella.
-        let conReloj = RelojDeCarrera.termina()
+        // El reloj guarda su entreno en Salud; la página va por el pulso (`AVISO_RELOJ_TERMINO`), como cuando lo cerraba ella. Se avisa ANTES del `estado`.
+        if RelojDeCarrera.termina() { oyente?.avisa("relojTermino", ["fin": ahoraMs]) }
         borraLoEnCurso()
         avisaEstado()
-        if conReloj { oyente?.avisa("relojTermino", ["fin": ahoraMs]) }
         refresca()
     }
 
@@ -238,6 +257,8 @@ final class CarreraEnVivo {
         if fase == .antes {
             fase = .cerrada
             actividad = nil
+            pantalla.aqui = nil
+            aquiEn = nil
             ajustaGpsYSensor()
             detieneTic()
         }
@@ -339,6 +360,7 @@ final class CarreraEnVivo {
         if let pre = p.precision, pre <= 100 {
             pantalla.problema = nil
             pantalla.aqui = p
+            aquiEn = Date()
             UserDefaults.standard.set([p.lat, p.lon, ahoraMs], forKey: Self.llaveUltimoLugar)
         }
         guard gpsActivo else { return }
@@ -350,10 +372,11 @@ final class CarreraEnVivo {
         guard fase == .enCurso, let e = estado else { return }
         let ahora = ahoraMs
         let n = pasoDeCarrera(e, p, ahora, sensor: sensor, pausaAutomatica: pantalla.pausaAutomatica)
-        if var t = traza {
-            if let p = p, t.filas.count < maximoDeFilas { t.filas.append(filaDeTraza(p, n.v, ahora, t.inicioMs ?? 0)) }
-            if let m = n.marcha { t.eventos = (t.eventos ?? []) + [eventoDeTraza("marcha", ["a": .texto(m.a), "motivo": .texto(m.motivo)], ahora, t.inicioMs ?? 0)] }
-            traza = t
+        // La traza se cambia en su lugar (sin copiarla entera en cada punto: revisión, punto G).
+        if let t0 = traza?.inicioMs {
+            if let p = p, (traza?.filas.count ?? maximoDeFilas) < maximoDeFilas { traza?.filas.append(filaDeTraza(p, n.v, ahora, t0)) }
+            if n.marcha != nil, traza?.eventos == nil { traza?.eventos = [] }
+            if let m = n.marcha { traza?.eventos?.append(eventoDeTraza("marcha", ["a": .texto(m.a), "motivo": .texto(m.motivo)], ahora, t0)) }
         }
         estado = n
         cambiosSinGuardar = true
@@ -366,9 +389,9 @@ final class CarreraEnVivo {
     }
 
     private func anotaEvento(_ tipo: String, _ datos: [String: ValorJSON], _ ahora: Double) {
-        guard var t = traza, (t.eventos?.count ?? 0) < maximoDeEventos else { return }
-        t.eventos = (t.eventos ?? []) + [eventoDeTraza(tipo, datos, ahora, t.inicioMs ?? 0)]
-        traza = t
+        guard let t0 = traza?.inicioMs, (traza?.eventos?.count ?? 0) < maximoDeEventos else { return }
+        if traza?.eventos == nil { traza?.eventos = [] }
+        traza?.eventos?.append(eventoDeTraza(tipo, datos, ahora, t0))
     }
 
     // MARK: El reloj de cada segundo
@@ -507,22 +530,24 @@ final class CarreraEnVivo {
     private func guardaPronto() { cambiosSinGuardar = true }
 
     /// Guarda la carrera que va (y su traza cada 10 s). Se arma aquí y se escribe aparte.
-    private func guardaYa() {
+    private func guardaYa(sincrono: Bool = false) {
         guard fase == .enCurso, let e = estado, let a = actividad else { return }
         cambiosSinGuardar = false
         ultimoGuardado = Date()
         let g = Guardada(usuario: usuario, actividad: a, estado: e, vista: pantalla.vista, dormidoEn: dormidoEn, pausaAutomatica: pantalla.pausaAutomatica, terminando: terminando)
-        let datos = try? JSONEncoder().encode(g)
-        var datosDeTraza: Data?
-        if let t = traza, Date().timeIntervalSince(ultimaTraza) >= Self.cadaTrazaS || e.cronometro.pausadoEn != nil {
+        var t: Traza?
+        if Date().timeIntervalSince(ultimaTraza) >= Self.cadaTrazaS || e.cronometro.pausadoEn != nil {
             ultimaTraza = Date()
-            datosDeTraza = try? JSONEncoder().encode(t)
+            t = traza
         }
         let (a1, a2) = (archivoEnCurso, archivoDeTraza)
-        disco.async {
-            if let d = datos { try? d.write(to: a1, options: .atomic) }
-            if let d = datosDeTraza { try? d.write(to: a2, options: .atomic) }
+        // Se arma el JSON en la cola del disco, no en el hilo principal (una carrera larga son miles de puntos: revisión, punto G). Lo que se copia aquí son
+        // valores: el hilo principal sigue sumando puntos a los suyos.
+        let escribe = {
+            if let d = try? JSONEncoder().encode(g) { try? d.write(to: a1, options: .atomic) }
+            if let t = t, let d = try? JSONEncoder().encode(t) { try? d.write(to: a2, options: .atomic) }
         }
+        if sincrono { disco.sync(execute: escribe) } else { disco.async(execute: escribe) }
     }
 
     private func borraLoEnCurso() {

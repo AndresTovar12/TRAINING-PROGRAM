@@ -15,11 +15,38 @@ struct MapaComoVista: UIViewRepresentable {
     func updateUIView(_ v: UIView, context: Context) {}
 }
 
+/// El marco de la vista nativa. Antes de salir lleva un HUECO redondo donde sobresale el ● de la barra de la app (revisión de la Entrega 2, punto C): ahí se
+/// ve la página y los toques le llegan a ella.
+final class MarcoConHueco: UIView {
+    /// Centro y radio del hueco, en las coordenadas del marco; `nil`: sin hueco.
+    var hueco: (centro: CGPoint, radio: CGFloat)? { didSet { ponMascara() } }
+
+    override func layoutSubviews() { super.layoutSubviews(); ponMascara() }
+
+    private func ponMascara() {
+        guard let h = hueco else { layer.mask = nil; return }
+        let forma = (layer.mask as? CAShapeLayer) ?? CAShapeLayer()
+        let ruta = UIBezierPath(rect: bounds)
+        ruta.append(UIBezierPath(arcCenter: h.centro, radius: h.radio, startAngle: 0, endAngle: .pi * 2, clockwise: true))
+        forma.frame = bounds
+        forma.path = ruta.cgPath
+        forma.fillRule = .evenOdd
+        layer.mask = forma
+    }
+
+    override func hitTest(_ punto: CGPoint, with evento: UIEvent?) -> UIView? {
+        if let h = hueco, hypot(punto.x - h.centro.x, punto.y - h.centro.y) <= h.radio { return nil }
+        return super.hitTest(punto, with: evento)
+    }
+}
+
 final class PantallaDeCarreraNativa {
     static let compartida = PantallaDeCarreraNativa()
 
     private weak var principal: UIViewController?
-    private var marco: UIView?
+    private var marco: MarcoConHueco?
+    /// El ● de la barra (centro y radio, en la pantalla), que sobresale arriba de ella.
+    private var circuloDeLaBarra: (centro: CGPoint, radio: CGFloat)?
     private var hosting: UIHostingController<VistaDeCarrera<MapaComoVista>>?
     private lazy var mapa: MapaDelTracker = MapaDeApple.compartido
     private var modelo: ModeloDePantalla { CarreraEnVivo.compartida.pantalla }
@@ -60,8 +87,10 @@ final class PantallaDeCarreraNativa {
         sincroniza()
     }
 
-    func ponAltoBarra(_ alto: CGFloat) {
+    /// `alto`: de la orilla de arriba de la barra al fondo de la pantalla. `circulo`: el ● que sobresale (con su aro), o `nil`.
+    func ponAltoBarra(_ alto: CGFloat, circulo: (centro: CGPoint, radio: CGFloat)? = nil) {
         modelo.altoBarra = max(0, alto)
+        circuloDeLaBarra = circulo
         acomoda()
     }
 
@@ -92,7 +121,7 @@ final class PantallaDeCarreraNativa {
         }
         let h = UIHostingController(rootView: VistaDeCarrera(m: m, fondo: MapaComoVista(mapa: mapa)))
         h.view.backgroundColor = .clear
-        let v = UIView(frame: vc.view.bounds)
+        let v = MarcoConHueco(frame: vc.view.bounds)
         v.backgroundColor = .clear
         v.clipsToBounds = true
         v.isHidden = true
@@ -114,6 +143,9 @@ final class PantallaDeCarreraNativa {
         let abajo = modelo.fase == .antes ? modelo.altoBarra : 0
         let nuevo = CGRect(x: 0, y: 0, width: b.width, height: max(0, b.height - abajo))
         if v.frame != nuevo { v.frame = nuevo }
+        // El hueco del ● solo antes de salir (con la barra a la vista). El marco empieza arriba a la izquierda de la pantalla: las mismas coordenadas.
+        let hueco = abajo > 0 ? circuloDeLaBarra : nil
+        if v.hueco?.centro != hueco?.centro || v.hueco?.radio != hueco?.radio { v.hueco = hueco }
     }
 
     /// Lo que dice el modelo, al mapa y a la vista.
