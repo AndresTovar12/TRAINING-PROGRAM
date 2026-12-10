@@ -112,12 +112,15 @@ export function filaLocalDeEntreno(cosa) {
  * Guarda un entreno libre y devuelve su fila. En la app: primero en el teléfono; si sube en unos segundos, la fila del servidor; si no (sin señal), la del teléfono, y la cola
  * lo sube sola. En la web: directo, y si falla lanza el error (el cronómetro se queda para reintentar).
  */
-export async function guardaEntrenoLibre({ atletaId, ...entreno }) {
-  const cosa = { id: nuevoId(), tipo: TIPO_ENTRENO_LIBRE, usuario: atletaId, creadoEn: Date.now(), datos: preparaEntrenoLibre(entreno) };
+export async function guardaEntrenoLibre({ atletaId, id = null, traza: trazaNativa = null, ...entreno }) {
+  // `id` y `traza` (Entrega 2, 10 dic 2026): la carrera nativa (`lib/carreraNativa.js`) trae su id (nace en el iPhone: reintentar no hace otra) y su traza
+  // (vive en el iPhone, no en este teléfono-página).
+  const cosa = { id: id ?? nuevoId(), tipo: TIPO_ENTRENO_LIBRE, usuario: atletaId, creadoEn: Date.now(), datos: preparaEntrenoLibre(entreno) };
   // La traza del GPS de esta carrera (8 dic 2026, `lib/trazaGpsApi.js`): detrás del entreno, con su id. Nunca lanza ni detiene el guardado.
-  const traza = trazaDe(entreno.inicioMs);
+  const traza = trazaNativa ?? trazaDe(entreno.inicioMs);
+  const borra = trazaNativa ? () => {} : () => borraTrazaDelTelefono(entreno.inicioMs);
   const conTraza = (enLaCola) => (traza ? guardaTraza({
-    usuario: atletaId, entrenoId: cosa.id, traza, enLaCola, cliente: supabase, borra: () => borraTrazaDelTelefono(entreno.inicioMs),
+    usuario: atletaId, entrenoId: cosa.id, traza, enLaCola, cliente: supabase, borra,
   }) : Promise.resolve(false));
   // Solo lo de quien entró va a SU cola (en «Ver como», el coach no guarda en la cola de su atleta: va directo, como antes).
   if (atletaId && atletaId === cuentaDeLaCola()) {

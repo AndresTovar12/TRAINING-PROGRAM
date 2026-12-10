@@ -41,3 +41,6 @@ DATOS-APPLE.txt
 
 # Trazas del GPS de usuarios reales (scripts/baja-trazas.mjs): son datos de personas, nunca al repositorio
 scripts/trazas/reales/
+
+# El motor de la carrera en Swift: lo que compila `swift build` (scripts/prueba-motor-swift.mjs)
+ios/MotorDeCarrera/.build/
