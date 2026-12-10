@@ -20,10 +20,17 @@ def agrega_fuente(grupo, objetivo, nombre)
 end
 
 compartido = nil
-%w[EntrenoLiveActivity.swift EntrenoLivePlugin.swift EntrenoWatchPlugin.swift MovimientoPlugin.swift CarretePlugin.swift ComponeVideo.swift CompraApplePlugin.swift MainViewController.swift].each do |n|
+# La carrera con mapa en Swift (Entrega 2, 10 dic 2026): el control, la pantalla, el mapa, el puente con la página y lo que publica fuera de la app.
+%w[EntrenoLiveActivity.swift EntrenoLivePlugin.swift EntrenoWatchPlugin.swift MovimientoPlugin.swift CarretePlugin.swift ComponeVideo.swift CompraApplePlugin.swift MainViewController.swift
+   CarreraEnVivo.swift ModeloDePantalla.swift MapaDelTracker.swift VistasDeCarrera.swift PantallaDeCarreraNativa.swift CarreraPlugin.swift PublicaCarrera.swift].each do |n|
   ref = agrega_fuente(grupo_app, app, n)
   compartido = ref if n == 'EntrenoLiveActivity.swift'
 end
+
+# --- El motor de la carrera (Entrega 2): los MISMOS archivos del paquete `ios/MotorDeCarrera` (el que se compara con el de JS en `npm run pruebas`),
+# compilados dentro de la app. Un grupo que apunta a esa carpeta: no hay copias.
+grupo_motor = proj.main_group['MotorDeCarrera'] || proj.main_group.new_group('MotorDeCarrera', '../MotorDeCarrera/Sources/MotorDeCarrera')
+%w[Numeros.swift Ruta.swift Sensor.swift Marcha.swift Carrera.swift Traza.swift].each { |n| agrega_fuente(grupo_motor, app, n) }
 
 # --- El sonido del aviso de 3 segundos (1 dic 2026): 3 pitidos cortos y uno largo. iOS solo suena un aviso con un sonido que venga DENTRO de la app.
 %w[cuenta-regresiva.caf].each do |n|

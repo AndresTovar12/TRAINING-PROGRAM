@@ -13,7 +13,10 @@ import { enLaApp } from '@/lib/nativo';
 import { useEstadoOpcional, useStorageOpcional } from '@/contexts/AppStateContext';
 import { usePlanOpcional } from '@/contexts/PlanContext';
 import { vibra } from '@/lib/avisosNativos';
-import { TIPO_ENTRENO_LIBRE, conPendientes, cuentaDeEntrenos, entrenosRecientes, paginaDeEntrenos } from '@/lib/entrenoLibreApi';
+import { TIPO_ENTRENO_LIBRE, conPendientes, cuentaDeEntrenos, entrenosRecientes, guardaEntrenoLibre, paginaDeEntrenos } from '@/lib/entrenoLibreApi';
+import {
+  descartaCarreraNativa, escuchaCarreraNativa, estadoDeCarreraNativa, guardaLaBandeja, pausaCarreraNativa, reanudaCarreraNativa,
+} from '@/lib/carreraNativa';
 import { useCola } from '@/lib/colaDelTelefono';
 import { guardaEnElTelefono, leeDelTelefono } from '@/lib/almacenDelTelefono';
 import { alVolverLaSenal, haySenalAhora } from '@/lib/senal';
@@ -96,6 +99,12 @@ export function useUbicacionActual(activo) {
   return punto;
 }
 
+/** Una carrera terminada de la bandeja de la carrera nativa (`lib/carreraNativa.js`) se guarda como cualquier entreno libre: con su id y su traza. */
+export const guardaEntradaNativa = (userId) => (e) => guardaEntrenoLibre({
+  atletaId: e.usuario || userId, id: e.id, traza: e.traza ?? null, deporte: e.deporte, inicioMs: e.inicioMs, duracionS: e.duracionS, distanciaM: null,
+  muestras: e.muestras, titulo: e.actividad?.nombre ?? null, llevaDistancia: e.actividad ? !!e.actividad.gps : null,
+});
+
 /** El cronómetro de quien entró: `{ cronometro, segundos, inicia, pausa, reanuda, termina, descarta }`. `termina()` devuelve lo que hace falta para guardar y lo deja listo para borrarse con `descarta()`. */
 export function useCronometroLibre(userId) {
   const [cronometro, setCronometro] = useState(() => (userId ? lee(userId) : null)); // (si cambia la persona, la app se vuelve a armar: no hace falta volver a leer)
@@ -110,6 +119,27 @@ export function useCronometroLibre(userId) {
   }, [corre]);
 
   const cambia = useCallback((c) => { setCronometro(c); if (userId) escribe(userId, c); setAhora(Date.now()); }, [userId]);
+  const reflejo = useRef(cronometro);
+  useEffect(() => { reflejo.current = cronometro; });
+  const cambiaReflejo = useRef(cambia);
+  useEffect(() => { cambiaReflejo.current = cambia; });
+
+  /* LA CARRERA NATIVA (Entrega 2, `lib/carreraNativa.js`): en el iPhone la carrera con mapa vive en Swift. Aquí solo se REFLEJA su cronómetro (`nativa: true`):
+     así «Entreno en curso», el reloj del cuadrito y volver a la pantalla funcionan igual. Al abrir se pregunta cuál va (si iOS cerró la app a media carrera,
+     el iPhone la retomó) y se guarda lo que quedó en la bandeja (una carrera terminada que la página no alcanzó a guardar). */
+  useEffect(() => {
+    if (!userId) return undefined;
+    let vigente = true;
+    const adopta = (c) => {
+      if (!vigente) return;
+      const actual = reflejo.current;
+      if (c?.nativa) { if (JSON.stringify(c) !== JSON.stringify(actual)) cambiaReflejo.current(c); } else if (actual?.nativa) cambiaReflejo.current(null);
+    };
+    estadoDeCarreraNativa().then((r) => { if (r) adopta(r.cronometro); }).catch(() => {});
+    guardaLaBandeja(guardaEntradaNativa(userId)).catch(() => {});
+    const quita = escuchaCarreraNativa('estado', (e) => adopta(e.cronometro ?? null));
+    return () => { vigente = false; quita(); };
+  }, [userId]);
 
   /* LA RUTA (solo si se empezó con GPS): cada punto de la fuente se vuelve una muestra en el segundo del entreno (sin pausas).
      En pausa se SIGUE escuchando y los puntos se ignoran (auditoría del GPS, 27 oct 2026): antes se soltaba el GPS, el teléfono lo apagaba y al reanudar se
@@ -136,9 +166,11 @@ export function useCronometroLibre(userId) {
   /* UNA PAUSA LARGA APAGA EL GPS. A los 5 min de pausa se suelta el GPS; una pausa automática que dura tanto pasa a ser manual (ya no se reanuda sola:
      sin GPS no habría cómo saber que volvió a moverse). `dormidoEn` guarda de QUÉ pausa se apagó: al reanudar, el GPS vuelve solo. */
   const pausadoEn = cronometro?.pausadoEn ?? null;
+  // La carrera nativa lleva todo esto en Swift (el GPS, el sensor, la pausa larga y la traza): aquí no se enciende nada.
+  const nativa = !!cronometro?.nativa;
   const [dormidoEn, setDormidoEn] = useState(null);
   useEffect(() => {
-    if (pausadoEn == null) return undefined;
+    if (pausadoEn == null || nativa) return undefined;
     const t = setTimeout(() => {
       const c = vivo.current;
       if (c?.pausadoEn !== pausadoEn) return;
@@ -146,15 +178,15 @@ export function useCronometroLibre(userId) {
       setDormidoEn(pausadoEn);
     }, Math.max(0, pausadoEn + PAUSA_LARGA_MS - Date.now()));
     return () => clearTimeout(t);
-  }, [pausadoEn]);
-  const conGps = !!cronometro?.gps && !(pausadoEn != null && dormidoEn === pausadoEn);
+  }, [pausadoEn, nativa]);
+  const conGps = !!cronometro?.gps && !nativa && !(pausadoEn != null && dormidoEn === pausadoEn);
   /* EL SENSOR DE MOVIMIENTO (2 nov 2026, `lib/movimientoNativo.js`): mientras el GPS de la carrera está encendido, también el sensor (solo en el iPhone). Desde
      el 3 nov manda el REBOTE (a pie): con cada punto y con cada aviso de rebote (uno por segundo) se decide por familia (`decideMarcha`): a pie, sin rebote
      1.5 s pausa y sin rebote el punto no suma; sobre ruedas, el GPS. Sin acelerómetro (la web), las reglas del GPS. La primera vez, iOS pregunta el permiso de
      movimiento aquí: en la primera carrera. */
   const sensor = useRef(null);
   // Se recargó la página a media carrera grabando su traza: se sigue grabando la misma.
-  const inicioConGps = cronometro?.gps ? cronometro.inicio : null;
+  const inicioConGps = cronometro?.gps && !nativa ? cronometro.inicio : null;
   useEffect(() => {
     if (inicioConGps != null && !grabaTraza(inicioConGps)) empiezaTraza({ deporte: vivo.current?.deporte, desplazamiento: vivo.current?.desplazamiento ?? null, actividad: vivo.current?.actividad?.id ?? null, inicioMs: inicioConGps, app: enLaApp() ? 'iphone' : 'web' });
   }, [inicioConGps]);
@@ -240,17 +272,25 @@ export function useCronometroLibre(userId) {
       if (gps) empiezaTraza({ deporte, desplazamiento: nuevo.desplazamiento ?? null, actividad: actividad?.id ?? null, inicioMs: nuevo.inicio, app: enLaApp() ? 'iphone' : 'web' });
       cambia(nuevo);
     },
-    pausa: () => cambia(pausar(cronometro)),
-    reanuda: () => { enCurso.current = { ...enCurso.current, arranque: Date.now(), reanudadoEn: Date.now() }; cambia(reanudar(cronometro)); },
+    // La carrera nativa se pausa, sigue y se tira en el iPhone (su aviso `estado` trae el cronómetro nuevo); se termina desde su pantalla.
+    pausa: () => (nativa ? pausaCarreraNativa() : cambia(pausar(cronometro))),
+    reanuda: () => {
+      if (nativa) { reanudaCarreraNativa(); return; }
+      enCurso.current = { ...enCurso.current, arranque: Date.now(), reanudadoEn: Date.now() };
+      cambia(reanudar(cronometro));
+    },
     termina: () => {
-      if (!cronometro) return null;
+      if (!cronometro || nativa) return null;
       const enSilencio = !cronometro.gps && silenciosas.length >= 2;
       return {
         deporte: cronometro.deporte, actividad: cronometro.actividad ?? null, inicioMs: cronometro.inicio, duracionS: segundosDe(cronometro),
         muestras: cronometro.gps ? muestras : (enSilencio ? silenciosas : null), rutaSilenciosa: enSilencio,
       };
     },
-    descarta: () => { cierraTraza(); cambiaRuta([]); cambiaSilencio([]); cambia(null); },
+    descarta: () => {
+      if (nativa) { descartaCarreraNativa(); return; }
+      cierraTraza(); cambiaRuta([]); cambiaSilencio([]); cambia(null);
+    },
   };
 }
 
