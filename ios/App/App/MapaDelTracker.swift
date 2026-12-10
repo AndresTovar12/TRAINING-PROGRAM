@@ -194,6 +194,8 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
     private var ultimoGiroAvisado: Double = .nan
     /// La cámara todavía no se ha puesto desde que se abrió (o se volvió a enseñar): la primera va sin animación.
     private var primera = true
+    /// Se enseñó sin ninguna lectura de la brújula: la primera se toma tal cual, sin deslizar (revisión de 8ba8d1a).
+    private var esperaPrimeraLectura = false
 
     private var rutaPuesta: [Muestra] = []
     private var rutaPendiente: [Muestra]?
@@ -245,6 +247,8 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
         distanciaActual = camara.centerCoordinateDistance
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.alFondo() }
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.alVolver() }
+        // La brújula, encendida mientras la app esté al frente (como el mapa de la página): al abrir el mapa ya sabe hacia dónde mira el iPhone.
+        if UIApplication.shared.applicationState != .background { enciendeBrujula() }
     }
 
     // MARK: Lo que pide la pantalla
@@ -253,21 +257,32 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
         guard si != activo else { return }
         activo = si
         if si {
-            if !norteArriba { enciendeBrujula() }
             if let r = rutaPendiente { rutaPendiente = nil; dibujaRuta(r) }
+            // Abre mirando hacia donde mira el iPhone AHORA (no con un rumbo viejo que luego gira); sin lectura todavía, la primera se toma tal cual.
+            if !norteArriba, rumboGps == nil {
+                if let b = brujulaSuave { giro = b; esperaPrimeraLectura = false } else { esperaPrimeraLectura = true }
+            }
             // Al enseñarse, la cámara va directo al corredor (sin animación) y de ahí sigue cuadro por cuadro.
             primera = true
             if corredor != nil { llegaYa() }
             arranca()
         } else {
-            apagaBrujula()
             para()
         }
     }
 
     private var activoAntesDelFondo = false
-    private func alFondo() { activoAntesDelFondo = activo; activa(false) }
-    private func alVolver() { if activoAntesDelFondo { activa(true) } }
+    private func alFondo() {
+        activoAntesDelFondo = activo
+        activa(false)
+        apagaBrujula()
+        // Al volver, la brújula empieza de nuevo (no con lo que marcaba antes de irse).
+        brujulaSuave = nil
+    }
+    private func alVolver() {
+        enciendeBrujula()
+        if activoAntesDelFondo { activa(true) }
+    }
 
     func ponRuta(_ muestras: [Muestra]) {
         guard activo else { rutaPendiente = muestras; return }
@@ -343,12 +358,10 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
     func ponNorteArriba(_ si: Bool) {
         norteArriba = si
         if si {
-            apagaBrujula()
             giro = 0
             if !siguiendo { let c = mapa.camera.copy() as! MKMapCamera; c.heading = 0; mapa.camera = c }
-        } else {
-            if activo { enciendeBrujula() }
-            if let r = rumboGps ?? brujulaSuave { giro = r }
+        } else if let r = rumboGps ?? brujulaSuave {
+            giro = r
         }
         avisa(forzado: true)
     }
@@ -364,7 +377,6 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
         giroActual = camara.heading
         if distancia == 0, let p = corredor { calibra(en: CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon)) }
         siguiendo = true
-        if !norteArriba, activo { enciendeBrujula() }
         avisa(forzado: true)
     }
 
@@ -543,6 +555,15 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
         errorDeBrujula = h.headingAccuracy
         // La brújula NO toca la cámara: solo cambia el giro objetivo (lo mueve `cuadro`). Yendo rápido manda el GPS y la brújula se calla.
         guard activo, !norteArriba, rumboGps == nil else { return }
+        if esperaPrimeraLectura {
+            // Se enseñó sin lectura: esta se toma tal cual, sin deslizar.
+            esperaPrimeraLectura = false
+            giro = real
+            giroActual = real
+            if siguiendo, corredor != nil { pinta(forzado: true) }
+            avisa(forzado: true)
+            return
+        }
         giro = acerca(giro, a: suave)
     }
 
