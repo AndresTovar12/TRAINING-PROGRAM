@@ -161,7 +161,7 @@ export default function EntrenoDelDia({
     if (!sesionConGps) return undefined;
     const fuente = fuenteDeUbicacion();
     if (!fuente.disponible()) return undefined;
-    return fuente.sigue(() => {}, () => {});
+    return fuente.sigue(() => {}, () => {}, { enCurso: true }); // entreno en curso: el GPS sigue con la app en el fondo (10 dic 2026)
   }, [sesionConGps]);
   /* FIN DE CADA TRAMO (3 dic 2026, `lib/finDeTramo.js`): reemplaza «¿Llevas el teléfono contigo?» y «Tu teléfono no se está moviendo» (regla 13).
      Una sesión con tramos de 200 m o más pregunta UNA vez, al empezar, si cada tramo termina Manual («Llegué») o Automático. Se recuerda en el teléfono;

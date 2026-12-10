@@ -19,7 +19,7 @@ export function useRutaEnSilencio(activo, alPunto) {
       if (nuevo.nivel !== estado.nivel) parar?.precision?.(nuevo.nivel);
       estado = nuevo;
       recibe.current?.(p);
-    }, () => {}, { precision: 'baja' });
+    }, () => {}, { precision: 'baja', enCurso: true }); // un entreno en curso (gym): el GPS sigue con la app en el fondo (10 dic 2026)
     return () => parar?.();
   }, [activo]);
 }

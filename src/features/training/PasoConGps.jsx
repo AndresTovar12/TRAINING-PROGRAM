@@ -147,7 +147,7 @@ export default function PasoConGps({
       const t = (Date.now() - desde - pausa.current.acum) / 1000;
       const trasPausa = tras.current;
       setMuestras((m) => agregaPunto(m, p, t, null, { trasPausa }));
-    }, () => {});
+    }, () => {}, { enCurso: true }); // un paso con GPS del plan: el GPS sigue con la app en el fondo
   }, [fase, desde]);
 
   // Llegó a la meta: termina solo.

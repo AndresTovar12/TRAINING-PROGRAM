@@ -1,18 +1,20 @@
 diff --git a/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift b/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift
-index f26aeba..d584c45 100644
+index f26aeba..223d8d3 100644
 --- a/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift
 +++ b/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift
-@@ -54,7 +54,8 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -54,7 +54,10 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
          CAPPluginMethod(name: "checkPermissions", returnType: CAPPluginReturnPromise),
          CAPPluginMethod(name: "requestPermissions", returnType: CAPPluginReturnPromise),
          CAPPluginMethod(name: "updateHeaders", returnType: CAPPluginReturnPromise),
 -        CAPPluginMethod(name: "getPluginVersion", returnType: CAPPluginReturnPromise)
 +        CAPPluginMethod(name: "getPluginVersion", returnType: CAPPluginReturnPromise),
-+        CAPPluginMethod(name: "setAccuracy", returnType: CAPPluginReturnPromise)
++        CAPPluginMethod(name: "setAccuracy", returnType: CAPPluginReturnPromise),
++        CAPPluginMethod(name: "setBackground", returnType: CAPPluginReturnPromise),
++        CAPPluginMethod(name: "ultimaUbicacion", returnType: CAPPluginReturnPromise)
      ]
      private var locationManager: CLLocationManager?
      private var geofenceLocationManager: CLLocationManager?
-@@ -101,6 +102,51 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -101,6 +104,51 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
          DispatchQueue.main.async {
              _ = self.ensureGeofenceLocationManager()
          }
@@ -64,7 +66,7 @@ index f26aeba..d584c45 100644
      }
  
      @objc func start(_ call: CAPPluginCall) {
-@@ -126,13 +172,21 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -126,13 +174,21 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
              self.locationHeaders = self.stringHeaders(from: call.getObject("headers"))
              self.minIntervalMs = max(0, call.getDouble("minIntervalMs") ?? 0)
              self.lastPostedLocationTime = nil
@@ -88,7 +90,7 @@ index f26aeba..d584c45 100644
  
              let background = call.getString("backgroundMessage") != nil
              self.allowStale = call.getBool("stale") ?? false
-@@ -145,11 +199,31 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -145,11 +201,31 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
                      return
                  }
              }
@@ -122,7 +124,7 @@ index f26aeba..d584c45 100644
          let externalPower = [
              .full,
              .charging
-@@ -159,6 +233,21 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -159,6 +235,55 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
                  ? kCLLocationAccuracyBestForNavigation
                  : kCLLocationAccuracyBest
          )
@@ -138,22 +140,69 @@ index f26aeba..d584c45 100644
 +        }
 +    }
 +
++    // Training Lab (parche, 10 dic 2026): el GPS sigue en segundo plano SOLO con un entreno en curso. Antes del entreno (el tracker abierto, el punto azul) no:
++    // así, con el permiso «Al usar la app», al salir de la app no sale la pastilla azul. `setBackground({ enabled })` lo cambia sin reiniciar el GPS.
++    private var enSegundoPlano = false
++
++    @objc func setBackground(_ call: CAPPluginCall) {
++        DispatchQueue.main.async {
++            let activo = call.getBool("enabled") ?? false
++            self.enSegundoPlano = activo
++            if let manager = self.locationManager {
++                manager.allowsBackgroundLocationUpdates = activo
++                manager.showsBackgroundLocationIndicator = activo
++            }
++            registraTiempoGps(activo ? "GPS en segundo plano: SÍ (entreno en curso)" : "GPS en segundo plano: no (sin entreno en curso)")
++            call.resolve()
++        }
++    }
++
++    // Training Lab (parche, 10 dic 2026): la última ubicación que ya tiene el iPhone (`CLLocationManager.location`), si es de hace 30 s o menos, para enseñar el
++    // punto azul al instante al abrir el tracker (luego lo afinan los puntos reales). Sin permiso o sin una reciente: vacío. Nunca pide el permiso.
++    @objc func ultimaUbicacion(_ call: CAPPluginCall) {
++        DispatchQueue.main.async {
++            let manager = self.locationManager ?? self.calentador ?? CLLocationManager()
++            guard manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways,
++                  let ultimo = manager.location, -ultimo.timestamp.timeIntervalSinceNow <= 30 else {
++                registraTiempoGps("última ubicación del iPhone: ninguna de hace 30 s o menos")
++                call.resolve([:])
++                return
++            }
++            let edad = -ultimo.timestamp.timeIntervalSinceNow
++            registraTiempoGps(String(format: "última ubicación del iPhone: de hace %.1f s, error %.0f m", edad, ultimo.horizontalAccuracy))
++            call.resolve(["latitude": ultimo.coordinate.latitude, "longitude": ultimo.coordinate.longitude, "accuracy": ultimo.horizontalAccuracy, "edadS": edad])
++        }
++    }
++
 +    private func configureLocationManager(_ manager: CLLocationManager, call: CAPPluginCall, background: Bool) {
 +        precisionBaja = call.getString("accuracy") == "low"
 +        aplicaPrecision(manager)
          var distanceFilter = call.getDouble("distanceFilter")
          // It appears that setting manager.distanceFilter to 0 can prevent
          // subsequent location updates. See issue #88.
-@@ -169,6 +258,8 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
-         manager.allowsBackgroundLocationUpdates = background
-         manager.showsBackgroundLocationIndicator = background
+@@ -166,9 +291,11 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+             distanceFilter = kCLDistanceFilterNone
+         }
+         manager.distanceFilter = distanceFilter ?? kCLDistanceFilterNone
+-        manager.allowsBackgroundLocationUpdates = background
+-        manager.showsBackgroundLocationIndicator = background
++        manager.allowsBackgroundLocationUpdates = background || enSegundoPlano
++        manager.showsBackgroundLocationIndicator = background || enSegundoPlano
          manager.pausesLocationUpdatesAutomatically = false
 +        // Training Lab (parche, 27 oct 2026): el GPS se afina para correr, caminar y andar en bici (iOS filtra distinto que para un coche).
 +        manager.activityType = .fitness
      }
  
      private func handlePermissions(_ manager: CLLocationManager, background: Bool) -> Bool {
-@@ -1079,3 +1170,30 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -199,6 +326,7 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+ 
+             self.locationManager?.delegate = nil
+             self.locationManager = nil
++            self.enSegundoPlano = false
+             self.created = nil
+             self.locationBackendUrl = nil
+             self.locationHeaders = [:]
+@@ -1079,3 +1207,30 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
      }
  
  }

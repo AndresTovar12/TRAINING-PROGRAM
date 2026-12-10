@@ -29,6 +29,21 @@ let encendido = false;
 let apagar = null;
 let plugin = null;
 let nivelPuesto = null; // 'high' | 'low': el que tiene el GPS ahora
+let fondoPuesto = null; // true | false: si el GPS sigue en segundo plano (lo pide un entreno en curso)
+
+/* SOLO CON UN ENTRENO EN CURSO EL GPS SIGUE CON LA APP EN EL FONDO (10 dic 2026, como Aura). Cada escucha dice si es de un entreno en curso (`enCurso`: la ruta
+   de la carrera, aunque esté en pausa; un paso con GPS del plan; la sesión del plan con GPS; la ruta en silencio de los stickers) o solo de antes de salir (la
+   señal, el punto azul). Sin ninguna en curso, el GPS no va en segundo plano (con el permiso «Al usar la app», al salir no sale la pastilla azul) y al irse la
+   app al fondo se APAGA en el acto; al volver se prende solo (el punto azul sale al instante con la última ubicación del iPhone, `ultimaUbicacionDelTelefono`).
+   Sigue siendo UN solo GPS: el del plugin (que adopta el que encendió la app al abrir, ver su parche). */
+const hayEnCurso = () => [...escuchas].some((e) => e.enCurso);
+function ajustaFondo() {
+  if (!encendido || !plugin) return;
+  const quiere = hayEnCurso();
+  if (quiere === fondoPuesto) return;
+  fondoPuesto = quiere;
+  plugin.setBackground?.({ enabled: quiere }).catch?.(() => {});
+}
 
 const nivelPedido = () => ([...escuchas].some((e) => e.precision !== 'baja') ? 'high' : 'low');
 function ajustaPrecision() {
@@ -47,8 +62,10 @@ async function enciende() {
   try {
     plugin ??= (await import('@capgo/background-geolocation')).BackgroundGeolocation;
     nivelPuesto = nivelPedido();
-    await plugin.start(
-      { backgroundTitle: 'Training Lab', backgroundMessage: 'Midiendo tu entreno', requestPermissions: true, stale: false, distanceFilter: 0, accuracy: nivelPuesto },
+    fondoPuesto = null;
+    // Sin `backgroundMessage`: el segundo plano lo decide `ajustaFondo` (la página y el plugin viajan juntos en la misma versión de la app).
+    const arranque = plugin.start(
+      { requestPermissions: true, stale: false, distanceFilter: 0, accuracy: nivelPuesto },
       (p, error) => {
         if (error) { aTodas((e) => e.alError?.(error.code === 'NOT_AUTHORIZED' ? 'negado' : 'sin_senal')); return; }
         if (!p) return;
@@ -63,10 +80,36 @@ async function enciende() {
         aTodas((e) => e.alPunto(punto));
       },
     );
+    ajustaFondo();
+    await arranque;
   } catch {
     encendido = false;
     aTodas((e) => e.alError?.('sin_senal'));
   }
+}
+
+/** Apaga el GPS ya (sin la espera de un minuto). */
+function apagaYa() {
+  clearTimeout(apagar);
+  if (!encendido) return;
+  encendido = false;
+  fondoPuesto = null;
+  plugin?.stop?.().catch?.(() => {});
+}
+
+/** La app se fue al fondo (`activa` falso) o volvió. Sin entreno en curso, el GPS se apaga al irse y se prende solo al volver si alguien lo sigue pidiendo. */
+export function alCambiarLaApp(activa) {
+  if (!activa) { if (!hayEnCurso()) apagaYa(); return; }
+  if (escuchas.size > 0 && !encendido) { enciende(); ajustaPrecision(); }
+}
+
+/** La última ubicación que ya tiene el iPhone, si es de hace 30 s o menos (`{ lat, lon, precision }`), o `null`. Para el punto azul al instante; nunca la de la app. */
+export async function ultimaUbicacionDelTelefono() {
+  try {
+    plugin ??= (await import('@capgo/background-geolocation')).BackgroundGeolocation;
+    const r = await plugin.ultimaUbicacion?.();
+    return typeof r?.latitude === 'number' && typeof r?.longitude === 'number' ? { lat: r.latitude, lon: r.longitude, precision: r.accuracy } : null;
+  } catch { return null; }
 }
 
 function programaApagado() {
@@ -82,18 +125,22 @@ const fuenteDelTelefono = {
   nombre: 'telefono',
   segundoPlano: true,
   disponible: () => true,
+  // La última ubicación del iPhone (de hace 30 s o menos) para el punto azul al instante (10 dic 2026).
+  ultimoConocido: () => ultimaUbicacionDelTelefono(),
   // `precision`: 'alta' (la de siempre) o 'baja'. Lo que devuelve para la escucha y, con `.precision(nivel)`, la cambia sin soltar el GPS.
-  sigue(alPunto, alError, { precision = 'alta' } = {}) {
-    const yo = { alPunto, alError, precision };
+  // `enCurso` (10 dic 2026): esta escucha es de un entreno en curso; con ella el GPS sigue con la app en el fondo (ver `ajustaFondo`).
+  sigue(alPunto, alError, { precision = 'alta', enCurso = false } = {}) {
+    const yo = { alPunto, alError, precision, enCurso };
     escuchas.add(yo);
     clearTimeout(apagar);
     if (ultimo && Date.now() - ultimo.en < PUNTO_VIGENTE_MS) Promise.resolve().then(() => { if (escuchas.has(yo)) alPunto(ultimo.punto); });
     enciende();
     ajustaPrecision();
+    ajustaFondo();
     const parar = () => {
       escuchas.delete(yo);
       if (escuchas.size === 0) programaApagado();
-      else ajustaPrecision();
+      else { ajustaPrecision(); ajustaFondo(); }
     };
     parar.precision = (nivel) => { yo.precision = nivel; ajustaPrecision(); };
     return parar;
@@ -138,6 +185,8 @@ export async function iniciaNativo() {
   aparte(async () => {
     const { App } = await import('@capacitor/app');
     await App.addListener('appUrlOpen', (e) => alLink(e?.url ?? ''));
+    // Sin entreno en curso, el GPS se apaga al irse la app al fondo y se prende solo al volver (10 dic 2026, `alCambiarLaApp`).
+    await App.addListener('appStateChange', (e) => alCambiarLaApp(!!e?.isActive));
   }, () => { /* sin links que abran la app */ });
   aparte(async () => {
     const { SplashScreen } = await import('@capacitor/splash-screen');
