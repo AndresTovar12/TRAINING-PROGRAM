@@ -62,8 +62,16 @@ export async function muestraCarreraNativa() {
 export const ocultaCarreraNativa = () => sinEsperar('oculta');
 /** La cierra: antes de salir suelta el GPS; con una carrera en curso solo la esconde. */
 export const cierraCarreraNativa = () => sinEsperar('cierra');
-/** Lo que mide la barra de abajo de la app (antes de salir, la pantalla nativa termina arriba de ella). */
-export const altoDeBarraNativa = (alto) => sinEsperar('altoDeBarra', { alto });
+/** Lo que mide la barra de abajo de la app desde su orilla de arriba (antes de salir, la pantalla nativa termina ahí) y el ● que sobresale `{ cx, cy, r }`
+    (la pantalla nativa le deja un hueco redondo: se ve y se toca). */
+export const altoDeBarraNativa = (alto, circulo = null) => sinEsperar('altoDeBarra', { alto, ...(circulo ? { cx: circulo.cx, cy: circulo.cy, r: circulo.r } : {}) });
+
+/* EL RELOJ TERMINÓ (revisión de la Entrega 2, punto F): lo escucha UNA sola escucha para toda la app (no la pantalla de la carrera, que se desmonta justo al
+   terminar). Aunque la pidan varias pantallas, se cuelga una vez. */
+let finDelReloj = null;
+export function sigueFinDelReloj(alTerminar) {
+  if (!finDelReloj) finDelReloj = escuchaCarreraNativa('relojTermino', (e) => alTerminar(e.fin));
+}
 export const pausaCarreraNativa = () => sinEsperar('pausa');
 export const reanudaCarreraNativa = () => sinEsperar('reanuda');
 export const descartaCarreraNativa = () => sinEsperar('descarta');

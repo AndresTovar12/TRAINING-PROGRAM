@@ -7,7 +7,6 @@ import { guardaTipoDeMapa, leeTipoDeMapa } from '@/lib/mapaNativo';
 import {
   abreCarreraNativa, altoDeBarraNativa, cierraCarreraNativa, escuchaCarreraNativa, guardaLaBandeja, muestraCarreraNativa, ocultaCarreraNativa,
 } from '@/lib/carreraNativa';
-import { avisaQueTerminoElReloj } from '@/lib/relojApple';
 import { actividadDeDeporte, desplazamientoDe } from '@/lib/actividades';
 import { familiaDelDeporte } from '@/lib/entrenoLibre';
 import PantallaCompleta from '@/components/PantallaCompleta';
@@ -36,21 +35,28 @@ export default function PantallaDeCarreraNativa({
   const vivos = useRef({});
   useEffect(() => { vivos.current = { alMinimizar, alCambiarDeporte, alEmpezar, alGuardado, alFallar, setPausaAutomatica, tapado }; });
 
-  // La barra de la app (antes de salir): lo que mide, contando el punto ● que sobresale. La pantalla nativa termina arriba.
+  /* La barra de la app (antes de salir): la pantalla nativa termina en su orilla de ARRIBA (sin franja negra; revisión de la Entrega 2, punto C) y el ● que
+     sobresale se le manda aparte: allá queda un hueco redondo con su aro, que se ve y se toca. */
   const raiz = useRef(null);
   const medida = useRef(0);
+  const medidaClave = useRef('');
   const conBarra = antes && !!barra;
   useLayoutEffect(() => {
-    if (!conBarra) { medida.current = 0; altoDeBarraNativa(0); return undefined; }
+    if (!conBarra) { medida.current = 0; medidaClave.current = ''; altoDeBarraNativa(0); return undefined; }
     const nav = raiz.current?.querySelector('[data-barra-de-la-app]');
     if (!nav) return undefined;
     const mide = () => {
-      const arribas = [nav, ...nav.querySelectorAll('*')].map((x) => x.getBoundingClientRect()).filter((r) => r.height > 0).map((r) => r.top);
-      if (!arribas.length) return;
-      const alto = Math.max(0, Math.round(window.innerHeight - Math.min(...arribas)));
-      if (alto === medida.current) return;
+      const borde = nav.getBoundingClientRect().top;
+      const alto = Math.max(0, Math.round(window.innerHeight - borde));
+      // El ●: lo más grande que sale arriba de la orilla de la barra. Su aro blanco es una sombra de 4 px (no cuenta en su tamaño).
+      const fuera = [...nav.querySelectorAll('*')].map((x) => x.getBoundingClientRect()).filter((r) => r.height > 0 && r.top < borde - 1);
+      const punto = fuera.sort((a, b) => b.width * b.height - a.width * a.height)[0];
+      const circulo = punto ? { cx: Math.round(punto.left + punto.width / 2), cy: Math.round(punto.top + punto.height / 2), r: Math.round(Math.max(punto.width, punto.height) / 2 + 4) } : null;
+      const clave = `${alto}:${circulo?.cx}:${circulo?.cy}:${circulo?.r}`;
+      if (clave === medidaClave.current) return;
+      medidaClave.current = clave;
       medida.current = alto;
-      altoDeBarraNativa(alto);
+      altoDeBarraNativa(alto, circulo);
     };
     mide();
     if (typeof ResizeObserver === 'undefined') return undefined;
@@ -100,7 +106,6 @@ export default function PantallaDeCarreraNativa({
         if (typeof e.pausaAutomatica === 'boolean') v().setPausaAutomatica?.(e.pausaAutomatica);
         if (e.tipoDeMapa) guardaTipoDeMapa(e.tipoDeMapa);
       }),
-      escuchaCarreraNativa('relojTermino', (e) => avisaQueTerminoElReloj(e.fin)),
       escuchaCarreraNativa('terminada', (e) => {
         guardaLaBandeja(guardaEntradaNativa(userId), { id: e.id }).then((hechas) => {
           const h = hechas[0];

@@ -5,11 +5,15 @@ import CoreLocation
 /* EL MAPA DE LA CARRERA NATIVA, DETRÁS DE SU PROPIA INTERFAZ (Entrega 2, 10 dic 2026).
    La pantalla (`VistasDeCarrera.swift`) solo habla con `MapaDelTracker`. Hoy lo cumple `MapaDeApple` (MapKit); en la Entrega 3, uno de MapLibre, sin tocar la
    pantalla. Reglas:
-     a) NO SE DESTRUYE mientras la app está abierta: es UNO (`MapaDeApple.compartido`), aparte del mapa del plugin `@capgo/capacitor-native-map` que usan el
-        resumen y el paso con GPS del plan (no chocan: son dos `MKMapView` distintos y cada uno es de su dueño). Oculto (detrás de los números, o la app al
-        fondo): no mueve la cámara ni usa la brújula.
-     b) LA BRÚJULA: el mapa gira solo si el rumbo cambió 1° o más (así no tiembla), y SIEMPRE termina en el rumbo real: si se queda una diferencia menor, se
-        pone exacta en cuanto la brújula se calma (`convergeEn`).
+     a) NO SE DESTRUYE mientras la app está abierta: es UNO (`MapaDeApple.compartido`, se crea al cargar la app), aparte del mapa del plugin
+        `@capgo/capacitor-native-map` que usan el resumen y el paso con GPS del plan (son dos `MKMapView` distintos y cada uno es de su dueño). Oculto (detrás
+        de los números, o la app al fondo): no mueve la cámara ni usa la brújula (el cuadro por cuadro se detiene).
+     b) LA CÁMARA LA ESCRIBE UNA SOLA MANO, cuadro por cuadro (`CADisplayLink`), igual que `SeguidorDeCamara` del parche del mapa de la página (27-30 oct
+        2026; revisión de la Entrega 2, punto A): el centro se desliza del punto anterior al nuevo en el tiempo que hubo entre los dos puntos del GPS; el giro, la
+        inclinación y la distancia se acercan poco a poco. Nada de `UIView.animate` sobre la cámara mientras sigue: se pisaban.
+        La brújula: TODAS sus lecturas, suavizadas 0.4 por lectura por el camino corto; a más de 2 m/s gira el rumbo del GPS. La cámara se escribe solo si cambió
+        algo que se note (medio punto en pantalla, 0.2° de giro o de inclinación, 0.5 % de distancia): así no tiembla ni ahoga a MapKit. El punto y el cono se
+        mueven en ese mismo cuadro: nunca se separan de la cámara.
    Lo de siempre del mapa de la página: la línea «con brillo» (halo, borde oscuro y la línea en degradado), el punto blanco de la salida, el punto del corredor
    con su círculo de precisión y su cono, 2D/3D, norte arriba, tipo de mapa y «volver a mí» si lo movió con el dedo. */
 
@@ -41,8 +45,6 @@ private let bordeOscuro = UIColor(red: 0x0B / 255, green: 0x0C / 255, blue: 0x12
 /// Una capa de la línea «con brillo» (0 halo, 1 borde, 2 línea).
 final class LineaDeRuta: MKPolyline { var capa = 0 }
 final class SalidaDeRuta: MKPointAnnotation {}
-final class Corredor: MKPointAnnotation {}
-final class CirculoDePrecision: MKCircle {}
 
 /// El contenedor recorta y acomoda el mapa cada vez que cambia de tamaño.
 private final class ContenedorDelMapa: UIView {
@@ -50,98 +52,159 @@ private final class ContenedorDelMapa: UIView {
     override func layoutSubviews() { super.layoutSubviews(); alAcomodar?() }
 }
 
-/// El punto del corredor: azul con borde blanco y halo, y el cono hacia donde mira el iPhone.
-final class VistaDelCorredor: MKAnnotationView {
-    private let cono = CAShapeLayer()
-    private let halo = CALayer()
-    private let punto = CALayer()
+/// El corredor (copia de `VistaDelCorredor` del parche del mapa): halo azul, aro blanco, punto azul y el cono de dirección con degradado. No recibe toques.
+final class MarcadorDelCorredor: UIView {
+    private let cono = CALayer()
+    private let formaDelCono = CAShapeLayer()
+    private let degradado = CAGradientLayer()
+    private var aberturaActual: Double = -1
+    private let haloFijo = CAShapeLayer()
+    private let haloDePrecision = CAShapeLayer()
+    private var radioDelHalo: CGFloat = -1
+    private static let lado: CGFloat = 140
 
-    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
-        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
-        frame = CGRect(x: 0, y: 0, width: 96, height: 96)
-        let c = CGPoint(x: 48, y: 48)
-        // El cono: un abanico de 60° que se desvanece hacia afuera.
-        let r: CGFloat = 46
-        let camino = UIBezierPath()
-        camino.move(to: c)
-        camino.addArc(withCenter: c, radius: r, startAngle: -.pi / 2 - .pi / 6, endAngle: -.pi / 2 + .pi / 6, clockwise: true)
-        camino.close()
-        let degradado = CAGradientLayer()
+    init() {
+        super.init(frame: CGRect(x: 0, y: 0, width: MarcadorDelCorredor.lado, height: MarcadorDelCorredor.lado))
+        isUserInteractionEnabled = false
+        backgroundColor = .clear
+        let medio = CGPoint(x: bounds.midX, y: bounds.midY)
+        cono.frame = bounds
+        degradado.frame = bounds
         degradado.type = .radial
         degradado.colors = [azul.withAlphaComponent(0.55).cgColor, azul.withAlphaComponent(0).cgColor]
         degradado.startPoint = CGPoint(x: 0.5, y: 0.5)
         degradado.endPoint = CGPoint(x: 1, y: 1)
-        degradado.frame = bounds
-        cono.path = camino.cgPath
-        degradado.mask = cono
-        let capaDelCono = CALayer()
-        capaDelCono.frame = bounds
-        capaDelCono.addSublayer(degradado)
-        layer.addSublayer(capaDelCono)
-        conoContenedor = capaDelCono
-        halo.frame = CGRect(x: 48 - 18, y: 48 - 18, width: 36, height: 36)
-        halo.cornerRadius = 18
-        halo.backgroundColor = azul.withAlphaComponent(0.22).cgColor
-        layer.addSublayer(halo)
-        punto.frame = CGRect(x: 48 - 9, y: 48 - 9, width: 18, height: 18)
-        punto.cornerRadius = 9
-        punto.backgroundColor = azul.cgColor
-        punto.borderColor = UIColor.white.cgColor
-        punto.borderWidth = 3
-        punto.shadowColor = UIColor.black.cgColor
-        punto.shadowOpacity = 0.35
-        punto.shadowRadius = 3
-        punto.shadowOffset = .zero
-        layer.addSublayer(punto)
-        conoContenedor?.isHidden = true
+        degradado.mask = formaDelCono
+        formaDelCono.frame = bounds
+        haloDePrecision.fillColor = azul.withAlphaComponent(0.12).cgColor
+        haloDePrecision.strokeColor = azul.withAlphaComponent(0.35).cgColor
+        haloDePrecision.lineWidth = 1
+        haloDePrecision.isHidden = true
+        layer.addSublayer(haloDePrecision)
+        cono.addSublayer(degradado)
+        layer.addSublayer(cono)
+        let circulo = { (radio: CGFloat, color: UIColor) -> CAShapeLayer in
+            let c = CAShapeLayer()
+            c.path = UIBezierPath(arcCenter: medio, radius: radio, startAngle: 0, endAngle: .pi * 2, clockwise: true).cgPath
+            c.fillColor = color.cgColor
+            return c
+        }
+        haloFijo.path = UIBezierPath(arcCenter: medio, radius: 22, startAngle: 0, endAngle: .pi * 2, clockwise: true).cgPath
+        haloFijo.fillColor = azul.withAlphaComponent(0.18).cgColor
+        layer.addSublayer(haloFijo)
+        let aro = circulo(10, .white)
+        aro.shadowColor = UIColor.black.cgColor
+        aro.shadowOpacity = 0.3
+        aro.shadowRadius = 3
+        aro.shadowOffset = CGSize(width: 0, height: 1)
+        layer.addSublayer(aro)
+        layer.addSublayer(circulo(7.5, azul))
+        ponCono(visible: false)
     }
-    required init?(coder: NSCoder) { fatalError() }
-    private var conoContenedor: CALayer?
 
-    /// `angulo`: hacia dónde apunta el cono en la pantalla (grados, 0 = arriba). `nil`: sin cono.
-    func apunta(_ angulo: Double?) {
+    required init?(coder: NSCoder) { fatalError("no se usa desde un storyboard") }
+
+    /// `nil`: el halo fijo. Con un radio (puntos): el círculo de precisión del GPS de ese tamaño.
+    func ponHalo(radio: CGFloat?) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        conoContenedor?.isHidden = angulo == nil
-        if let a = angulo { conoContenedor?.setAffineTransform(CGAffineTransform(rotationAngle: CGFloat(a * .pi / 180))) }
+        if let r = radio, r > 22 {
+            haloFijo.isHidden = true
+            haloDePrecision.isHidden = false
+            if abs(r - radioDelHalo) > 0.5 {
+                radioDelHalo = r
+                haloDePrecision.path = UIBezierPath(arcCenter: CGPoint(x: bounds.midX, y: bounds.midY), radius: r, startAngle: 0, endAngle: .pi * 2, clockwise: true).cgPath
+            }
+        } else {
+            haloFijo.isHidden = false
+            haloDePrecision.isHidden = true
+        }
+        CATransaction.commit()
+    }
+
+    /// Gira el cono `grados` (0 = hacia arriba de la pantalla) y lo abre `abertura` grados hacia cada lado.
+    func ponCono(visible: Bool, grados: Double = 0, abertura: Double = 30) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        cono.isHidden = !visible
+        if visible {
+            if abs(abertura - aberturaActual) > 1 {
+                aberturaActual = abertura
+                let medio = CGPoint(x: bounds.midX, y: bounds.midY)
+                let arriba = -Double.pi / 2
+                let a = abertura * .pi / 180
+                let ruta = UIBezierPath()
+                ruta.move(to: medio)
+                ruta.addArc(withCenter: medio, radius: bounds.width / 2, startAngle: CGFloat(arriba - a), endAngle: CGFloat(arriba + a), clockwise: true)
+                ruta.close()
+                formaDelCono.path = ruta.cgPath
+            }
+            cono.setAffineTransform(CGAffineTransform(rotationAngle: CGFloat(grados * .pi / 180)))
+        }
         CATransaction.commit()
     }
 }
 
 final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocationManagerDelegate, UIGestureRecognizerDelegate {
-    /// UNO para toda la app (regla a: no se destruye mientras la app está abierta).
+    /// UNO para toda la app (regla a). Se crea al cargar la app (`CarreraPlugin.load`): al abrir la carrera ya está.
     static let compartido = MapaDeApple()
 
     private let contenedor = ContenedorDelMapa()
     private let mapa = MKMapView()
+    private let marcador = MarcadorDelCorredor()
     var vista: UIView { contenedor }
     var alCambiar: ((_ siguiendo: Bool, _ rumbo: Double) -> Void)?
 
     private var activo = false
-    private var siguiendo = true
+    private(set) var siguiendo = true
     private var en3d = false
     private var norteArriba = false
-    /// El rumbo que tiene el mapa ahora y el último que dio la brújula.
-    private var rumbo: Double = 0
-    private var rumboDeLaBrujula: Double?
-    private let brujula = CLLocationManager()
-    private var convergeEn: DispatchWorkItem?
     private var corredor: Punto?
     private var panel: CGFloat = 0
+    private let brujula = CLLocationManager()
+    /// La brújula suavizada (0.4 por lectura) y su error (grados): el cono se abre más cuanto menos segura.
+    private var brujulaSuave: Double?
+    private var errorDeBrujula: Double?
+    /// Hacia dónde se mueve según el GPS (solo a más de 2 m/s): entonces gira el mapa el GPS y no la brújula.
+    private var rumboGps: Double?
+    private var precisionGps: Double?
+
+    // La cámara (como `SeguidorDeCamara`): lo que se pidió y por dónde va.
+    private var enlace: CADisplayLink?
+    private var desde = CLLocationCoordinate2D()
+    private var hacia = CLLocationCoordinate2D()
+    private var centro = CLLocationCoordinate2D()
+    private var inicio: CFTimeInterval = 0
+    private var duracion: Double = 0
+    private var ultimoPunto: CFTimeInterval = 0
     /// La distancia de la cámara (m): la de ~160 m de ancho de pantalla, medida una vez (`calibra`).
-    private var distancia: CLLocationDistance = 0
+    private var distancia: Double = 0
+    private var giro: Double = 0
+    private var giroActual: Double = 0
+    private var inclinacionActual: Double = 0
+    private var distanciaActual: Double = 0
+    private var giroDelCono: Double?
+    private var regresoDesde: CLLocationCoordinate2D?
+    private var regresoInicio: CFTimeInterval = 0
+    private var ultimoPuntoEscrito: CGPoint?
+    private var ultimoGiroEscrito: Double = .nan
+    private var ultimaInclinacionEscrita: Double = .nan
+    private var ultimaDistanciaEscrita: Double = .nan
+    private var congeladoHasta: CFTimeInterval = 0
+    private var ultimoGiroAvisado: Double = .nan
+    /// La cámara todavía no se ha puesto desde que se abrió (o se volvió a enseñar): la primera va sin animación.
+    private var primera = true
+
     private var rutaPuesta: [Muestra] = []
     private var rutaPendiente: [Muestra]?
     private var capas: [LineaDeRuta] = []
     private let salida = SalidaDeRuta()
     private var conSalida = false
-    private let yo = Corredor()
-    private var conYo = false
-    private var circulo: CirculoDePrecision?
     private var ultimoEnvioDeRuta = Date.distantPast
 
     private static let anchoVisibleM = 160.0
     private static let angulo3D = 45.0
+    private static let velocidadParaRumboGps = 2.0
     /// La ruta se dibuja con a lo mucho estos puntos (`MAX_PUNTOS_RUTA`): una carrera larga junta miles y al mapa le bastan unos cientos.
     private static let maxPuntosDeRuta = 700
 
@@ -161,6 +224,8 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
         mapa.isPitchEnabled = false
         mapa.pointOfInterestFilter = .excludingAll
         contenedor.addSubview(mapa)
+        marcador.isHidden = true
+        contenedor.addSubview(marcador)
         // Si lo mueve con el dedo, deja de seguir (la flecha se vacía); tocarla vuelve.
         for g in [UIPanGestureRecognizer(target: self, action: #selector(dedo(_:))), UIPinchGestureRecognizer(target: self, action: #selector(dedo(_:)))] {
             g.delegate = self
@@ -175,6 +240,9 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
         } else {
             mapa.setRegion(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 23.6, longitude: -102.5), latitudinalMeters: 2_000_000, longitudinalMeters: 2_000_000), animated: false)
         }
+        let camara = mapa.camera
+        centro = camara.centerCoordinate; desde = centro; hacia = centro
+        distanciaActual = camara.centerCoordinateDistance
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.alFondo() }
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.alVolver() }
     }
@@ -187,9 +255,13 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
         if si {
             if !norteArriba { enciendeBrujula() }
             if let r = rutaPendiente { rutaPendiente = nil; dibujaRuta(r) }
-            poneCamara(animado: false)
+            // Al enseñarse, la cámara va directo al corredor (sin animación) y de ahí sigue cuadro por cuadro.
+            primera = true
+            if corredor != nil { llegaYa() }
+            arranca()
         } else {
             apagaBrujula()
+            para()
         }
     }
 
@@ -205,33 +277,33 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
     }
 
     func ponCorredor(_ p: Punto?) {
-        corredor = p
         if let r = rutaPendiente, activo, Date().timeIntervalSince(ultimoEnvioDeRuta) >= 1 { rutaPendiente = nil; dibujaRuta(r) }
-        guard let p = p else {
-            if conYo { mapa.removeAnnotation(yo); conYo = false }
-            if let c = circulo { mapa.removeOverlay(c); circulo = nil }
-            return
-        }
+        corredor = p
+        guard let p = p else { marcador.isHidden = true; return }
         let donde = CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon)
+        precisionGps = p.precision
+        // A más de 2 m/s gira el rumbo del GPS (como Apple Maps al manejar); lento o parado, la brújula. El cambio se suaviza igual (0.4).
+        if let v = p.vel, v > Self.velocidadParaRumboGps, let r = p.rumbo { rumboGps = r } else { rumboGps = nil }
+        if !norteArriba, let r = rumboGps { giro = acerca(giro, a: r) }
+        // El centro se desliza desde donde va AHORA hasta el punto nuevo, en el tiempo que hubo entre los dos puntos del GPS (entre 0 y 3 s).
+        let ahora = CACurrentMediaTime()
+        let entre = ultimoPunto > 0 ? min(3, max(0, ahora - ultimoPunto)) : 0
+        ultimoPunto = ahora
+        desde = centro
+        hacia = donde
+        inicio = ahora
+        duracion = entre
         if distancia == 0 { calibra(en: donde) }
-        yo.coordinate = donde
-        if !conYo { mapa.addAnnotation(yo); conYo = true }
-        // El círculo de precisión (el error del GPS, en metros).
-        if let c = circulo { mapa.removeOverlay(c); circulo = nil }
-        if let pre = p.precision, pre >= 8 {
-            let nuevo = CirculoDePrecision(center: donde, radius: pre)
-            mapa.addOverlay(nuevo, level: .aboveRoads)
-            circulo = nuevo
-        }
-        poneCamara(animado: true)
-        apuntaElCono()
+        marcador.isHidden = false
+        if primera || !activo { llegaYa() }
+        if activo { arranca() }
     }
 
     func ponPanel(_ alto: CGFloat) {
         guard abs(alto - panel) > 0.5 else { return }
         panel = alto
         acomoda()
-        poneCamara(animado: false)
+        if activo, corredor != nil { ultimoPuntoEscrito = nil; pinta() }
     }
 
     func ponTipo(_ tipo: String) {
@@ -253,40 +325,50 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
             // El híbrido lleva los nombres de lugares y calles encima; los otros, el mapa limpio.
             mapa.pointOfInterestFilter = tipo == "Hybrid" ? .includingAll : .excludingAll
         }
+        // Un segundo con la cámara quieta: MapKit alcanza a bajar las imágenes del tipo nuevo (corriendo, el satelital no terminaba de aparecer).
+        congeladoHasta = CACurrentMediaTime() + 1
     }
 
+    /// 2D o 3D: la inclinación se acerca sola, cuadro por cuadro.
     func pon3D(_ si: Bool) {
         en3d = si
-        if siguiendo { poneCamara(animado: true, duracion: 0.6) }
-        else {
+        if !siguiendo {
+            // Suelto, la cámara es del dedo: se inclina una vez, sin animación de UIKit.
             let c = mapa.camera.copy() as! MKMapCamera
             c.pitch = si ? Self.angulo3D : 0
-            UIView.animate(withDuration: 0.6) { self.mapa.setCamera(c, animated: false) }
+            mapa.camera = c
         }
     }
 
     func ponNorteArriba(_ si: Bool) {
         norteArriba = si
-        if si { apagaBrujula(); rumbo = 0 } else if activo { enciendeBrujula() }
-        if siguiendo { poneCamara(animado: true, duracion: 0.6) }
-        else if si {
-            let c = mapa.camera.copy() as! MKMapCamera
-            c.heading = 0
-            UIView.animate(withDuration: 0.6) { self.mapa.setCamera(c, animated: false) }
+        if si {
+            apagaBrujula()
+            giro = 0
+            if !siguiendo { let c = mapa.camera.copy() as! MKMapCamera; c.heading = 0; mapa.camera = c }
+        } else {
+            if activo { enciendeBrujula() }
+            if let r = rumboGps ?? brujulaSuave { giro = r }
         }
-        avisa()
+        avisa(forzado: true)
     }
 
+    /// Vuelve a seguir: desde donde dejó el dedo la cámara (centro, zoom, inclinación, giro) se desliza al corredor en 0.8 s.
     func recentra() {
+        guard !siguiendo else { return }
+        let camara = mapa.camera
+        regresoDesde = camara.centerCoordinate
+        regresoInicio = CACurrentMediaTime()
+        distanciaActual = camara.centerCoordinateDistance
+        inclinacionActual = Double(camara.pitch)
+        giroActual = camara.heading
+        if distancia == 0, let p = corredor { calibra(en: CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon)) }
         siguiendo = true
         if !norteArriba, activo { enciendeBrujula() }
-        distancia = 0
-        if let p = corredor { calibra(en: CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon)) }
-        poneCamara(animado: true, duracion: 0.8)
-        avisa()
+        avisa(forzado: true)
     }
 
-    // MARK: La cámara
+    // MARK: La cámara, cuadro por cuadro
 
     /// El corredor queda centrado entre arriba y el panel: el mapa se hace más alto que la pantalla (centrado en ese punto) y el logo y «Legal» de Apple
     /// quedan justo arriba del panel (`layoutMargins`).
@@ -294,37 +376,154 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
         let b = contenedor.bounds
         guard b.width > 0, b.height > 0 else { return }
         let arriba = max(0, panel - b.height * 0.1)
-        let centro = (arriba + (b.height - panel)) / 2
-        let mitad = max(centro, b.height - centro)
-        let marco = CGRect(x: 0, y: centro - mitad, width: b.width, height: mitad * 2)
+        let mitad = (arriba + (b.height - panel)) / 2
+        let lado = max(mitad, b.height - mitad)
+        let marco = CGRect(x: 0, y: mitad - lado, width: b.width, height: lado * 2)
         if mapa.frame != marco { mapa.frame = marco }
         let abajo = marco.maxY - (b.height - panel)
         mapa.layoutMargins = UIEdgeInsets(top: max(0, -marco.minY) + 8, left: 8, bottom: max(8, abajo + 4), right: 8)
+        colocaMarcador()
     }
 
-    /// La distancia de la cámara para ~160 m de ancho de pantalla (como el zoom 18.8 de la página).
+    /// La distancia de la cámara para ~160 m de ancho de pantalla (como el zoom 18.8 de la página). Se pone la región, se lee y se regresa la cámara: no se ve.
     private func calibra(en donde: CLLocationCoordinate2D) {
-        let ancho = Double(max(1, mapa.bounds.width))
-        let alto = Double(max(1, mapa.bounds.height))
+        let ancho = Double(max(1, mapa.bounds.width > 0 ? mapa.bounds.width : UIScreen.main.bounds.width))
+        let alto = Double(max(1, mapa.bounds.height > 0 ? mapa.bounds.height : UIScreen.main.bounds.height))
+        let antes = mapa.camera.copy() as? MKMapCamera
         mapa.setRegion(MKCoordinateRegion(center: donde, latitudinalMeters: Self.anchoVisibleM * alto / ancho, longitudinalMeters: Self.anchoVisibleM), animated: false)
         distancia = max(150, mapa.camera.centerCoordinateDistance)
+        if let antes = antes { mapa.camera = antes }
     }
 
-    private func poneCamara(animado: Bool, duracion: TimeInterval = 1) {
-        guard activo, siguiendo, let p = corredor else { return }
-        if distancia == 0 { calibra(en: CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon)) }
-        let c = MKMapCamera(lookingAtCenter: CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon), fromDistance: distancia,
-                            pitch: en3d ? Self.angulo3D : 0, heading: norteArriba ? 0 : rumbo)
-        if animado {
-            UIView.animate(withDuration: duracion, delay: 0, options: [.curveLinear, .beginFromCurrentState, .allowUserInteraction]) {
-                self.mapa.setCamera(c, animated: false)
-            }
+    /// Todo llega de golpe: al abrir, al enseñarse o con el primer punto.
+    private func llegaYa() {
+        primera = false
+        desde = hacia; centro = hacia; duracion = 0
+        regresoDesde = nil
+        distanciaActual = distancia > 0 ? distancia : distanciaActual
+        inclinacionActual = en3d ? Self.angulo3D : 0
+        giroActual = giro
+        ultimoPuntoEscrito = nil
+        guard activo, siguiendo else { colocaMarcador(); return }
+        pinta(forzado: true)
+    }
+
+    private func arranca() {
+        guard enlace == nil, activo else { return }
+        let e = CADisplayLink(target: self, selector: #selector(cuadro))
+        e.add(to: .main, forMode: .common)
+        enlace = e
+    }
+
+    private func para() {
+        enlace?.invalidate()
+        enlace = nil
+    }
+
+    /// Un rumbo que se acerca 0.4 hacia otro por el camino corto (355° → 5° no da la vuelta entera).
+    private func acerca(_ desde: Double, a hacia: Double) -> Double {
+        (desde + 0.4 * diferencia(desde, hacia) + 360).truncatingRemainder(dividingBy: 360)
+    }
+
+    /// De `a` a `b` por el lado corto, en grados (−180…180).
+    private func diferencia(_ a: Double, _ b: Double) -> Double {
+        var d = (b - a).truncatingRemainder(dividingBy: 360)
+        if d > 180 { d -= 360 }
+        if d < -180 { d += 360 }
+        return d
+    }
+
+    @objc private func cuadro() {
+        guard activo else { para(); return }
+        let f = duracion > 0 ? min(1, (CACurrentMediaTime() - inicio) / duracion) : 1
+        let nuevoCentro = CLLocationCoordinate2D(latitude: desde.latitude + (hacia.latitude - desde.latitude) * f,
+                                                longitude: desde.longitude + (hacia.longitude - desde.longitude) * f)
+        // Suelto: la cámara es del dedo. Solo el punto y el cono van con el corredor, con el giro que tenga el mapa en ese momento.
+        if !siguiendo {
+            centro = nuevoCentro
+            giroActual = mapa.camera.heading
+            mueveCono()
+            colocaMarcador()
+            avisa()
+            return
+        }
+        let objetivoGiro = norteArriba ? 0 : giro
+        let inclinacion = en3d ? Self.angulo3D : 0
+        let dGiro = diferencia(giroActual, objetivoGiro)
+        let quieto = regresoDesde == nil && f >= 1 && abs(nuevoCentro.latitude - centro.latitude) < 1e-9 && abs(nuevoCentro.longitude - centro.longitude) < 1e-9
+            && abs(dGiro) < 0.05 && abs(inclinacion - inclinacionActual) < 0.05 && abs(distancia - distanciaActual) < 0.05
+        mueveCono()
+        if quieto { return }
+        centro = nuevoCentro
+        // Giro, inclinación y distancia: una fracción por cuadro (a 60 cuadros por segundo, ~0.3 s para llegar casi entero).
+        giroActual = (giroActual + dGiro * 0.15 + 360).truncatingRemainder(dividingBy: 360)
+        inclinacionActual += (inclinacion - inclinacionActual) * 0.12
+        distanciaActual += (distancia - distanciaActual) * 0.12
+        pinta()
+        avisa()
+    }
+
+    /// Escribe la cámara (solo si cambió algo que se note) y pone el punto en el mismo cuadro.
+    private func pinta(forzado: Bool = false) {
+        guard distanciaActual > 0 else { colocaMarcador(); return }
+        var mira = centro
+        if let r = regresoDesde {
+            let g = min(1, (CACurrentMediaTime() - regresoInicio) / 0.8)
+            let suave = g * g * (3 - 2 * g)
+            mira = CLLocationCoordinate2D(latitude: r.latitude + (centro.latitude - r.latitude) * suave, longitude: r.longitude + (centro.longitude - r.longitude) * suave)
+            if g >= 1 { regresoDesde = nil }
+        }
+        if !forzado, regresoDesde == nil {
+            if CACurrentMediaTime() < congeladoHasta { colocaMarcador(); return }
+            let pantalla = mapa.convert(mira, toPointTo: mapa)
+            let poco = (ultimoPuntoEscrito.map { hypot(pantalla.x - $0.x, pantalla.y - $0.y) < 0.5 } ?? false)
+                && abs(diferencia(ultimoGiroEscrito, giroActual)) < 0.2
+                && abs(inclinacionActual - ultimaInclinacionEscrita) < 0.2
+                && abs(distanciaActual - ultimaDistanciaEscrita) < ultimaDistanciaEscrita * 0.005
+            if poco { colocaMarcador(); return }
+        }
+        mapa.camera = MKMapCamera(lookingAtCenter: mira, fromDistance: distanciaActual, pitch: CGFloat(inclinacionActual), heading: giroActual)
+        ultimoPuntoEscrito = mapa.convert(mira, toPointTo: mapa)
+        ultimoGiroEscrito = giroActual
+        ultimaInclinacionEscrita = inclinacionActual
+        ultimaDistanciaEscrita = distanciaActual
+        colocaMarcador()
+    }
+
+    /// El punto justo donde quedó el corredor (en el mismo cuadro que la cámara) y, con más de 15 m de error, su círculo de precisión del tamaño real.
+    private func colocaMarcador() {
+        guard corredor != nil else { marcador.isHidden = true; return }
+        let punto = mapa.convert(centro, toPointTo: contenedor)
+        marcador.center = punto
+        if let p = precisionGps, p > 15 {
+            let norte = CLLocationCoordinate2D(latitude: centro.latitude + p / 111195, longitude: centro.longitude)
+            let otro = mapa.convert(norte, toPointTo: contenedor)
+            marcador.ponHalo(radio: hypot(otro.x - punto.x, otro.y - punto.y))
         } else {
-            mapa.setCamera(c, animated: false)
+            marcador.ponHalo(radio: nil)
         }
     }
 
-    // MARK: La brújula (regla b)
+    /// El cono apunta hacia donde va (GPS, si va rápido) o hacia donde mira el iPhone (brújula), visto en la pantalla: menos lo que ya giró el mapa.
+    private func mueveCono() {
+        guard let fuente = rumboGps ?? brujulaSuave else { marcador.ponCono(visible: false); return }
+        let objetivo = diferencia(0, fuente - giroActual)
+        let actual = giroDelCono ?? objetivo
+        let nuevo = actual + diferencia(actual, objetivo) * 0.25
+        giroDelCono = nuevo
+        let abertura = rumboGps != nil ? 20.0 : max(20, min(errorDeBrujula ?? 30, 50))
+        marcador.ponCono(visible: true, grados: nuevo, abertura: abertura)
+    }
+
+    /// A la pantalla (la flecha y la aguja de la brújula), solo si cambió medio grado o más.
+    private func avisa(forzado: Bool = false) {
+        let r = norteArriba ? 0 : giroActual
+        if !forzado, !ultimoGiroAvisado.isNaN, abs(diferencia(ultimoGiroAvisado, r)) < 0.5 { return }
+        ultimoGiroAvisado = r
+        alCambiar?(siguiendo, r)
+    }
+
+    // MARK: La brújula
 
     private func enciendeBrujula() {
         guard CLLocationManager.headingAvailable() else { return }
@@ -333,62 +532,29 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
 
     private func apagaBrujula() {
         brujula.stopUpdatingHeading()
-        convergeEn?.cancel()
-        convergeEn = nil
-        rumboDeLaBrujula = nil
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateHeading h: CLHeading) {
-        guard activo, !norteArriba, h.headingAccuracy >= 0 else { return }
+        // Una precisión negativa quiere decir que la brújula no está calibrada: no se usa.
+        guard h.headingAccuracy >= 0 else { return }
         let real = h.trueHeading >= 0 ? h.trueHeading : h.magneticHeading
-        rumboDeLaBrujula = real
-        convergeEn?.cancel()
-        if abs(diferencia(real, rumbo)) >= 1 {
-            giraA(real)
-        } else {
-            // Menos de 1°: no se mueve ahora, pero si la brújula se calma aquí, se pone exacto (siempre llega al rumbo real).
-            let w = DispatchWorkItem { [weak self] in
-                guard let self = self, let r = self.rumboDeLaBrujula, self.activo, !self.norteArriba, abs(self.diferencia(r, self.rumbo)) > 0.05 else { return }
-                self.giraA(r, duracion: 0.3)
-            }
-            convergeEn = w
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: w)
-        }
-        apuntaElCono()
+        let suave = brujulaSuave.map { acerca($0, a: real) } ?? real
+        brujulaSuave = suave
+        errorDeBrujula = h.headingAccuracy
+        // La brújula NO toca la cámara: solo cambia el giro objetivo (lo mueve `cuadro`). Yendo rápido manda el GPS y la brújula se calla.
+        guard activo, !norteArriba, rumboGps == nil else { return }
+        giro = acerca(giro, a: suave)
     }
 
     func locationManagerShouldDisplayHeadingCalibration(_ manager: CLLocationManager) -> Bool { false }
-
-    private func giraA(_ r: Double, duracion: TimeInterval = 0.25) {
-        rumbo = r
-        if siguiendo {
-            poneCamara(animado: true, duracion: duracion)
-        }
-        avisa()
-    }
-
-    /// De `a` a `b` por el lado corto, en grados (−180…180].
-    private func diferencia(_ a: Double, _ b: Double) -> Double {
-        var d = (a - b).truncatingRemainder(dividingBy: 360)
-        if d > 180 { d -= 360 }
-        if d <= -180 { d += 360 }
-        return d
-    }
-
-    private func apuntaElCono() {
-        guard conYo, let v = mapa.view(for: yo) as? VistaDelCorredor else { return }
-        guard let r = rumboDeLaBrujula ?? corredor?.rumbo else { v.apunta(nil); return }
-        v.apunta(diferencia(r, mapa.camera.heading))
-    }
-
-    private func avisa() { alCambiar?(siguiendo, norteArriba ? 0 : rumbo) }
 
     // MARK: El dedo
 
     @objc private func dedo(_ g: UIGestureRecognizer) {
         guard g.state == .began, siguiendo else { return }
         siguiendo = false
-        avisa()
+        regresoDesde = nil
+        avisa(forzado: true)
     }
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otro: UIGestureRecognizer) -> Bool { true }
 
@@ -430,63 +596,47 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
     // MARK: MKMapViewDelegate
 
     func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
-        if let l = overlay as? LineaDeRuta {
-            switch l.capa {
-            case 0:
-                let r = MKPolylineRenderer(polyline: l)
-                r.strokeColor = azul.withAlphaComponent(0.45)
-                r.lineWidth = 18
-                r.lineCap = .round
-                r.lineJoin = .round
-                return r
-            case 1:
-                let r = MKPolylineRenderer(polyline: l)
-                r.strokeColor = bordeOscuro.withAlphaComponent(0.9)
-                r.lineWidth = 12
-                r.lineCap = .round
-                r.lineJoin = .round
-                return r
-            default:
-                let r = MKGradientPolylineRenderer(polyline: l)
-                r.setColors([azulClaro, azul], locations: [0, 1])
-                r.lineWidth = 7.5
-                r.lineCap = .round
-                r.lineJoin = .round
-                return r
-            }
-        }
-        if let c = overlay as? CirculoDePrecision {
-            let r = MKCircleRenderer(circle: c)
-            r.fillColor = azul.withAlphaComponent(0.12)
-            r.strokeColor = azul.withAlphaComponent(0.3)
-            r.lineWidth = 1
+        guard let l = overlay as? LineaDeRuta else { return MKOverlayRenderer(overlay: overlay) }
+        switch l.capa {
+        case 0:
+            let r = MKPolylineRenderer(polyline: l)
+            r.strokeColor = azul.withAlphaComponent(0.45)
+            r.lineWidth = 18
+            r.lineCap = .round
+            r.lineJoin = .round
+            return r
+        case 1:
+            let r = MKPolylineRenderer(polyline: l)
+            r.strokeColor = bordeOscuro.withAlphaComponent(0.9)
+            r.lineWidth = 12
+            r.lineCap = .round
+            r.lineJoin = .round
+            return r
+        default:
+            let r = MKGradientPolylineRenderer(polyline: l)
+            r.setColors([azulClaro, azul], locations: [0, 1])
+            r.lineWidth = 7.5
+            r.lineCap = .round
+            r.lineJoin = .round
             return r
         }
-        return MKOverlayRenderer(overlay: overlay)
     }
 
     func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
-        if annotation is Corredor {
-            let v = (mapView.dequeueReusableAnnotationView(withIdentifier: "corredor") as? VistaDelCorredor) ?? VistaDelCorredor(annotation: annotation, reuseIdentifier: "corredor")
-            v.annotation = annotation
-            v.displayPriority = .required
-            v.zPriority = .max
-            DispatchQueue.main.async { self.apuntaElCono() }
-            return v
-        }
-        if annotation is SalidaDeRuta {
-            let v = mapView.dequeueReusableAnnotationView(withIdentifier: "salida") ?? MKAnnotationView(annotation: annotation, reuseIdentifier: "salida")
-            v.annotation = annotation
-            v.frame = CGRect(x: 0, y: 0, width: 19, height: 19)
-            v.layer.cornerRadius = 9.5
-            v.backgroundColor = .white
-            v.layer.borderColor = bordeOscuro.cgColor
-            v.layer.borderWidth = 3
-            v.displayPriority = .required
-            return v
-        }
-        return nil
+        guard annotation is SalidaDeRuta else { return nil }
+        let v = mapView.dequeueReusableAnnotationView(withIdentifier: "salida") ?? MKAnnotationView(annotation: annotation, reuseIdentifier: "salida")
+        v.annotation = annotation
+        v.frame = CGRect(x: 0, y: 0, width: 19, height: 19)
+        v.layer.cornerRadius = 9.5
+        v.backgroundColor = .white
+        v.layer.borderColor = bordeOscuro.cgColor
+        v.layer.borderWidth = 3
+        v.displayPriority = .required
+        return v
     }
 
-    func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) { apuntaElCono() }
+    /// El dedo movió el mapa: el punto sigue pegado a su lugar.
+    func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) {
+        if !siguiendo { colocaMarcador() }
+    }
 }

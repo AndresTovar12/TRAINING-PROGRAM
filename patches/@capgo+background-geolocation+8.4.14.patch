@@ -1,5 +1,5 @@
 diff --git a/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift b/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift
-index f26aeba..f9d5aa0 100644
+index f26aeba..f4c3a92 100644
 --- a/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift
 +++ b/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift
 @@ -54,7 +54,10 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
@@ -56,6 +56,8 @@ index f26aeba..f9d5aa0 100644
 +                aplicaPrecision(manager)
 +                aplicaFondo(manager)
 +                if autorizado(manager) { startUpdatingLocation() }
++                // Su último punto, si es de hace menos de 5 s: el punto azul sale ya (revisión de la Entrega 2, punto B).
++                if let ultimo = manager.location, -ultimo.timestamp.timeIntervalSinceNow < 5 { self.locationManager(manager, didUpdateLocations: [ultimo]) }
 +            } else {
 +                // Igual que `start`, sin la página: adopta el GPS que se encendió al abrir la app, o crea el único.
 +                let calentado = calentador
@@ -108,12 +110,11 @@ index f26aeba..f9d5aa0 100644
 +    // MARK: GPS encendido al abrir la app (parche de Training Lab, 8 dic 2026)
 +    // En cuanto la app se abre o vuelve del segundo plano, y SOLO si el permiso de ubicación ya está dado (aquí nunca se pide), el GPS se enciende sin esperar a la
 +    // página: así, cuando la carrera lo pide, ya tiene señal. Es el MISMO GPS: `start` adopta este `CLLocationManager` en vez de crear otro (nunca hay dos
-+    // encendidos) y entrega al instante su último punto. Si nadie lo pide en 2 minutos, o la app se va al fondo sin carrera, se apaga solo.
++    // encendidos) y entrega al instante su último punto. Sigue encendido mientras la app esté al frente (10 dic 2026; antes se apagaba a los 2 minutos); al irse al fondo sin carrera, se apaga solo.
 +    private var calentador: CLLocationManager?
 +    private var calentadoDesde: Date?
 +    private var apagaCalentador: DispatchWorkItem?
 +    private let delegadoDelCalentador = DelegadoDelCalentador()
-+    private static let calentadorDuraS: TimeInterval = 120
 +
 +    @objc private func appActiva() { DispatchQueue.main.async { self.calienta() } }
 +    @objc private func appAlFondo() { DispatchQueue.main.async { self.apagaElCalentador(); self.pausaAlFondo() } }
@@ -159,9 +160,8 @@ index f26aeba..f9d5aa0 100644
 +        calentador = m
 +        calentadoDesde = Date()
 +        registraTiempoGps("GPS encendido al abrir la app")
-+        let apaga = DispatchWorkItem { [weak self] in self?.apagaElCalentador() }
-+        apagaCalentador = apaga
-+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.calentadorDuraS, execute: apaga)
++        // Se queda encendido mientras la app esté al frente, como Aura (revisión de la Entrega 2, punto B): antes se apagaba a los 2 minutos y la carrera
++        // arrancaba el GPS de cero, tirando la primera lectura. Al irse la app al fondo se apaga (`appAlFondo`).
 +    }
 +
 +    private func apagaElCalentador() {
