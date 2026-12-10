@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, Loader2, Maximize2, Minimize2, Settings, Watch } from 'lucide-react';
+import { ChevronDown, Maximize2, Minimize2, Settings, Watch } from 'lucide-react';
 import { FONT, NUM_STYLE } from '@/lib/theme';
 import { MINIMO_DE_SEGUNDOS, relojDeCronometro } from '@/lib/entrenoLibre';
 import { guardaEntrenoLibre } from '@/lib/entrenoLibreApi';
@@ -206,10 +206,10 @@ export default function PantallaDeCarrera({ userId, crono, pendiente = null, act
 
   /* 1 · ANTES DE SALIR («listo para empezar»: lo que abre el punto ● de la barra) */
   if (pendiente) {
-    const lista = senal === 'lista';
+    /* SIN «BUSCANDO GPS» (10 dic 2026, como Aura): INICIAR sirve desde el principio y no hay letrero mientras el GPS afina. Solo se avisa un problema de verdad:
+       sin permiso, sin GPS o sin señal. Si se arranca con mala señal la carrera no se ensucia: los puntos imprecisos no entran (`agregaPunto`). */
     const sinGps = senal === 'no_hay' || senal === 'negado';
-    const esperandoGps = conMapa && senal === 'buscando';
-    const textoSenal = { lista: 'GPS listo', buscando: 'Buscando GPS…', negado: 'Sin permiso de ubicación', sin_senal: 'Sin señal de GPS', no_hay: 'Sin GPS' }[senal];
+    const textoProblema = { negado: 'Sin permiso de ubicación', sin_senal: 'Sin señal de GPS', no_hay: 'Sin GPS' }[senal] ?? null;
     const lado = { display: 'grid', justifyItems: 'center', gap: 6, border: 'none', background: 'transparent', color: '#fff', cursor: 'pointer', fontFamily: FONT, fontSize: 10.5, fontWeight: 800, letterSpacing: '0.06em', padding: 0, width: 80, touchAction: 'manipulation' };
     const circulo = { width: 52, height: 52, borderRadius: 26, background: C.redondo, display: 'grid', placeItems: 'center', position: 'relative', color: '#fff' };
     const rotulo = { maxWidth: 80, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
@@ -233,9 +233,9 @@ export default function PantallaDeCarrera({ userId, crono, pendiente = null, act
           data-map-overlay data-mapa-panel
           style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: DENTRO.medio, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18, padding: `0 16px ${altoBarra ? `${altoBarra + 30}px` : 'calc(26px + var(--zona-abajo))'}` }}
         >
-          {conMapa && (
+          {conMapa && textoProblema && (
             <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '6px 12px', borderRadius: 99, background: 'rgba(10,10,14,0.85)', color: '#fff', fontSize: 12.5, fontWeight: 700 }}>
-              {senal === 'buscando' ? <Loader2 size={13} className="spin" /> : <span style={{ width: 8, height: 8, borderRadius: 4, background: lista ? C.verde : C.gris }} />} {textoSenal}
+              <span style={{ width: 8, height: 8, borderRadius: 4, background: C.gris }} /> {textoProblema}
             </span>
           )}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 18 }}>
@@ -251,11 +251,11 @@ export default function PantallaDeCarrera({ userId, crono, pendiente = null, act
               <span style={rotulo}>{nombre.toLocaleUpperCase('es-MX')}</span>
             </button>
             <button
-              type="button" onClick={() => empieza({ gps: conMapa && !sinGps, silencio: !conMapa })} disabled={esperandoGps} aria-label="Iniciar"
-              style={{ width: 96, height: 96, borderRadius: 48, border: 'none', flexShrink: 0, background: esperandoGps ? 'rgba(255,255,255,0.14)' : C.azul, color: '#fff', cursor: esperandoGps ? 'default' : 'pointer', fontFamily: FONT, fontSize: esperandoGps ? 16 : 17, fontWeight: 800, letterSpacing: '0.02em', boxShadow: '0 0 0 6px rgba(255,255,255,0.06)', touchAction: 'manipulation' }}
+              type="button" onClick={() => empieza({ gps: conMapa && !sinGps, silencio: !conMapa })} aria-label="Iniciar"
+              style={{ width: 96, height: 96, borderRadius: 48, border: 'none', flexShrink: 0, background: C.azul, color: '#fff', cursor: 'pointer', fontFamily: FONT, fontSize: 17, fontWeight: 800, letterSpacing: '0.02em', boxShadow: '0 0 0 6px rgba(255,255,255,0.06)', touchAction: 'manipulation' }}
             >
               {/* estilo-ok: «INICIAR» en mayúsculas, como la maqueta aprobada (2 nov 2026) */}
-              {esperandoGps ? 'GPS…' : 'INICIAR'}
+              INICIAR
             </button>
             {conMapa ? (
               <button type="button" onClick={abreAjustes} aria-label="Ajustes de la carrera" style={lado}>
