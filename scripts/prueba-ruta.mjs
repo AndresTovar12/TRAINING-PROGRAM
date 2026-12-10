@@ -182,9 +182,9 @@ assert.ok(Math.abs(enVivo(sinVel).ritmoSKm - 300) <= 3, `ritmo sin velocidad ${e
     const sinMarca = e.muestras.slice(0, 55).map(({ sp, ...x }) => x);
     const falso = enVivo(sinMarca).ritmoSKm;
     assert.ok(falso < 250, `sin marcar la pausa el ritmo saldría falso (${falso})`);
-    // Desde el 8 dic 2026 el ritmo sale a los 8 s y 15 m del primer punto tras la pausa (antes, 20 s) y nunca mide el salto de la pausa.
-    assert.ok(despues.slice(0, 8).every((r) => r == null), `tras reanudar no hay ritmo antes de 8 s: ${despues.slice(0, 22).join(',')}`);
-    dentro(despues.slice(10), 298, 308, 'pasados 10 s de reanudar');
+    // Desde el 10 dic 2026 el ritmo sale a los 3 s y 5 m del primer punto tras la pausa (antes 8 s y 15 m; y antes, 20 s) y nunca mide el salto de la pausa.
+    assert.ok(despues.slice(0, 3).every((r) => r == null), `tras reanudar no hay ritmo antes de 3 s: ${despues.slice(0, 22).join(',')}`);
+    dentro(despues.slice(4), 298, 308, 'pasados 4 s de reanudar');
     console.log(`  ritmo en vivo tras una pausa con 80 m caminados: sin ritmo ${despues.findIndex((r) => r != null)} s, luego ${despues[30]} s/km (sin marcar la pausa saldría ${falso})`);
   }
 
@@ -196,12 +196,15 @@ assert.ok(Math.abs(enVivo(sinVel).ritmoSKm - 300) <= 3, `ritmo sin velocidad ${e
     assert.ok(dentroDelTunel.length > 0 && dentroDelTunel.every((x) => x == null), 'dentro del túnel no hay ritmo (el último ya no es de ahora)');
     dentro(rango(r.ritmos, t.filas, 76), 298, 308, 'pasado el túnel');
     assert.ok(r.ritmos.every((x) => x == null || (x >= 298 && x <= 308)), 'el túnel no inventa ritmos fuera de 4:58-5:08');
-    // Sin punto entre 20 y 30 s atrás (hueco de 40 s en medio): null, aunque el último tramo ya tenga más de 15 m.
+    // Un hueco de 40 s en medio: el ritmo vuelve a medir desde el primer punto de después (nunca cruza el hueco). Desde el 10 dic 2026 sale a los 3 s y 5 m
+    // de ese punto (antes 8 s y 15 m): justo después del hueco no hay ritmo; a los 6 s ya sale, y es el de ahora.
     let h = [];
     const punto = (s) => ({ lat: 19.4 + (s * 3.3) / metrosPorGradoLat, lon: -99.1, precision: 6, vel: 3.3 });
     for (let s = 0; s <= 60; s += 1) h = agregaPunto(h, punto(s), s);
-    for (let s = 100; s <= 106; s += 1) h = agregaPunto(h, punto(s), s);
-    assert.equal(enVivo(h).ritmoSKm, null, 'con un hueco de 40 s no hay ritmo');
+    for (let s = 100; s <= 101; s += 1) h = agregaPunto(h, punto(s), s);
+    assert.equal(enVivo(h).ritmoSKm, null, 'justo después de un hueco de 40 s no hay ritmo');
+    for (let s = 102; s <= 106; s += 1) h = agregaPunto(h, punto(s), s);
+    dentro([enVivo(h).ritmoSKm], 298, 308, 'a los 6 s del hueco ya hay ritmo, sin medir el hueco');
     for (let s = 107; s <= 130; s += 1) h = agregaPunto(h, punto(s), s);
     dentro([enVivo(h).ritmoSKm], 298, 308, 'pasado el hueco');
     console.log(`  hueco del GPS (túnel de 15 s): ${r.ritmos.filter((x, i) => t.filas[i].t > 40 && t.filas[i].t < 80 && x == null).length} s sin ritmo en total, y nunca uno inventado`);
