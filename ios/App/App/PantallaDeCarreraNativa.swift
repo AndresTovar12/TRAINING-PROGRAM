@@ -75,6 +75,12 @@ final class PantallaDeCarreraNativa {
         guard let vc = principal else { return false }
         if marco == nil { arma(en: vc) }
         guard marco != nil else { return false }
+        // La primera vez con la app recién abierta el panel todavía no está medido (0): el mapa se acomodaba sin él y al llegar la medida de SwiftUI todo se
+        // movía ~37 pt (revisión del build 167). Antes de salir el panel mide siempre lo mismo: la fila de «INICIAR» (96) y lo de abajo (30 con la barra de la
+        // app; sin ella, 26 y la zona de abajo del iPhone). Se pone esa medida desde el primer cuadro; la de SwiftUI la corrige si difiere.
+        if modelo.fase == .antes, modelo.altoDelPanel == 0 {
+            modelo.altoDelPanel = modelo.altoBarra > 0 ? 96 + 30 : 96 + 26 + vc.view.safeAreaInsets.bottom
+        }
         modelo.visible = true
         sincroniza()
         return true
