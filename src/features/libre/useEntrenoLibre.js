@@ -64,7 +64,7 @@ export function useSenalGps(activo) {
 }
 
 /**
- * DÓNDE ESTÁS ahora, ANTES de salir: el último punto REAL del GPS. Devuelve `{ lat, lon, pre?, vel?, rumbo? }` o `null` mientras no llega ninguno.
+ * DÓNDE ESTÁS ahora, ANTES de salir: el último punto REAL del GPS (o, al abrir, la última ubicación que ya tiene el iPhone, de hace 30 s o menos). Devuelve `{ lat, lon, pre?, vel?, rumbo? }` o `null` mientras no llega ninguno.
  * Desde el 8 dic 2026 ya NO arranca con la ubicación guardada: esa solo centra el mapa al abrir (`inicioDelMapa`), sin puntito; el puntito sale cuando llega el
  * GPS real, directo en su lugar. Si el GPS ya tenía un punto reciente (`fuenteDelTelefono` lo entrega al instante), ese es el primero.
  */
@@ -74,8 +74,16 @@ export function useUbicacionActual(activo) {
   const hay = fuente.disponible();
   useEffect(() => {
     if (!activo || !hay) return undefined;
+    /* EL PUNTO AZUL AL INSTANTE (10 dic 2026, como Aura): la última ubicación que YA tiene el iPhone (de hace 30 s o menos, con su error para el círculo de
+       precisión), mientras llegan los puntos del GPS, que la afinan solos. Nunca la ubicación guardada de la app (`tl:ultima-ubicacion`: solo centra el mapa). */
+    let real = false;
+    fuente.ultimoConocido?.().then((u) => {
+      if (real || !u || !(u.precision <= 100)) return;
+      setPunto((antes) => antes ?? { lat: u.lat, lon: u.lon, pre: Math.round(u.precision) });
+    }).catch(() => {});
     return fuente.sigue((p) => {
       if (!(p.precision <= 100)) return;
+      real = true;
       const nuevo = { lat: p.lat, lon: p.lon, en: Date.now() };
       // `pre`, `vel` y `rumbo` solo viajan al mapa (el círculo de precisión y el cono del punto); al teléfono se guarda solo el lugar.
       setPunto({
@@ -189,7 +197,8 @@ export function useCronometroLibre(userId) {
       }
       if (e.accion) vibra('listo');
     };
-    const parar = fuente.sigue((p) => procesa.current?.(p), () => {});
+    // `enCurso`: la ruta de la carrera (aunque esté en pausa): el GPS sigue con la app en el fondo (10 dic 2026, `lib/nativo.js`).
+    const parar = fuente.sigue((p) => procesa.current?.(p), () => {}, { enCurso: true });
     return () => { vigente = false; procesa.current = null; parar(); candado?.suelta(); };
   }, [conGps, userId]);
   const cambiaRuta = useCallback((r) => { ruta.current = r; setMuestras(r); if (userId) escribeRuta(userId, r); }, [userId]);

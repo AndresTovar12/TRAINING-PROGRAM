@@ -43,10 +43,10 @@ const MAXIMO_VENTANA_RITMO_S = 30;
 const SIN_PUNTOS_RITMO_S = 10;
 /** El ritmo que se ve es la mediana de los últimos cálculos (uno por punto): no brinca con un punto malo. */
 const CALCULOS_PARA_SUAVIZAR = 3;
-/** Tras reanudar (`sp`) o tras un hueco del GPS, el ritmo sale con estos segundos y metros desde ese punto, y la ventana crece hasta `VENTANA_RITMO_S` (8 dic 2026:
-    antes esperaba 20 s completos y quedaba en blanco más de 10 s corriendo). */
-export const RITMO_TRAS_CORTE_S = 8;
-export const RITMO_TRAS_CORTE_M = 15;
+/** Tras reanudar (`sp`) o tras un hueco del GPS, el ritmo sale con estos segundos y metros desde ese punto, y la ventana crece hasta `VENTANA_RITMO_S`. 3 s y 5 m
+    desde el 10 dic 2026, igual que al arrancar (antes 8 s y 15 m: al reanudar se veía «--» 8 s; y antes del 8 dic, 20 s completos). */
+export const RITMO_TRAS_CORTE_S = 3;
+export const RITMO_TRAS_CORTE_M = 5;
 /** Al arrancar la carrera: nada de ritmo hasta tener estos segundos y metros. */
 export const RITMO_AL_ARRANCAR_S = 3;
 export const RITMO_AL_ARRANCAR_M = 5;
@@ -249,7 +249,8 @@ function ritmoHasta(m, j, corte, alArrancar) {
  *    segundos, `null` si avanzó menos de `MINIMO_RITMO_M` m. Lo que se ve es la mediana de los últimos 3 cálculos (uno por punto). Nada de esto cruza una pausa (`sp`)
  *    y, sin un punto entre 20 y 30 s atrás (un túnel), no hay ritmo: perder la señal no lo inventa. `ahora` (opcional): el segundo del entreno en que se mira (el
  *    mismo eje de `t`, sin pausas); con más de `SIN_PUNTOS_RITMO_S` s sin puntos nuevos tampoco hay ritmo (si no, el último se quedaría pegado mientras no llegan puntos).
- *    Desde el 8 dic 2026: tras una pausa o un hueco del GPS el ritmo sale a los 8 s y 15 m (la ventana crece hasta 20 s); al arrancar, a los 10 s y 20 m; y con
+ *    Desde el 10 dic 2026: tras una pausa o un hueco del GPS el ritmo sale a los 3 s y 5 m, y al arrancar también a los 3 s y 5 m (como Aura; la ventana
+ *    crece hasta 20 s; antes 8 s y 15 m tras una pausa, y 10 s y 20 m al arrancar); y con
  *    `parado` (3 s sin rebote y sin avance claro, de `pasoDeCarrera`) es `null` de inmediato.
  *  - `kms`: los kilómetros completos `[{ n, dur }]` (el del motor, sin el trozo final).
  */
