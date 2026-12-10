@@ -1,5 +1,5 @@
 diff --git a/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift b/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift
-index f26aeba..f4c3a92 100644
+index f26aeba..697f147 100644
 --- a/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift
 +++ b/node_modules/@capgo/background-geolocation/ios/Sources/CapgoBackgroundGeolocationPlugin/CapgoCapacitorBackgroundGeolocationPlugin.swift
 @@ -54,7 +54,10 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
@@ -323,7 +323,7 @@ index f26aeba..f4c3a92 100644
      }
  
      private func handlePermissions(_ manager: CLLocationManager, background: Bool) -> Bool {
-@@ -195,23 +440,46 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -195,23 +440,51 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
      @objc func stop(_ call: CAPPluginCall) {
          // CLLocationManager requires main thread
          DispatchQueue.main.async {
@@ -340,11 +340,11 @@ index f26aeba..f4c3a92 100644
 +            return call.resolve()
 +        }
 +    }
- 
++
 +    /// Apaga el GPS del todo (lo que hacía `stop`).
 +    private func suelta() {
 +        self.stopUpdatingLocation()
-+
+ 
 +        // Con el permiso sin decidir (el aviso en pantalla), el manager se guarda hasta que la persona conteste: soltarlo puede cerrar el aviso.
 +        if let manager = self.locationManager, manager.authorizationStatus == .notDetermined {
 +            self.retenidoPorPermiso = manager
@@ -366,6 +366,11 @@ index f26aeba..f4c3a92 100644
 +        self.minIntervalMs = 0
 +        self.lastPostedLocationTime = nil
 +        self.sueltaLaLlamada()
++        // El GPS en espera vuelve (revisión de 8ba8d1a): `start` y la carrera nativa ADOPTAN el que se encendió al abrir; al soltarlo quedaba apagado hasta
++        // el siguiente `didBecomeActive` y el punto azul tardaba al reabrir. Solo con la app al frente y sin carrera nativa en curso: al fondo, apagado.
++        DispatchQueue.main.async {
++            if UIApplication.shared.applicationState == .active, !self.nativoEnCurso { self.calienta() }
++        }
 +    }
  
 -            if let callbackId = self.activeCallbackId {
@@ -383,7 +388,7 @@ index f26aeba..f4c3a92 100644
          }
      }
  
-@@ -858,6 +1126,7 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -858,6 +1131,7 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
                  // it cannot get a fix immediately.
                  return
              } else if clErr.code == .denied {
@@ -391,7 +396,7 @@ index f26aeba..f4c3a92 100644
                  stopUpdatingLocation()
                  return call.reject(
                      "Permission denied.",
-@@ -881,6 +1150,8 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -881,6 +1155,8 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
          // Native delivery does not depend on the bridge, so it keeps working
          // even if the WebView is gone.
          postLocation(location)
@@ -400,7 +405,7 @@ index f26aeba..f4c3a92 100644
  
          guard let callbackId = activeCallbackId,
                let call = self.bridge?.savedCall(withID: callbackId) else {
-@@ -894,6 +1165,11 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -894,6 +1170,11 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
          _ manager: CLLocationManager,
          didChangeAuthorization status: CLAuthorizationStatus
      ) {
@@ -412,7 +417,7 @@ index f26aeba..f4c3a92 100644
          if pendingPermissionRequestCall != nil && status != .notDetermined {
              resolvePendingPermissionRequest()
          }
-@@ -912,6 +1188,9 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -912,6 +1193,9 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
              }
          }
  
@@ -422,7 +427,7 @@ index f26aeba..f4c3a92 100644
          // If this method is called before the user decides on a permission, as
          // it is on iOS 14 when the permissions dialog is presented, we ignore
          // it.
-@@ -1079,3 +1358,30 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
+@@ -1079,3 +1363,30 @@ public class BackgroundGeolocation: CAPPlugin, CLLocationManagerDelegate, CAPBri
      }
  
  }
