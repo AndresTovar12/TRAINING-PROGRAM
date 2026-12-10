@@ -37,5 +37,22 @@ jobs:
       - name: Build
         run: npm run build
 
+      # El motor de la carrera en Swift (ios/MotorDeCarrera) se compara con el de JS en `npm run pruebas` (scripts/prueba-motor-swift.mjs).
+      # La máquina de ubuntu de GitHub ya trae Swift; si alguna vez no, se instala.
+      - name: Swift
+        id: swift
+        run: if command -v swift >/dev/null; then swift --version; echo "hay=si" >> "$GITHUB_OUTPUT"; else echo "hay=no" >> "$GITHUB_OUTPUT"; fi
+
+      - if: steps.swift.outputs.hay == 'no'
+        uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: '6.1'
+
+      - uses: actions/cache@v4
+        with:
+          path: ios/MotorDeCarrera/.build
+          key: motor-swift-${{ runner.os }}-${{ hashFiles('ios/MotorDeCarrera/**/*.swift') }}
+          restore-keys: motor-swift-${{ runner.os }}-
+
       - name: Pruebas rápidas (sin navegador)
         run: npm run pruebas

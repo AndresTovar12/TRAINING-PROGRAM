@@ -16,6 +16,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         application.applicationSupportsShakeToEdit = false
         // Lo que el Apple Watch terminó sin el iPhone se guarda en disco en cuanto llega, aunque la web todavía no corra (ver `EntrenoWatchPlugin.swift`).
         ReceptorDelReloj.compartido.arranca()
+        // La carrera con mapa que iba cuando iOS cerró la app sigue donde iba (Entrega 2, `CarreraEnVivo.swift`); así también responde al botón de pausa
+        // de la pantalla bloqueada aunque la página no haya cargado. El GPS se le vuelve a pedir cuando carga su plugin (`CarreraPlugin.load`).
+        CarreraEnVivo.compartida.restaura()
         return true
     }
 
