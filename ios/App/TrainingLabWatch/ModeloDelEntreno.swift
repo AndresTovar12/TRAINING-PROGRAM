@@ -672,7 +672,9 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     private func tresDosUno(fin: Double, ahora: Double) {
         let falta = Int(((fin - ahora) / 1000).rounded(.up))
         guard (1...3).contains(falta) else { return }
-        let llave = "\(Int(fin)).\(falta)"
+        // `Int64`, no `Int` (10 dic 2026): `fin` son milisegundos (13 dígitos) y en los relojes de 32 bits (Series 4-8, SE, Ultra 1) `Int` llega a ~2,100 millones:
+        // `Int(fin)` cerraba la app 3 s antes de acabar cada descanso. Int64 cabe en todos.
+        let llave = "\(Int64(fin)).\(falta)"
         guard cuentaVibrada != llave else { return }
         cuentaVibrada = llave
         WKInterfaceDevice.current().play(.click)
