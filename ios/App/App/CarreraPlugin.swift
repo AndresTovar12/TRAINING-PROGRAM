@@ -70,7 +70,8 @@ public class CarreraPlugin: CAPPlugin, CAPBridgedPlugin, OyenteDeCarrera {
             }
             self.carrera.abre(usuario: call.getString("usuario") ?? "", actividad: actividad, pausaAutomatica: call.getBool("pausaAutomatica") ?? true,
                               tipoDeMapa: call.getString("tipoDeMapa") ?? "Normal", avisoAlIniciar: call.getString("avisoAlIniciar"))
-            if let alto = call.getDouble("altoBarra") { self.pantalla.ponAltoBarra(CGFloat(alto)) }
+            // Solo el alto: el ● lo manda la página aparte (`altoDeBarra`) y aquí no se borra.
+            if let alto = call.getDouble("altoBarra") { self.pantalla.ponSoloAltoBarra(CGFloat(alto)) }
             let ok = self.carrera.fase != .cerrada && self.pantalla.muestra()
             return ["ok": ok, "cronometro": self.carrera.cronometroParaLaPagina()]
         }

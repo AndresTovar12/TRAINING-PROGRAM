@@ -196,6 +196,9 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
     private var primera = true
     /// Se enseñó sin ninguna lectura de la brújula: la primera se toma tal cual, sin deslizar (revisión de 8ba8d1a).
     private var esperaPrimeraLectura = false
+    /// El tipo de mapa que tiene puesto y desde cuándo está a la vista: cambiar de tipo congela la cámara 1 s, pero nunca al crear ni al abrir.
+    private var tipoPuesto: String?
+    private var activoDesde: CFTimeInterval = 0
 
     private var rutaPuesta: [Muestra] = []
     private var rutaPendiente: [Muestra]?
@@ -257,6 +260,7 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
         guard si != activo else { return }
         activo = si
         if si {
+            activoDesde = CACurrentMediaTime()
             if let r = rutaPendiente { rutaPendiente = nil; dibujaRuta(r) }
             // Abre mirando hacia donde mira el iPhone AHORA (no con un rumbo viejo que luego gira); sin lectura todavía, la primera se toma tal cual.
             if !norteArriba, rumboGps == nil {
@@ -322,6 +326,13 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
     }
 
     func ponTipo(_ tipo: String) {
+        // Un segundo con la cámara quieta: MapKit alcanza a bajar las imágenes del tipo nuevo (corriendo, el satelital no terminaba de aparecer). Solo si el tipo
+        // cambia de verdad con el mapa ya a la vista más de 1 s: al crearlo o al abrirlo, no (la cámara se quedaba congelada y luego brincaba; revisión del
+        // build 166).
+        let antes = tipoPuesto
+        tipoPuesto = tipo
+        guard tipo != antes else { return }
+        if antes != nil, activo, CACurrentMediaTime() - activoDesde > 1 { congeladoHasta = CACurrentMediaTime() + 1 }
         if #available(iOS 16.0, *) {
             switch tipo {
             case "Satellite": mapa.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)
@@ -340,8 +351,6 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
             // El híbrido lleva los nombres de lugares y calles encima; los otros, el mapa limpio.
             mapa.pointOfInterestFilter = tipo == "Hybrid" ? .includingAll : .excludingAll
         }
-        // Un segundo con la cámara quieta: MapKit alcanza a bajar las imágenes del tipo nuevo (corriendo, el satelital no terminaba de aparecer).
-        congeladoHasta = CACurrentMediaTime() + 1
     }
 
     /// 2D o 3D: la inclinación se acerca sola, cuadro por cuadro.
@@ -391,16 +400,28 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
         let mitad = (arriba + (b.height - panel)) / 2
         let lado = max(mitad, b.height - mitad)
         let marco = CGRect(x: 0, y: mitad - lado, width: b.width, height: lado * 2)
-        if mapa.frame != marco { mapa.frame = marco }
         let abajo = marco.maxY - (b.height - panel)
-        mapa.layoutMargins = UIEdgeInsets(top: max(0, -marco.minY) + 8, left: 8, bottom: max(8, abajo + 4), right: 8)
-        colocaMarcador()
+        let margenes = UIEdgeInsets(top: max(0, -marco.minY) + 8, left: 8, bottom: max(8, abajo + 4), right: 8)
+        let cambio = mapa.frame != marco || mapa.layoutMargins != margenes
+        if mapa.frame != marco { mapa.frame = marco }
+        if mapa.layoutMargins != margenes { mapa.layoutMargins = margenes }
+        // Con tamaño por fin: si faltaba medir la distancia de la cámara (el mapa todavía medía 0 cuando llegó el punto), se mide y la cámara va directo.
+        if distancia == 0, let p = corredor, mapa.bounds.width > 0, mapa.bounds.height > 0 {
+            calibra(en: CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon))
+            llegaYa()
+            return
+        }
+        // Cambió el marco o los márgenes: la cámara se vuelve a escribir ya (no hasta el siguiente cambio que se note).
+        if cambio, activo, siguiendo, corredor != nil { pinta(forzado: true) } else { colocaMarcador() }
     }
 
     /// La distancia de la cámara para ~160 m de ancho de pantalla (como el zoom 18.8 de la página). Se pone la región, se lee y se regresa la cámara: no se ve.
+    /// Solo con el mapa ya medido (revisión del build 166): con 0 de ancho, `setRegion` daba una distancia sin sentido y el mapa abría a ~40 m. Sin tamaño se
+    /// deja en 0 y lo mide `acomoda` en cuanto lo tenga.
     private func calibra(en donde: CLLocationCoordinate2D) {
-        let ancho = Double(max(1, mapa.bounds.width > 0 ? mapa.bounds.width : UIScreen.main.bounds.width))
-        let alto = Double(max(1, mapa.bounds.height > 0 ? mapa.bounds.height : UIScreen.main.bounds.height))
+        guard mapa.bounds.width > 0, mapa.bounds.height > 0 else { return }
+        let ancho = Double(mapa.bounds.width)
+        let alto = Double(mapa.bounds.height)
         let antes = mapa.camera.copy() as? MKMapCamera
         mapa.setRegion(MKCoordinateRegion(center: donde, latitudinalMeters: Self.anchoVisibleM * alto / ancho, longitudinalMeters: Self.anchoVisibleM), animated: false)
         distancia = max(150, mapa.camera.centerCoordinateDistance)
