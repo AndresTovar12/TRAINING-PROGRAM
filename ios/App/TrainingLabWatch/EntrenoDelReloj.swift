@@ -50,6 +50,9 @@ struct EntrenoGuardado: Codable {
     var formatos: [String: ResultadoDeSet]?
     /// Un «Por tiempo» (11 dic 2026): cuándo se tocó cada «Listo» (ms desde que empezó el Set, sin pausas), por clave del paso. Así sobrevive a cerrar la app.
     var marcasDeSet: [String: [Double]]?
+    /// Empezó guiado por el iPhone y el reloj siguió solo cuando el iPhone se fue (11 dic 2026): cada serie que se marca aquí viaja al iPhone en el acto
+    /// (`mandaMarcasNuevas`), y lo que el iPhone ya había hecho antes lleva `iphone: true`.
+    var delGuiado: Bool?
 
     // MARK: Los pasos
 
@@ -300,7 +303,8 @@ struct EntrenoGuardado: Codable {
 
     /// El avance para el iPhone (`sesión.entreno`).
     func avance(fin: Double) -> AvanceDelReloj {
-        AvanceDelReloj(v: 1, nombre: sesion?.nombre, inicio: inicio, fin: fin, hechos: hechos, saltados: saltados, extra: extra)
+        // Lo que hizo el iPhone antes de irse no se manda: el iPhone ya lo tiene, con lo que anotó (aplicaSesionDelReloj: la marca del reloj gana en el mismo paso).
+        AvanceDelReloj(v: 1, nombre: sesion?.nombre, inicio: inicio, fin: fin, hechos: hechos.filter { $0.value.iphone != true }, saltados: saltados.filter { $0.value.iphone != true }, extra: extra)
     }
 }
 
