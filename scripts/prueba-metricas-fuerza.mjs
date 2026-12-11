@@ -1,6 +1,6 @@
 /* Pruebas de «Fuerza sin aparato»: `node scripts/prueba-metricas-fuerza.mjs`. Sesiones inventadas, sin base de datos ni red. */
 import assert from 'node:assert/strict';
-import { analisisDeFuerza, maximoEstimado } from '../src/lib/metricas/fuerza.js';
+import { analisisDeFuerza, maximoEstimado, progresoPorEjercicio } from '../src/lib/metricas/fuerza.js';
 import { sesionesGuiadas } from '../src/lib/metricas/porSerie.js';
 
 /* ---- El máximo estimado ---- */
@@ -86,5 +86,39 @@ assert.equal(analisisDeFuerza(soloPeso, { hoy: '2026-10-10', desfaseMin: 0 }).ha
 const solo = analisisDeFuerza(sesionesGuiadas({ 'wr:sessions': { x: sesion('2026-10-07', [['Back Squat', 100, 5]]) } }), { hoy: '2026-10-10', desfaseMin: 0 });
 assert.equal(solo.semana.cambio, null);
 assert.equal(solo.maximos[0].record, false, 'la primera marca no es un récord: no hay con qué compararla');
+
+/* ---- Progreso por ejercicio: un punto por semana, récords del periodo y la regla del estado ---- */
+// hoy = sábado 10 oct. Ventana reciente: 27 sep a 10 oct. Ventana de hace un mes: 30 ago a 12 sep.
+// Sentadilla: 100×5 el 1 sep; 107.5×5 el 29 sep y el 6 oct (sube). Press: 60×8 el 1 sep, el 29 sep y el 6 oct (igual). Remo: solo el 1 sep (sin base).
+const historia = sesionesGuiadas({ 'wr:sessions': {
+  h1: sesion('2026-09-01', [['Back Squat', 100, 5], ['Press banca', 60, 8], ['Remo', 50, 10]]),
+  h2: sesion('2026-09-29', [['Back Squat', 107.5, 5], ['Press banca', 60, 8]]),
+  h3: sesion('2026-10-06', [['Back Squat', 107.5, 5], ['Back Squat', 90, 15], ['Press banca', 60, 8]]),
+} });
+const prog = progresoPorEjercicio(historia, { hoy: '2026-10-10', desfaseMin: 0, semanas: 13 });
+const sq = prog.find((e) => e.nombre === 'Back Squat');
+const pr = prog.find((e) => e.nombre === 'Press banca');
+const remo = prog.find((e) => e.nombre === 'Remo');
+assert.equal(prog[0].nombre, 'Back Squat', 'el más entrenado va primero');
+assert.deepEqual(sq.puntos.map((p) => p.lunes), ['2026-08-31', '2026-09-28', '2026-10-05'], 'solo las semanas con marca, de la más vieja a la más nueva');
+assert.deepEqual(sq.puntos.map((p) => p.record), [false, true, false], 'la primera no es récord; la segunda superó a la primera; la tercera igualó, no superó');
+assert.equal(sq.mejor.kg, 107.5);
+assert.equal(sq.cambio, Math.round(((sq.puntos[2].valor - sq.puntos[0].valor) / sq.puntos[0].valor) * 100));
+assert.equal(sq.estado, 'sube');
+assert.equal(pr.estado, 'igual');
+assert.equal(pr.semanasIgual, 5, 'el press llegó a 60×8 la semana del 31 ago y no lo ha superado: 5 semanas hasta la semana del 5 oct');
+assert.equal(remo.estado, 'sin-base', 'sin marcas en las últimas 2 semanas no hay con qué comparar');
+assert.equal(sq.puntos.every((p) => p.reps <= 12), true, 'con «máximo estimado» las series de más de 12 reps no cuentan');
+// Medir por peso: la serie de 15 reps con 90 kg sí cuenta, pero la más pesada sigue siendo 107.5.
+const porPeso = progresoPorEjercicio(historia, { hoy: '2026-10-10', desfaseMin: 0, semanas: 13, medir: 'peso' }).find((e) => e.nombre === 'Back Squat');
+assert.deepEqual(porPeso.puntos.map((p) => p.valor), [100, 107.5, 107.5]);
+// Un periodo de 4 semanas deja fuera lo de hace 5: el remo desaparece y la sentadilla tiene dos puntos.
+const corto = progresoPorEjercicio(historia, { hoy: '2026-10-10', desfaseMin: 0, semanas: 4 });
+assert.equal(corto.some((e) => e.nombre === 'Remo'), false);
+assert.equal(corto.find((e) => e.nombre === 'Back Squat').puntos.length, 2);
+assert.equal(corto.find((e) => e.nombre === 'Back Squat').estado, 'sube', 'el estado usa todo el historial, no solo el periodo elegido');
+// Y una serie más larga de las semanas que pide la gráfica en «Semanas»: 12 barras.
+assert.equal(analisisDeFuerza(historia, { hoy: '2026-10-10', desfaseMin: 0, semanas: 12 }).semanas.length, 12);
+assert.deepEqual(progresoPorEjercicio([], { hoy: '2026-10-10' }), []);
 
 console.log('prueba-metricas-fuerza: todo bien');

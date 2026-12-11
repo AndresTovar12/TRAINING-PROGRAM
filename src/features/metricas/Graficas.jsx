@@ -40,7 +40,8 @@ function camino(puntos) {
 
 /**
  * Una o varias series sobre un eje horizontal numérico (segundos, o días).
- *   series   `[{ id, nombre, color, puntos: [[x, y], …], ancho, discontinua, area, opacidadArea }]`
+ *   series   `[{ id, nombre, color, puntos: [[x, y], …], ancho, discontinua, area, opacidadArea, marcas, destacados }]`; `marcas`: un círculo en cada punto; `destacados`: los `x` cuyo
+ *            círculo va en ámbar (los récords)
  *   x        `{ min, max, marcas: [{ v, etiqueta }] }`
  *   y        `{ min, max, marcas: [{ v, etiqueta }] }`
  *   bandas   `[{ y0, y1, color, etiqueta }]`: franjas horizontales (las zonas de pulso)
@@ -111,6 +112,9 @@ export function GraficaDeLinea({ series, x, y, bandas = [], lineasV = [], cero =
           {dibujadas.map((s) => (
             <path key={s.id} d={s.d} fill="none" stroke={s.color} strokeWidth={s.ancho ?? 2} strokeLinejoin="round" strokeLinecap="round" strokeDasharray={s.discontinua ? '6 5' : undefined} />
           ))}
+          {dibujadas.map((s) => s.marcas && s.puntos.map((p) => (p[1] === null || p[1] === undefined ? null : (
+            <circle key={`${s.id}${p[0]}`} cx={px(p[0])} cy={py(p[1])} r="4" fill={s.destacados?.includes(p[0]) ? KP.amber : '#fff'} stroke={s.destacados?.includes(p[0]) ? KP.amber : s.color} strokeWidth="2.2" />
+          ))))}
           {/* Los nombres de las franjas van ENCIMA de la línea, con un borde blanco, para que se lean aunque la línea pase por ahí. */}
           {bandas.map((b, i) => b.etiqueta && (
             <text key={`e${i}`} x={margen.l + 6} y={py(Math.min(b.y1, y.max)) + 12} fontSize="10.5" fontWeight="700" fill={b.color} stroke="rgba(255,255,255,0.9)" strokeWidth="3" strokeLinejoin="round" paintOrder="stroke" pointerEvents="none" style={texto}>{b.etiqueta}</text>
@@ -168,13 +172,14 @@ export function Chispa({ valores, color = LT.blue, ancho = 96, alto = 28 }) {
  * Barras (una por semana, por ejemplo), cada una apilada en partes de colores (las zonas).
  *   barras   `[{ clave, etiqueta, partes: [{ valor, color, nombre }], marca? }]`; `marca`: se resalta (la semana de hoy)
  *   formato  cómo se dice un valor en el eje y en lo que sale al tocar («2 h 10 min»)
+ *   referencia  `{ v, etiqueta }`: una línea punteada horizontal (por ejemplo las 6 h 30 de sueño); sube el techo para que siempre se vea
  */
-export function BarrasApiladas({ barras, formato = (v) => String(Math.round(v)), altura = 200, descripcion, alElegir, elegida = null }) {
+export function BarrasApiladas({ barras, formato = (v) => String(Math.round(v)), altura = 200, descripcion, alElegir, elegida = null, referencia = null }) {
   const [ref, ancho] = useAncho();
   const [foco, setFoco] = useState(null);
   const margen = { t: 12, r: 8, b: 26, l: 44 };
   const totales = barras.map((b) => b.partes.reduce((s, p) => s + p.valor, 0));
-  const max = Math.max(1, ...totales);
+  const max = Math.max(1, ...totales, referencia?.v ?? 0);
   const marcas = marcasNumericas(0, max, 4);
   const techo = marcas[marcas.length - 1] > max ? marcas[marcas.length - 1] : max;
   const w = Math.max(0, ancho - margen.l - margen.r);
@@ -218,6 +223,12 @@ export function BarrasApiladas({ barras, formato = (v) => String(Math.round(v)),
               </g>
             );
           })}
+          {referencia && (
+            <g pointerEvents="none">
+              <line x1={margen.l} x2={margen.l + w} y1={py(referencia.v)} y2={py(referencia.v)} stroke="rgba(17,19,24,0.55)" strokeWidth="1.3" strokeDasharray="4 4" />
+              {referencia.etiqueta && <text x={margen.l + w} y={py(referencia.v) - 4} textAnchor="end" fontSize="10.5" fontWeight="700" fill={LT.text2} stroke="rgba(255,255,255,0.9)" strokeWidth="3" paintOrder="stroke" style={texto}>{referencia.etiqueta}</text>}
+            </g>
+          )}
         </svg>
       )}
       {foco !== null && barras[foco] && (
