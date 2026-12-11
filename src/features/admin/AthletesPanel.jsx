@@ -4,7 +4,7 @@ import {
   CalendarClock, User as UserIcon, Shield, ClipboardList,
   UserMinus, Power, AlertTriangle, Eye, ChevronDown, ChevronUp, UserPlus,
   Check, Copy, Share2, CircleCheck, RotateCcw, CalendarPlus, FolderOpen, ListChecks, HeartPulse, MessageCircle, Bell,
-  Link2, KeyRound, ShoppingBag, QrCode,
+  Link2, KeyRound, ShoppingBag, QrCode, BarChart3,
 } from 'lucide-react';
 import {
   getProgramas, getSesionesPegadas, deletePlan, getAthleteState, listAthletesOverview, listCoaches, setAthleteCoach, promoteToCoach,
@@ -1315,7 +1315,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
           onClose={() => setPegando(false)}
         />
       )}
-      {verMetricas && <AbreMetricas atleta={athlete} onCerrar={() => setVerMetricas(false)} />}
+      {verMetricas && <AbreMetricas atleta={athlete} abrirEn={verMetricas?.sesion ? verMetricas : null} onCerrar={() => setVerMetricas(false)} />}
     </>
   );
 
@@ -1628,6 +1628,25 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
               <Grupo>
                 {semana.dias.map((d) => {
                   const [texto, color] = ESTADO_DEL_DIA[d.estado];
+                  // Un día hecho (canvas «Entrenos y métricas», opción E + botón 5-A): la palomita verde y el botón a sus métricas; toda la fila abre ese entreno.
+                  if (d.estado === 'hecha' && d.idsHechos?.length) {
+                    return (
+                      <button
+                        key={d.clave} type="button" className="ui-fila" onClick={() => setVerMetricas({ sesion: d.idsHechos[d.idsHechos.length - 1] })}
+                        aria-label={`Ver métricas de ${d.nombre || d.clave}`}
+                        style={{ display: 'flex', alignItems: 'center', gap: 14, minHeight: 56, padding: '8px 14px 8px 16px', width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'left', fontFamily: FONT, touchAction: 'manipulation' }}
+                      >
+                        <span style={{ width: 34, fontSize: 13.5, fontWeight: 600, color: d.esHoy ? KP.blue : KP.ink3, flexShrink: 0 }}>{d.clave}</span>
+                        <span style={{ flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: 500, color: KP.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.nombre || 'Sesión'}</span>
+                        <span title="Hecha" style={{ width: 24, height: 24, borderRadius: 12, background: KP.mint, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                          <Check size={14} color="#fff" strokeWidth={3} aria-hidden="true" />
+                        </span>
+                        <span aria-hidden="true" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 36, padding: '0 10px', borderRadius: 10, background: KP.blueSoft, color: KP.blue, flexShrink: 0 }}>
+                          <BarChart3 size={17} strokeWidth={2.4} /><ChevronRight size={14} strokeWidth={2.6} />
+                        </span>
+                      </button>
+                    );
+                  }
                   return (
                     <div key={d.clave} className="ui-fila" style={{ display: 'flex', alignItems: 'center', gap: 14, minHeight: 54, padding: '8px 16px' }}>
                       <span style={{ width: 34, fontSize: 13.5, fontWeight: 600, color: d.esHoy ? KP.blue : KP.ink3, flexShrink: 0 }}>{d.clave}</span>

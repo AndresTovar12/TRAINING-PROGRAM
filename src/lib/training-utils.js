@@ -884,7 +884,9 @@ const semanaDelAtleta = (plan, kind, puntero, sesiones = {}, hoy = new Date()) =
     const todas = items.filter(({ day }) => day.day === clave || (clave === 'Mié' && day.day === 'Mie') || (clave === 'Sáb' && day.day === 'Sab'));
     const reales = todas.filter(({ day }) => !esDescanso(day));
     const fecha = new Date(lunes); fecha.setDate(lunes.getDate() + pos);
-    const hechas = reales.filter(({ dayIdx }) => !!sesiones?.[sessionIdFor(kind, phase.id, week.num, dayIdx, fecha)]?.completed).length;
+    // Las sesiones hechas de ese día (su llave en `wr:sessions`): con ellas la ficha del coach abre directo su entreno en las métricas.
+    const idsHechos = reales.map(({ dayIdx }) => sessionIdFor(kind, phase.id, week.num, dayIdx, fecha)).filter((id) => !!sesiones?.[id]?.completed);
+    const hechas = idsHechos.length;
     let estado = 'nada';
     if (reales.length) {
       if (hechas === reales.length) estado = 'hecha';
@@ -893,7 +895,7 @@ const semanaDelAtleta = (plan, kind, puntero, sesiones = {}, hoy = new Date()) =
       else estado = 'viene';
     } else if (todas.length) estado = 'descanso';
     return {
-      clave, esHoy: pos === posHoy, estado, sesiones: reales.length, hechas,
+      clave, esHoy: pos === posHoy, estado, sesiones: reales.length, hechas, idsHechos,
       nombre: reales.map(({ day }) => sinDuracion(day.name || '')).filter(Boolean).join(' + ') || null,
     };
   });
