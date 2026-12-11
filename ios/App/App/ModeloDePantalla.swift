@@ -88,6 +88,9 @@ final class ModeloDePantalla: ObservableObject {
     /// Lo que mide el panel de abajo (la fila de «INICIAR», la tarjeta y la hoja): el mapa deja ese espacio y sus botones van 12 px arriba.
     @Published var altoDelPanel: CGFloat = 0
 
+    /// La precarga del mapa al abrir la app (sin que se vea): solo el mapa, nada encima.
+    @Published var precargando = false
+
     var acciones = AccionesDeCarrera()
 
     /// antes | numeros | mapa | pausa.
