@@ -157,12 +157,20 @@ export function sugerido(est, plan, { meta = null } = {}) {
   const hechosDeTrabajo = plan.slice(0, est.hechos.length).filter((t) => t.tipo === 'trabajo').length;
   const seg = Math.floor(est.antes / 1000);
   // Un «Por tiempo» (11 dic 2026, `meta`): lo que duró cada ronda (la suma de sus tramos, en orden), la meta y si la pasó. La meta no corta: se anota.
+  // `rondasSeg` lleva también la ronda a medias (su tiempo hasta donde llegó); las HECHAS son solo las completas, y `rondasDe` las que pedía el plan.
   const rondasSeg = [];
+  let rondasDe = 0;
+  let rondasHechas = 0;
   if (meta != null) {
     plan.slice(0, est.hechos.length).forEach((t, k) => {
       const v = Math.max(1, t.vuelta ?? 1);
       rondasSeg[v - 1] = (rondasSeg[v - 1] ?? 0) + est.hechos[k];
     });
+    rondasDe = Math.max(1, ...plan.map((t) => t.vuelta ?? 1));
+    for (let v = 1; v <= rondasDe; v += 1) {
+      const ultimo = plan.reduce((u, t, k) => (Math.max(1, t.vuelta ?? 1) === v ? k : u), -1);
+      if (ultimo >= 0 && ultimo < est.hechos.length) rondasHechas += 1;
+    }
   }
   return {
     seg,
@@ -175,7 +183,7 @@ export function sugerido(est, plan, { meta = null } = {}) {
     })),
     completados: hechosDeTrabajo,
     de: trabajo.length,
-    ...(meta != null ? { rondasSeg: rondasSeg.map((x) => x ?? 0), meta, pasoMeta: seg >= meta } : null),
+    ...(meta != null ? { rondasSeg: rondasSeg.map((x) => x ?? 0), rondasDe, rondasHechas, meta, pasoMeta: seg >= meta } : null),
   };
 }
 

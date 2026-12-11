@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   TEXTO_DE_FUENTE, filasPorSerie, pulsoEnVentana, sesionesGuiadas, tramoDeLaSesion, uneConActividades,
 } from '../src/lib/metricas/porSerie.js';
+import { formatoNuevo, expande, limpiaResultado } from '../src/lib/formatos.js';
+import { nuevoReloj, inicia, listo, termina, sugerido } from '../src/lib/relojDeFormato.js';
 
 const SEG = 1000;
 const T0 = Date.parse('2026-10-10T15:00:00Z');
@@ -231,6 +233,17 @@ const en = (s) => T0 + s * SEG;
   assert.deepEqual(b.rondas, { hechas: 2, de: 2, seg: [383, 627] });
   assert.deepEqual([b.tiempoFinal, b.meta, b.pasoMeta], [1010, 900, true]);
   assert.deepEqual(b.filas.filter((x) => x.tipo === 'lapso').map((x) => [x.vuelta, x.ejercicio, x.nombre]), [[1, 0, 'Carrera'], [1, 1, 'Wall balls'], [2, 0, 'Carrera'], [2, 1, 'Wall balls']]);
+  // Lo deja a media ronda 2 de 3 (11 dic 2026): la ronda a medias no cuenta. Del reloj de la app, al resultado guardado, al detalle: «1 de 3».
+  const plan3 = expande({ ...formatoNuevo('portiempo'), vueltas: 3, tope: 1200 }, 2);
+  let r3 = inicia(nuevoReloj(), en(0));
+  [100, 200, 300].forEach((s) => { r3 = listo(r3, plan3, en(s), null); }); // ronda 1 completa y el primer ejercicio de la 2
+  r3 = termina(r3, plan3, en(340), null);
+  const s3 = sugerido(r3, plan3, { meta: 1200 });
+  assert.deepEqual([s3.rondasDe, s3.rondasHechas], [3, 1], 'pedía 3 rondas; solo 1 completa');
+  const guardado = limpiaResultado({ anota: 'tiempo', valor: s3.seg, seg: s3.seg, tramos: s3.tramos, ventanas: s3.ventanas, lapsos: s3.lapsos, rondasSeg: s3.rondasSeg, rondasDe: s3.rondasDe, rondasHechas: s3.rondasHechas, meta: s3.meta, pasoMeta: s3.pasoMeta });
+  assert.deepEqual([guardado.rondasDe, guardado.rondasHechas], [3, 1], 'el resultado guarda las rondas planeadas y las completas');
+  const [medias] = filasPorSerie({ registro: { entreno: { inicio: en(0), hechos: { 'r.0': { t: en(340), n: 'For time' } } }, formatos: { 0: guardado } }, inicio: en(0), fin: en(340) }).bloques;
+  assert.deepEqual([medias.rondas.hechas, medias.rondas.de], [1, 3], 'a media ronda 2 de 3 dice «1 de 3», no «2 de 2»');
   // Sprints cortos: lo que importa es el mejor tiempo.
   const cortos = [{ tipo: 'trabajo', texto: '60 m', vuelta: 1 }, { tipo: 'trabajo', texto: '60 m', vuelta: 2 }];
   const sp = filasPorSerie({ registro: { entreno: { inicio: en(0), hechos: { 'r.1': { t: en(60), n: 'Sprints' } } }, formatos: { 1: { anota: 'cumplido', tramos: [9, 8.6], ventanas: [[en(0), en(9)], [en(30), en(39)]], lapsos: cortos } } } }).bloques[0];
