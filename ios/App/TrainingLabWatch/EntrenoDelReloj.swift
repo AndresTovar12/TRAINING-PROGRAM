@@ -48,6 +48,8 @@ struct EntrenoGuardado: Codable {
     var empezados: [String: Double]?
     /// El resultado de cada Set con reloj, por su `claveFormato` (lo que el iPhone guarda en `formatos`).
     var formatos: [String: ResultadoDeSet]?
+    /// Un «Por tiempo» (11 dic 2026): cuándo se tocó cada «Listo» (ms desde que empezó el Set, sin pausas), por clave del paso. Así sobrevive a cerrar la app.
+    var marcasDeSet: [String: [Double]]?
 
     // MARK: Los pasos
 
@@ -181,6 +183,13 @@ struct EntrenoGuardado: Codable {
         if porTiempo { arrancaElQueSigue(en: hora) }
     }
 
+    /// «Listo» en un «Por tiempo»: el ejercicio que toca terminó a los `ms` del Set.
+    mutating func marcaDelSet(_ ms: Double, clave: String) {
+        var m = marcasDeSet ?? [:]
+        m[clave, default: []].append(max(0, ms))
+        marcasDeSet = m
+    }
+
     /// «+15 s» en el descanso que toca.
     mutating func masTiempo(_ seg: Int) {
         guard let p = actual, p.esDescanso, p.seg != nil else { return }
@@ -235,7 +244,7 @@ struct EntrenoGuardado: Codable {
             extra[c] = nil
             empezados?[c] = nil
             // La clave va aparte: con `formatos?[…]` Swift abre el acceso a `self` antes de leer `pasos` y no compila (acceso exclusivo).
-            if pasos[k].conRelojDeSet { let clave = pasos[k].claveFormato; formatos?[clave] = nil }
+            if pasos[k].conRelojDeSet { let clave = pasos[k].claveFormato; formatos?[clave] = nil; marcasDeSet?[pasos[k].c] = nil }
             k += 1
         }
         metrosAlEmpezarPaso = nil
@@ -367,8 +376,13 @@ struct VistaDelSet: Equatable {
     var terminado: Bool
 }
 
-func vistaDelSet(_ f: FormatoDelReloj, _ tramos: [TramoDelSet], seg: Double) -> VistaDelSet {
+/// Un «Por tiempo» (11 dic 2026) va ejercicio por ejercicio con su «Listo» (`marcas`, ms) y su meta NO corta: el tramo es el de la siguiente marca.
+func vistaDelSet(_ f: FormatoDelReloj, _ tramos: [TramoDelSet], seg: Double, marcas: [Double] = []) -> VistaDelSet {
     let total = max(0, seg)
+    if f.id == "portiempo" {
+        if marcas.count >= tramos.count { return VistaDelSet(i: tramos.count, tramo: nil, restan: nil, total: Int((marcas.last ?? 0) / 1000), terminado: true) }
+        return VistaDelSet(i: marcas.count, tramo: tramos[marcas.count], restan: nil, total: Int(total), terminado: false)
+    }
     if let tope = f.tope, total >= Double(tope) { return VistaDelSet(i: tramos.count, tramo: nil, restan: nil, total: tope, terminado: true) }
     var antes = 0.0
     for (i, t) in tramos.enumerated() {
@@ -388,7 +402,8 @@ func avanceDelSet(_ f: FormatoDelReloj, _ v: VistaDelSet, de n: Int) -> String {
     case "emom": return "Intervalo \(v.i + 1) de \(n)"
     case "tabata", "intervalos": return f.vs > 1 ? "Ronda \(t.vuelta) de \(f.vs)" : ""
     case "fartlek": return f.vs > 1 ? "Tramo \(t.vuelta) de \(f.vs)" : ""
-    case "portiempo", "amrap": return ""
+    case "portiempo": return v.tramo.map { "R\($0.vuelta) · \(($0.ejercicio ?? 0) + 1) de \(max(1, f.tu))" } ?? ""
+    case "amrap": return ""
     default: return n > 1 ? "Tramo \(v.i + 1) de \(n)" : ""
     }
 }

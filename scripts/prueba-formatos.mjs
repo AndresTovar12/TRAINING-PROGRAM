@@ -10,7 +10,7 @@ import {
   relojTexto, pasoDeEscala, textoDeResultado, limpiaResultado, MAX_TRAMOS,
 } from '../src/lib/formatos.js';
 import {
-  nuevoReloj, inicia, pausa, avanza, listo, listoConTiempo, termina, sumaRonda, vista, sugerido, reanuda,
+  nuevoReloj, inicia, pausa, avanza, listo, listoConTiempo, termina, sumaRonda, vista, sugerido, reanuda, pasoLaMeta,
 } from '../src/lib/relojDeFormato.js';
 
 const SEG = 1000;
@@ -37,9 +37,12 @@ const am = formatoNuevo('amrap');
 assert.equal(FORMATOS.amrap.campos.min.lee(am), 720);
 assert.equal(FORMATOS.amrap.campos.min.pon(am, 900).pasos[0].seg, 900);
 const pt = formatoNuevo('portiempo');
-assert.equal(FORMATOS.portiempo.campos.tope.lee(pt), 0, 'sin tope se lee como 0');
+// FOR TIME (11 dic 2026): siempre con meta (20 min de entrada); ya no existe «sin tope»: lo menos es 1 min.
+assert.equal(FORMATOS.portiempo.campos.tope.lee(pt), 1200, 'un for time nuevo trae meta de 20 min');
 assert.equal(FORMATOS.portiempo.campos.tope.pon(pt, 900).tope, 900);
-assert.equal(FORMATOS.portiempo.campos.tope.pon(FORMATOS.portiempo.campos.tope.pon(pt, 900), 0).tope, null, '0 quita el tope');
+assert.equal(FORMATOS.portiempo.campos.tope.pon(pt, 0).tope, 60, 'la meta no baja de 1 min');
+assert.equal(limpiaFormato({ ...pt, tope: null }).tope, 1200, 'un for time sin meta (de antes) se queda con 20 min');
+assert.equal(limpiaFormato({ ...pt, turnan: true }).turnan, false, 'en un for time la casilla de turnos ya no aplica');
 
 /* ---- Si los tramos ya no tienen la forma del formato, se enseña como Personalizado ---- */
 const tresPasos = { ...tab, pasos: [...tab.pasos, { tipo: 'trabajo', seg: 5 }] };
@@ -119,8 +122,8 @@ assert.equal(resumenDeFormato(formatoNuevo('emom')), 'EMOM · 10 min');
 assert.equal(resumenDeFormato({ ...formatoNuevo('emom'), pasos: [{ tipo: 'trabajo', seg: 120 }], vueltas: 5 }), 'EMOM · cada 2 min × 5');
 assert.equal(resumenDeFormato(tab), 'Tabata · 20 s + 10 s × 8');
 assert.equal(resumenDeFormato(formatoNuevo('fartlek')), 'Fartlek · 2 min + 3 min × 6');
-assert.equal(resumenDeFormato(pt), 'Por tiempo · 3 rondas');
-assert.equal(resumenDeFormato({ ...pt, vueltas: 1, tope: 900 }), 'Por tiempo · 1 ronda · tope 15 min');
+assert.equal(resumenDeFormato(pt), 'Por tiempo · 2 rondas · meta 20 min');
+assert.equal(resumenDeFormato({ ...pt, vueltas: 1, tope: 900 }), 'Por tiempo · 1 ronda · meta 15 min');
 assert.equal(resumenDeFormato(formatoNuevo('custom')), 'Personalizado · 10 tramos · 7:30');
 assert.equal(resumenDeFormato({ ...formatoNuevo('custom'), nombre: 'Pirámide' }), 'Pirámide · 10 tramos · 7:30');
 assert.equal(resumenDeFormato(null), '');
@@ -273,6 +276,31 @@ const ve = (c, est, seg) => vista(est, c.plan, T0 + seg * SEG, c.tope);
   assert.deepEqual(resto, { seg: 400, rondas: 0, tramos: [100, 130, 170], completados: 3, de: 3 });
   assert.deepEqual(ventanas, [[T0, T0 + 100 * SEG], [T0 + 100 * SEG, T0 + 230 * SEG], [T0 + 230 * SEG, T0 + 400 * SEG]], 'cada «Listo» cierra una ventana y abre la siguiente');
   assert.deepEqual(lapsos.map((l) => [l.tipo, l.vuelta]), [['trabajo', 1], ['trabajo', 2], ['trabajo', 3]], 'la huella de cada tramo hecho');
+}
+
+// FOR TIME ejercicio por ejercicio (11 dic 2026): un tramo por ejercicio y ronda, en orden; la meta no corta; se guarda cada ronda y si pasó la meta.
+{
+  const f = { ...pt, vueltas: 2, tope: 300 };
+  const plan = expande(f, 3);
+  assert.deepEqual(plan.map((t) => [t.vuelta, t.ejercicio]), [[1, 0], [1, 1], [1, 2], [2, 0], [2, 1], [2, 2]], 'ejercicio 1, 2, 3 y la siguiente ronda');
+  let e = inicia(nuevoReloj(), T0);
+  [60, 130, 200, 260, 330, 410].forEach((s) => { e = listo(e, plan, T0 + s * SEG, null); });
+  assert.equal(e.fase, 'fin');
+  assert.equal(e.motivo, 'completo', 'la meta (300 s) no cortó: terminó con el último «Listo»');
+  assert.equal(pasoLaMeta(e, T0 + 410 * SEG, 300), true);
+  const sug = sugerido(e, plan, { meta: 300 });
+  assert.equal(sug.seg, 410);
+  assert.deepEqual(sug.tramos, [60, 70, 70, 60, 70, 80], 'lo que tardó cada ejercicio');
+  assert.deepEqual(sug.rondasSeg, [200, 210], 'lo que tardó cada ronda');
+  assert.equal(sug.pasoMeta, true);
+  assert.deepEqual(sug.lapsos.map((l) => [l.vuelta, l.ejercicio]), plan.map((t) => [t.vuelta, t.ejercicio]), 'cada tramo dice su ronda y su ejercicio');
+  const r = limpiaResultado({ anota: 'tiempo', valor: 410, seg: 410, tramos: sug.tramos, lapsos: sug.lapsos, rondasSeg: sug.rondasSeg, meta: 300, pasoMeta: true });
+  assert.deepEqual([r.rondasSeg, r.meta, r.pasoMeta, r.lapsos[4].ejercicio], [[200, 210], 300, true, 1], 'el resultado guarda rondas, meta, si la pasó y el ejercicio');
+  // Sin pasar la meta.
+  let g = inicia(nuevoReloj(), T0);
+  [50, 100, 150].forEach((s) => { g = listo(g, plan.slice(0, 3), T0 + s * SEG, null); });
+  assert.equal(sugerido(g, plan.slice(0, 3), { meta: 300 }).pasoMeta, false);
+  assert.equal(pasoLaMeta(nuevoReloj(), T0, 300), false, 'sin empezar no pasó nada');
 }
 
 // «Listo» con el tiempo que midió el GPS: el tramo dura lo que midió, no lo que marcó el reloj (que contó también el 3, 2, 1).

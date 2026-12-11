@@ -110,6 +110,12 @@ ve(trabajo(conCal).filter((p) => p.serie >= 1).every((p) => p.serie === 1), 'Gym
   const e = H([rep([R({ name: 'A' }), R({ name: 'B' })], { fmt: 'emom', min: '10' })]);
   ve(e[0].formato.id === 'emom' && e[0].formato.turnan && e[0].formato.vueltas === 5, 'Híbrido · EMOM: cada minuto un ejercicio, 10 min');
   ve(H([rep([R({})], { fmt: 'tiempo' })])[0].formato.id === 'portiempo', 'Híbrido · Por tiempo: el reloj «lo más rápido posible»');
+  // FOR TIME (11 dic 2026): llegan sus rondas y su meta, sin descansos entre ejercicios; un «Carrera 1 km» lleva sus metros para el GPS.
+  const ft = H([rep([R({ name: 'Carrera', q: '1', u: 'km', como: 'uno', desc: { q: '30', u: 'seg' } }), R({ name: 'Wall balls', q: '20' })], { fmt: 'tiempo', veces: 2, min: '18' })]);
+  ve(ft[0].formato.vueltas === 2 && ft[0].formato.tope === 18 * 60 && ft.every((x) => x.descanso === ''), 'Híbrido · Por tiempo: 2 rondas, meta 18 min y sin descanso entre ejercicios');
+  const ftPasos = pasosH([rep([R({ name: 'Carrera', q: '1', u: 'km' }), R({ name: 'Wall balls', q: '20' })], { fmt: 'tiempo', veces: 2, min: '' })]);
+  const ftReloj = ftPasos.find((p) => p.tipo === 'reloj');
+  ve(ftReloj?.formato.tope === 20 * 60 && ftReloj.miembros[0].metros === 1000 && !ftReloj.miembros[1].metros, 'Híbrido · Por tiempo sin meta escrita: 20 min; la carrera lleva sus 1000 m');
   const f = H([rep([R({ lado: true, limite: { q: '1', u: 'min' }, nota: 'Espalda recta', int: { tipo: 'rpe', a: '8' } })])])[0];
   ve(f.porLado && f.enMenosDe === '60' && f.notes === 'Espalda recta' && /RPE 8/.test(f.intensity), 'Híbrido · Por lado, límite, nota y RPE');
   const g = H([rep([R({ pv: true, vueltas: [{ q: '5', p: '80' }, { q: '3', p: '85' }, { q: '1', p: '90' }], peso: { q: '80', u: 'kg' } })])])[0];

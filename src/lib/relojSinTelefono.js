@@ -33,7 +33,7 @@ import { GRUPOS_DE_ACTIVIDADES, propiasDe } from './actividades.js';
 import { isLoadedExercise, sesionQueRepite, sinDuracion } from './training-utils.js';
 import { cuentaDelPaso } from './enQueVas.js';
 import { limitesDeZonas } from './metricas/calculos.js';
-import { limpiaFormato, limpiaResultado } from './formatos.js';
+import { limpiaFormato, limpiaResultado, vaPorEjercicio } from './formatos.js';
 
 export const VERSION_DEL_RELOJ = 1;
 /** El id de la app del reloj (`ios/ci/agrega_extensiones.rb`): la «fuente» de lo que guarda en Salud. */
@@ -128,7 +128,8 @@ export function formatoParaElReloj(paso) {
   if (!f) return null;
   const miembros = Array.isArray(paso.miembros) ? paso.miembros : [];
   const p = f.pasos.filter((x) => x.seg === null || x.seg > 0).map((x) => ({ s: x.seg, k: x.tipo === 'descanso' ? 'd' : 't', ...(x.etiqueta ? { e: texto(x.etiqueta, 20) } : null) }));
-  const tu = f.turnan && miembros.length > 1 ? miembros.length : 1;
+  // Un «Por tiempo» va ejercicio por ejercicio, con un «Listo» en cada uno (11 dic 2026); su `tope` es la meta: avisa y no corta.
+  const tu = vaPorEjercicio(f) && miembros.length > 1 ? miembros.length : 1;
   if (!p.length || p.length * tu * f.vueltas > MAX_TRAMOS_EN_EL_RELOJ) return null;
   // Un tramo «hasta Listo» solo se corre en un «Por tiempo» de un solo paso (todo se cierra con «Terminé»). Unos intervalos «8 × 400 m, hasta Listo»
   // necesitan cerrar cada tramo: el reloj los marca con «Listo», como antes.

@@ -2,8 +2,8 @@ import { conHibrido } from './hibridoAlAtleta.js';
 import { claseDe, modoDeClase } from './clases.js';
 import { leeCantidad, leeCarga, leeDescanso, descansoEnTiempo, esSinDescanso, textoMeta } from './medidas.js';
 import { porcentajeDe } from './cargaPorcentaje.js';
-import { formatoDeMiembros, nombreDeFormato, resumenDeFormato, segundosTotales } from './formatos.js';
-import { comoEjercicio, cuantoDeLapso, hayLapsos, lapsoDeLinea, lapsosDe, tramosDeLapsos } from './lapsos.js';
+import { formatoDeMiembros, nombreDeFormato, resumenDeFormato, segundosTotales, vistaDe } from './formatos.js';
+import { comoEjercicio, cuantoDeLapso, hayLapsos, lapsoDeLinea, lapsosDe, metrosDeLapso, tramosDeLapsos } from './lapsos.js';
 import { ejercicioDeVuelta, vueltasDe } from './porVuelta.js';
 import { groupIntoSets, setTag } from './setsDeUnaSesion.js';
 import { deporteDeLaLista, pasosDeLaLista, pasosDelCalentamiento } from './pasosDeLaLista.js';
@@ -425,7 +425,11 @@ export function pasosDeLaSesion(day, { deporte } = {}) {
         resumen: resumenDeFormato(formato, exs.length),
         formato,
         claveFormato: String(miembros[0].idx),
-        miembros: miembros.map(({ ex, idx }) => ({ idx, nombre: nombreDe(ex), texto: textoMeta(ex) ?? '', carga: texto(ex.intensity), nota: [texto(ex.notes), texto(ex.cue)].filter(Boolean).join(' · ') })),
+        miembros: miembros.map(({ ex, idx }) => {
+          // Un «Por tiempo» (11 dic 2026) va ejercicio por ejercicio: el que pide 200 m o más («Carrera 1 km») lleva sus metros, para el GPS y «Fin de cada tramo».
+          const metros = vistaDe(formato) === 'portiempo' ? metrosDeLapso(ex, lapsoDeLinea(ex)) : null;
+          return { idx, nombre: nombreDe(ex), texto: textoMeta(ex) ?? '', carga: texto(ex.intensity), nota: [texto(ex.notes), texto(ex.cue)].filter(Boolean).join(' · '), ...(metros ? { metros } : null) };
+        }),
         intensidad: 'trabajo',
         termina: total ? { por: 'tiempo', min: total, max: total, valor: total } : { por: 'boton' },
       });
