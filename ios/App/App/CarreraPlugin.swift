@@ -46,6 +46,8 @@ public class CarreraPlugin: CAPPlugin, CAPBridgedPlugin, OyenteDeCarrera {
             // El GPS de la página ya está cargado: si la carrera venía de antes (se restauró al abrir la app), se le vuelve a pedir.
             self.carrera.restaura()
             self.carrera.repitePedidoDelGps()
+            // La precarga del mapa, ~1 s después (revisión del build 168): la primera vez que se abre el tracker, el mapa ya está bajado.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.pantalla.precarga() }
         }
     }
 
