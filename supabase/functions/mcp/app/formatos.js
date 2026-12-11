@@ -448,6 +448,9 @@ export function limpiaResultado(r) {
     const rs = r.rondasSeg.map(n).filter((x) => x !== null).map(Math.round).slice(0, 99);
     if (rs.length) salida.rondasSeg = rs;
   }
+  // Las rondas que pedía el plan y las que se completaron (una ronda a medias no cuenta como hecha).
+  if (n(r.rondasDe) !== null && n(r.rondasDe) >= 1) salida.rondasDe = Math.min(99, Math.round(n(r.rondasDe)));
+  if (n(r.rondasHechas) !== null) salida.rondasHechas = Math.min(99, Math.round(n(r.rondasHechas)));
   if (n(r.meta) !== null) salida.meta = Math.round(n(r.meta));
   if (typeof r.pasoMeta === 'boolean') salida.pasoMeta = r.pasoMeta;
   if (n(r.de) !== null) salida.de = Math.round(n(r.de));

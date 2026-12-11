@@ -125,6 +125,15 @@ for (const c of CAMPOS_DE_DEPORTE) {
   revisa(`Deporte · ${c.label}`, { disciplina: 'deporte', deporte: [{ nombre: 'Pase de pecho', veces: 5, por_lado: true, [PALABRA[c.k]]: valorDe[c.k] }] });
 }
 
+/* 5b. Híbrido «Por tiempo» (11 dic 2026): rondas y meta en campos propios; si la IA no las dice, 1 ronda y 20 min (no las 3 y 10 de `setNuevo`). */
+{
+  const ejercicios = [{ nombre: 'Sentadilla', cuanto: '10 reps' }];
+  const sinNada = revisa('Híbrido · Por tiempo sin rondas ni meta', { disciplina: 'hyrox', sets: [{ formato: 'tiempo', ejercicios }] })?.hibrido?.sets?.[0];
+  if (sinNada?.rondas === 1 && sinNada?.meta === 20) bien(); else mal(`Por tiempo sin rondas ni meta: debía ser 1 ronda y 20 min, salió ${JSON.stringify({ rondas: sinNada?.rondas, meta: sinNada?.meta })}`);
+  const conTodo = revisa('Híbrido · Por tiempo con 3 rondas y meta 15', { disciplina: 'hyrox', sets: [{ formato: 'tiempo', veces: 3, minutos: 15, ejercicios }] })?.hibrido?.sets?.[0];
+  if (conTodo?.rondas === 3 && conTodo?.meta === 15) bien(); else mal(`Por tiempo con 3 rondas y meta 15: salió ${JSON.stringify({ rondas: conTodo?.rondas, meta: conTodo?.meta })}`);
+}
+
 /* 6. Lo que no se puede: un error claro, sin guardar a medias. */
 for (const [que, s] of [
   ['pieza que no existe', { disciplina: 'correr', piezas: [{ pieza: 'saltos' }] }],
