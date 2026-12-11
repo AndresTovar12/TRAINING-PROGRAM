@@ -26,8 +26,9 @@ protocol MapaDelTracker: AnyObject {
     func ponRuta(_ muestras: [Muestra])
     /// Dónde está el corredor (o el punto azul antes de salir).
     func ponCorredor(_ p: Punto?)
-    /// El panel de abajo (alto, en puntos): el corredor queda centrado arriba de él y el logo de Apple también.
-    func ponPanel(_ alto: CGFloat)
+    /// El panel de abajo (alto desde el fondo de la pantalla, en puntos) y la barra de la app que tapa la parte de abajo (antes de salir; corriendo, 0). El
+    /// corredor queda centrado en lo que se ve arriba del panel y el logo de Apple justo arriba de él.
+    func ponPanel(_ alto: CGFloat, barra: CGFloat)
     /// 'Normal' | 'Satellite' | 'Hybrid'.
     func ponTipo(_ tipo: String)
     func pon3D(_ si: Bool)
@@ -161,6 +162,12 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
     private var norteArriba = false
     private var corredor: Punto?
     private var panel: CGFloat = 0
+    private var barra: CGFloat = 0
+    /// El tamaño fijo del mapa (revisión del build 168): con el que se midió la distancia de la cámara. Si alguna vez cambia, se vuelve a medir.
+    private var tamanoMedido: CGSize = .zero
+    /// La precarga (al abrir la app, sin que se vea): el lugar donde se pone la cámara y a quién avisar cuando el mapa terminó de dibujarse.
+    private var precargaEn: CLLocationCoordinate2D?
+    private var alTerminarPrecarga: (() -> Void)?
     private let brujula = CLLocationManager()
     /// La brújula suavizada (0.4 por lectura) y su error (grados): el cono se abre más cuanto menos segura.
     private var brujulaSuave: Double?
@@ -318,9 +325,10 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
         if activo { arranca() }
     }
 
-    func ponPanel(_ alto: CGFloat) {
-        guard abs(alto - panel) > 0.5 else { return }
+    func ponPanel(_ alto: CGFloat, barra nuevaBarra: CGFloat) {
+        guard abs(alto - panel) > 0.5 || abs(nuevaBarra - barra) > 0.5 else { return }
         panel = alto
+        barra = nuevaBarra
         acomoda()
         if activo, corredor != nil { ultimoPuntoEscrito = nil; pinta() }
     }
@@ -389,22 +397,63 @@ final class MapaDeApple: NSObject, MapaDelTracker, MKMapViewDelegate, CLLocation
         avisa(forzado: true)
     }
 
+    // MARK: La precarga (revisión del build 168)
+    /* La primera vez que se enseña, MapKit baja el mapa y se veían ~0.17 s de cuadrícula vacía. Al abrir la app, sin que se vea, se pone la cámara donde
+       estuvo la persona (a 160 m) para que MapKit lo baje desde ya (`PantallaDeCarreraNativa.precarga`). Sin marcador y sin tocar `activo` ni `primera`. */
+
+    /// Precarga en `lugar`; `alTerminar` cuando MapKit termina de dibujarlo (o nunca: quien la pide pone su tiempo límite).
+    func precarga(en lugar: CLLocationCoordinate2D, alTerminar: @escaping () -> Void) {
+        precargaEn = lugar
+        alTerminarPrecarga = alTerminar
+        acomoda()
+    }
+
+    /// Con el mapa ya medido, la cámara de la precarga. `true` si la puso.
+    @discardableResult
+    private func aplicaPrecarga() -> Bool {
+        guard let lugar = precargaEn, !activo, mapa.bounds.width > 0, mapa.bounds.height > 0 else { return false }
+        precargaEn = nil
+        if distancia == 0 { calibra(en: lugar) }
+        mapa.camera = MKMapCamera(lookingAtCenter: lugar, fromDistance: distancia > 0 ? distancia : 300, pitch: 0, heading: brujulaSuave ?? 0)
+        return true
+    }
+
+    /// Ya no hace falta (se abrió el tracker): no se avisa nada.
+    func cancelaPrecarga() {
+        precargaEn = nil
+        alTerminarPrecarga = nil
+    }
+
+    func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) {
+        guard fullyRendered, let f = alTerminarPrecarga else { return }
+        alTerminarPrecarga = nil
+        f()
+    }
+
     // MARK: La cámara, cuadro por cuadro
 
-    /// El corredor queda centrado entre arriba y el panel: el mapa se hace más alto que la pantalla (centrado en ese punto) y el logo y «Legal» de Apple
-    /// quedan justo arriba del panel (`layoutMargins`).
+    /* EL MAPA NUNCA CAMBIA DE TAMAÑO mientras la app está abierta, solo de lugar (revisión del build 168: al entrar al tracker desde otra pestaña el mapa
+       brincaba a 0.881 de su tamaño; con la misma distancia de cámara, otro alto es otra escala y MapKit enseñaba un cuadro con la vieja). Mide siempre lo
+       ancho del contenedor (la pantalla entera) y 1.1 veces su alto. Lo que se ve es el contenedor menos la barra de la app (antes de salir); el corredor
+       queda centrado entre arriba y el panel visible (mitad = 0.45 de lo visible con el panel de siempre), y el logo y «Legal» de Apple justo arriba del panel
+       (`layoutMargins`). Con ese tamaño y ese centro el mapa siempre cubre todo lo que se ve. */
     private func acomoda() {
         let b = contenedor.bounds
         guard b.width > 0, b.height > 0 else { return }
-        let arriba = max(0, panel - b.height * 0.1)
-        let mitad = (arriba + (b.height - panel)) / 2
-        let lado = max(mitad, b.height - mitad)
-        let marco = CGRect(x: 0, y: mitad - lado, width: b.width, height: lado * 2)
+        let fijo = CGSize(width: b.width, height: (b.height * 1.1).rounded())
+        let visible = b.height - barra
+        let panelVisible = panel - barra
+        let arriba = max(0, panelVisible - 0.1 * visible)
+        let mitad = (arriba + (visible - panelVisible)) / 2
+        let marco = CGRect(x: 0, y: (mitad - fijo.height / 2).rounded(), width: fijo.width, height: fijo.height)
         let abajo = marco.maxY - (b.height - panel)
         let margenes = UIEdgeInsets(top: max(0, -marco.minY) + 8, left: 8, bottom: max(8, abajo + 4), right: 8)
         let cambio = mapa.frame != marco || mapa.layoutMargins != margenes
         if mapa.frame != marco { mapa.frame = marco }
         if mapa.layoutMargins != margenes { mapa.layoutMargins = margenes }
+        // El tamaño solo cambia si cambió el contenedor (nunca, con la app abierta): entonces la distancia de la cámara se vuelve a medir.
+        if mapa.bounds.size != tamanoMedido { tamanoMedido = mapa.bounds.size; distancia = 0 }
+        if aplicaPrecarga() { return }
         // Con tamaño por fin: si faltaba medir la distancia de la cámara (el mapa todavía medía 0 cuando llegó el punto), se mide y la cámara va directo.
         if distancia == 0, let p = corredor, mapa.bounds.width > 0, mapa.bounds.height > 0 {
             calibra(en: CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon))
