@@ -119,8 +119,9 @@ final class ReceptorDelReloj: NSObject, WCSessionDelegate {
         guiado["en"] = Date().timeIntervalSince1970 * 1000
         contexto["guiado"] = guiado
         _ = mandaContexto()
+        // El mensaje también lleva `en` (11 dic 2026): el reloj aplica cada estado una sola vez y en orden, y un contexto que llega tarde no regresa a uno viejo.
         if WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isReachable {
-            WCSession.default.sendMessage(datos, replyHandler: nil, errorHandler: nil)
+            WCSession.default.sendMessage(guiado, replyHandler: nil, errorHandler: nil)
         }
     }
 

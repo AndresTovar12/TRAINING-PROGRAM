@@ -16,6 +16,22 @@
 import { colaDeLaTarjeta, textoDePiezas, aplicaAcciones } from './tarjetaEnVivo.js';
 import { empiezaPaso, leeAvance, saltaPaso, vistaDelEntreno } from './entreno.js';
 
+/**
+ * Lo que el reloj enseña durante un descanso (11 dic 2026, «el reloj se queda en Descanso»). Un descanso con tiempo y sin pausa SIEMPRE lleva su hora de
+ * fin (`finMs`), AUNQUE YA VENCIÓ: antes, al vencer, la página reenviaba el descanso sin `finMs` (con la hora de inicio del entreno), el reloj lo aplicaba
+ * encima del paso al que ya había avanzado y se quedaba en «Descanso» esperando a la página. El descanso «cuando estés listo» (sin segundos) cuenta hacia
+ * arriba desde el inicio del entreno; en pausa, el reloj se queda quieto con lo que faltaba. `descanso` es `vistaDelEntreno(...).descanso`.
+ */
+export function descansoAlReloj(descanso, { nombre, siguiente = '', inicioEntreno }) {
+  if (descanso?.pausado && descanso.restan !== null) {
+    return { nombre, tipo: 'pausa', titulo: 'En pausa', detalle: siguiente ? `Sigue: ${siguiente}` : 'Descanso', fijoS: Math.max(0, descanso.restan) };
+  }
+  return {
+    nombre, tipo: 'descanso', titulo: 'Descanso', detalle: siguiente ? `Sigue: ${siguiente}` : '',
+    ...(Number.isFinite(descanso?.fin) ? { finMs: descanso.fin } : { inicioMs: inicioEntreno }),
+  };
+}
+
 /** Cuántos pasos de lo que sigue van al reloj (después de uno que el reloj no puede seguir solo, ya no van más). */
 export const PASOS_AL_RELOJ = 12;
 
