@@ -242,6 +242,9 @@ struct MarcaDelReloj: Codable, Hashable {
     var kg: String?
     var seg: Int?
     var p: Int?
+    /// Lo hizo el iPhone antes de irse (11 dic 2026, «el reloj sigue sin el iPhone»): el reloj lo da por hecho pero NO lo manda en su resultado, para no pisar
+    /// lo que el iPhone ya anotó (sus reps y sus kilos).
+    var iphone: Bool?
 }
 
 /// El avance de una sesión del plan, como `sesión.entreno` del iPhone.

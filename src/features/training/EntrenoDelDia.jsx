@@ -100,7 +100,7 @@ const leeSonido = () => {
 const conLimite = (p) => !!p && p.tipo === 'ejercicio' && Number(p.limiteSeg) > 0 && caraDelPaso(p) === 'gym' && !esPasoConGps(p);
 
 export default function EntrenoDelDia({
-  dia: diaDado, aspecto, registro, onRegistro, onFormato, sesionId, userId, unidadDePeso = 'kg', oneRMs, salud = false, medios, alCerrar, alTerminado = null, destinoDeTecnica = null,
+  dia: diaDado, aspecto, registro, onRegistro, onFormato, sesionId, userId, unidadDePeso = 'kg', oneRMs, salud = false, medios, alCerrar, alTerminado = null, destinoDeTecnica = null, idDelReloj = null,
 }) {
   // Un Híbrido llega con sus ejercicios de Gym (ver `lib/hibridoAlAtleta.js`): `dia.exercises[idx]` vale igual que en Gym.
   const dia = conHibrido(diaDado);
@@ -404,6 +404,8 @@ export default function EntrenoDelDia({
     const quieto = datos.tipo === 'pausa';
     const alReloj = conElReloj && pasoDelReloj ? {
       clave: pasoDelReloj.clave, inicioEntrenoMs: entreno.inicio,
+      // Cómo conoce el reloj esta sesión: si el iPhone se va, la sigue él solo, en este mismo paso (11 dic 2026).
+      ...(idDelReloj ? { sesion: idDelReloj } : null),
       cola: JSON.stringify(colaDelReloj(plan, pasoDelReloj.i, { kilosDe: kilosParaAviso, conPesoDe: conPeso })),
       sigueSolo: !quieto && !enDescanso && pasaSoloPorTiempo(paso) && !!finDeLaCuenta,
       local: !quieto && (enDescanso || (listoEnElReloj(paso) && !tramoDelReloj && botonDelReloj === null)),

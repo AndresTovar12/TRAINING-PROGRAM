@@ -22,6 +22,7 @@ import EntrenoDelDia from '@/features/training/EntrenoDelDia';
 import { borraRecorrido } from '@/features/training/useRecorrido';
 import { useRelojEnCurso } from '@/lib/relojApple';
 import { EntrenoEnElReloj } from '@/features/reloj/RelojSinTelefono';
+import { idDeSesionDelReloj } from '@/lib/relojSinTelefono';
 import { tecnicaCon } from '@/lib/incluye';
 import { useIncluyeDelAtleta } from '@/lib/useIncluyeDelAtleta';
 
@@ -335,6 +336,8 @@ export function useBotonesDeLaSesion({ dia, ejercicios, aspecto = null, registro
           <EntrenoDelDia
             dia={diaDeEntreno} aspecto={aspecto} registro={registro} onRegistro={onRegistro} onFormato={onFormato} sesionId={sesionId} userId={userId}
             unidadDePeso={perfil?.unidad_peso || 'kg'} oneRMs={oneRMs} salud={salud} medios={medios} alCerrar={() => setAbierto(false)} destinoDeTecnica={destinoDeTecnica}
+            // Cómo conoce el reloj esta sesión (si el iPhone se va, la sigue él solo): el almacén del programa y su llave estable.
+            idDelReloj={idDeSesionDelReloj(claveDe ? claveDe('wr:sessions') : 'wr:sessions', programaActivo?.llaveEstable ? programaActivo.llaveEstable(sesionId) : sesionId)}
             // Al terminar, la página del workout (fase 6): la sesión vive en el almacén del programa que se está viendo.
             alTerminado={() => abreSesionHecha({ almacen: claveDe ? claveDe('wr:sessions') : 'wr:sessions', id: sesionId, recien: true })}
           />
