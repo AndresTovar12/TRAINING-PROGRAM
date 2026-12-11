@@ -660,7 +660,7 @@ struct PasoDeSetConReloj: View {
                 if let c = c, c < 0 {
                     TresDosUno(falta: Int((-c / 1000).rounded(.up)))
                 } else if let c = c {
-                    corriendo(f, titulo, c / 1000)
+                    corriendo(f, titulo, c / 1000, marcas: e.marcasDeSet?[p.c] ?? [])
                 } else {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(titulo).font(.system(size: 11, weight: .bold)).foregroundStyle(ColorDelReloj.tenue).lineLimit(1)
@@ -677,9 +677,12 @@ struct PasoDeSetConReloj: View {
         }
     }
 
-    @ViewBuilder private func corriendo(_ f: FormatoDelReloj, _ titulo: String, _ seg: Double) -> some View {
+    @ViewBuilder private func corriendo(_ f: FormatoDelReloj, _ titulo: String, _ seg: Double, marcas: [Double]) -> some View {
         let tramos = f.tramos
-        let v = vistaDelSet(f, tramos, seg: seg)
+        let v = vistaDelSet(f, tramos, seg: seg, marcas: marcas)
+        // Un «Por tiempo» (11 dic 2026): «R1 · 2 de 6», el ejercicio, el tiempo contra la meta y «Listo» en cada ejercicio (el último, «Terminé»).
+        let porTiempo = f.id == "portiempo"
+        let pasoMeta = porTiempo && f.tope.map { v.total >= $0 } == true
         let avance = avanceDelSet(f, v, de: tramos.count)
         let descanso = v.tramo?.descanso == true
         VStack(alignment: .leading, spacing: 2) {
@@ -697,7 +700,8 @@ struct PasoDeSetConReloj: View {
                 Text("Faltan").font(.system(size: 11)).foregroundStyle(ColorDelReloj.tenue).padding(.top, 2)
                 NumeroDeCuenta(texto: relojDe(Double(restan)), color: descanso ? ColorDelReloj.verde : ColorDelReloj.rojo)
             } else {
-                Text(f.tope.map { "Tope \(relojDe(Double($0)))" } ?? "Llevas").font(.system(size: 11)).foregroundStyle(ColorDelReloj.tenue).padding(.top, 2)
+                Text(porTiempo ? (pasoMeta ? "Pasaste la meta" : f.tope.map { "Meta \(relojDe(Double($0)))" } ?? "Llevas") : (f.tope.map { "Tope \(relojDe(Double($0)))" } ?? "Llevas"))
+                    .font(.system(size: 11, weight: pasoMeta ? .bold : .regular)).foregroundStyle(pasoMeta ? ColorDelReloj.rojo : ColorDelReloj.tenue).padding(.top, 2)
                 NumeroDeCuenta(texto: relojDe(Double(v.total)))
             }
             if v.tramo?.ejercicio == nil && !descanso {
@@ -705,7 +709,11 @@ struct PasoDeSetConReloj: View {
             }
             Spacer(minLength: 0)
             HStack { Spacer(minLength: 0); PulsoChico(bpm: modelo.pulso) }
-            if v.restan == nil { BotonAncho(texto: "Terminé", fondo: ColorDelReloj.gris, alto: 30) { modelo.termine() } }
+            if porTiempo {
+                BotonAncho(texto: v.i >= tramos.count - 1 ? "Terminé" : "Listo", alto: 30) { modelo.listoDelSet() }
+            } else if v.restan == nil {
+                BotonAncho(texto: "Terminé", fondo: ColorDelReloj.gris, alto: 30) { modelo.termine() }
+            }
         }
     }
 }

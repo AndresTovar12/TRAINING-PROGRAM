@@ -310,6 +310,7 @@ function FranjaDeFormato({ formato, nEjercicios, onCambio, onTramos }) {
     };
     // El trabajo de un Intervalos puede ser «hasta que toque Listo»: no hay número que mover.
     if (v === null) return <span key={k} style={{ ...frase, color: T.text }}>hasta «Listo»</span>;
+    // La meta de un «Por tiempo» siempre tiene un valor (11 dic 2026: ya no existe «sin tope»).
     const texto = c.tipo === 'numero' ? String(v) : (k === 'tope' && v === 0 ? 'sin tope' : textoDeTiempo(v));
     return (
       <Contador
@@ -340,9 +341,12 @@ function FranjaDeFormato({ formato, nEjercicios, onCambio, onTramos }) {
         ) : def.frase.map((p, i) => (typeof p === 'string'
           ? <span key={i} style={frase}>{p}</span>
           : campo(p.campo)))}
-        <span style={{ ...frase, color: T.accent }}>
-          {total === null ? 'hasta que termines' : `= ${textoDeTiempo(total)}`}
-        </span>
+        {/* Un «Por tiempo» ya dice su meta: «hasta que termines» sobraba (tablero «HibridoForTime»). */}
+        {vista !== 'portiempo' && (
+          <span style={{ ...frase, color: T.accent }}>
+            {total === null ? 'hasta que termines' : `= ${textoDeTiempo(total)}`}
+          </span>
+        )}
         <span style={{ flex: 1 }} />
         <BotonBlanco onClick={() => setMas(!mas)} expandido={mas}>
           Más {mas ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -375,17 +379,18 @@ function FranjaDeFormato({ formato, nEjercicios, onCambio, onTramos }) {
               />
             </span>
           )}
-          {hayQueTurnar(nEjercicios) && (
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', ...frase, color: T.text }}>
-              <input
-                type="checkbox" checked={formato.turnan} onChange={(e) => onCambio({ ...formato, turnan: e.target.checked })}
-                style={{ width: 17, height: 17, accentColor: T.accent, margin: 0 }}
-              />
-              Un ejercicio distinto en cada tramo
-            </label>
+          {/* Qué ejercicios van en cada tramo (11 dic 2026, texto confirmado por Andrés): «Todos en cada tramo» o «Uno distinto en cada tramo». Un «Por
+              tiempo» no la lleva: siempre va ejercicio por ejercicio, en orden. */}
+          {hayQueTurnar(nEjercicios) && vista !== 'portiempo' && (
+            <ListaDesplegable
+              etiqueta="Qué ejercicios van en cada tramo" valor={formato.turnan ? 'uno' : 'todos'}
+              onCambio={(v) => onCambio({ ...formato, turnan: v === 'uno' })}
+              opciones={[{ valor: 'todos', etiqueta: 'Todos en cada tramo' }, { valor: 'uno', etiqueta: 'Uno distinto en cada tramo' }]}
+              estilo={{ width: 'auto', minHeight: 0, padding: '7px 11px', fontSize: 13, gap: 7 }} anchoMinimo={230} alto={120}
+            />
           )}
           {/* Con turnos, cada ejercicio corre su propia pasada: el tiempo del Set se multiplica. Se dice (auditoría p71: 11 min pasaban a 22 sin avisar). */}
-          {hayQueTurnar(nEjercicios) && formato.turnan && total !== null && (
+          {hayQueTurnar(nEjercicios) && vista !== 'portiempo' && formato.turnan && total !== null && (
             <span style={{ ...frase, fontWeight: 600, color: T.text2 }}>
               Cada uno de los {nEjercicios} ejercicios corre su pasada: el Set dura {textoDeTiempo(total)} en total.
             </span>

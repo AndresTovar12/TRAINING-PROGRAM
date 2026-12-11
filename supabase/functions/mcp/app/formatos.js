@@ -36,6 +36,8 @@ const MAX_PASOS = 60;
 const MAX_VUELTAS = 200;
 const MAX_SEG = 6 * 3600;
 export const MAX_TRAMOS = 2000;
+/** La meta de un «Por tiempo» cuando nadie la puso (11 dic 2026: ya no existe «sin tope»; en pantalla se llama «meta»). */
+export const META_POR_OMISION = 20 * 60;
 
 /** Lo que el atleta anota al terminar un Set con formato. */
 export const ANOTA = [
@@ -174,13 +176,16 @@ export const FORMATOS = {
   portiempo: {
     nombre: 'Por tiempo',
     detalle: 'Lo más rápido posible',
-    crea: () => ({ id: 'portiempo', pasos: [paso('trabajo', null)], vueltas: 3, tope: null, turnan: false, anota: 'tiempo' }),
+    /* FOR TIME (11 dic 2026, canvas «Entrenos y métricas», tablero «HibridoForTime»): siempre en orden (ejercicio 1, 2, 3… y la siguiente ronda), con
+       «Listo» al acabar CADA ejercicio, y siempre con META en minutos. La meta no corta: al llegar suena, vibra y avisa, y el reloj sigue (`tope` guarda la
+       meta en segundos; el nombre del campo se queda para no romper lo guardado ni al conector). */
+    crea: () => ({ id: 'portiempo', pasos: [paso('trabajo', null)], vueltas: 2, tope: META_POR_OMISION, turnan: false, anota: 'tiempo' }),
     encaja: (f) => forma(f, 'trabajo') && f.pasos[0].seg === null,
     campos: {
       rondas: { tipo: 'numero', min: 1, max: 99, lee: (f) => f.vueltas, pon: (f, v) => ({ ...f, vueltas: v }) },
-      tope: { tipo: 'tiempo', paso: 60, min: 0, max: 3600, lee: (f) => f.tope ?? 0, pon: (f, v) => ({ ...f, tope: v > 0 ? v : null }) },
+      tope: { tipo: 'tiempo', paso: 60, min: 60, max: 3 * 3600, lee: (f) => f.tope ?? META_POR_OMISION, pon: (f, v) => ({ ...f, tope: Math.max(60, v) }) },
     },
-    frase: [{ campo: 'rondas' }, 'rondas, tope', { campo: 'tope' }],
+    frase: [{ campo: 'rondas' }, 'rondas · meta', { campo: 'tope' }],
   },
   custom: {
     nombre: 'Personalizado',
@@ -245,6 +250,11 @@ export function limpiaFormato(f) {
     turnan: f.turnan === true,
     anota: ANOTA_IDS.has(f.anota) ? f.anota : 'nada',
   };
+  // Un «Por tiempo» siempre lleva meta y siempre va ejercicio por ejercicio (11 dic 2026): la casilla de turnos ya no aplica.
+  if (id === 'portiempo') {
+    limpio.tope = limpio.tope ?? META_POR_OMISION;
+    limpio.turnan = false;
+  }
   // Un formato que pidiera más de MAX_TRAMOS tramos no es un reloj, es un error de dedo (o de
   // la IA): se recorta a lo que cabe en vez de dejar la pantalla colgada. `expande` vigila lo
   // mismo con los ejercicios que se turnan, que aquí no se conocen.
@@ -277,15 +287,18 @@ export function nombreDeFormato(f) {
  * `{ n, tipo, seg, etiqueta, vuelta, ejercicio }`. Con `turnan` y más de un ejercicio, cada
  * vuelta recorre a todos —una pasada de los tramos por ejercicio— y `ejercicio` dice cuál
  * toca; si no, `ejercicio` es `null` (todos a la vez). Los tramos de 0 segundos no existen.
+ * Un «Por tiempo» va SIEMPRE ejercicio por ejercicio (11 dic 2026): un tramo por ejercicio y ronda, cada uno con su «Listo».
  *
  * EJEMPLO. EMOM de 1 min, 5 vueltas, dos ejercicios que se turnan: 10 tramos de 1 min, el
  * primero con el ejercicio 0, el segundo con el 1, y así. Tabata con cuatro ejercicios y
  * 2 vueltas: 8 × (20 s + 10 s), dos veces cada ejercicio.
  */
+export const vaPorEjercicio = (g) => !!g && (g.turnan || g.id === 'portiempo');
+
 export function expande(f, nEjercicios = 1) {
   const g = limpiaFormato(f);
   if (!g) return [];
-  const turnos = g.turnan && nEjercicios > 1 ? nEjercicios : 1;
+  const turnos = vaPorEjercicio(g) && nEjercicios > 1 ? nEjercicios : 1;
   const pasos = g.pasos.filter((p) => p.seg === null || p.seg > 0);
   const salida = [];
   for (let v = 1; v <= g.vueltas; v += 1) {
@@ -345,7 +358,7 @@ function resumenBase(g, nEjercicios) {
   if (id === 'intervalos') return `Intervalos · ${t(0)} + ${t(1)} × ${g.vueltas}`;
   if (id === 'fartlek') return `Fartlek · ${t(0)} + ${t(1)} × ${g.vueltas}`;
   if (id === 'portiempo') {
-    return `Por tiempo · ${g.vueltas} ${g.vueltas === 1 ? 'ronda' : 'rondas'}${g.tope ? ` · tope ${textoDeTiempo(g.tope)}` : ''}`;
+    return `Por tiempo · ${g.vueltas} ${g.vueltas === 1 ? 'ronda' : 'rondas'} · meta ${textoDeTiempo(g.tope ?? META_POR_OMISION)}`;
   }
   const total = segundosTotales(g, nEjercicios);
   const n = expande(g, nEjercicios).length;
@@ -425,9 +438,18 @@ export function limpiaResultado(r) {
       etiqueta: String(x.etiqueta ?? '').slice(0, 60),
       texto: String(x.texto ?? '').slice(0, 40),
       vuelta: n(x.vuelta) === null ? 1 : Math.round(n(x.vuelta)),
+      // Qué ejercicio era (un «Por tiempo» y los turnos: 0 el primero del Set). Sin él, `null`: se hacían todos juntos.
+      ...(n(x.ejercicio) !== null ? { ejercicio: Math.round(n(x.ejercicio)) } : null),
     }));
     if (l.length) salida.lapsos = l;
   }
+  // Un «Por tiempo» (11 dic 2026): lo que duró cada ronda, la meta (s) y si la pasó.
+  if (Array.isArray(r.rondasSeg)) {
+    const rs = r.rondasSeg.map(n).filter((x) => x !== null).map(Math.round).slice(0, 99);
+    if (rs.length) salida.rondasSeg = rs;
+  }
+  if (n(r.meta) !== null) salida.meta = Math.round(n(r.meta));
+  if (typeof r.pasoMeta === 'boolean') salida.pasoMeta = r.pasoMeta;
   if (n(r.de) !== null) salida.de = Math.round(n(r.de));
   if (typeof r.en === 'string') salida.en = r.en.slice(0, 40);
   return salida;

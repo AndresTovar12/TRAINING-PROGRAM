@@ -488,7 +488,8 @@ function hibridoDesdePalabras(s, { busca }) {
 function hibridoEnPalabras(h) {
   return {
     sets: (h?.sets ?? []).map((st) => ({
-      formato: st.fmt, ...(st.fmt === 'rep' ? { veces: String(st.veces) } : null), ...(st.fmt === 'amrap' || st.fmt === 'emom' ? { minutos: String(st.min) } : null),
+      // «Por tiempo» (11 dic 2026): sus rondas van en `veces` y su meta en `minutos`.
+      formato: st.fmt, ...(st.fmt === 'rep' || st.fmt === 'tiempo' ? { veces: String(st.veces) } : null), ...(st.fmt === 'amrap' || st.fmt === 'emom' || st.fmt === 'tiempo' ? { minutos: String(st.min) } : null),
       ...(st.descV?.q ? { descanso_entre_vueltas: `${st.descV.q} ${st.descV.u}` } : null), ...(st.descS?.q ? { descanso_despues: `${st.descS.q} ${st.descS.u}` } : null),
       ejercicios: (st.items ?? []).map((it) => ({
         nombre: it.name, ...(num(it.q) ? { cuanto: `${it.q} ${it.u}` } : null), ...(textoPeso(it.peso) ? { peso: textoPeso(it.peso) } : null),

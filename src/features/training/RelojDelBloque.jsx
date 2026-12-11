@@ -2,18 +2,19 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
 import { LT, FONT, NUM_STYLE, UI } from '@/lib/theme';
 import { useConfirmacion } from '@/components/Confirmacion';
-import { expande, etiquetaDeTramo, limpiaResultado, relojTexto, textoDeTiempo, vistaDe } from '@/lib/formatos';
+import { META_POR_OMISION, expande, etiquetaDeTramo, limpiaResultado, relojTexto, textoDeTiempo, vistaDe } from '@/lib/formatos';
 import {
-  nuevoReloj, inicia, pausa, avanza, listo, listoConTiempo, termina, vista, sugerido as sugeridoDe,
+  nuevoReloj, inicia, pausa, avanza, listo, listoConTiempo, termina, vista, sugerido as sugeridoDe, pasoLaMeta,
 } from '@/lib/relojDeFormato';
 import { METROS_PARA_GPS, pedidoEnUnaLinea } from '@/lib/recorrido';
-import { AUTOMATICO } from '@/lib/finDeTramo';
+import { AUTOMATICO, MANUAL, finDeTramoGuardado } from '@/lib/finDeTramo';
+import { vibra } from '@/lib/avisosNativos';
 import PasoConGps from '@/features/training/PasoConGps';
 import { leeRelojGuardado, guardaReloj, borraReloj } from '@/lib/relojGuardado';
 import { preparaAudio, pitido } from '@/lib/pitidos';
 import { usePantallaEncendida } from '@/lib/pantallaEncendida';
 import { textoMeta } from '@/lib/medidas';
-import { lapsosDe } from '@/lib/lapsos';
+import { lapsoDeLinea, lapsosDe, metrosDeLapso } from '@/lib/lapsos';
 import { formatIntensity } from '@/lib/training-utils';
 import ResultadoDelBloque from '@/features/training/ResultadoDelBloque';
 import PantallaCompleta from '@/components/PantallaCompleta';
@@ -60,7 +61,8 @@ function textoDeAvance(id, formato, v, nEjercicios, rondas = 1) {
   if (id === 'emom') return `Intervalo ${v.i + 1} de ${v.n}`;
   if (id === 'tabata' || id === 'intervalos') return `Ronda ${tramo.vuelta} de ${formato.vueltas}`;
   if (id === 'fartlek') return `Tramo ${tramo.vuelta} de ${formato.vueltas}`;
-  if (id === 'portiempo') return v.n === 1 ? '' : formato.turnan && nEjercicios > 1 ? `Estación ${v.i + 1} de ${v.n}` : `Ronda ${v.i + 1} de ${v.n}`;
+  // Un «Por tiempo» va ejercicio por ejercicio (11 dic 2026): lo de debajo dice la ronda.
+  if (id === 'portiempo') return formato.vueltas > 1 ? `Ronda ${tramo.vuelta} de ${formato.vueltas}` : '';
   if (id === 'amrap') return '';
   return `Tramo ${v.i + 1} de ${v.n}`;
 }
@@ -111,7 +113,9 @@ const SEG_POR_VIDEO = 8;
 const SEG_DEL_FIN = 1.6; // lo que se ve el «Terminaste» antes de cerrar solo
 
 // `conReloj` y `metrosDelReloj` (4 dic 2026, fila 6 del plan): con reloj, el lapso por distancia va en la interactiva y lo mide el reloj; sin reloj, en la negra.
-export default function RelojDelBloque({ formato, plan: planDado = null, ejercicios, serie, clave, resumen, empezarYa = false, arrancaSolo = false, barra = null, conGps = false, sinGps = null, colorDelTipo = null, fondo = null, onGuardar, onCerrar, videoDe = null, miniaturaDe = null, conReloj = false, metrosDelReloj = null, alReloj = null }) {
+// `alRelojDelSet(datos)` (11 dic 2026): lo que enseña el reloj de pulsera mientras corre un «Por tiempo» guiado por el teléfono (el ejercicio, la ronda, el
+// tiempo y el aviso de la meta); `null` al salir.
+export default function RelojDelBloque({ formato, plan: planDado = null, ejercicios, serie, clave, resumen, empezarYa = false, arrancaSolo = false, barra = null, conGps = false, sinGps = null, colorDelTipo = null, fondo = null, onGuardar, onCerrar, videoDe = null, miniaturaDe = null, conReloj = false, metrosDelReloj = null, alReloj = null, alRelojDelSet = null }) {
   const pregunta = useConfirmacion();
   const nEj = ejercicios.length;
   // El ejercicio cuyo video se abrió tocándolo en la lista (`null` = ninguno).
@@ -120,8 +124,23 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
   const [verAntes, setVerAntes] = useState(0);
   // Los tramos de lapsos se guardan como texto para que su identidad no cambie con cada dibujo de la pantalla de arriba.
   const claveDelPlan = useMemo(() => (planDado ? JSON.stringify(planDado) : null), [planDado]);
-  const plan = useMemo(() => (claveDelPlan ? JSON.parse(claveDelPlan) : expande(formato, nEj)), [claveDelPlan, formato, nEj]);
-  const tope = formato.tope ?? null;
+  /* FOR TIME (11 dic 2026, tablero «HibridoForTime»): un tramo por ejercicio y ronda, cada uno con el nombre, lo que pide y —si es de 200 m o más— sus metros
+     (así «Carrera 1 km» se cierra con el GPS si eligió Automático). Lo de los ejercicios va como texto para que el plan no cambie en cada dibujo. */
+  const porTiempo = !planDado && vistaDe(formato) === 'portiempo';
+  const deLosEjercicios = JSON.stringify(porTiempo ? ejercicios.map(({ ex }) => [ex.name ?? '', textoMeta(ex) ?? '', String(ex.intensity ?? ''), metrosDeLapso(ex, lapsoDeLinea(ex))]) : []);
+  const plan = useMemo(() => {
+    if (claveDelPlan) return JSON.parse(claveDelPlan);
+    const tramos = expande(formato, nEj);
+    if (!porTiempo) return tramos;
+    const datos = JSON.parse(deLosEjercicios);
+    return tramos.map((t) => {
+      const d = datos[t.ejercicio ?? 0];
+      return d ? { ...t, etiqueta: d[0], texto: d[1], carga: d[2], metros: d[3] } : t;
+    });
+  }, [claveDelPlan, formato, nEj, porTiempo, deLosEjercicios]);
+  // La meta de un «Por tiempo» NO corta (avisa y sigue): no va como tope del reloj.
+  const meta = porTiempo ? (formato.tope ?? META_POR_OMISION) : null;
+  const tope = porTiempo ? null : (formato.tope ?? null);
   const firma = useMemo(() => JSON.stringify(claveDelPlan ? [formato, nEj, claveDelPlan] : [formato, nEj]), [formato, nEj, claveDelPlan]);
   const id = claveDelPlan ? 'lapsos' : vistaDe(formato);
   const rondas = plan.reduce((m, t) => Math.max(m, t.vuelta ?? 1), 1);
@@ -209,6 +228,24 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
     previo.current = { i: v.i, restante: v.restanteSeg, fase: v.fase };
   });
 
+  /* LLEGASTE A LA META (11 dic 2026): suena, vibra y sale el aviso «Llegaste a la meta · Sigue hasta terminar»; el reloj sigue corriendo. Una sola vez: si la
+     app se recargó con la meta ya pasada, no vuelve a avisar. */
+  const pasoMeta = meta != null && pasoLaMeta(est, ahora, meta);
+  const metaVista = useRef(pasoMeta);
+  const [avisoMeta, setAvisoMeta] = useState(false);
+  useEffect(() => {
+    if (!pasoMeta || metaVista.current) return;
+    metaVista.current = true;
+    setAvisoMeta(true);
+    vibra('fin');
+    if (sonido) pitido('fin');
+  }, [pasoMeta, sonido]);
+  useEffect(() => {
+    if (!avisoMeta) return undefined;
+    const t = setTimeout(() => setAvisoMeta(false), 6000);
+    return () => clearTimeout(t);
+  }, [avisoMeta]);
+
   const accion = (fn) => {
     const t = Date.now();
     setAhora(t);
@@ -254,11 +291,12 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
   const guardaSolo = useRef(null);
   useEffect(() => {
     guardaSolo.current = () => {
-      const sug = sugeridoDe(est, plan);
+      const sug = sugeridoDe(est, plan, { meta });
       borraReloj(clave);
       onGuardar(limpiaResultado({
         anota: formato.anota, valor: formato.anota === 'cumplido' ? sug.completados : null, extra: null, seg: sug.seg,
-        tramos: sug.tramos, ventanas: sug.ventanas, lapsos: sug.lapsos, de: sug.de, en: new Date().toISOString(),
+        tramos: sug.tramos, ventanas: sug.ventanas, lapsos: sug.lapsos, de: sug.de, rondasSeg: sug.rondasSeg, meta: sug.meta, pasoMeta: sug.pasoMeta,
+        en: new Date().toISOString(),
       }));
       onCerrar();
     };
@@ -282,9 +320,38 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
   // ¿Este lapso va en la pantalla del tramo? Corriendo, de trabajo, por distancia de 200 m o más, con GPS o reloj, sin una elección vieja de «Sin GPS».
   const gpsDelLapso = conGps && v.fase === 'corriendo' && !preparando && tramo?.tipo === 'trabajo' && tramo.seg === null && tramo.metros >= METROS_PARA_GPS
     && !sinGps?.[tramo.etiqueta] && !gpsCerrado.has(est.i);
+  /* Cómo termina ese tramo (11 dic 2026, decisión A de Andrés): lo que el atleta eligió en «Fin de cada tramo». Antes, dentro de un Set con reloj, siempre se
+     cerraba solo aunque hubiera elegido Manual. Sin elección guardada, Manual (como en el resto del entreno). */
+  const finDelLapso = finDeTramoGuardado() === AUTOMATICO ? AUTOMATICO : MANUAL;
+
+  /* EL RELOJ DE PULSERA EN UN «POR TIEMPO» (11 dic 2026): enseña el ejercicio que toca, «R1 · 2 de 6», el tiempo de todo el Set y su «Listo» cierra el
+     ejercicio (como el del teléfono). Al pasar la meta lleva `alerta: 'meta'`: el reloj vibra. En un tramo por GPS manda la pantalla del tramo. */
+  const hechoAhora = useRef(hecho);
+  useEffect(() => { hechoAhora.current = hecho; });
+  const inicioDelSet = v.fase === 'corriendo' ? est.desde - est.corrido - est.antes : null;
+  const datosDelSet = !porTiempo || !tramo || gpsDelLapso || (v.fase !== 'corriendo' && v.fase !== 'pausa') ? null : JSON.stringify({
+    titulo: tramo.etiqueta || 'Por tiempo',
+    detalle: [`R${tramo.vuelta ?? 1} · ${(tramo.ejercicio ?? 0) + 1} de ${nEj}`, pasoMeta ? 'Pasaste la meta' : null].filter(Boolean).join(' · '),
+    ...(v.fase === 'pausa' ? { tipo: 'pausa', fijoS: v.totalSeg } : { tipo: 'trabajo', inicioMs: inicioDelSet }),
+    ...(pasoMeta ? { alerta: 'meta' } : null),
+  });
+  useEffect(() => {
+    if (!alRelojDelSet) return undefined;
+    alRelojDelSet(datosDelSet ? JSON.parse(datosDelSet) : null);
+    return undefined;
+  }, [alRelojDelSet, datosDelSet]);
+  useEffect(() => () => { alRelojDelSet?.(null); }, [alRelojDelSet]);
+  const conListoEnElReloj = !!datosDelSet && v.fase === 'corriendo';
+  useEffect(() => {
+    if (!alReloj || !conListoEnElReloj) return undefined;
+    alReloj(() => hechoAhora.current(), 'Listo');
+    return () => alReloj(null);
+  }, [alReloj, conListoEnElReloj]);
 
   let grande = '00:00';
   if (v.fase === 'fin') grande = relojTexto(v.totalSeg);
+  // Un «Por tiempo» enseña el tiempo de todo el Set (contra la meta), no el de cada ejercicio.
+  else if (porTiempo) grande = relojTexto(v.totalSeg);
   else if (tramo) grande = relojTexto(abierto ? v.transcurridoSeg : v.restanteSeg);
 
   let rotulo = '';
@@ -345,6 +412,12 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
             {v.fase === 'pausa' && (
               <div role="status" style={{ display: 'inline-block', marginBottom: 8, padding: '5px 14px', borderRadius: 99, background: 'rgba(255,176,32,0.18)', color: '#B86400', fontSize: 14, fontWeight: 800 }}>En pausa</div>
             )}
+            {avisoMeta && (
+              <div role="alert" style={{ margin: '0 auto 10px', maxWidth: 340, padding: '10px 14px', borderRadius: 14, background: 'rgba(255,176,32,0.18)', color: '#8A4B00' }}>
+                <div style={{ fontSize: 15, fontWeight: 800, ...NUM_STYLE }}>Llegaste a la meta · {relojTexto(meta)}</div>
+                <div style={{ fontSize: 13, fontWeight: 700 }}>Sigue hasta terminar</div>
+              </div>
+            )}
             <div style={{ fontSize: 17, fontWeight: 800, color: v.fase === 'fin' ? LT.mint : color, minHeight: 24, letterSpacing: 0.2 }}>{rotulo}</div>
             <div
               aria-live="off" role="timer"
@@ -367,6 +440,9 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
                 <span>Sigue: {etiquetaDeTramo(proximo)}{proximo.texto ? ` · ${proximo.texto}` : proximo.seg ? ` · ${textoDeTiempo(proximo.seg)}` : ''}</span>
               )}
               {enCurso && v.topeRestanteSeg !== null && <span>Tope: {relojTexto(v.topeRestanteSeg)}</span>}
+              {meta != null && v.fase !== 'listo' && (
+                <span style={{ color: pasoMeta ? LT.warning : LT.text3 }}>{pasoMeta ? `Pasaste la meta · ${relojTexto(meta)}` : `Meta ${relojTexto(meta)}`}</span>
+              )}
             </div>
           </div>
 
@@ -400,6 +476,9 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, margin: '16px 0 24px' }}>
             {ejercicios.map(({ ex }, i) => {
               const toca = quien === i;
+              // Un «Por tiempo»: lo ya hecho en ESTA ronda lleva su ✓ y lo que tardó (el tramo de ese ejercicio en esa ronda).
+              const enPlan = porTiempo && tramo ? ((tramo.vuelta ?? 1) - 1) * nEj + i : null;
+              const tardo = enPlan !== null && enPlan < est.hechos.length ? est.hechos[enPlan] : null;
               // Tocar un ejercicio abre su video (si tiene y no es el que ya está arriba): sirve para verlo cuando se hacen todos juntos y no hay «el que toca».
               const nodoVideo = videoDe && verEj === i && !toca ? videoDe(ex) : null;
               const conVideo = !!videoDe && !!miniaturaDe && !!miniaturaDe(ex) && !toca;
@@ -416,6 +495,7 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
                 >
                   <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                     {miniaturaDe && (() => { const m = miniaturaDe(ex); return m ? <span aria-hidden="true" style={{ position: 'relative', width: 36, height: 36, borderRadius: 9, overflow: 'hidden', flexShrink: 0, background: '#1B1D24' }}>{m}</span> : null; })()}
+                    {tardo !== null && <Check size={17} strokeWidth={3} color={LT.mint} aria-label="Hecho" style={{ flexShrink: 0 }} />}
                     <span style={{ minWidth: 0 }}>
                       <span style={{ display: 'block', fontSize: 15, fontWeight: toca ? 800 : 700, color: toca ? acento : LT.text, overflowWrap: 'anywhere' }}>{ex.name}</span>
                       {/* La nota del coach (doble revisión del 23 nov 2026: con el reloj corriendo no se veía). */}
@@ -426,7 +506,7 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
                   </span>
                   <span style={{ fontSize: 13, fontWeight: 700, color: toca ? acento : LT.text3, flexShrink: 0, ...NUM_STYLE }}>
                     {/* La carga va junto a lo que se hace (doble revisión del 23 nov 2026: con el reloj corriendo no se veía). */}
-                    {(lapsosDe(ex)?.length ?? 0) > 1 ? `${lapsosDe(ex).length} lapsos` : [textoMeta(ex), String(ex.intensity ?? '').trim()].filter(Boolean).join(' · ')}
+                    {tardo !== null ? relojTexto(tardo) : (lapsosDe(ex)?.length ?? 0) > 1 ? `${lapsosDe(ex).length} lapsos` : [textoMeta(ex), String(ex.intensity ?? '').trim()].filter(Boolean).join(' · ')}
                     {conVideo && <ChevronDown size={15} aria-hidden="true" style={{ marginLeft: 6, verticalAlign: '-3px', transform: verEj === i ? 'rotate(180deg)' : 'none' }} />}
                   </span>
                 </div>
@@ -490,10 +570,10 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
         <PantallaCompleta capa="ventana" zonas="ninguna" style={{ background: conReloj ? '#F4F5F8' : '#000', display: 'flex', flexDirection: 'column', fontFamily: FONT, paddingTop: 'calc(10px + var(--zona-arriba))' }}>
           <PasoConGps
             key={`${clave}:${est.i}`}
-            paso={{ clave: `${clave}:${est.i}`, nombre: tramo.etiqueta, serieTexto: textoDeAvance(id, formato, v, nEj, rondas) || tramo.etiqueta, vuelta: tramo.lapso + 1, vueltas: tramo.de }}
+            paso={{ clave: `${clave}:${est.i}`, nombre: tramo.etiqueta, serieTexto: textoDeAvance(id, formato, v, nEj, rondas) || tramo.etiqueta, vuelta: (tramo.lapso ?? 0) + 1, vueltas: tramo.de ?? 1 }}
             meta={tramo.metros} carga={tramo.carga ?? ''} sinCuenta segResultado={0} color={colorDelTipo ?? undefined} siguiente={siguienteDelLapso}
-            fin={AUTOMATICO} interactiva={conReloj} oscura={!conReloj} metrosDelReloj={metrosDelReloj} alReloj={alReloj}
-            titulo={tramo.etiqueta} encabezado={`Set ${serie} · lapsos`} tiempoTotal={relojTexto(v.totalSeg + v.transcurridoSeg)}
+            fin={finDelLapso} interactiva={conReloj} oscura={!conReloj} metrosDelReloj={metrosDelReloj} alReloj={alReloj}
+            titulo={tramo.etiqueta} encabezado={`Set ${serie} · ${porTiempo ? 'por tiempo' : 'lapsos'}`} tiempoTotal={relojTexto(porTiempo ? v.totalSeg : v.totalSeg + v.transcurridoSeg)}
             onTermina={({ seg }) => hechoConTiempo(seg)}
             onCerrar={() => setGpsCerrado((c) => new Set(c).add(est.i))}
           />
@@ -502,7 +582,7 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
 
       {v.fase === 'fin' && !sabeTodo && (
         <ResultadoDelBloque
-          formato={formato} sugerido={sugeridoDe(est, plan)} resumen={resumen} textoDeCerrar="No guardar" cierraAlTocarFuera={false}
+          formato={formato} sugerido={sugeridoDe(est, plan, { meta })} resumen={resumen} textoDeCerrar="No guardar" cierraAlTocarFuera={false}
           onGuardar={(r) => { borraReloj(clave); onGuardar(r); onCerrar(); }}
           onCerrar={() => { borraReloj(clave); onCerrar(); }}
         />

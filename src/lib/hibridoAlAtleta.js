@@ -16,6 +16,8 @@
  * Campos que solo entiende el motor del entreno: `_cara` (la cara del paso) y `_sinGps`.
  */
 
+import { metaDelSet } from './hibrido.js';
+
 const LETRAS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'; // estilo-ok: las letras de los Sets (A, B, C), no texto en mayúsculas
 const lleno = (v) => v !== null && v !== undefined && String(v).trim() !== '';
 const num = (v) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
@@ -158,8 +160,9 @@ function formatoDelSet(set, n) {
   if (set.fmt === 'amrap') return { id: 'amrap', pasos: [{ tipo: 'trabajo', seg: min * 60 }], vueltas: 1, tope: null, turnan: false, anota: 'rondas' };
   // «Cada minuto empieza un ejercicio, durante N min»: los ejercicios se turnan; N minutos son N tramos de 1 min.
   if (set.fmt === 'emom') return { id: 'emom', pasos: [{ tipo: 'trabajo', seg: 60 }], vueltas: Math.max(1, Math.ceil(min / Math.max(1, n))), tope: null, turnan: n > 1, anota: 'cumplido' };
-  // «Lo más rápido posible» (regla 14): un solo tramo abierto; «Empezar», el reloj corre y «Terminé» al final.
-  return { id: 'portiempo', pasos: [{ tipo: 'trabajo', seg: null }], vueltas: 1, tope: null, turnan: false, anota: 'tiempo' };
+  /* «Lo más rápido posible» (11 dic 2026, tablero «HibridoForTime»): con sus rondas y su meta, igual que en Gym. Va ejercicio por ejercicio (un «Listo» en
+     cada uno) y la meta no corta: avisa y el reloj sigue. */
+  return { id: 'portiempo', pasos: [{ tipo: 'trabajo', seg: null }], vueltas: Math.max(1, Math.min(20, Math.round(num(set.veces) ?? 1))), tope: metaDelSet(set) * 60, turnan: false, anota: 'tiempo' };
 }
 
 /** La cadena del Híbrido como ejercicios de Gym, en orden, con su letra de Set. */

@@ -92,6 +92,9 @@ export default function ResultadoDelBloque({
       anota, valor: v, extra: anota === 'rondas' ? num(extra) : null,
       seg: sugerido?.seg ?? inicial?.seg ?? (anota === 'tiempo' ? v : null),
       tramos: sugerido?.tramos ?? inicial?.tramos, ventanas: sugerido?.ventanas ?? inicial?.ventanas, lapsos: sugerido?.lapsos ?? inicial?.lapsos,
+      // Un «Por tiempo» (11 dic 2026): cada ronda, la meta y si la pasó (con el tiempo que quedó anotado).
+      rondasSeg: sugerido?.rondasSeg ?? inicial?.rondasSeg, meta: sugerido?.meta ?? inicial?.meta,
+      ...((sugerido?.meta ?? inicial?.meta) != null && v !== null && anota === 'tiempo' ? { pasoMeta: v >= (sugerido?.meta ?? inicial?.meta) } : null),
       de, en: new Date().toISOString(),
     }));
   };
