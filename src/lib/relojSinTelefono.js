@@ -352,6 +352,7 @@ function marcasDe(x) {
     ['reps', 'kg'].forEach((c) => { if (m[c] != null && String(m[c]).trim()) limpia[c] = String(m[c]).trim().slice(0, 12); });
     if (entero(m.seg) !== null && m.seg >= 0) limpia.seg = entero(m.seg);
     if (entero(m.p) !== null && m.p > 0) limpia.p = entero(m.p);
+    if (entero(m.s) !== null && m.s > 0 && m.s < 1000) limpia.s = entero(m.s);
     salida[k] = limpia;
   });
   return salida;

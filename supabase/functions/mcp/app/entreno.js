@@ -611,6 +611,8 @@ const aGuardar = (av) => ({
 });
 
 const nombreCorto = (p) => String(p.nombre ?? '').slice(0, 40);
+// El Set del paso (11 dic 2026): con él, el detalle del coach junta los ejercicios de una biserie como el plan. Solo en un paso con su Set.
+const conSet = (p) => (Number.isInteger(p.serie) && p.serie > 0 ? { s: p.serie } : null);
 
 // El avance con el nombre de la sesión puesto (una sola vez, la primera que se toca algo): `plan.nombre` viene de `pasosDeLaSesion`.
 const conNombre = (av, plan) => (av.nombre || !plan?.nombre ? av : { ...av, nombre: plan.nombre });
@@ -686,7 +688,7 @@ export function marcaListo(plan, entreno, ahora, real, clave) {
   const inicio = av.inicio ?? ahora;
   const o = objetivoDe(plan, av, clave);
   if (!o.paso) return aGuardar({ ...av, inicio });
-  const dato = o.paso.tipo === 'descanso' ? marcaDeDescanso(o.paso, ahora) : { t: ahora, n: nombreCorto(o.paso), ...limpiaReal(real) };
+  const dato = o.paso.tipo === 'descanso' ? marcaDeDescanso(o.paso, ahora) : { t: ahora, n: nombreCorto(o.paso), ...conSet(o.paso), ...limpiaReal(real) };
   // Un límite que contó en vivo («20 reps en menos de 60 seg», regla 19): se guarda cuánto tardó, para decir si lo logró. Venga el ✓ de donde venga (pantalla o reloj).
   const empezoEn = av.empezados[o.paso.clave];
   if (o.paso.tipo !== 'descanso' && Number(o.paso.limiteSeg) > 0 && empezoEn !== undefined && dato.seg === undefined) dato.seg = Math.max(1, Math.round((ahora - empezoEn) / 1000));
@@ -709,7 +711,7 @@ export function saltaPaso(plan, entreno, ahora, clave) {
   const empezados = { ...av.empezados };
   delete empezados[o.paso.clave];
   const hechos = sinDescansosSueltos(av, av.hechos, o, ahora);
-  return aGuardar({ ...av, inicio, hechos, saltados: { ...av.saltados, [o.paso.clave]: { t: ahora, n: nombreCorto(o.paso) } }, empezados });
+  return aGuardar({ ...av, inicio, hechos, saltados: { ...av.saltados, [o.paso.clave]: { t: ahora, n: nombreCorto(o.paso), ...conSet(o.paso) } }, empezados });
 }
 
 /**
