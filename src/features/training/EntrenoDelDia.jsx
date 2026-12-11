@@ -17,7 +17,7 @@ import {
   aplicaAcciones, avisoDelDescanso, colaDeLaTarjeta, tarjetaDeDescanso, tarjetaDeSerie, tarjetaDeTerminado,
 } from '@/lib/tarjetaEnVivo';
 import { accionesGuardadasDelReloj, confirmaAccionesDelReloj, enviaAlReloj, escuchaReloj, terminaEnReloj } from '@/lib/relojApple';
-import { aplicaLoDelReloj, colaDelReloj, listoEnElReloj, pasaSoloPorTiempo } from '@/lib/relojGuiado';
+import { aplicaLoDelReloj, colaDelReloj, descansoAlReloj, listoEnElReloj, pasaSoloPorTiempo } from '@/lib/relojGuiado';
 import { preparaAudio, pitido } from '@/lib/pitidos';
 import { isLoadedExercise, sinDuracion } from '@/lib/training-utils';
 import { cargaPorPorcentaje } from '@/lib/cargaPorcentaje';
@@ -337,6 +337,7 @@ export default function EntrenoDelDia({
      Con «Teléfono y reloj» el reloj se abre EN CUANTO se abre el entreno (al tocar «Empezar»), no hasta el primer «Listo»: así la primera serie también
      se mide. Antes de empezar recibe el primer paso, sin tiempo. */
   const conElReloj = entrenasCon(sesionId) === AMBOS;
+  const ultimoAlReloj = useRef(null); // lo último que se le mandó al reloj (texto), para no reenviar lo mismo
   useEffect(() => {
     if (!paso || vista.completo) return;
     if (!hayEntreno) {
@@ -354,12 +355,8 @@ export default function EntrenoDelDia({
     if (enDescanso) {
       // EN PAUSA (3 dic 2026): el reloj también se queda quieto, en ámbar y con lo que faltaba. Antes, sin hora de fin, recibía la hora de inicio del entreno
       // y se ponía a contar hacia arriba el tiempo total, en verde y diciendo «Descanso».
-      datos = vista.descanso?.pausado && vista.descanso.restan !== null
-        ? { nombre, tipo: 'pausa', titulo: 'En pausa', detalle: siguienteNombre ? `Sigue: ${siguienteNombre}` : 'Descanso', fijoS: Math.max(0, vista.descanso.restan) }
-        : {
-          nombre, tipo: 'descanso', titulo: 'Descanso', detalle: siguienteNombre ? `Sigue: ${siguienteNombre}` : '',
-          ...(finDelDescanso ? { finMs: finDelDescanso } : { inicioMs: entreno.inicio }),
-        };
+      // 11 dic 2026: al reloj, un descanso con tiempo lleva SIEMPRE su hora de fin, aunque ya venció (`descansoAlReloj`). La tarjeta de abajo no cambia.
+      datos = descansoAlReloj(vista.descanso, { nombre, siguiente: siguienteNombre, inicioEntreno: entreno.inicio });
       const d = vista.descanso;
       const anterior = plan.pasos.slice(0, d.paso.i).reverse().find((p) => p.tipo === 'ejercicio' || p.tipo === 'reloj') ?? null;
       tarjeta = tarjetaDeDescanso(plan, d.paso, {
@@ -411,7 +408,12 @@ export default function EntrenoDelDia({
       sigueSolo: !quieto && !enDescanso && pasaSoloPorTiempo(paso) && !!finDeLaCuenta,
       local: !quieto && (enDescanso || (listoEnElReloj(paso) && !tramoDelReloj && botonDelReloj === null)),
     } : null;
-    if (conElReloj) enviaAlReloj({ ...datos, ...alReloj, ...(botonDelReloj !== null && !enDescanso ? { boton: botonDelReloj } : null), deporte: plan?.deporte ?? 'otro' });
+    if (conElReloj) {
+      // Lo mismo que ya va en el reloj no se reenvía (11 dic 2026): al vencer el descanso este efecto corre otra vez, pero al reloj no le cambia nada.
+      const alRelojAhora = { ...datos, ...alReloj, ...(botonDelReloj !== null && !enDescanso ? { boton: botonDelReloj } : null), deporte: plan?.deporte ?? 'otro' };
+      const texto = JSON.stringify(alRelojAhora);
+      if (texto !== ultimoAlReloj.current) { ultimoAlReloj.current = texto; enviaAlReloj(alRelojAhora); }
+    }
     if (tarjeta && tarjeta.estado === 'serie' && !tarjeta.finMs) tarjeta.inicioMs = entreno.inicio; // la isla chica cuenta el tiempo del entreno
     const iActual = enDescanso ? vista.descanso.paso.i : paso.i;
     const hechas = plan.pasos.filter((p) => p.tipo === 'ejercicio' && vista.estados[p.i] === 'hecho').length;
@@ -427,7 +429,7 @@ export default function EntrenoDelDia({
   // Solo cuando el entreno DEJA de estar en marcha (se deshizo); al abrirlo sin empezar, el reloj ya está abierto con el primer paso y no se cierra.
   const habiaEntreno = useRef(hayEntreno);
   useEffect(() => {
-    if (habiaEntreno.current && !hayEntreno && !vista.completo) { quitaDePantallaBloqueada(); terminaEnReloj(); }
+    if (habiaEntreno.current && !hayEntreno && !vista.completo) { quitaDePantallaBloqueada(); terminaEnReloj(); ultimoAlReloj.current = null; }
     habiaEntreno.current = hayEntreno;
   }, [hayEntreno, vista.completo]);
   useEffect(() => () => { quitaDePantallaBloqueada(); terminaEnReloj(); }, []);
