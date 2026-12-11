@@ -244,7 +244,7 @@ struct EntrenoGuardado: Codable {
             extra[c] = nil
             empezados?[c] = nil
             // La clave va aparte: con `formatos?[…]` Swift abre el acceso a `self` antes de leer `pasos` y no compila (acceso exclusivo).
-            if pasos[k].conRelojDeSet { let clave = pasos[k].claveFormato; formatos?[clave] = nil; marcasDeSet?[pasos[k].c] = nil }
+            if pasos[k].conRelojDeSet { let clave = pasos[k].claveFormato; let cp = pasos[k].c; formatos?[clave] = nil; marcasDeSet?[cp] = nil }
             k += 1
         }
         metrosAlEmpezarPaso = nil
