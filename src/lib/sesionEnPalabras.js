@@ -16,7 +16,7 @@
  * Puro: sin React. El conector lo usa copiado en `supabase/functions/mcp/app/` (`scripts/compartir-con-mcp.mjs`).
  */
 import { DEPORTES, FORMAS_CAL, FORMAS_CAL_TRI, MATERIAL as MATERIAL_LISTA, NOMBRE_MODO, filaSprint, filaInt, itemTec, setTec, generaTramos, num, dosDigitos } from './catalogoDeLaLista.js';
-import { FORMATOS, UN_TRAMO, MATERIAL as MATERIAL_HIBRIDO, INT, PESOS, UNIDADES as UNIDADES_HIBRIDO, setNuevo, renglonNuevo, filaSprint as filaSprintHibrido, nuevoId as nuevoIdHibrido } from './hibrido.js';
+import { FORMATOS, UN_TRAMO, MATERIAL as MATERIAL_HIBRIDO, INT, PESOS, UNIDADES as UNIDADES_HIBRIDO, setNuevo, renglonNuevo, filaSprint as filaSprintHibrido, nuevoId as nuevoIdHibrido, META_EN_MIN, metaDelSet, rondasDelSet } from './hibrido.js';
 import { CAMPOS_DE_DEPORTE, UNIDADES_DE_DEPORTE, itemDeDeporte } from './catalogoDeDeporte.js';
 import { FAMILIAS, ORDEN_DE_FAMILIAS, familiaDelDia } from './fichaDelEjercicio.js';
 import { editorDeFamilia, DEPORTE_DEL_EDITOR } from './editorDeLaSesion.js';
@@ -449,8 +449,14 @@ function hibridoDesdePalabras(s, { busca }) {
     const donde = `Set ${si + 1}`;
     const set = setNuevo();
     if (st.formato) set.fmt = leeOpcion(st.formato, FORMATOS, 'un formato de Set');
-    if (st.veces) set.veces = Number(leeVeces(String(st.veces), 30));
-    if (st.minutos) set.min = String(num(st.minutos) || st.minutos);
+    // «Por tiempo»: sus rondas y su meta van en campos propios (ver `metaDelSet`); sin ellos, 1 ronda y 20 min. `veces` y `min` no se tocan.
+    if (set.fmt !== 'tiempo') {
+      if (st.veces) set.veces = Number(leeVeces(String(st.veces), 30));
+      if (st.minutos) set.min = String(num(st.minutos) || st.minutos);
+    } else {
+      set.rondas = st.veces ? Number(leeVeces(String(st.veces), 20)) : 1;
+      set.meta = st.minutos && num(st.minutos) >= 1 ? Math.min(180, Math.round(num(st.minutos))) : META_EN_MIN;
+    }
     if (st.descanso_entre_vueltas) { const c = leeCuanto(st.descanso_entre_vueltas, [['seg', 'seg'], ['min', 'min']]); set.descV = { q: c.q, u: c.u }; }
     if (st.descanso_despues) { const c = leeCuanto(st.descanso_despues, [['seg', 'seg'], ['min', 'min']]); set.descS = { q: c.q, u: c.u }; }
     set.items = (st.ejercicios ?? []).map((ej, ii) => {
@@ -488,8 +494,9 @@ function hibridoDesdePalabras(s, { busca }) {
 function hibridoEnPalabras(h) {
   return {
     sets: (h?.sets ?? []).map((st) => ({
-      // «Por tiempo» (11 dic 2026): sus rondas van en `veces` y su meta en `minutos`.
-      formato: st.fmt, ...(st.fmt === 'rep' || st.fmt === 'tiempo' ? { veces: String(st.veces) } : null), ...(st.fmt === 'amrap' || st.fmt === 'emom' || st.fmt === 'tiempo' ? { minutos: String(st.min) } : null),
+      // «Por tiempo» (11 dic 2026): sus rondas y su meta salen de sus campos propios (`rondas`, `meta`), como `veces` y `minutos`.
+      formato: st.fmt, ...(st.fmt === 'rep' ? { veces: String(st.veces) } : null), ...(st.fmt === 'amrap' || st.fmt === 'emom' ? { minutos: String(st.min) } : null),
+      ...(st.fmt === 'tiempo' ? { veces: String(rondasDelSet(st)), minutos: String(metaDelSet(st)) } : null),
       ...(st.descV?.q ? { descanso_entre_vueltas: `${st.descV.q} ${st.descV.u}` } : null), ...(st.descS?.q ? { descanso_despues: `${st.descS.q} ${st.descS.u}` } : null),
       ejercicios: (st.items ?? []).map((it) => ({
         nombre: it.name, ...(num(it.q) ? { cuanto: `${it.q} ${it.u}` } : null), ...(textoPeso(it.peso) ? { peso: textoPeso(it.peso) } : null),

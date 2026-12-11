@@ -5,8 +5,9 @@
 import assert from 'node:assert/strict';
 import { MEDIDAS, leeCantidad, textoMeta, esCluster, repsDeCluster, metaEnSegundos, mismaMedida } from '../src/lib/medidas.js';
 
-/* ---- Está en la lista de lo que se mide, al final ---- */
-assert.equal(MEDIDAS.at(-1).id, 'cluster');
+/* ---- Está en la lista de lo que se mide, después de las de siempre ----
+   (23 nov 2026: «Nada, solo hacerlo» del fisio entró al final, después del cluster. La prueba vieja esperaba el cluster al final.) */
+assert.deepEqual(MEDIDAS.slice(-2).map((m) => m.id), ['cluster', 'nada'], 'el cluster va antes de «Nada, solo hacerlo»');
 assert.equal(MEDIDAS.find((m) => m.id === 'cluster').etiqueta, 'Cluster');
 assert.deepEqual(MEDIDAS.slice(0, 7).map((m) => m.id), ['reps', 'seg', 'min', 'm', 'km', 'yd', 'cal'], 'las de siempre, en su orden');
 

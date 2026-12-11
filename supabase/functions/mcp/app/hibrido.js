@@ -85,11 +85,20 @@ export const nuevoId = () => `h${Date.now().toString(36)}${(n0++).toString(36)}$
 export const filaSprint = () => ({ id: nuevoId(), q: '', u: 'm', dq: '', du: 'min' });
 export const setNuevo = () => ({ id: nuevoId(), fmt: 'rep', veces: 3, min: '10', descV: null, descS: null, items: [] });
 
-/** La meta de un Set «Por tiempo» (11 dic 2026), en minutos: la que puso el coach en `min` o 20. Siempre hay meta: ya no existe «sin tope». */
+/* LAS RONDAS Y LA META de un Set «Por tiempo» (11 dic 2026) van en campos PROPIOS: `rondas` y `meta` (minutos). No se reusan `veces` ni `min`:
+   `setNuevo()` nace con `veces: 3` y `min: '10'`, y antes del 11 dic el editor no los mostraba en «Por tiempo». Un Set viejo los trae sin que el coach
+   los haya visto, y leerlos lo convertía de 1 pasada sin meta en 3 rondas con meta de 10 min. Sin sus campos: 1 ronda y meta de 20 min. */
 export const META_EN_MIN = 20;
+const entero = (v) => { const n = Math.round(Number(String(v ?? '').replace(',', '.'))); return Number.isFinite(n) ? n : null; };
+/** La meta de un Set «Por tiempo», en minutos (de 1 a 180): la que puso el coach en `meta` o 20. Siempre hay meta: ya no existe «sin tope». */
 export function metaDelSet(set) {
-  const n = Math.round(Number(String(set?.min ?? '').replace(',', '.')));
-  return Number.isFinite(n) && n >= 1 ? Math.min(180, n) : META_EN_MIN;
+  const n = entero(set?.meta);
+  return n !== null && n >= 1 ? Math.min(180, n) : META_EN_MIN;
+}
+/** Las rondas de un Set «Por tiempo» (de 1 a 20): las que puso el coach en `rondas` o 1. */
+export function rondasDelSet(set) {
+  const n = entero(set?.rondas);
+  return n !== null && n >= 1 ? Math.min(20, n) : 1;
 }
 
 const UNIDAD_DE_FICHA = { reps: 'reps', seg: 'seg', min: 'min', m: 'm', km: 'km', yd: 'm', cal: 'cal' };
