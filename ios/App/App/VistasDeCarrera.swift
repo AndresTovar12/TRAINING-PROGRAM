@@ -54,7 +54,9 @@ struct VistaDeCarrera<Fondo: View>: View {
     var body: some View {
         GeometryReader { g in
             let arriba = g.safeAreaInsets.top + extra.top
-            let abajo = g.safeAreaInsets.bottom + extra.bottom
+            // El hosting llega siempre hasta abajo de la pantalla (el mapa nunca cambia de tamaño, revisión del build 168). Antes de salir, lo de abajo lo tapa
+            // la barra de la app (queda fuera del marco, a la vista): todo va arriba de ella.
+            let abajo = (m.fase == .antes && m.altoBarra > 0) ? m.altoBarra : g.safeAreaInsets.bottom + extra.bottom
             let alto = g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom
             contenido(ancho: g.size.width, alto: alto, arriba: arriba, abajo: abajo)
                 .frame(width: g.size.width, height: alto)
@@ -71,28 +73,31 @@ struct VistaDeCarrera<Fondo: View>: View {
     @ViewBuilder
     private func contenido(ancho: CGFloat, alto: CGFloat, arriba: CGFloat, abajo: CGFloat) -> some View {
         let pantalla = m.pantalla
-        let enMapa = pantalla != "numeros"
+        let enMapa = pantalla != "numeros" && !m.precargando
         ZStack(alignment: .top) {
             // El mapa, siempre en el mismo lugar: el mismo desde «antes de salir» hasta finalizar.
             fondo.frame(width: ancho, height: alto)
-            if pantalla == "numeros" { Color.black }
-            if pantalla == "pausa" {
-                LinearGradient(stops: [.init(color: Color(0x2F55F0, 0.55), location: 0), .init(color: Color(0x14143C, 0.35), location: 0.45),
-                                       .init(color: .clear, location: 0.75)], startPoint: .top, endPoint: .bottom)
-                    .allowsHitTesting(false)
-            }
-            switch pantalla {
-            case "antes": antesDeSalir(arriba: arriba, abajo: abajo)
-            case "numeros": numeros(ancho: ancho, alto: alto, arriba: arriba, abajo: abajo)
-            default: conMapa(arriba: arriba, abajo: abajo)
-            }
-            if enMapa { botonesDelMapa(arriba: arriba) }
-            if m.corta { avisoDeCorta }
-            if m.ajustesAbiertos { hojaDeAjustes(abajo: abajo) }
-            if let a = m.aviso {
-                Text(a).font(.system(size: 14, weight: .bold)).foregroundColor(.white).multilineTextAlignment(.center)
-                    .padding(.horizontal, 16).padding(.vertical, 10).background(Capsule().fill(Color(0x0A0A0E, 0.94)))
-                    .padding(.horizontal, 24).padding(.top, arriba + 70)
+            // La precarga (al abrir la app, sin que se vea): solo el mapa, nada encima.
+            if m.precargando { EmptyView() } else {
+                if pantalla == "numeros" { Color.black }
+                if pantalla == "pausa" {
+                    LinearGradient(stops: [.init(color: Color(0x2F55F0, 0.55), location: 0), .init(color: Color(0x14143C, 0.35), location: 0.45),
+                                           .init(color: .clear, location: 0.75)], startPoint: .top, endPoint: .bottom)
+                        .allowsHitTesting(false)
+                }
+                switch pantalla {
+                case "antes": antesDeSalir(arriba: arriba, abajo: abajo)
+                case "numeros": numeros(ancho: ancho, alto: alto, arriba: arriba, abajo: abajo)
+                default: conMapa(arriba: arriba, abajo: abajo)
+                }
+                if enMapa { botonesDelMapa(arriba: arriba) }
+                if m.corta { avisoDeCorta }
+                if m.ajustesAbiertos { hojaDeAjustes(abajo: abajo) }
+                if let a = m.aviso {
+                    Text(a).font(.system(size: 14, weight: .bold)).foregroundColor(.white).multilineTextAlignment(.center)
+                        .padding(.horizontal, 16).padding(.vertical, 10).background(Capsule().fill(Color(0x0A0A0E, 0.94)))
+                        .padding(.horizontal, 24).padding(.top, arriba + 70)
+                }
             }
         }
         .frame(width: ancho, height: alto)
@@ -164,7 +169,7 @@ struct VistaDeCarrera<Fondo: View>: View {
                 }
                 .padding(.horizontal, 16)
                 // Con la barra de la app debajo (fuera de esta vista), 30 px arriba de ella; sin barra, arriba de la barra de inicio del iPhone.
-                .padding(.bottom, m.altoBarra > 0 ? 30 : 26 + abajo)
+                .padding(.bottom, (m.altoBarra > 0 ? 30 : 26) + abajo)
                 .midePanel()
             }
             .frame(maxWidth: .infinity)
