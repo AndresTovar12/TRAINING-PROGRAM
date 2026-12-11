@@ -16,6 +16,15 @@
    Todo es puro: recibe datos ya leídos y no importa nada de la app (ni `@/`). Las horas son milisegundos (`Date.now()`), como en el avance del entreno. */
 import { textoDeResultado } from '../formatos.js';
 
+/** Una sesión guiada sin reloj, vestida como un entreno para que la lista y el detalle la traten igual: sin pulso ni gráficas. */
+export function comoEntreno(s) {
+  const inicio = new Date(s.inicio);
+  return {
+    id: `sesion:${s.id}`, origen: 'app', deporte: 'fuerza', titulo: s.nombre || 'Entreno guiado', dispositivo: 'App de entreno', sesionId: s.id,
+    inicio: inicio.toISOString(), desfase_min: -inicio.getTimezoneOffset(), duracion_s: Math.max(0, Math.round((s.fin - s.inicio) / 1000)),
+  };
+}
+
 export const TEXTO_DE_FUENTE = {
   app: 'Lo midió la app',
   reloj: 'Lo midió el reloj',
@@ -216,9 +225,10 @@ export function filasPorSerie(sesion, { actividad = null, series = null } = {}) 
     // Un Set con reloj: sus filas salen de lo que anotó el reloj.
     const reloj = /^r\.(\d+)$/.exec(m.clave);
     if (reloj) {
-      if (m.estado === 'saltado') { filas.push({ clave: m.clave, tipo: 'saltada', nombre: m.n || 'Set con reloj', orden: m.t }); return; }
+      const deBloque = { bloque: m.clave, s: finito(m.s) ? m.s : null, nombreBloque: m.n || 'Set con reloj' };
+      if (m.estado === 'saltado') { filas.push({ clave: m.clave, tipo: 'saltada', nombre: m.n || 'Set con reloj', orden: m.t, ...deBloque }); return; }
       const f = formatos[reloj[1]];
-      if (!esObjeto(f)) { filas.push({ clave: m.clave, tipo: 'set', nombre: m.n || 'Set con reloj', orden: m.t, valor: null, fuente: null }); return; }
+      if (!esObjeto(f)) { filas.push({ clave: m.clave, tipo: 'set', nombre: m.n || 'Set con reloj', orden: m.t, valor: null, fuente: null, ...deBloque }); return; }
       const nombreDelSet = m.n || 'Set con reloj';
       const trabajoDelSet = [];
       const lapsos = Array.isArray(f.lapsos) ? f.lapsos : [];
@@ -230,7 +240,7 @@ export function filasPorSerie(sesion, { actividad = null, series = null } = {}) 
       if (f.anota && f.anota !== 'nada' && f.anota !== 'cumplido' && finito(f.valor)) {
         filas.push({
           clave: `${m.clave}#set`, tipo: 'set', nombre: nombreDelSet, orden: empiezaEn - 1, valor: textoDeResultado(f), durS: finito(f.seg) ? f.seg : null,
-          fuente: FUENTE_DEL_RESULTADO[f.anota] ?? 'escrito',
+          fuente: FUENTE_DEL_RESULTADO[f.anota] ?? 'escrito', ...deBloque,
         });
       }
       lapsos.forEach((l, k) => {
@@ -241,6 +251,7 @@ export function filasPorSerie(sesion, { actividad = null, series = null } = {}) 
           const ultima = trabajoDelSet[trabajoDelSet.length - 1];
           if (!ultima) return;
           ultima.descanso = { realS: durS, planS: finito(l.plan) ? l.plan : null, bajoFc: v ? bajoEnDescanso(ultima.fc?.max ?? null, v[1]) : null };
+          if (v) ultima.hasta = v[1];
           return;
         }
         const distM = metrosDelTexto(l.texto);
@@ -249,13 +260,15 @@ export function filasPorSerie(sesion, { actividad = null, series = null } = {}) 
           orden: v ? v[0] : empiezaEn + k, durS, planS: finito(l.plan) ? l.plan : null,
           distM, ritmoSKm: distM && durS > 0 ? Math.round((durS / distM) * 1000) : null,
           fc: v ? pulso(v[0], v[1]) : null, descanso: null,
+          ...(finito(l.ejercicio) ? { ejercicio: l.ejercicio } : null),
+          desde: v ? v[0] : null, hasta: v ? v[1] : null, ...deBloque,
         };
         trabajoDelSet.push(fila);
         filas.push(fila);
       });
       // Un Set sin la huella de sus tramos (resultado viejo): una sola fila con lo anotado.
       if (!lapsos.length && !(f.anota && f.anota !== 'nada' && finito(f.valor))) {
-        filas.push({ clave: m.clave, tipo: 'set', nombre: nombreDelSet, orden: empiezaEn, valor: textoDeResultado(f), durS: finito(f.seg) ? f.seg : null, fuente: FUENTE_DEL_RESULTADO[f.anota] ?? null });
+        filas.push({ clave: m.clave, tipo: 'set', nombre: nombreDelSet, orden: empiezaEn, valor: textoDeResultado(f), durS: finito(f.seg) ? f.seg : null, fuente: FUENTE_DEL_RESULTADO[f.anota] ?? null, ...deBloque });
       }
       return;
     }
@@ -266,21 +279,37 @@ export function filasPorSerie(sesion, { actividad = null, series = null } = {}) 
        «<ejercicio>.<vuelta>.<lapso>», y antes no contaba. Por eso la página del final decía «Lo marcaste como hecho, sin el entreno guiado». Lo que hizo
        viaja en su marca (reps, kilos, segundos). */
     if (!paso) {
-      if (m.estado === 'saltado') { filas.push({ clave: m.clave, tipo: 'saltada', nombre: m.n || 'Paso', orden: m.t }); return; }
+      // «dep.<i>.<vuelta>»: el paso i de una lista de deporte (cada uno es su bloque); los demás (la clase) son un bloque cada uno.
+      const dep = /^dep\.(\d+)\.(\d+)$/.exec(m.clave);
+      const deBloque = dep
+        ? { bloque: `dep.${dep[1]}`, s: finito(m.s) ? m.s : Number(dep[1]) + 1 }
+        : { bloque: m.clave, s: finito(m.s) ? m.s : null };
+      const vueltaDep = dep ? Number(dep[2]) : null;
+      if (m.estado === 'saltado') { filas.push({ clave: m.clave, tipo: 'saltada', nombre: m.n || 'Paso', vuelta: vueltaDep, orden: m.t, ...deBloque }); return; }
       const limpia = !!previa && dePrevia('d.');
       const desde = previa ? previa.t : (finito(e.inicio) ? e.inicio : m.t);
       const duro = m.t - desde;
       const durS = limpia && duro > 0 && duro / 1000 <= HASTA_UN_DESCANSO_LARGO_S ? Math.round(duro / 1000) : null;
-      filas.push({
-        clave: m.clave, tipo: 'serie', nombre: m.n || 'Paso', vuelta: null, lapso: null, orden: m.t, durS,
+      const fc = durS !== null ? pulso(desde, m.t) : null;
+      const descanso = marcaDe.get(`d.${m.clave}`);
+      const finDescanso = descanso?.estado === 'hecho' && descanso.t > m.t ? descanso.t : null;
+      const fila = {
+        clave: m.clave, tipo: 'serie', nombre: m.n || 'Paso', vuelta: vueltaDep, lapso: null, orden: m.t, durS,
         kg: hay(m.kg) ? numero(m.kg) : null, reps: hay(m.reps) ? String(m.reps) : null, unidad: null, fuente: hay(m.reps) || hay(m.kg) ? 'escrito' : null,
-        segEscritos: hay(m.seg) ? numero(m.seg) : null, fc: durS !== null ? pulso(desde, m.t) : null, descanso: null, tecnica: typeof m.tecnica === 'string' ? m.tecnica : null,
-      });
+        segEscritos: hay(m.seg) ? numero(m.seg) : null, fc, descanso: null, tecnica: typeof m.tecnica === 'string' ? m.tecnica : null,
+        desde, hasta: finDescanso ?? m.t, ...deBloque,
+      };
+      if (finDescanso !== null) {
+        fila.descanso = { realS: Math.round((finDescanso - m.t) / 1000), planS: finito(descanso.p) ? descanso.p : null, bajoFc: bajoEnDescanso(fc?.max ?? null, finDescanso) };
+        descansos.push(fila.descanso.realS);
+      }
+      filas.push(fila);
       return;
     }
     const [, idx, vuelta, lapso] = paso;
+    const deBloque = { bloque: `e.${idx}`, s: finito(m.s) ? m.s : null };
     if (m.estado === 'saltado') {
-      filas.push({ clave: m.clave, tipo: 'saltada', nombre: m.n || `Ejercicio ${Number(idx) + 1}`, vuelta: Number(vuelta), orden: m.t });
+      filas.push({ clave: m.clave, tipo: 'saltada', nombre: m.n || `Ejercicio ${Number(idx) + 1}`, vuelta: Number(vuelta), orden: m.t, ...deBloque });
       return;
     }
     // La ventana de la serie: del descanso anterior (o del paso anterior) a su «Listo». Solo es limpia si lo anterior fue un descanso.
@@ -303,6 +332,7 @@ export function filasPorSerie(sesion, { actividad = null, series = null } = {}) 
       kg, reps: reps === null ? null : String(reps), unidad: hay(dato?.unidadHecha) ? String(dato.unidadHecha) : null, fuente: cambio ? 'escrito' : (kg !== null || reps !== null ? 'plan' : null),
       segEscritos: hay(m.seg) ? numero(m.seg) : null,
       fc, descanso: null, tecnica: typeof m.tecnica === 'string' ? m.tecnica : null,
+      desde, hasta: finDescanso ?? m.t, ...deBloque,
     };
     if (finDescanso !== null) {
       fila.descanso = { realS: Math.round((finDescanso - m.t) / 1000), planS: finito(descanso.p) ? descanso.p : null, bajoFc: bajoEnDescanso(fc?.max ?? null, finDescanso) };
@@ -316,14 +346,157 @@ export function filasPorSerie(sesion, { actividad = null, series = null } = {}) 
   filas.sort((a, b) => a.orden - b.orden);
 
   const medio = descansos.length ? Math.round(descansos.reduce((s, x) => s + x, 0) / descansos.length) : null;
+  const kcal = conReloj ? numero(actividad?.kcal_activas ?? actividad?.kcal_totales) : null;
+  const { bloques, unidades, unidadesHechas } = armaBloques(filas, { formatos, pulso, kcal });
+  const volumen = filas.reduce((s, f) => {
+    const r = f.tipo === 'serie' && f.kg > 0 ? repsQueCuentan(f) : null;
+    return r ? s + f.kg * r : s;
+  }, 0);
   return {
     filas,
+    bloques,
     hayPulso: filas.some((f) => f.fc),
     resumen: {
       series: filas.filter((f) => f.tipo === 'serie').length,
       lapsos: filas.filter((f) => f.tipo === 'lapso').length,
       saltadas: filas.filter((f) => f.tipo === 'saltada').length,
       descansoMedioS: medio,
+      volumenKg: volumen > 0 ? Math.round(volumen) : null,
+      bloques: unidades,
+      bloquesHechos: unidadesHechas,
     },
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Los bloques: lo que el coach ve, una tarjeta por ejercicio o Set     */
+/* ------------------------------------------------------------------ */
+
+// Las reps de una serie si son un número de repeticiones (no segundos ni metros): para el volumen y «más reps».
+function repsQueCuentan(f) {
+  if (f.unidad && !/^rep/i.test(f.unidad)) return null;
+  const n = /^\s*\d+(\.\d+)?\s*$/.test(String(f.reps ?? '')) ? Number(f.reps) : null;
+  return n > 0 ? n : null;
+}
+
+// Los segundos de una serie «por tiempo» (una plancha: 60 seg, 1.5 min); `null` si se midió en otra cosa.
+function segundosQueAguanto(f) {
+  if (f.unidad !== 'seg' && f.unidad !== 'min') return null;
+  const n = numero(f.reps);
+  return n > 0 ? Math.round(n * (f.unidad === 'min' ? 60 : 1)) : null;
+}
+
+const NOMBRE_DEL_GRUPO = (n) => (n >= 4 ? 'Circuito' : n === 3 ? 'Triserie' : 'Biserie');
+// Un intervalo de esta distancia o menos es un sprint: lo que importa es su mejor tiempo.
+const HASTA_UN_SPRINT_M = 150;
+
+/**
+ * Las filas juntas en BLOQUES, en el orden en que empezaron. Un bloque es lo que el coach puso como una pieza: un ejercicio de Gym (todas sus series), un
+ * Set con reloj (sus intervalos o sus rondas) o un paso de una lista de deporte. Los ejercicios de un mismo Set (biserie, triserie, circuito) son bloques
+ * aparte con el mismo `grupo`: así cada uno lleva su tarjeta y su tabla, y la pantalla los une con la barra A1/A2. El Set de cada marca (`s`) se guarda desde
+ * el 11 dic 2026; un entreno de antes no lo trae y sus ejercicios salen sueltos (no se adivina del plan: el coach pudo cambiarlo después).
+ *
+ * Cada bloque: `{ clave, numero, nombre, tipo: 'series' | 'intervalos' | 'sprints' | 'portiempo' | 'resultado', filas, grupo, durS, fc, kcal, pesoMax,
+ * repsMax, hechos, total, mejorS, distM, vueltas, rondas, tiempoFinal, meta, pasoMeta, resultado, saltado }`. `kcal` es un reparto (≈): el reloj solo da el
+ * total del entreno, y aquí se reparte según el tiempo y el pulso de cada bloque. Sin reloj de pulsera no hay `fc` ni `kcal`.
+ */
+function armaBloques(filas, { formatos, pulso, kcal }) {
+  const mapa = new Map();
+  filas.forEach((f) => {
+    const k = f.bloque ?? f.clave;
+    if (!mapa.has(k)) mapa.set(k, { clave: k, s: null, filas: [] });
+    const b = mapa.get(k);
+    if (b.s === null && finito(f.s)) b.s = f.s;
+    b.filas.push(f);
+  });
+
+  const bloques = [...mapa.values()].map((b) => {
+    const reloj = /^r\.(\d+)$/.exec(b.clave);
+    const f = reloj && esObjeto(formatos[reloj[1]]) ? formatos[reloj[1]] : null;
+    const series = b.filas.filter((x) => x.tipo === 'serie');
+    const lapsos = b.filas.filter((x) => x.tipo === 'lapso');
+    const deSet = b.filas.find((x) => x.tipo === 'set');
+
+    let tipo = 'series';
+    if (reloj) {
+      if (f && (finito(f.meta) || Array.isArray(f.rondasSeg))) tipo = 'portiempo';
+      else if (lapsos.length) tipo = lapsos.every((x) => x.distM && x.distM <= HASTA_UN_SPRINT_M) ? 'sprints' : 'intervalos';
+      else tipo = 'resultado';
+    }
+
+    // El tiempo y el pulso del bloque: lo de sus ventanas (cada serie con su descanso; en una biserie, solo lo de ESTE ejercicio).
+    const ventanas = b.filas.filter((x) => finito(x.desde) && finito(x.hasta) && x.hasta > x.desde);
+    let durS = ventanas.length ? Math.round(ventanas.reduce((s, x) => s + (x.hasta - x.desde), 0) / 1000) : null;
+    if (!durS && f && finito(f.seg)) durS = f.seg;
+    let suma = 0; let n = 0; let max = null; let peso = 0;
+    ventanas.forEach((x) => {
+      const p = pulso(x.desde, x.hasta);
+      if (!p) return;
+      suma += p.media * p.n; n += p.n; max = Math.max(max ?? 0, p.max);
+      peso += ((x.hasta - x.desde) / 1000) * p.media;
+    });
+
+    const kgs = series.map((x) => x.kg).filter((k) => k > 0);
+    const reps = series.map(repsQueCuentan).filter(Boolean);
+    const aguanto = series.map(segundosQueAguanto).filter(Boolean);
+    const hechos = lapsos.filter((x) => x.durS > 0);
+    const vueltas = Math.max(0, ...b.filas.map((x) => (finito(x.vuelta) ? x.vuelta : 0)));
+    const rondasSeg = f && Array.isArray(f.rondasSeg) ? f.rondasSeg : [];
+    return {
+      clave: b.clave,
+      s: b.s,
+      nombre: (reloj ? b.filas[0]?.nombreBloque : null) ?? b.filas[0]?.nombre ?? 'Ejercicio',
+      tipo,
+      filas: b.filas,
+      durS,
+      fc: n ? { media: Math.round(suma / n), max } : null,
+      peso,
+      kcal: null,
+      pesoMax: kgs.length ? Math.max(...kgs) : null,
+      repsMax: !kgs.length && reps.length ? Math.max(...reps) : null,
+      tiempoMasLargoS: !kgs.length && !reps.length && aguanto.length ? Math.max(...aguanto) : null,
+      porTiempo: series.length > 0 && series.every((x) => !x.reps || segundosQueAguanto(x) !== null) && aguanto.length > 0,
+      hechos: hechos.length,
+      total: lapsos.length,
+      mejorS: hechos.length ? Math.min(...hechos.map((x) => x.durS)) : null,
+      distM: hechos.reduce((s, x) => s + (x.distM ?? 0), 0) || null,
+      vueltas: vueltas || null,
+      rondas: tipo === 'portiempo' ? { hechas: rondasSeg.length, de: Math.max(vueltas, rondasSeg.length), seg: rondasSeg } : null,
+      tiempoFinal: tipo === 'portiempo' && f && finito(f.seg) ? f.seg : null,
+      meta: tipo === 'portiempo' && f && finito(f.meta) ? f.meta : null,
+      pasoMeta: tipo === 'portiempo' && f ? f.pasoMeta === true : false,
+      resultado: deSet?.valor ?? null,
+      saltado: b.filas.every((x) => x.tipo === 'saltada'),
+    };
+  });
+
+  // Las calorías (≈): el total del reloj, repartido según el tiempo × el pulso de cada bloque.
+  const pesoTotal = bloques.reduce((s, b) => s + b.peso, 0);
+  if (kcal > 0 && pesoTotal > 0) bloques.forEach((b) => { if (b.peso > 0) b.kcal = Math.round((kcal * b.peso) / pesoTotal); });
+
+  // Los grupos (un Set de 2 o más ejercicios) y el número de cada pieza: un grupo cuenta como UNA pieza, con su letra (A, B…) en orden.
+  const porSet = new Map();
+  bloques.forEach((b) => { if (b.s !== null) porSet.set(b.s, (porSet.get(b.s) ?? 0) + 1); });
+  const letras = new Map();
+  let numero = 0;
+  const hechas = new Set();
+  bloques.forEach((b) => {
+    delete b.peso;
+    const total = b.s !== null ? porSet.get(b.s) : 1;
+    if (total > 1) {
+      if (!letras.has(b.s)) { numero += 1; letras.set(b.s, { numero, letra: String.fromCharCode(65 + letras.size), posicion: 0 }); }
+      const g = letras.get(b.s);
+      g.posicion += 1;
+      b.numero = g.numero;
+      b.grupo = { s: b.s, numero: g.numero, letra: g.letra, nombre: NOMBRE_DEL_GRUPO(total), total, posicion: g.posicion };
+    } else {
+      numero += 1;
+      b.numero = numero;
+      b.grupo = null;
+    }
+    if (!b.saltado) hechas.add(b.numero);
+  });
+  // Las vueltas de un grupo: las del ejercicio que más hizo.
+  bloques.forEach((b) => { if (b.grupo) b.grupo.vueltas = Math.max(...bloques.filter((x) => x.grupo?.s === b.s).map((x) => x.vueltas ?? 0)) || null; });
+  return { bloques, unidades: numero, unidadesHechas: hechas.size };
 }

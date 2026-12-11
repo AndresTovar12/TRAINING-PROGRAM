@@ -376,7 +376,7 @@ const lower = {
   // «Listo» en la vuelta 1: viene el descanso de 150 s, que cuenta desde AHORA.
   const tListo = T0 + 60_000;
   av = marcaListo(plan, av, tListo);
-  assert.deepEqual(av.hechos['0.1.0'], { t: tListo, n: 'Back Squat' });
+  assert.deepEqual(av.hechos['0.1.0'], { t: tListo, n: 'Back Squat', s: 1 });
   v = vistaDelEntreno(plan, av, tListo + 30_000);
   assert.equal(v.actual.tipo, 'descanso');
   assert.deepEqual([v.hechos, v.puedeAnterior], [1, true]);
@@ -419,7 +419,7 @@ const lower = {
   assert.equal(v.descanso, null);
   // El descanso siguiente cuenta desde el «Listo» de la vuelta 2, no desde el anterior.
   av = marcaListo(plan, av, tListo + 200_000, { reps: '4', kg: '100', seg: 31.4, otro: 'ignorado' });
-  assert.deepEqual(av.hechos['0.2.0'], { t: tListo + 200_000, n: 'Back Squat', reps: '4', kg: '100', seg: 31 }, 'solo viaja lo que se cambió, y limpio');
+  assert.deepEqual(av.hechos['0.2.0'], { t: tListo + 200_000, n: 'Back Squat', s: 1, reps: '4', kg: '100', seg: 31 }, 'solo viaja lo que se cambió, y limpio');
   v = vistaDelEntreno(plan, av, tListo + 210_000);
   assert.deepEqual([v.descanso.desde, v.descanso.restan], [tListo + 200_000, 140]);
   // Un descanso que se salta cuenta como terminado.
@@ -429,7 +429,7 @@ const lower = {
   av = saltaPaso(plan, av, tListo + 220_000);
   v = vistaDelEntreno(plan, av, tListo + 221_000);
   assert.deepEqual([v.hechos, v.saltados, v.actual.clave], [2, 1, 'd.0.3.0']);
-  assert.deepEqual(av.saltados['0.3.0'], { t: tListo + 220_000, n: 'Back Squat' });
+  assert.deepEqual(av.saltados['0.3.0'], { t: tListo + 220_000, n: 'Back Squat', s: 1 });
   assert.equal(v.descanso.desde, tListo + 220_000, 'el descanso cuenta desde que se saltó');
   // «Anterior» regresa al ejercicio de antes y le quita la marca también a su descanso.
   av = vuelveAtras(plan, av);
@@ -551,7 +551,7 @@ const lower = {
   const a = iniciaEntreno(undefined, 100, plan);
   const b = marcaListo(plan, a, 200);
   // Un «Listo» solo manda ESA llave: no el avance entero.
-  assert.deepEqual(diferencia(a, b), { hechos: { '0.1.0': { t: 200, n: 'Back Squat' } } });
+  assert.deepEqual(diferencia(a, b), { hechos: { '0.1.0': { t: 200, n: 'Back Squat', s: 1 } } });
   assert.equal(diferencia(b, JSON.parse(JSON.stringify(b))), undefined, 'sin cambios no hay nada que mandar');
   // «Anterior» borra solo lo que quitó.
   const c = vuelveAtras(plan, marcaListo(plan, b, 300)); // se marca el descanso («Seguir») y se regresa: se borran la vuelta 1 y su descanso
@@ -570,7 +570,7 @@ const lower = {
 {
   const plan = pasosDeLaSesion(lower);
   const av = marcaListo(plan, undefined, 1000, { reps: '5', tecnica: '  9f3a-video  ', otro: 'x' });
-  assert.deepEqual(av.hechos['0.1.0'], { t: 1000, n: 'Back Squat', reps: '5', tecnica: '9f3a-video' });
+  assert.deepEqual(av.hechos['0.1.0'], { t: 1000, n: 'Back Squat', s: 1, reps: '5', tecnica: '9f3a-video' });
   assert.equal(marcaListo(plan, undefined, 1, { tecnica: 'x'.repeat(200) }).hechos['0.1.0'].tecnica.length, 64, 'con tope de largo');
   assert.equal('tecnica' in marcaListo(plan, undefined, 1, { tecnica: '   ' }).hechos['0.1.0'], false, 'vacío no se guarda');
   // Sobrevive a releerlo de la base y a otras marcas.
@@ -587,7 +587,7 @@ const lower = {
   assert.equal(vistaDelEntreno(plan, av, 2500).actual.clave, '0.2.0');
   // El atleta toca «Hip Thrust» en la lista (más adelante, con un descanso detrás) y lo hace.
   const adelante = marcaListo(plan, av, 3000, { reps: '9' }, '3.1.0');
-  assert.deepEqual(adelante.hechos['3.1.0'], { t: 3000, n: 'Hip Thrust', reps: '9' });
+  assert.deepEqual(adelante.hechos['3.1.0'], { t: 3000, n: 'Hip Thrust', s: 3, reps: '9' });
   assert.deepEqual(adelante.hechos['d.3.1.0'], { t: 3000 }, 'el descanso que le seguía ya no tiene sentido: queda hecho');
   let v = vistaDelEntreno(plan, adelante, 3500);
   assert.equal(v.actual.clave, '0.2.0', 'el paso actual no cambia: sigue siendo el primero sin marca');
@@ -598,7 +598,7 @@ const lower = {
   assert.equal(e[plan.pasos.findIndex((p) => p.clave === '0.2.0')], 'pendiente');
   // Uno de adelante que se salta: queda saltado y tampoco deja descanso suelto.
   const salto = saltaPaso(plan, av, 3000, '3.1.0');
-  assert.deepEqual(salto.saltados['3.1.0'], { t: 3000, n: 'Hip Thrust' });
+  assert.deepEqual(salto.saltados['3.1.0'], { t: 3000, n: 'Hip Thrust', s: 3 });
   assert.deepEqual(salto.hechos['d.3.1.0'], { t: 3000 });
   assert.equal(vistaDelEntreno(plan, salto, 3500).estados[plan.pasos.findIndex((p) => p.clave === '3.1.0')], 'saltado');
   // Lo saltado se puede hacer después: pasa a hecho y sale de saltados.
@@ -609,7 +609,7 @@ const lower = {
   // Una clave que no existe no hace nada.
   assert.deepEqual(marcaListo(plan, av, 6000, undefined, 'no.existe').hechos, av.hechos);
   // Un paso que YA es el actual, con o sin clave, se marca igual.
-  assert.deepEqual(marcaListo(plan, av, 7000, undefined, '0.2.0').hechos['0.2.0'], { t: 7000, n: 'Back Squat' });
+  assert.deepEqual(marcaListo(plan, av, 7000, undefined, '0.2.0').hechos['0.2.0'], { t: 7000, n: 'Back Squat', s: 1 });
   // Marcar un descanso por su clave es «Seguir».
   assert.deepEqual(Object.keys(marcaListo(plan, iniciaEntreno(undefined, 1), 9, undefined, 'd.0.1.0').hechos), ['d.0.1.0']);
 }
@@ -661,7 +661,7 @@ const lower = {
   av = marcaListo(plan, av, 31_000);                       // la serie 1 de Back Squat
   av = marcaListo(plan, av, 31_000 + 160_000);            // el descanso planeado de 150 s, tomado en 160
   assert.deepEqual(av.hechos['d.0.1.0'], { t: 191_000, p: 150 }, 'el descanso guarda lo planeado (`p`) y cuándo terminó (`t`)');
-  assert.deepEqual(Object.keys(av.hechos['0.1.0']).sort(), ['n', 't'], 'una serie hecha tal cual se planeó no lleva datos extra');
+  assert.deepEqual(Object.keys(av.hechos['0.1.0']).sort(), ['n', 's', 't'], 'una serie hecha tal cual se planeó solo lleva su nombre, su Set y su hora');
   // Saltar un descanso lo cierra igual, con lo planeado.
   av = marcaListo(plan, av, 200_000);                      // la serie 2
   av = saltaPaso(plan, av, 205_000);                       // el descanso, saltado

@@ -1,6 +1,9 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, Share2, Trash2 } from 'lucide-react';
-import { LT, KP, FONT, NUM_STYLE } from '@/lib/theme';
+import {
+  Activity, Check, ChevronLeft, Clock, Dumbbell, Flame, Footprints, Gauge, Heart, HeartPulse, MapPin, Mountain, Share2, Trash2, Zap,
+} from 'lucide-react';
+import { LT, KP, FONT, NUM_STYLE, UI } from '@/lib/theme';
+import { desdeKilos, etiquetaUnidad } from '@/lib/unidades';
 import { useConfirmacion } from '@/components/Confirmacion';
 import { ZONAS, limitesDeZonas, zonaDe } from '@/lib/metricas/calculos';
 import { DEPORTES, nombreDelDeporte } from '@/lib/metricas/deportes';
@@ -18,7 +21,7 @@ import {
 } from '@/lib/metricas/formato';
 import { BarraDeZonas, GraficaDeLinea, RutaEnMapa } from './Graficas';
 import { COLORES_DE_ZONA, ejeDeTiempo, marcasNumericas } from './graficasUtil';
-import { Cargando, Dato, MosaicoDeDeporte, Seccion, Tarjeta } from './Piezas';
+import { Cargando, Seccion, Tarjeta } from './Piezas';
 import PorSerie from './PorSerie';
 
 const HojaDeStickers = lazy(() => import('@/features/stickers/HojaDeStickers'));
@@ -274,18 +277,22 @@ export default function DetalleDeEntreno({ actividad, sesion = null, unidadPeso 
   }, [entreno, atletaId, fila.atleta_id, tipoDeSesion, coachId]);
 
   const tiles = useMemo(() => [
-    { valor: duracionTexto(fila.duracion_s), etiqueta: fila.movimiento_s && fila.duracion_s - fila.movimiento_s > 60 ? `de tiempo (${duracionTexto(fila.movimiento_s)} en movimiento)` : 'de tiempo' },
-    fila.distancia_m >= 100 && { valor: distanciaTexto(fila.distancia_m).split(' ')[0], unidad: distanciaTexto(fila.distancia_m).split(' ')[1], etiqueta: 'distancia' },
-    conRitmo && ritmoMedio && { valor: ritmoTexto(ritmoMedio), unidad: '/km', etiqueta: 'ritmo medio' },
-    !conRitmo && kmh && { valor: (Math.round(kmh * 10) / 10).toFixed(1), unidad: 'km/h', etiqueta: 'velocidad media' },
-    fila.fc_media > 0 && { valor: fila.fc_media, unidad: 'lpm', etiqueta: zonaMedia ? `pulso medio · Z${zonaMedia}` : 'pulso medio', color: zonaMedia ? COLORES_DE_ZONA[zonaMedia - 1] : undefined },
-    fila.fc_max > 0 && { valor: fila.fc_max, unidad: 'lpm', etiqueta: 'pulso máximo' },
-    kcal > 0 && { valor: Math.round(kcal), unidad: 'kcal', etiqueta: fila.kcal_activas ? 'calorías activas' : 'calorías' },
-    fila.desnivel_pos_m > 0 && { valor: Math.round(fila.desnivel_pos_m), unidad: 'm', etiqueta: 'de subida' },
-    fila.cadencia_media > 0 && { valor: Math.round(fila.cadencia_media), unidad: DEPORTES[fila.deporte]?.ritmo ? 'ppm' : 'rpm', etiqueta: 'cadencia' },
-    fila.potencia_media > 0 && { valor: fila.potencia_media, unidad: 'W', etiqueta: 'potencia media' },
-    fila.carga > 0 && { valor: `${fila.carga_metodo === 'estimada' ? '≈' : ''}${Math.round(fila.carga)}`, etiqueta: fila.carga_metodo === 'estimada' ? 'carga (estimada)' : 'carga', color: LT.blue },
-  ].filter(Boolean), [fila, conRitmo, ritmoMedio, kmh, kcal, zonaMedia]);
+    { icono: Clock, valor: duracionTexto(fila.duracion_s), etiqueta: fila.movimiento_s && fila.duracion_s - fila.movimiento_s > 60 ? `tiempo (${duracionTexto(fila.movimiento_s)} en movimiento)` : 'tiempo' },
+    kcal > 0 && { icono: Flame, valor: Math.round(kcal), unidad: 'kcal', etiqueta: fila.kcal_activas ? 'calorías activas' : 'calorías' },
+    fila.fc_media > 0 && { icono: Heart, valor: fila.fc_media, unidad: 'lpm', etiqueta: zonaMedia ? `pulso medio · Z${zonaMedia}` : 'pulso medio' },
+    fila.fc_max > 0 && { icono: HeartPulse, valor: fila.fc_max, unidad: 'lpm', etiqueta: 'pulso máximo' },
+    fila.distancia_m >= 100 && { icono: MapPin, valor: distanciaTexto(fila.distancia_m).split(' ')[0], unidad: distanciaTexto(fila.distancia_m).split(' ')[1], etiqueta: 'distancia' },
+    conRitmo && ritmoMedio && { icono: Gauge, valor: ritmoTexto(ritmoMedio), unidad: '/km', etiqueta: 'ritmo medio' },
+    !conRitmo && kmh && { icono: Gauge, valor: (Math.round(kmh * 10) / 10).toFixed(1), unidad: 'km/h', etiqueta: 'velocidad media' },
+    // Del entreno guiado: lo levantado (solo aquí, no por ejercicio) y cuántas piezas del plan hizo.
+    porSerie?.resumen.volumenKg > 0 && { icono: Dumbbell, valor: Math.round(desdeKilos(porSerie.resumen.volumenKg, unidadPeso)).toLocaleString('en-US'), unidad: etiquetaUnidad(unidadPeso), etiqueta: 'levantados' },
+    porSerie?.resumen.bloques > 0 && { icono: Check, valor: `${porSerie.resumen.bloquesHechos} de ${porSerie.resumen.bloques}`, etiqueta: porSerie.resumen.bloques === 1 ? 'bloque hecho' : 'bloques hechos' },
+    fila.desnivel_pos_m > 0 && { icono: Mountain, valor: Math.round(fila.desnivel_pos_m), unidad: 'm', etiqueta: 'de subida' },
+    fila.cadencia_media > 0 && { icono: Footprints, valor: Math.round(fila.cadencia_media), unidad: DEPORTES[fila.deporte]?.ritmo ? 'ppm' : 'rpm', etiqueta: 'cadencia' },
+    fila.potencia_media > 0 && { icono: Zap, valor: fila.potencia_media, unidad: 'W', etiqueta: 'potencia media' },
+    fila.carga > 0 && { icono: Activity, valor: `${fila.carga_metodo === 'estimada' ? '≈' : ''}${Math.round(fila.carga)}`, etiqueta: fila.carga_metodo === 'estimada' ? 'carga (estimada)' : 'carga' },
+  ].filter(Boolean), [fila, conRitmo, ritmoMedio, kmh, kcal, zonaMedia, porSerie, unidadPeso]);
+  const deDonde = soloApp ? 'App' : sesion ? 'App + reloj' : (fila.dispositivo || 'Reloj');
 
   async function borrar() {
     const va = await pregunta({
@@ -325,15 +332,28 @@ export default function DetalleDeEntreno({ actividad, sesion = null, unidadPeso 
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16 }}>
-        <MosaicoDeDeporte deporte={fila.deporte} size={52} />
-        <div style={{ minWidth: 0 }}>
-          <h2 style={{ margin: 0, fontSize: 21, fontWeight: 800, letterSpacing: -0.4, color: LT.text, overflowWrap: 'anywhere' }}>{fila.titulo || nombreDelDeporte(fila.deporte)}</h2>
-          <div style={{ fontSize: 13.5, fontWeight: 600, color: LT.text2, marginTop: 3, ...NUM_STYLE }}>
-            {fechaLarga(fila.inicio, fila.desfase_min)} · {horaTexto(fila.inicio, fila.desfase_min)}{fila.dispositivo ? ` · ${fila.dispositivo}` : ''}
-          </div>
+      {/* EL RESUMEN DE ARRIBA (canvas «Entrenos y métricas», 11 dic 2026): el degradado de la app, los cuadros en vertical y sin borde, como en «Main». */}
+      <section style={{ background: UI.azul, boxShadow: UI.azulSombra, borderRadius: 24, padding: 'clamp(18px, 4vw, 24px)', color: '#fff', marginBottom: 16 }}>
+        <div style={{ fontSize: 14, fontWeight: 600, opacity: 0.85, ...NUM_STYLE }}>
+          {fechaLarga(fila.inicio, fila.desfase_min)} · {horaTexto(fila.inicio, fila.desfase_min)} · {nombreDelDeporte(fila.deporte)} · {deDonde}
         </div>
-      </div>
+        <h2 style={{ margin: '4px 0 0', fontSize: 'clamp(24px, 5vw, 30px)', fontWeight: 800, letterSpacing: -0.6, lineHeight: 1.15, overflowWrap: 'anywhere' }}>{fila.titulo || nombreDelDeporte(fila.deporte)}</h2>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(132px, 1fr))', gap: 10, marginTop: 18 }}>
+          {tiles.map((t) => {
+            const Icono = t.icono;
+            return (
+              <div key={t.etiqueta} style={{ borderRadius: 16, padding: '14px 16px', background: 'rgba(255,255,255,0.13)', minWidth: 0 }}>
+                <Icono size={20} color="#fff" strokeWidth={2.2} aria-hidden="true" />
+                <div style={{ marginTop: 6, display: 'flex', alignItems: 'baseline', gap: 4, flexWrap: 'wrap', ...NUM_STYLE }}>
+                  <span style={{ fontSize: 26, fontWeight: 800, letterSpacing: -0.5, lineHeight: 1.1 }}>{t.valor}</span>
+                  {t.unidad && <span style={{ fontSize: 14, fontWeight: 700, opacity: 0.85 }}>{t.unidad}</span>}
+                </div>
+                <div style={{ fontSize: 14, fontWeight: 600, opacity: 0.9, marginTop: 2, lineHeight: 1.3 }}>{t.etiqueta}</div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Lo que el atleta escribió al terminar («Notas para tu coach» / «Tus notas»): hasta hoy no se veía en ningún lado. */}
       {String(sesion?.registro?.notes ?? '').trim() && (
@@ -344,15 +364,9 @@ export default function DetalleDeEntreno({ actividad, sesion = null, unidadPeso 
 
       {estado.error && <div role="alert" style={{ padding: '10px 12px', borderRadius: 12, background: KP.dangerSoft, color: KP.danger, fontSize: 13.5, fontWeight: 700, marginBottom: 12 }}>{estado.error}</div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))', gap: 10 }}>
-        {tiles.map((t, i) => (
-          <Tarjeta key={i} relleno={14} style={{ borderRadius: 16 }}><Dato valor={t.valor} unidad={t.unidad} etiqueta={t.etiqueta} color={t.color} /></Tarjeta>
-        ))}
-      </div>
-
       {estado.cargando ? <Cargando texto="Cargando el pulso y la ruta…" /> : (
         <>
-          {porSerie && <PorSerie resultado={porSerie} unidadPeso={unidadPeso} conReloj={!soloApp} />}
+          {porSerie && <PorSerie resultado={porSerie} unidadPeso={unidadPeso} conReloj={!soloApp} fcMax={fcMax} />}
           {estado.series?.fc && (
             <Seccion titulo="Pulso" ayuda="Las franjas de color son las zonas de pulso: cuanto más arriba, más duro. Arrastra el dedo (o el cursor) por la gráfica para ver el valor de cada momento. Las líneas punteadas verticales son cambios de vuelta.">
               <Tarjeta relleno={12}>
