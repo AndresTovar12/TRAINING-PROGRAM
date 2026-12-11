@@ -215,6 +215,16 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     private var sigueSolo = false
     private var listoLocal = false
     private var inicioEntrenoMs: Double?
+    /* EL RELOJ SIGUE SIN EL IPHONE (11 dic 2026). El id de la sesión (`almacén|llave`, el de `plan.json`) que manda la página con cada estado, desde cuándo el
+       iPhone no está al alcance, y las series que ya se le mandaron (cuando el reloj sigue solo, cada una viaja al iPhone en el acto). */
+    private var idSesionGuiada: String?
+    private var sinTelefonoDesde: Date?
+    private var marcasMandadas: Set<String> = []
+    /// El iPhone terminó el entreno mientras el reloj seguía solo: el reloj cierra su medición, pero su resultado va como «acompaña» (sin la sesión), porque el iPhone
+    /// ya la tiene completa (si no, volvería a aplicarse y saldría repetida).
+    private var cierraComoAcompana = false
+    /// Cuánto tiempo sin el iPhone antes de seguir solo: un tirón del Bluetooth de unos segundos no debe cambiar de modo.
+    private static let sinTelefonoParaSeguirSolo: TimeInterval = 15
     private var ultimaNoticia = Date()
     private var hapticoDe: Double?
     /// El 3, 2, 1 de un descanso o un paso por tiempo (1 dic 2026): el último segundo que ya vibró, para no repetirlo.
@@ -242,6 +252,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             WCSession.default.activate()
         }
         reloj = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.cadaSegundo() }
+        if let e = entreno, e.delGuiado == true { marcasMandadas = Set(e.hechos.keys).union(e.saltados.keys) } // las que ya tenía, el iPhone ya las recibió
         if entreno != nil { recuperaEntreno() }
     }
 
@@ -404,6 +415,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
         hacer(&e)
         entreno = e
         guardaEntreno()
+        mandaMarcasNuevas()
     }
 
     /// Los metros del entreno: los que mide Salud; si Salud no mide distancia para esa actividad (patines, surf, kayak) y lleva mapa, los de la ruta.
@@ -616,7 +628,10 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
         veredicto = nil
         let ahora = ahoraMs()
         let segundos = e.transcurrido(ahora: ahora) / 1000
-        let guardar = e.conPasos ? e.algoMarcado : segundos >= 30
+        // El iPhone terminó mientras el reloj seguía solo: la medición se guarda siempre, y va como «acompaña» (la sesión la tiene completa el iPhone).
+        let comoAcompana = cierraComoAcompana
+        cierraComoAcompana = false
+        let guardar = comoAcompana || (e.conPasos ? e.algoMarcado : segundos >= 30)
         // Lo que midió Salud, antes de cerrar la sesión.
         let fcMedia = medidor.pulsoMedio()
         let fcMax = medidor.pulsoMaximo()
@@ -634,7 +649,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
         WKInterfaceDevice.current().play(.stop)
         let pasa = pasaAlTelefono
         pasaAlTelefono = false
-        if let s = e.sesion, !pasa {
+        if let s = e.sesion, !pasa, !comoAcompana {
             // Solo cuenta lo de hoy (mañana manda el plan que llegue): lo de otros días se quita.
             let hoy = claveDeHoy()
             hechasAqui = hechasAqui.filter { $0.value == hoy }
@@ -654,7 +669,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
                 largos: largoDeAlberca.map { largosDeAlberca(eventos: 0, metros: metrosTotales, largo: $0) }, largo: largoDeAlberca
             )
         }
-        var metadatos: [String: Any] = [Self.marcaDeSalud: "reloj", "TrainingLabId": e.id]
+        var metadatos: [String: Any] = [Self.marcaDeSalud: comoAcompana ? "acompana" : "reloj", "TrainingLabId": e.id]
         if let n = e.natacion {
             let lugar: HKWorkoutSwimmingLocationType = n.esAlberca ? .pool : .openWater
             metadatos[HKMetadataKeySwimmingLocationType] = lugar.rawValue
@@ -668,14 +683,14 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             let nado = self.nadoAlTerminar(e, w, metrosAntes: metrosTotales)
             let distancia = nado == nil ? (conMapa ? metrosTotales : nil) : nado?.metros
             let r = ResultadoDelReloj(
-                id: id, hk: hk, usuario: e.usuario ?? self.plan?.usuario, modo: e.modo, deporte: e.deporte,
+                id: id, hk: hk, usuario: e.usuario ?? self.plan?.usuario, modo: comoAcompana ? "acompana" : e.modo, deporte: e.deporte,
                 inicio: w.map { $0.startDate.timeIntervalSince1970 * 1000 } ?? e.inicio, fin: finMs, duracion: w?.duration ?? segundos,
                 kcal: kcal, fcMedia: fcMedia, fcMax: fcMax, distancia: distancia,
                 pulso: adelgaza(e.pulso, a: 720), ruta: e.ruta.count >= 2 ? rutaParaMandar(e.ruta) : nil,
                 rutaSilenciosa: e.ubicacion == ModoDeUbicacion.silencio.rawValue ? true : nil,
                 bateria: BateriaDelReloj(inicio: e.bateriaInicio, fin: self.bateria(), ubicacion: e.ubicacion),
                 // De los pasos, solo los ejercicios: es lo que el iPhone necesita para anotar lo hecho como siempre (`exDataTrasListo`).
-                sesion: e.sesion.map { s in
+                sesion: comoAcompana ? nil : e.sesion.map { s in
                     SesionHecha(
                         almacen: s.almacen, llave: s.llave, nombre: s.nombre, de: s.de, otraVez: e.otraVez, entreno: e.avance(fin: finMs), pasos: s.pasos.filter { $0.t == "e" },
                         formatos: (e.formatos ?? [:]).isEmpty ? nil : e.formatos
@@ -737,6 +752,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             WKInterfaceDevice.current().play(.notification)
         }
         avanzaLoQueVencio()
+        siguesSoloSiSeFueElTelefono()
         // La cuenta regresiva en la muñeca (1 dic 2026, «pitidos al final del descanso»): un toque en 3, 2 y 1; el fuerte del cero es el de arriba.
         if activo, let fin = finMs { tresDosUno(fin: fin, ahora: Date().timeIntervalSince1970 * 1000) }
         // LA DISTANCIA EN VIVO AL IPHONE (4 dic 2026, pantalla del tramo): cada 2 s, los metros que lleva el entreno (los de Salud: GPS del reloj o
@@ -900,6 +916,8 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
                 if self.entreno?.modo == "sesion" { self.pasaAlTelefono = true; self.termina() }
                 return
             }
+            // El reloj siguió solo cuando el iPhone se fue y el iPhone terminó el entreno: el reloj cierra su medición, sin mandar la sesión otra vez.
+            if self.entreno?.delGuiado == true, (datos["orden"] as? String) == "fin" { self.cierraComoAcompana = true; self.termina(); return }
             // Hay un entreno del reloj en curso: el reloj sigue mandando (el iPhone ya lo sabe y no deja empezar otro).
             if self.entreno != nil { return }
             self.ultimaNoticia = Date()
@@ -923,6 +941,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             }
             self.tramo = (datos["tramo"] as? String).flatMap { $0.data(using: .utf8) }.flatMap { try? JSONDecoder().decode(TramoDelIphone.self, from: $0) }
             self.claveGuiada = datos["clave"] as? String
+            if let id = datos["sesion"] as? String, !id.isEmpty { self.idSesionGuiada = id }
             self.colaGuiada = (datos["cola"] as? String).flatMap { $0.data(using: .utf8) }.flatMap { try? JSONDecoder().decode([PasoGuiado].self, from: $0) } ?? []
             self.sigueSolo = datos["sigueSolo"] as? Bool ?? false
             self.listoLocal = datos["local"] as? Bool ?? false
@@ -975,21 +994,8 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
         let metrosTotales = medidor.metros()
         let pulsoDelEntreno = pulsoGuiado
         let deporte = deporteGuiado
-        activo = false
+        soltarElGuiado()
         pulso = 0
-        finMs = nil
-        inicioMs = nil
-        fijoS = nil
-        boton = nil
-        tramo = nil
-        claveGuiada = nil
-        colaGuiada = []
-        sigueSolo = false
-        listoLocal = false
-        inicioEntrenoMs = nil
-        titulo = "Training Lab"
-        detalle = ""
-        pulsoGuiado = []
         guard medidor.midiendo else { return }
         medidor.termina(guardar: true, metadatos: [Self.marcaDeSalud: "acompana"]) { [weak self] w in
             guard let self = self, let w = w else { return }
@@ -1009,20 +1015,116 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     func enviaAccion(_ accion: String) {
         if (accion == "listo" || accion == "siguiente"), listoLocal, let clave = claveGuiada {
             let ahora = ahoraMs()
-            let toque: [String: Any] = ["accion": accion, "clave": clave, "t": ahora, "id": UUID().uuidString]
-            let s = WCSession.default
-            if s.activationState == .activated {
-                if s.isReachable {
-                    s.sendMessage(toque, replyHandler: nil, errorHandler: { _ in _ = s.transferUserInfo(["accionGuiada": toque]) })
-                } else {
-                    _ = s.transferUserInfo(["accionGuiada": toque])
-                }
-            }
+            mandaToque(["accion": accion, "clave": clave, "t": ahora, "id": UUID().uuidString])
             if !colaGuiada.isEmpty { pasaAlSiguiente(desde: ahora) }
             return
         }
         guard WCSession.default.activationState == .activated, WCSession.default.isReachable else { return }
         WCSession.default.sendMessage(["accion": accion], replyHandler: nil, errorHandler: nil)
+    }
+
+    /// Un toque al iPhone (`accionGuiada`): por mensaje si está al alcance; si no, o si el mensaje falla, por la fila de WatchConnectivity (llega después, no se pierde).
+    private func mandaToque(_ toque: [String: Any]) {
+        let s = WCSession.default
+        guard s.activationState == .activated else { return }
+        if s.isReachable {
+            s.sendMessage(toque, replyHandler: nil, errorHandler: { _ in _ = s.transferUserInfo(["accionGuiada": toque]) })
+        } else {
+            _ = s.transferUserInfo(["accionGuiada": toque])
+        }
+    }
+
+    /// El estado de «el iPhone guía» en blanco (sin tocar la medición de Salud).
+    private func soltarElGuiado() {
+        activo = false
+        finMs = nil
+        inicioMs = nil
+        fijoS = nil
+        boton = nil
+        tramo = nil
+        claveGuiada = nil
+        colaGuiada = []
+        sigueSolo = false
+        listoLocal = false
+        inicioEntrenoMs = nil
+        idSesionGuiada = nil
+        sinTelefonoDesde = nil
+        titulo = "Training Lab"
+        detalle = ""
+        pulsoGuiado = []
+    }
+
+    // MARK: El iPhone se va: el reloj sigue solo (11 dic 2026)
+
+    /* Si el iPhone se apaga o se aleja con el reloj acompañando, el entreno sigue en el reloj, en la misma sesión y en el mismo paso, sin botón y sin preguntar.
+       Lo hecho se queda hecho: la medición de Salud es la MISMA (el pulso y el tiempo no se reinician). Cada serie que se marca aquí viaja al iPhone en el acto;
+       al volver, se pone al día sin repetir nada. Excepción: si la sesión de hoy no está en el reloj, no hay cómo seguirla paso a paso. */
+    private func siguesSoloSiSeFueElTelefono() {
+        guard activo, entreno == nil, !telefonoCerca else { sinTelefonoDesde = nil; return }
+        let desde = sinTelefonoDesde ?? Date()
+        sinTelefonoDesde = desde
+        if Date().timeIntervalSince(desde) >= Self.sinTelefonoParaSeguirSolo { seguirSinTelefono() }
+    }
+
+    private func seguirSinTelefono() {
+        // En pausa no: seguir solo quitaría la pausa sin que nadie la quitara.
+        guard tipo != "pausa", let idSesion = idSesionGuiada, let clave = claveGuiada, let s = sesion(idSesion),
+              let i = s.pasos.firstIndex(where: { $0.c == clave }) else { return }
+        let ahora = ahoraMs()
+        let inicioDeSalud = medidor.inicio.map { $0.timeIntervalSince1970 * 1000 }
+        let inicio = inicioEntrenoMs ?? inicioDeSalud ?? ahora
+        let deporte = s.deporte ?? deporteGuiado
+        let gps = ["correr", "caminar", "bici", "senderismo"].contains(deporte) || s.pasos.contains { ($0.m ?? 0) >= 200 }
+        let modo = ubicacionPara(gps: gps)
+        var e = EntrenoGuardado(id: UUID().uuidString, modo: "sesion", usuario: plan?.usuario, inicio: inicio, enLibras: plan?.enLibras ?? false, sesion: s,
+                                otraVez: false, actividad: nil, deporte: deporte, ubicacion: modo.rawValue, bateriaInicio: bateria(), natacion: nil, delGuiado: true)
+        // Cuándo empezó el paso que toca: un descanso con tiempo cuenta hasta la hora en que acababa (la que ya tenía el iPhone, con lo que se le sumó).
+        let actual = s.pasos[i]
+        var desde = ahora
+        if let fin = finMs, let seg = actual.seg, actual.esDescanso || actual.porTiempo { desde = fin - Double(seg) * 1000 }
+        // Lo anterior lo hizo el iPhone: se da por hecho (lleva `iphone`, no se manda en el resultado y no pisa lo que el iPhone anotó).
+        for p in s.pasos[..<i] {
+            e.hechos[p.c] = MarcaDelReloj(t: desde, n: p.esDescanso ? nil : String(p.n.prefix(40)), reps: nil, kg: nil, seg: nil, p: p.esDescanso ? p.seg : nil, iphone: true)
+        }
+        // Un paso por tiempo que ya corría sigue corriendo desde donde iba.
+        if actual.porTiempo, finMs != nil { e.empezados = [actual.c: desde - inicio] }
+        // El pulso que ya se midió (segundos desde que empezó Salud) pasa a contar desde el inicio del entreno.
+        if let ini = inicioDeSalud {
+            let delta = (ini - inicio) / 1000
+            e.pulso = pulsoGuiado.compactMap { (m: [Double]) -> [Double]? in
+                guard m.count == 2, m[0] + delta >= 0 else { return nil }
+                return [m[0] + delta, m[1]]
+            }
+        }
+        soltarElGuiado()
+        entreno = e
+        fin = nil
+        ajuste = nil
+        ajustando = false
+        confirmando = false
+        pagina = 1
+        metros = nil
+        marcasMandadas = []
+        // La medición de Salud sigue siendo la misma: solo se le suma la ubicación si la sesión la necesita.
+        medidor.sigueUbicacion(modo)
+        guardaEntreno()
+        publicaEstado()
+        WKInterfaceDevice.current().play(.click)
+    }
+
+    /// Cada serie (o descanso) que se marca en el reloj mientras sigue solo viaja al iPhone con su id, su clave y su hora (`aplicaLoDelReloj` la aplica una vez, a su hora).
+    /// Lo que ya se mandó no se repite. Al terminar, el resultado completo manda: si hay diferencia con estas marcas sueltas, gana el resultado.
+    private func mandaMarcasNuevas() {
+        guard let e = entreno, e.delGuiado == true else { return }
+        marcasMandadas = marcasMandadas.filter { e.hechos[$0] != nil || e.saltados[$0] != nil } // un «Deshacer» deja volver a mandar
+        for p in e.pasos where !marcasMandadas.contains(p.c) {
+            let marca: MarcaDelReloj
+            let accion: String
+            if let m = e.hechos[p.c] { marca = m; accion = "listo" } else if let m = e.saltados[p.c] { marca = m; accion = "siguiente" } else { continue }
+            if marca.iphone == true { continue }
+            marcasMandadas.insert(p.c)
+            mandaToque(["accion": accion, "clave": p.c, "t": marca.t, "id": "\(e.id):\(p.c)"])
+        }
     }
 
     /// Se acabó el tiempo de un descanso o de un paso que pasa solo: el siguiente, sin esperar al iPhone (y los que también vencieron, cada uno a su hora).

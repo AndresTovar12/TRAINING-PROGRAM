@@ -6,9 +6,10 @@ import assert from 'node:assert/strict';
 import {
   BUNDLE_DEL_RELOJ, MARCA_DEL_RELOJ, MAX_BYTES_DEL_PLAN, TIPO_PULSO_DEL_RELOJ, TIPO_SESION_DEL_RELOJ, aplicaSesionDelReloj, catalogoParaElReloj, conLlegado,
   cosaDelReloj, crudoDelReloj, enCursoDelReloj, esDelRelojDeTrainingLab, fechasDelReloj, firmaDelPlan, kilosDelPaso, leeResultado, llegoDelReloj, pasosParaElReloj,
-  natacionDe, planParaElReloj, preparaLibreDelReloj, saltaLosDelReloj, sesionParaElReloj,
+  idDeSesionDelReloj, natacionDe, planParaElReloj, preparaLibreDelReloj, saltaLosDelReloj, sesionParaElReloj,
 } from '../src/lib/relojSinTelefono.js';
-import { pasosDeLaSesion, terminaEntreno, vistaDelEntreno } from '../src/lib/entreno.js';
+import { leeAvance, marcaListo, pasosDeLaSesion, terminaEntreno, vistaDelEntreno } from '../src/lib/entreno.js';
+import { aplicaLoDelReloj } from '../src/lib/relojGuiado.js';
 import { readFileSync } from 'node:fs';
 import { construyeActividad, preparaEntreno, separaRepetidos } from '../src/lib/metricas/construye.js';
 import { estimaUmbrales } from '../src/lib/metricas/calculos.js';
@@ -592,5 +593,82 @@ prueba('un límite hecho en el reloj guarda cuánto tardó (el iPhone dice si lo
   const r = leeResultado({ ...delReloj(), sesion: { ...delReloj().sesion, entreno: { ...delReloj().sesion.entreno, hechos: { 't4.0': { t: inicio + 1000, n: 'Sprint', seg: 47 } } } } });
   assert.equal(r.sesion.entreno.hechos['t4.0'].seg, 47);
 });
+
+
+console.log('3. El iPhone se apaga a media sesión y el reloj sigue solo (11 dic 2026)');
+prueba('el id que la página le manda al reloj es el MISMO con el que el reloj conoce la sesión (almacén|llave)', () => {
+  const s = sesionParaElReloj({ almacen: 'wr:sessions@carlos', llave: 'f1-w2-d5', nombre: 'Fuerza', dia: fuerza });
+  assert.equal(idDeSesionDelReloj('wr:sessions@carlos', 'f1-w2-d5'), s.id);
+  assert.equal(s.id, 'wr:sessions@carlos|f1-w2-d5');
+});
+{
+  // El iPhone hizo la serie 1 (a 1 min) y se apagó. El reloj siguió: el descanso acabó solo (2:30), serie 2 con 77.5 kg (4:00), descanso 2 (5:30), serie 3 con 6 reps (7:00).
+  const t = (seg) => inicio + seg * 1000;
+  const delIphone = { entreno: marcaListo(delPlan, null, t(60)) };
+  const toques = [
+    { accion: 'listo', clave: 'd.0.1.0', t: t(150), id: 'e1:d.0.1.0' },
+    { accion: 'listo', clave: '0.2.0', t: t(240), id: 'e1:0.2.0' },
+    { accion: 'listo', clave: 'd.0.2.0', t: t(330), id: 'e1:d.0.2.0' },
+    { accion: 'listo', clave: '0.3.0', t: t(420), id: 'e1:0.3.0' },
+  ];
+  // Lo que el reloj manda al terminar: SOLO sus marcas (las del iPhone llevan `iphone` y no viajan).
+  const delRelojSolo = () => {
+    const r = delReloj();
+    delete r.sesion.entreno.hechos['0.1.0'];
+    return r;
+  };
+  prueba('al volver el iPhone, los toques sueltos lo ponen al día en el mismo paso, a su hora, y repetidos no hacen nada', () => {
+    const { registro: r, aplicadas } = aplicaLoDelReloj(delPlan, delIphone, toques, t(500));
+    // Los descansos que acabaron por tiempo los cierra la página sola, a su hora: solo las series cuentan como «aplicadas».
+    assert.equal(aplicadas, 2);
+    const hechos = leeAvance(r.entreno).hechos;
+    assert.equal(hechos['0.1.0'].t, t(60), 'lo que hizo el iPhone se queda como estaba');
+    assert.equal(hechos['0.2.0'].t, t(240));
+    assert.equal(hechos['0.3.0'].t, t(420));
+    const otraVez = aplicaLoDelReloj(delPlan, r, [...toques, ...toques], t(500));
+    assert.equal(otraVez.aplicadas, 0, 'los toques que llegan dos veces (mensaje y fila) no se aplican dos veces');
+    assert.deepEqual(leeAvance(otraVez.registro.entreno).hechos, hechos);
+    // Un toque adelantado (la serie 4 sin haber hecho el descanso 3) no se salta nada.
+    const adelantado = aplicaLoDelReloj(delPlan, r, [{ accion: 'listo', clave: '0.4.0', t: t(425), id: 'x' }], t(430));
+    assert.equal(adelantado.aplicadas, 0);
+  });
+  prueba('un descanso que se saltó en el reloj antes de su hora también llega: la serie que sigue no se pierde', () => {
+    const saltado = [
+      { accion: 'listo', clave: 'd.0.1.0', t: t(100), id: 'e1:d.0.1.0' },
+      { accion: 'listo', clave: '0.2.0', t: t(130), id: 'e1:0.2.0' },
+    ];
+    const { registro: r, aplicadas } = aplicaLoDelReloj(delPlan, delIphone, saltado, t(135));
+    assert.equal(aplicadas, 2);
+    const hechos = leeAvance(r.entreno).hechos;
+    assert.equal(hechos['d.0.1.0'].t, t(100), 'el descanso acabó cuando el reloj lo saltó, no a sus 90 s');
+    assert.equal(hechos['0.2.0'].t, t(130));
+    assert.equal(vistaDelEntreno(delPlan, r.entreno, t(135)).descanso?.paso?.clave, 'd.0.2.0', 'la página va en el descanso 2, como el reloj');
+  });
+  prueba('el resultado completo gana en la diferencia, sin repetir nada ni borrar lo que el iPhone ya tenía', () => {
+    const { registro: alDia } = aplicaLoDelReloj(delPlan, delIphone, toques, t(500));
+    const store = { 'wr:sessions': { 'f1-w2-d5': alDia } };
+    const r = leeResultado(delRelojSolo());
+    const nuevo = aplicaSesionDelReloj(store, r);
+    const reg = nuevo['wr:sessions']['f1-w2-d5'];
+    // Lo del iPhone sigue intacto (su serie 1, con su hora) y lo del reloj trae lo que cambió (77.5 kg, 6 reps): la marca del reloj gana en el mismo paso.
+    assert.equal(reg.entreno.hechos['0.1.0'].t, t(60));
+    assert.equal(reg.entreno.hechos['0.2.0'].kg, '77.5');
+    assert.equal(reg.entreno.hechos['0.3.0'].reps, '6');
+    assert.equal(reg.anteriores, undefined, 'no es «otra vez»: la sesión no estaba hecha, no se archiva nada');
+    assert.equal(reg.completed, true);
+    assert.equal(reg.exercises[0].vueltas[1].weight, '77.5');
+    assert.equal(reg.exercises[0].vueltas[2].repsHechas, '6');
+    // Llegar dos veces (la cola reintenta) no cambia nada.
+    assert.equal(aplicaSesionDelReloj(nuevo, r), nuevo);
+  });
+  prueba('si el resultado llega ANTES que los toques sueltos, los toques ya no cambian nada (no se regresa ni se duplica)', () => {
+    const r = leeResultado(delRelojSolo());
+    const nuevo = aplicaSesionDelReloj({ 'wr:sessions': { 'f1-w2-d5': delIphone } }, r);
+    const reg = nuevo['wr:sessions']['f1-w2-d5'];
+    const tarde = aplicaLoDelReloj(delPlan, reg, toques, t(600));
+    assert.equal(tarde.aplicadas, 0, 'la sesión ya está terminada: los toques sueltos llegan tarde y no hacen nada');
+    assert.deepEqual(leeAvance(tarde.registro.entreno).hechos, leeAvance(reg.entreno).hechos);
+  });
+}
 
 console.log(`\nprueba-reloj-sin-iphone: ${n} pruebas, todo bien.`);

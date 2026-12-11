@@ -296,6 +296,22 @@ Andrés aprobó los dibujos («reloj sin el teléfono, todo junto y revisado») 
 - **«Saltar ejercicio»** en un paso sin ejercicio del plan (Deporte, la lista, un Set con reloj): salta ese paso y su descanso (antes no hacía nada).
 - **Cómo se probó y qué falta**: `node scripts/prueba-reloj-sin-iphone.mjs` (sección 5, con la semana de Ana de `scripts/sesiones-de-prueba.json`). El Swift no se pudo compilar aquí (sin compilador de Swift): lo leyó una revisión aparte (sin errores de compilación encontrados; sus fallas de lógica ya están corregidas). Compilarlo antes de subir (como en 10.8) y en la nube con TestFlight. Falta en un Apple Watch de verdad: el 3, 2, 1 y las vibraciones, que el ritmo del GPS no brinque demasiado, la zona con el pulso de verdad y la pregunta de las rondas con la corona.
 
+### 10.10 El iPhone se apaga a media sesión: el reloj sigue solo (11 dic 2026)
+
+Con «Teléfono y reloj», si el iPhone se apaga o se aleja, el entreno NO se detiene: el reloj sigue en la misma sesión y en el mismo paso, sin botón y sin preguntar.
+
+- **Qué lo dispara.** El iPhone lleva más de 15 s fuera de alcance (`sessionReachabilityDidChange`; menos es un tirón del Bluetooth) y el reloj tiene la sesión de hoy en su plan.
+  La página manda en cada estado el id de la sesión (`sesion` = `almacén|llave`, `idDeSesionDelReloj`); el reloj la busca en `plan.json` y se coloca en el paso de `clave`.
+- **Lo hecho se queda hecho.** La medición de Salud es la misma (el pulso y el tiempo no se reinician); el reloj solo le suma la ubicación si la sesión la pide.
+  Los pasos anteriores quedan como hechos con `iphone: true`: el reloj los da por hechos pero NO los manda en su resultado, para no pisar lo que el iPhone anotó.
+- **Cada marca viaja sola.** Mientras el reloj sigue solo, cada serie o descanso que marca se manda al iPhone con su `id` (`entreno:clave`), su `clave` y su hora (`mandaToque`: mensaje si está al alcance, `transferUserInfo` si no).
+  Al volver, `aplicaLoDelReloj` la aplica una vez y a su hora; las repetidas y las adelantadas no hacen nada.
+- **Al terminar** el reloj manda el resultado completo como siempre; si hay diferencia con las marcas sueltas, gana el resultado (`aplicaSesionDelReloj`: la marca del reloj gana en el mismo paso, lo del iPhone no se borra).
+- **Si el iPhone termina primero** (volvió y la persona cerró el entreno ahí), el reloj cierra su medición y manda un resultado «acompaña» sin la sesión: la sesión no se aplica dos veces.
+- **Límites.** En pausa no cambia de modo (quitaría la pausa solo). Un Set con reloj o un tramo con distancia que iba a la mitad vuelve a empezar en el reloj. Sin la sesión en el plan del reloj, sigue como antes (la cierra a los 45 min sin noticias).
+  «Deshacer» en el reloj no deshace en el iPhone lo que ya se le mandó.
+- Pruebas: `scripts/prueba-reloj-sin-iphone.mjs`, sección 3. Lo de Swift (`seguirSinTelefono`, `mandaMarcasNuevas` en `ModeloDelEntreno.swift`) no se puede correr sin un reloj: falta probarlo en uno real.
+
 ## 11. La pantalla de carrera (2 nov 2026)
 
 Spec: `docs/superpowers/specs/2026-11-02-pantalla-de-carrera.md`. Maqueta aprobada: artifact WVcKiJ2JhyChJqLwP3bhHD (colores **A**, línea **«Con brillo»**).
