@@ -8,7 +8,7 @@ import ListaDesplegable from '@/components/ListaDesplegable';
 import { updateExercise } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { disciplinasPorUso } from '@/lib/disciplinas';
-import { UNIDADES, INT, PESOS, RANGO, GRUPO, tipoDe, permitidas, disciplinasDe, esCardio, comparteCasilla, llevaCargaExtra, lugarDe, cadenciaDe, titulosDe, nuevoId, setNuevo, META_EN_MIN, metaDelSet, renglonNuevo, loQueAprende, enBase, deBase, ponValores, acomoda, progresivaDe, intervalosDe, resumenDeSprints, FORMATOS, UN_TRAMO, MATERIAL, CON_MATERIAL } from '@/lib/hibrido';
+import { UNIDADES, INT, PESOS, RANGO, GRUPO, tipoDe, permitidas, disciplinasDe, esCardio, comparteCasilla, llevaCargaExtra, lugarDe, cadenciaDe, titulosDe, nuevoId, setNuevo, META_EN_MIN, metaDelSet, rondasDelSet, renglonNuevo, loQueAprende, enBase, deBase, ponValores, acomoda, progresivaDe, intervalosDe, resumenDeSprints, FORMATOS, UN_TRAMO, MATERIAL, CON_MATERIAL } from '@/lib/hibrido';
 import { DENTRO } from '@/lib/capas';
 
 /* EL EDITOR HÍBRIDO (Hyrox, CrossFit y cualquier entrenamiento mixto; la Disciplina se llama «Híbrido», por dentro `hyrox`). Acordado con Andrés en un prototipo aparte, 19 nov 2026; las reglas están en `lib/hibrido.js`.
@@ -461,8 +461,8 @@ export default function EditorHibrido({ hibrido, onHibrido, repertoire = [], sol
           <span className="nodo"><span className="nset"><Repeat size={18} strokeWidth={2.4} aria-hidden="true" /></span></span>
           <div className="cabeza">
             <b className="t">Set {si + 1}</b>
-            {/* Al pasar a «Por tiempo» la meta empieza en 20 min (11 dic 2026: siempre lleva meta); los minutos de un AMRAP o EMOM no son una meta. */}
-            <Lista ops={FORMATOS} valor={set.fmt} cl="gris" label="Formato del Set" onCambio={(v) => enSet((s) => { if (v === 'tiempo' && s.fmt !== 'tiempo') s.min = String(META_EN_MIN); s.fmt = v; })} />
+            {/* Al pasar a «Por tiempo» se escriben sus campos propios: 1 ronda y meta de 20 min si no los tenía (ver `metaDelSet`). Ni `veces` ni `min`. */}
+            <Lista ops={FORMATOS} valor={set.fmt} cl="gris" label="Formato del Set" onCambio={(v) => enSet((s) => { if (v === 'tiempo') { s.rondas = rondasDelSet(s); s.meta = metaDelSet(s); } s.fmt = v; })} />
             {set.fmt === 'rep' && (
               <span className="gris">
                 <button type="button" className="paso" aria-label="Una vuelta menos" onClick={() => enSet((s) => { s.veces = Math.max(1, s.veces - 1); })}>−</button>
@@ -475,13 +475,13 @@ export default function EditorHibrido({ hibrido, onHibrido, repertoire = [], sol
             {/* FOR TIME (11 dic 2026, tablero «HibridoForTime»): rondas y meta con − y +, igual que en Gym. La meta no corta: avisa y el reloj sigue. */}
             {set.fmt === 'tiempo' && (
               <span className="gris">
-                <button type="button" className="paso" aria-label="Una ronda menos" onClick={() => enSet((s) => { s.veces = Math.max(1, (s.veces ?? 1) - 1); })}>−</button>
-                <b>{set.veces ?? 1}</b>
-                <button type="button" className="paso" aria-label="Una ronda más" onClick={() => enSet((s) => { s.veces = Math.min(20, (s.veces ?? 1) + 1); })}>+</button>
-                {(set.veces ?? 1) === 1 ? 'ronda' : 'rondas'} · meta
-                <button type="button" className="paso" aria-label="Un minuto menos de meta" onClick={() => enSet((s) => { s.min = String(Math.max(1, metaDelSet(s) - 1)); })}>−</button>
+                <button type="button" className="paso" aria-label="Una ronda menos" onClick={() => enSet((s) => { s.rondas = Math.max(1, rondasDelSet(s) - 1); s.meta = metaDelSet(s); })}>−</button>
+                <b>{rondasDelSet(set)}</b>
+                <button type="button" className="paso" aria-label="Una ronda más" onClick={() => enSet((s) => { s.rondas = Math.min(20, rondasDelSet(s) + 1); s.meta = metaDelSet(s); })}>+</button>
+                {rondasDelSet(set) === 1 ? 'ronda' : 'rondas'} · meta
+                <button type="button" className="paso" aria-label="Un minuto menos de meta" onClick={() => enSet((s) => { s.meta = Math.max(1, metaDelSet(s) - 1); s.rondas = rondasDelSet(s); })}>−</button>
                 <b>{metaDelSet(set)} min</b>
-                <button type="button" className="paso" aria-label="Un minuto más de meta" onClick={() => enSet((s) => { s.min = String(Math.min(180, metaDelSet(s) + 1)); })}>+</button>
+                <button type="button" className="paso" aria-label="Un minuto más de meta" onClick={() => enSet((s) => { s.meta = Math.min(180, metaDelSet(s) + 1); s.rondas = rondasDelSet(s); })}>+</button>
               </span>
             )}
             <i className="aire" />
@@ -507,7 +507,7 @@ export default function EditorHibrido({ hibrido, onHibrido, repertoire = [], sol
             {set.fmt === 'rep' && (set.veces > 1 ? descanso(set.descV, `${set.id}:v`, (fn) => enSet((s) => { s.descV = fn(s.descV); }), { q0: '2', u0: 'min', anade: 'Descanso entre vueltas', conTipo: false, cola: ' y vuelve a empezar' }) : 'Se hace una vez')}
             {set.fmt === 'amrap' && `Sin parar, hasta que acaben los ${set.min || '…'} min`}
             {set.fmt === 'emom' && `Cada minuto empieza un ejercicio, durante ${set.min || '…'} min`}
-            {set.fmt === 'tiempo' && `${(set.veces ?? 1) > 1 ? `${set.veces} rondas, l` : 'L'}o más rápido posible · meta ${metaDelSet(set)} min`}
+            {set.fmt === 'tiempo' && `${rondasDelSet(set) > 1 ? `${rondasDelSet(set)} rondas, l` : 'L'}o más rápido posible · meta ${metaDelSet(set)} min`}
           </div>
         </div>
         {/* «+ Agregar ejercicio» al final del Set: es donde entra el ejercicio nuevo (como en Técnica, 21 nov 2026). */}

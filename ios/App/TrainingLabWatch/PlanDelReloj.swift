@@ -122,6 +122,9 @@ struct ResultadoDeSet: Codable, Hashable {
     var tramos: [Int]? = nil
     var lapsos: [LapsoDeSet]? = nil
     var rondasSeg: [Int]? = nil
+    /// Las rondas que pedía el plan y las COMPLETAS (una ronda a medias no cuenta): «1 de 3» si se dejó a media ronda 2.
+    var rondasDe: Int? = nil
+    var rondasHechas: Int? = nil
     var meta: Int? = nil
     var pasoMeta: Bool? = nil
 }

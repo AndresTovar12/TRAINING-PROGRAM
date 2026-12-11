@@ -295,7 +295,7 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
       borraReloj(clave);
       onGuardar(limpiaResultado({
         anota: formato.anota, valor: formato.anota === 'cumplido' ? sug.completados : null, extra: null, seg: sug.seg,
-        tramos: sug.tramos, ventanas: sug.ventanas, lapsos: sug.lapsos, de: sug.de, rondasSeg: sug.rondasSeg, meta: sug.meta, pasoMeta: sug.pasoMeta,
+        tramos: sug.tramos, ventanas: sug.ventanas, lapsos: sug.lapsos, de: sug.de, rondasSeg: sug.rondasSeg, rondasDe: sug.rondasDe, rondasHechas: sug.rondasHechas, meta: sug.meta, pasoMeta: sug.pasoMeta,
         en: new Date().toISOString(),
       }));
       onCerrar();

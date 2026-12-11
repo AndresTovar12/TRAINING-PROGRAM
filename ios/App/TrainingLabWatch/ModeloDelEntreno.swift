@@ -522,8 +522,15 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             while rondas.count < t.vuelta { rondas.append(0) }
             rondas[t.vuelta - 1] += d
         }
+        // Las rondas del plan y las completas: una ronda cuenta solo si se hizo su último tramo.
+        let rondasDe = max(1, tramos.map { $0.vuelta }.max() ?? 1)
+        let rondasHechas = (1...rondasDe).filter { v in
+            guard let ultimo = tramos.lastIndex(where: { max(1, $0.vuelta) == v }) else { return false }
+            return ultimo < durs.count
+        }.count
         return ResultadoDeSet(anota: "tiempo", valor: Double(seg), extra: nil, seg: seg, de: nil, tramos: durs, lapsos: lapsos,
-                              rondasSeg: rondas.isEmpty ? nil : rondas, meta: f.tope, pasoMeta: f.tope.map { seg >= $0 })
+                              rondasSeg: rondas.isEmpty ? nil : rondas, rondasDe: rondasDe, rondasHechas: rondasHechas,
+                              meta: f.tope, pasoMeta: f.tope.map { seg >= $0 })
     }
 
     /// «Listo» en un «Por tiempo» (11 dic 2026): termina el ejercicio que toca; con el último, se guarda el Set.

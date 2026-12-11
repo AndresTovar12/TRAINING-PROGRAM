@@ -111,9 +111,14 @@ ve(trabajo(conCal).filter((p) => p.serie >= 1).every((p) => p.serie === 1), 'Gym
   ve(e[0].formato.id === 'emom' && e[0].formato.turnan && e[0].formato.vueltas === 5, 'Híbrido · EMOM: cada minuto un ejercicio, 10 min');
   ve(H([rep([R({})], { fmt: 'tiempo' })])[0].formato.id === 'portiempo', 'Híbrido · Por tiempo: el reloj «lo más rápido posible»');
   // FOR TIME (11 dic 2026): llegan sus rondas y su meta, sin descansos entre ejercicios; un «Carrera 1 km» lleva sus metros para el GPS.
-  const ft = H([rep([R({ name: 'Carrera', q: '1', u: 'km', como: 'uno', desc: { q: '30', u: 'seg' } }), R({ name: 'Wall balls', q: '20' })], { fmt: 'tiempo', veces: 2, min: '18' })]);
+  const ft = H([rep([R({ name: 'Carrera', q: '1', u: 'km', como: 'uno', desc: { q: '30', u: 'seg' } }), R({ name: 'Wall balls', q: '20' })], { fmt: 'tiempo', rondas: 2, meta: 18 })]);
   ve(ft[0].formato.vueltas === 2 && ft[0].formato.tope === 18 * 60 && ft.every((x) => x.descanso === ''), 'Híbrido · Por tiempo: 2 rondas, meta 18 min y sin descanso entre ejercicios');
-  const ftPasos = pasosH([rep([R({ name: 'Carrera', q: '1', u: 'km' }), R({ name: 'Wall balls', q: '20' })], { fmt: 'tiempo', veces: 2, min: '' })]);
+  // Un Set «Por tiempo» de antes del 11 dic: trae `veces: 3` y `min: '10'` de `setNuevo()` sin que el coach los viera. NO son sus rondas ni su meta.
+  const viejo = H([rep([R({})], { fmt: 'tiempo', veces: 3, min: '10' })])[0].formato;
+  ve(viejo.vueltas === 1 && viejo.tope === 1200, 'Híbrido · Por tiempo viejo (veces 3, min 10): 1 ronda y meta de 20 min');
+  const nuevo = H([rep([R({})], { fmt: 'tiempo', rondas: 3, meta: 15 })])[0].formato;
+  ve(nuevo.vueltas === 3 && nuevo.tope === 900, 'Híbrido · Por tiempo nuevo: 3 rondas y meta de 15 min');
+  const ftPasos = pasosH([rep([R({ name: 'Carrera', q: '1', u: 'km' }), R({ name: 'Wall balls', q: '20' })], { fmt: 'tiempo', rondas: 2 })]);
   const ftReloj = ftPasos.find((p) => p.tipo === 'reloj');
   ve(ftReloj?.formato.tope === 20 * 60 && ftReloj.miembros[0].metros === 1000 && !ftReloj.miembros[1].metros, 'Híbrido · Por tiempo sin meta escrita: 20 min; la carrera lleva sus 1000 m');
   const f = H([rep([R({ lado: true, limite: { q: '1', u: 'min' }, nota: 'Espalda recta', int: { tipo: 'rpe', a: '8' } })])])[0];

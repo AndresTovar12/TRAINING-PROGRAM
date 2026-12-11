@@ -386,6 +386,17 @@ function segundosQueAguanto(f) {
   return n > 0 ? Math.round(n * (f.unidad === 'min' ? 60 : 1)) : null;
 }
 
+/**
+ * Las rondas de un «Por tiempo»: `{ hechas, de, seg }`. Desde el 11 dic 2026 el resultado guarda las que pedía el plan (`rondasDe`) y las COMPLETAS
+ * (`rondasHechas`): dejarlo a media ronda 2 de 3 es «1 de 3». Un resultado sin esos campos (guardado el 11 dic antes del arreglo) solo sabe lo que se
+ * hizo: cuenta cada ronda con tiempo, aunque la última haya quedado a medias.
+ */
+function rondasDelResultado(f, rondasSeg, vueltas) {
+  const de = finito(f?.rondasDe) && f.rondasDe >= 1 ? f.rondasDe : Math.max(vueltas, rondasSeg.length);
+  const hechas = finito(f?.rondasHechas) ? f.rondasHechas : rondasSeg.length;
+  return { hechas: Math.min(hechas, de), de, seg: rondasSeg };
+}
+
 const NOMBRE_DEL_GRUPO = (n) => (n >= 4 ? 'Circuito' : n === 3 ? 'Triserie' : 'Biserie');
 // Un intervalo de esta distancia o menos es un sprint: lo que importa es su mejor tiempo.
 const HASTA_UN_SPRINT_M = 150;
@@ -461,7 +472,7 @@ function armaBloques(filas, { formatos, pulso, kcal }) {
       mejorS: hechos.length ? Math.min(...hechos.map((x) => x.durS)) : null,
       distM: hechos.reduce((s, x) => s + (x.distM ?? 0), 0) || null,
       vueltas: vueltas || null,
-      rondas: tipo === 'portiempo' ? { hechas: rondasSeg.length, de: Math.max(vueltas, rondasSeg.length), seg: rondasSeg } : null,
+      rondas: tipo === 'portiempo' ? rondasDelResultado(f, rondasSeg, vueltas) : null,
       tiempoFinal: tipo === 'portiempo' && f && finito(f.seg) ? f.seg : null,
       meta: tipo === 'portiempo' && f && finito(f.meta) ? f.meta : null,
       pasoMeta: tipo === 'portiempo' && f ? f.pasoMeta === true : false,

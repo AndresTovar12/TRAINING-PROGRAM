@@ -301,6 +301,8 @@ const ve = (c, est, seg) => vista(est, c.plan, T0 + seg * SEG, c.tope);
   [50, 100, 150].forEach((s) => { g = listo(g, plan.slice(0, 3), T0 + s * SEG, null); });
   assert.equal(sugerido(g, plan.slice(0, 3), { meta: 300 }).pasoMeta, false);
   assert.equal(pasoLaMeta(nuevoReloj(), T0, 300), false, 'sin empezar no pasó nada');
+  // Las rondas que pedía el plan y las COMPLETAS: con todo hecho, 2 de 2.
+  assert.deepEqual([sug.rondasDe, sug.rondasHechas], [2, 2]);
 }
 
 // «Listo» con el tiempo que midió el GPS: el tramo dura lo que midió, no lo que marcó el reloj (que contó también el 3, 2, 1).
