@@ -187,6 +187,11 @@ struct InicioDelReloj: View {
                     modelo.pantalla = .libres
                 }
                 .padding(.top, 3)
+                // El número de build, en chico (11 dic 2026): así se sabe qué versión tiene el reloj (la de TestFlight, la misma del iPhone).
+                Text("Build \(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?")")
+                    .font(.system(size: 9)).foregroundStyle(ColorDelReloj.tenue)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.top, 4)
             }
         }
     }
