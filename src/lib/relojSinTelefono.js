@@ -249,6 +249,12 @@ export function pasosParaElReloj(dia, { oneRMs = {}, unidad = 'kg', salud = fals
   });
 }
 
+/**
+ * El id con que el reloj conoce una sesión de su plan: `almacén|llave`. Lo mismo va en cada estado que la página manda al reloj (`sesion`), para que el reloj
+ * encuentre SU copia de la sesión si el iPhone se va y él tiene que seguir solo (11 dic 2026). La llave es la estable (en lo pegado no es la de posición).
+ */
+export const idDeSesionDelReloj = (almacen, llave) => `${almacen}|${llave}`;
+
 /** «70 min» (de `minutosDelNombre`) → 70; lo que no es un número, `null`. */
 const minutosDe = (x) => {
   const n = parseInt(String(x ?? ''), 10);
@@ -263,7 +269,7 @@ const minutosDe = (x) => {
 export function sesionParaElReloj(s, opciones = {}) {
   const pasos = pasosParaElReloj(s.dia, opciones);
   return {
-    id: `${s.almacen}|${s.llave}`,
+    id: idDeSesionDelReloj(s.almacen, s.llave),
     almacen: s.almacen,
     llave: s.llave,
     nombre: texto(sinDuracion(s.nombre ?? ''), 60) || texto(s.dia?.day, 20) || 'Sesión',
