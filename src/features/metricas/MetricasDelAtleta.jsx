@@ -6,35 +6,34 @@ import { duracionTexto } from '@/lib/metricas/formato';
 import { analisisDeFuerza } from '@/lib/metricas/fuerza';
 import { lecturaParaElAtleta } from '@/lib/metricas/forma';
 import { comoEntreno } from '@/lib/metricas/porSerie';
-import CargaYForma from './CargaYForma';
 import DetalleDeEntreno from './DetalleDeEntreno';
-import Fuerza from './Fuerza';
 import ImportarEntrenos from './ImportarEntrenos';
 import ListaDeEntrenos from './ListaDeEntrenos';
 import { Boton, Cargando, EstadoVacio, Pestanas } from './Piezas';
-import Recuperacion from './Recuperacion';
-import Resumen from './Resumen';
+import Progreso from './Progreso';
+import Salud from './Salud';
+import Semanas from './Semanas';
 import UmbralesDelAtleta from './UmbralesDelAtleta';
 import { useMetricas } from './useMetricas';
 import { DENTRO } from '@/lib/capas';
 
 /* LAS MÉTRICAS DE UN ATLETA: la pantalla que el coach abre desde su ficha (y el atleta desde su perfil) para ver cómo entrena de verdad, según su reloj.
-   Cuatro pestañas (Resumen, Entrenos, Carga, Recuperación) y una quinta, Fuerza, cuando el atleta ha anotado series con peso en el entreno guiado; el detalle de
-   cada entreno, la importación de archivos y los umbrales de pulso.
+   Cuatro pestañas (11 dic 2026, canvas «Entrenos y métricas · propuesta»): Entrenos, Progreso (los pesos ejercicio por ejercicio; antes «Fuerza»), Semanas (la semana,
+   las últimas semanas, la intensidad y la carga; antes «Resumen» y «Carga») y Salud (antes «Recuperación»); el detalle de cada entreno, la importación de archivos y
+   los umbrales de pulso. «Resumen» se quitó con el OK de Andrés: cada cosa suya pasó a una de las cuatro.
 
    Andrés (10 oct 2026): «es muy importante (especialmente con el Apple Watch y app instalable) que el coach pueda ver todas las métricas del entrenamiento…
    ritmo cardiaco, etc.»; «se comparte todo»; y que el tablero «sea fácil de entender». Los datos son del atleta: los ve y los puede importar, y los ve quien
    lo atiende (su coach o su equipo). Ver `docs/metricas-del-entrenamiento.md`. */
 
 const PESTANAS = [
-  { id: 'resumen', titulo: 'Resumen' }, { id: 'entrenos', titulo: 'Entrenos' }, { id: 'carga', titulo: 'Carga' }, { id: 'recuperacion', titulo: 'Recuperación' },
+  { id: 'entrenos', titulo: 'Entrenos' }, { id: 'progreso', titulo: 'Progreso' }, { id: 'semanas', titulo: 'Semanas' }, { id: 'salud', titulo: 'Salud' },
 ];
-const PESTANA_DE_FUERZA = { id: 'fuerza', titulo: 'Fuerza' };
 
 function Contenido({ atleta, esAtleta, abrirEn, onCerrar }) {
   const m = useMetricas(atleta.id);
   const contenido = useRef(null);
-  const [vista, setVistaTal] = useState(abrirEn === 'recuperacion' ? 'recuperacion' : 'resumen');
+  const [vista, setVistaTal] = useState(abrirEn === 'recuperacion' || abrirEn === 'salud' ? 'salud' : 'entrenos');
   const [detalle, setDetalleTal] = useState(null);
   // Al cambiar de pestaña o abrir un entreno se empieza desde arriba (la hoja ya venía desplazada de la pantalla anterior).
   const arriba = () => contenido.current?.closest('[data-hoja-cuerpo]')?.scrollTo({ top: 0 });
@@ -53,7 +52,6 @@ function Contenido({ atleta, esAtleta, abrirEn, onCerrar }) {
   const nombre = atleta.full_name || atleta.username || 'Atleta';
   const hayDatos = m.actividades.length > 0 || m.recuperacion.length > 0 || m.sesionesSinReloj.length > 0;
   const fuerza = useMemo(() => analisisDeFuerza(m.guiadas, { hoy: m.hoy }), [m.guiadas, m.hoy]);
-  const pestanas = fuerza.hay ? [...PESTANAS, PESTANA_DE_FUERZA] : PESTANAS;
   const unidadPeso = atleta.unidad_peso === 'lb' ? 'lb' : 'kg';
   // Cuando lo abre el propio atleta, el veredicto de su recuperación se le dice a él («tu pulso en reposo…»), no a su coach («conviene preguntarle…»).
   const d = useMemo(() => {
@@ -131,15 +129,14 @@ function Contenido({ atleta, esAtleta, abrirEn, onCerrar }) {
       <>
         {/* Las pestañas se quedan arriba al desplazarse: el coach salta de una a otra sin volver a subir. */}
         <div style={{ position: 'sticky', top: 'calc(var(--hoja-pt, 0px) * -1)', zIndex: DENTRO.tope, background: LT.bg, margin: 'calc(var(--hoja-pt, 0px) * -1) calc(var(--hoja-px, 18px) * -1) 0', padding: 'calc(var(--hoja-pt, 0px) + 2px) var(--hoja-px, 18px) 8px' }}>
-          <Pestanas items={pestanas} valor={vista} onChange={setVista} etiqueta="Métricas" />
+          <Pestanas items={PESTANAS} valor={vista} onChange={setVista} etiqueta="Métricas" />
         </div>
         {acciones}
         <div style={{ marginTop: 16 }}>
-          {vista === 'resumen' && <Resumen d={d} umbrales={m.umbrales} alAbrir={setDetalle} alIrA={setVista} esAtleta={esAtleta} sesiones={m.sesionesSinReloj} sesionDe={m.sesionDe} />}
           {vista === 'entrenos' && <ListaDeEntrenos d={m.d} hoy={m.hoy} alAbrir={setDetalle} puedeImportar alImportar={botonDeImportar} sesiones={m.sesionesSinReloj} />}
-          {vista === 'carga' && <CargaYForma d={m.d} />}
-          {vista === 'recuperacion' && <Recuperacion d={d} recuperacion={m.recuperacion} hoy={m.hoy} esAtleta={esAtleta} />}
-          {vista === 'fuerza' && <Fuerza a={fuerza} hoy={m.hoy} unidadPeso={unidadPeso} />}
+          {vista === 'progreso' && <Progreso fuerza={fuerza} guiadas={m.guiadas} hoy={m.hoy} unidadPeso={unidadPeso} />}
+          {vista === 'semanas' && <Semanas d={m.d} umbrales={m.umbrales} guiadas={m.guiadas} sinReloj={m.sesionesSinReloj} hoy={m.hoy} unidadPeso={unidadPeso} />}
+          {vista === 'salud' && <Salud d={d} recuperacion={m.recuperacion} hoy={m.hoy} esAtleta={esAtleta} />}
         </div>
       </>
     );
@@ -155,7 +152,7 @@ function Contenido({ atleta, esAtleta, abrirEn, onCerrar }) {
   );
 }
 
-/** `atleta`: `{ id, full_name, username }`. `esAtleta`: lo abre el propio atleta (cambia los textos). `abrirEn`: `'importar'` para llegar directo a traer archivos, `'recuperacion'` para abrir en esa pestaña. */
+/** `atleta`: `{ id, full_name, username }`. `esAtleta`: lo abre el propio atleta (cambia los textos). `abrirEn`: `'importar'` para llegar directo a traer archivos, `'salud'` (o `'recuperacion'`, el nombre de antes) para abrir en esa pestaña. */
 export default function MetricasDelAtleta({ atleta, esAtleta = false, abrirEn = null, onCerrar }) {
   // Con `key` por atleta: al cambiar de persona, todo empieza de cero.
   return <Contenido key={atleta.id} atleta={atleta} esAtleta={esAtleta} abrirEn={abrirEn} onCerrar={onCerrar} />;
