@@ -174,6 +174,9 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     private var ultimoAvisoDeMeta: Double = 0
     /// Lo que ya vibró en el reloj de un Set (el tramo que se vio, el último minuto) y el último segundo del 3, 2, 1.
     private var tramoVisto: [String: Int] = [:]
+    /// El «Por tiempo» que ya vibró por su meta (una vez por Set) y la última alerta del iPhone que vibró (11 dic 2026).
+    private var metaVibro: String?
+    private var alertaVista: String?
     private var ultimoMinutoVibro: String?
     private var tresDosUnoVisto: Int?
     private var porNadar: NadoPorEmpezar?
@@ -481,10 +484,14 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
         guard let e = entreno, let f = p.f, preguntaDelSet?.clave != p.c else { return }
         let c = e.corrido(de: p, ahora: hora) ?? 0
         let tramos = f.tramos
-        let v = vistaDelSet(f, tramos, seg: c / 1000)
-        let seg = f.tope.map { min($0, v.total) } ?? v.total
+        let marcas = e.marcasDeSet?[p.c] ?? []
+        let v = vistaDelSet(f, tramos, seg: c / 1000, marcas: marcas)
+        // Un «Por tiempo» cuenta todo lo que duró (su meta no corta); lo demás, hasta su tope.
+        let seg = f.id == "portiempo" ? (marcas.count >= tramos.count ? v.total : Int(max(0, c) / 1000)) : (f.tope.map { min($0, v.total) } ?? v.total)
         WKInterfaceDevice.current().play(.success)
         switch f.an {
+        case "tiempo" where f.id == "portiempo":
+            guardaSet(resultadoPorTiempo(f, tramos, marcas: marcas, seg: seg), clave: p.c, en: hora, porTiempo: porTiempo)
         case "tiempo":
             guardaSet(ResultadoDeSet(anota: "tiempo", valor: Double(seg), extra: nil, seg: seg), clave: p.c, en: hora, porTiempo: porTiempo)
         case "cumplido":
@@ -495,6 +502,38 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
         default:
             guardaSet(nil, clave: p.c, en: hora, porTiempo: porTiempo)
         }
+    }
+
+    /// Lo que se guarda de un «Por tiempo» (11 dic 2026): el total, lo que tardó cada ejercicio, cada ronda, la meta y si la pasó.
+    private func resultadoPorTiempo(_ f: FormatoDelReloj, _ tramos: [TramoDelSet], marcas: [Double], seg: Int) -> ResultadoDeSet {
+        var durs: [Int] = []
+        var antes = 0.0
+        for m in marcas.prefix(tramos.count) {
+            durs.append(max(0, Int(((m - antes) / 1000).rounded())))
+            antes = m
+        }
+        let hechos = Array(tramos.prefix(durs.count))
+        let lapsos = hechos.map { t -> LapsoDeSet in
+            let nombre = t.ejercicio.flatMap { $0 < f.l.count ? f.l[$0] : nil } ?? (t.etiqueta ?? "")
+            return LapsoDeSet(tipo: t.descanso ? "descanso" : "trabajo", vuelta: t.vuelta, ejercicio: t.ejercicio, etiqueta: String(nombre.prefix(60)))
+        }
+        var rondas: [Int] = []
+        for (t, d) in zip(hechos, durs) where t.vuelta >= 1 {
+            while rondas.count < t.vuelta { rondas.append(0) }
+            rondas[t.vuelta - 1] += d
+        }
+        return ResultadoDeSet(anota: "tiempo", valor: Double(seg), extra: nil, seg: seg, de: nil, tramos: durs, lapsos: lapsos,
+                              rondasSeg: rondas.isEmpty ? nil : rondas, meta: f.tope, pasoMeta: f.tope.map { seg >= $0 })
+    }
+
+    /// «Listo» en un «Por tiempo» (11 dic 2026): termina el ejercicio que toca; con el último, se guarda el Set.
+    func listoDelSet() {
+        guard let e = entreno, let p = e.actual, p.conRelojDeSet, let f = p.f, f.id == "portiempo" else { return }
+        let ahora = ahoraMs()
+        guard let c = e.corrido(de: p, ahora: ahora), c >= 0 else { return }
+        cambia { $0.marcaDelSet(c, clave: p.c) }
+        WKInterfaceDevice.current().play(.click)
+        if (entreno?.marcasDeSet?[p.c]?.count ?? 0) >= f.tramos.count { acabaElSet(p, en: ahora) }
     }
 
     private func guardaSet(_ r: ResultadoDeSet?, clave: String, en hora: Double, porTiempo: Bool) {
@@ -731,7 +770,13 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
                 if entreno?.completo == true { termina() }
                 return
             } else if c >= 0, p.conRelojDeSet, let f = p.f {
-                let v = vistaDelSet(f, f.tramos, seg: c / 1000)
+                let v = vistaDelSet(f, f.tramos, seg: c / 1000, marcas: e.marcasDeSet?[p.c] ?? [])
+                // LLEGASTE A LA META (11 dic 2026): en un «Por tiempo» vibra fuerte una vez y el reloj sigue (la meta no corta).
+                if f.id == "portiempo", let meta = f.tope, v.total >= meta, metaVibro != p.c {
+                    metaVibro = p.c
+                    WKInterfaceDevice.current().play(.notification)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { WKInterfaceDevice.current().play(.notification) }
+                }
                 if v.terminado {
                     acabaElSet(p, en: ahora - max(0, c - Double(v.total) * 1000), porTiempo: true)
                     return
@@ -857,6 +902,15 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             self.inicioMs = datos["inicioMs"] as? Double
             self.fijoS = datos["fijoS"] as? Double
             self.boton = datos["boton"] as? String
+            // Una alerta del iPhone (11 dic 2026: «Llegaste a la meta» de un «Por tiempo»): vibra fuerte una vez por paso.
+            if let alerta = datos["alerta"] as? String {
+                let llave = "\(datos["clave"] as? String ?? ""):\(alerta)"
+                if self.alertaVista != llave {
+                    self.alertaVista = llave
+                    WKInterfaceDevice.current().play(.notification)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { WKInterfaceDevice.current().play(.notification) }
+                }
+            }
             self.tramo = (datos["tramo"] as? String).flatMap { $0.data(using: .utf8) }.flatMap { try? JSONDecoder().decode(TramoDelIphone.self, from: $0) }
             self.claveGuiada = datos["clave"] as? String
             self.colaGuiada = (datos["cola"] as? String).flatMap { $0.data(using: .utf8) }.flatMap { try? JSONDecoder().decode([PasoGuiado].self, from: $0) } ?? []

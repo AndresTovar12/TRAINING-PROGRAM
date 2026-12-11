@@ -267,7 +267,8 @@ public class EntrenoWatchPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func envia(_ call: CAPPluginCall) {
         var datos: [String: Any] = ["orden": "estado"]
         // `clave`, `cola`, `sigueSolo`, `local`, `inicioEntrenoMs` (8 dic 2026): lo que sigue, para que el reloj avance aunque la página duerma.
-        for clave in ["titulo", "detalle", "tipo", "deporte", "boton", "tramo", "clave", "cola"] {
+        // `alerta` (11 dic 2026): «meta» cuando un «Por tiempo» llegó a su meta; el reloj vibra una vez.
+        for clave in ["titulo", "detalle", "tipo", "deporte", "boton", "tramo", "clave", "cola", "alerta"] {
             if let v = call.getString(clave) { datos[clave] = v }
         }
         for clave in ["finMs", "inicioMs", "fijoS", "inicioEntrenoMs"] {

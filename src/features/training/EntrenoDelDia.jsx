@@ -156,7 +156,8 @@ export default function EntrenoDelDia({
      abierta mientras el entreno está abierto. Así el teléfono no apaga el GPS en los descansos ni entre un sprint y otro, y cada uno arranca con señal.
      Los puntos de esta escucha no se usan. */
   const sesionConGps = useMemo(() => plan.pasos.some((p) => esPasoConGps(p)
-    || (p.tipo === 'reloj' && p.deLapsos && (p.tramos ?? []).some((t) => t.tipo === 'trabajo' && t.seg == null && Number(t.metros) >= METROS_PARA_GPS))), [plan]);
+    || (p.tipo === 'reloj' && p.deLapsos && (p.tramos ?? []).some((t) => t.tipo === 'trabajo' && t.seg == null && Number(t.metros) >= METROS_PARA_GPS))
+    || (p.tipo === 'reloj' && (p.miembros ?? []).some((m) => Number(m?.metros) >= METROS_PARA_GPS))), [plan]);
   useEffect(() => {
     if (!sesionConGps) return undefined;
     const fuente = fuenteDeUbicacion();
@@ -329,6 +330,8 @@ export default function EntrenoDelDia({
   // Lo que el reloj enseña del tramo en la interactiva (texto JSON: «2/4», tiempo contra la meta, lo que falta). Ver `PasoConGps`.
   const [tramoDelReloj, setTramoDelReloj] = useState(null);
   const pausaDelTramo = useRef(null);
+  // Lo que el reloj de pulsera enseña en un «Por tiempo» (11 dic 2026, `RelojDelBloque`): el ejercicio, la ronda, el tiempo del Set y la alerta de la meta.
+  const [datosDelSet, setDatosDelSet] = useState(null);
   const registraAccionDelTramo = useCallback((fn, etiqueta, tramo, pausa) => { accionDelTramo.current = fn; pausaDelTramo.current = fn ? (pausa ?? null) : null; setBotonDelReloj(fn ? (etiqueta ?? 'Listo') : null); setTramoDelReloj(fn ? (tramo ?? null) : null); }, []);
   /* CON QUÉ ENTRENA (3 dic 2026, `lib/entrenasCon.js`): lo eligió en Home, junto a «Empezar». Con «Solo teléfono» el reloj no se abre ni recibe nada.
      Con «Teléfono y reloj» el reloj se abre EN CUANTO se abre el entreno (al tocar «Empezar»), no hasta el primer «Listo»: así la primera serie también
@@ -378,6 +381,9 @@ export default function EntrenoDelDia({
         tarjeta.pie = titulo;
         tarjeta.barritas = finDeLaCuenta ? { total, hechas: k - 1, llena: true } : { total, hechas: k, llena: false };
       }
+    } else if (paso.tipo === 'reloj' && datosDelSet) {
+      // Un «Por tiempo»: el ejercicio que toca y su «Listo» en la muñeca (el botón lo registra el reloj del Set con `alReloj`).
+      datos = { nombre, ...datosDelSet };
     } else if (paso.tipo === 'ejercicio') {
       datos = {
         nombre, tipo: 'trabajo', titulo: nombreDePaso, detalle: serieTexto,
@@ -416,7 +422,7 @@ export default function EntrenoDelDia({
     muestraEnPantallaBloqueada(tarjeta ? { ...datos, ...tarjeta, cola, inicioEntrenoMs: entreno.inicio, sesion: String(sesionId ?? '') } : datos);
     // Solo cuando cambia algo de lo que se ve; el resto (el entreno entero, el plan) cambia en cada tic y no debe mandar una actualización por segundo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hayEntreno, enDescanso, claveDePaso, nombreDePaso, serieTexto, siguienteNombre, finDelDescanso, finDeLaCuenta, ultimoAhora, cuerpoDescanso, enPausaAhora, botonDelReloj, tramoDelReloj]);
+  }, [hayEntreno, enDescanso, claveDePaso, nombreDePaso, serieTexto, siguienteNombre, finDelDescanso, finDeLaCuenta, ultimoAhora, cuerpoDescanso, enPausaAhora, botonDelReloj, tramoDelReloj, datosDelSet]);
   // Al terminar, la del final la deja `terminarSesion`; aquí solo se quita al cerrar sin terminar.
   // Solo cuando el entreno DEJA de estar en marcha (se deshizo); al abrirlo sin empezar, el reloj ya está abierto con el primer paso y no se cierra.
   const habiaEntreno = useRef(hayEntreno);
@@ -1213,7 +1219,7 @@ export default function EntrenoDelDia({
           clave={`${userId}:${sesionId}:${paso.claveFormato}`} empezarYa={reloj} arrancaSolo={!reloj && arrancaSoloElReloj} onGuardar={guardaResultado} onCerrar={cierraReloj}
           barra={<BarraDelEntreno segmentos={segmentos} fondo={fondo} palabras={palabras} tiempo={tiempo || null} color={colorDelTipo ?? undefined} onLista={() => { setLlegando(false); setHoja('lista'); }} />}
           conGps={gpsEnElReloj || aparato === 'ambos'} sinGps={sinGps} colorDelTipo={colorDelTipo ?? undefined} fondo={fondo}
-          conReloj={aparato === 'ambos'} metrosDelReloj={metrosDelReloj} alReloj={registraAccionDelTramo}
+          conReloj={aparato === 'ambos'} metrosDelReloj={metrosDelReloj} alReloj={registraAccionDelTramo} alRelojDelSet={setDatosDelSet}
           videoDe={(ex) => videoDe(ex, medios?.(ex) ?? null, { altoMaximo: '30vh', solo: true })}
           miniaturaDe={(ex) => { const m = medios?.(ex); return m && (m.portada || m.videos?.[0]) ? <Portada foto={m.portada} video={m.videos?.[0]?.url} desde={m.videos?.[0]?.inicio} hasta={m.videos?.[0]?.fin} style={{ position: 'absolute', inset: 0 }} /> : null; }}
         />

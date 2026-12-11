@@ -117,6 +117,21 @@ struct ResultadoDeSet: Codable, Hashable {
     var seg: Int?
     /// De cuántos tramos de trabajo («tramos completados»: 6 de 8).
     var de: Int?
+    /// Un «Por tiempo» (11 dic 2026): lo que tardó cada ejercicio (`tramos`, en orden), de qué ronda y ejercicio era cada uno (`lapsos`), cada ronda, la meta
+    /// (s) y si la pasó. Los mismos nombres que `limpiaResultado` del iPhone.
+    var tramos: [Int]? = nil
+    var lapsos: [LapsoDeSet]? = nil
+    var rondasSeg: [Int]? = nil
+    var meta: Int? = nil
+    var pasoMeta: Bool? = nil
+}
+
+/// Qué era un tramo hecho de un Set (para el detalle del coach): trabajo, su ronda, su ejercicio (0 el primero) y su nombre.
+struct LapsoDeSet: Codable, Hashable {
+    var tipo: String
+    var vuelta: Int
+    var ejercicio: Int?
+    var etiqueta: String
 }
 
 /// Un paso: `t` es «e» ejercicio, «d» descanso, «r» un Set con reloj (AMRAP, EMOM…) y «n» una nota. Ver `pasoParaElReloj` en JavaScript.
