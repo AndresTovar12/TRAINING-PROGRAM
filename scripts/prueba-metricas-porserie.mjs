@@ -93,7 +93,7 @@ const en = (s) => T0 + s * SEG;
   assert.deepEqual(s1.descanso, { realS: 160, planS: 150, bajoFc: null });
   assert.deepEqual(s2.descanso, { realS: 140, planS: 150, bajoFc: null });
   assert.equal(s3.nombre, 'Back Squat');
-  assert.deepEqual(resumen, { series: 2, lapsos: 0, saltadas: 1, descansoMedioS: 150 });
+  assert.deepEqual(resumen, { series: 2, lapsos: 0, saltadas: 1, descansoMedioS: 150, volumenKg: 910, bloques: 1, bloquesHechos: 1 });
   assert.equal(TEXTO_DE_FUENTE.plan, 'Dejó lo del plan');
 
   // Con el reloj de pulsera: el pulso de cada serie sale de SU ventana y lo que bajó, del pico de la serie al final de su descanso.
@@ -137,7 +137,7 @@ const en = (s) => T0 + s * SEG;
   assert.deepEqual(filas[0].descanso, { realS: 90, planS: 90, bajoFc: 35 }, 'de 185 bajó a 150 al final del descanso');
   assert.equal(filas[2].descanso, null, 'después del último lapso no hay descanso');
   assert.equal(hayPulso, true);
-  assert.deepEqual(resumen, { series: 0, lapsos: 3, saltadas: 0, descansoMedioS: 90 });
+  assert.deepEqual(resumen, { series: 0, lapsos: 3, saltadas: 0, descansoMedioS: 90, volumenKg: null, bloques: 1, bloquesHechos: 1 });
   // Sin reloj de pulsera: la duración y el ritmo salen igual (del cronómetro de la app), el pulso no.
   const sin = filasPorSerie(sesion);
   assert.equal(sin.filas[0].fc, null);
@@ -173,6 +173,68 @@ const en = (s) => T0 + s * SEG;
   assert.deepEqual(filasPorSerie({ registro: { entreno: { hechos: { '0.1.0': 'x', '0.2.0': { sin: 'hora' } }, saltados: [] }, formatos: 7, exercises: 'y' } }).filas, []);
   const raro = filasPorSerie({ registro: { entreno: { hechos: { 'r.1': { t: en(5), n: 'Set' } } }, formatos: { 1: { anota: 'cumplido', valor: 2, lapsos: [null, 4, { tipo: 'trabajo' }], tramos: 'x', ventanas: [[1], 'a'] } } } });
   assert.equal(raro.filas.length, 1, 'un lapso sin datos no inventa nada');
+}
+
+/* ---- Los bloques: biserie, kilos, calorías repartidas (11 dic 2026) ---- */
+{
+  // Bulgarian (A1) y RDL (A2) en el Set 2, 2 vueltas, con descanso de 30 s entre ellos y 90 s al final de la vuelta. Antes, el Set 1: un press solo.
+  const e = {
+    inicio: en(0),
+    hechos: {
+      '0.1.0': { t: en(40), n: 'Press', s: 1 }, 'd.0.1.0': { t: en(130), p: 90 },
+      '1.1.0': { t: en(180), n: 'Bulgarian', s: 2 }, 'd.1.1.0': { t: en(210), p: 30 },
+      '2.1.0': { t: en(250), n: 'RDL', s: 2 }, 'd.2.1.0': { t: en(345), p: 90 },
+      '1.2.0': { t: en(395), n: 'Bulgarian', s: 2 }, 'd.1.2.0': { t: en(425), p: 30 },
+      '2.2.0': { t: en(467), n: 'RDL', s: 2 },
+    },
+  };
+  const exercises = { 0: { weight: '60', repsHechas: '8' }, 1: { weight: '16', repsHechas: '10' }, 2: { weight: '40', repsHechas: '10' } };
+  const sesion = { registro: { entreno: e, exercises }, inicio: en(0), fin: en(470) };
+  // Pulso de 100 en el press y de 150 en la biserie; la actividad empieza en T0 y dice 300 kcal.
+  const t = Array.from({ length: 100 }, (_, i) => i * 5);
+  const fc = t.map((x) => (x < 130 ? 100 : 150));
+  const r = filasPorSerie(sesion, { actividad: { inicio: new Date(T0).toISOString(), duracion_s: 480, kcal_activas: 300 }, series: { t, fc } });
+  const b = r.bloques;
+  assert.deepEqual(b.map((x) => [x.nombre, x.numero, x.grupo?.letra ?? null, x.grupo?.posicion ?? null]), [['Press', 1, null, null], ['Bulgarian', 2, 'A', 1], ['RDL', 2, 'A', 2]]);
+  assert.equal(b[1].grupo.nombre, 'Biserie');
+  assert.equal(b[1].grupo.vueltas, 2);
+  assert.equal(b[1].pesoMax, 16);
+  assert.equal(b[2].pesoMax, 40);
+  // El tiempo de A1 es solo lo suyo: de la marca anterior a su «Listo» más su descanso (50+30 y 50+30), no lo de A2.
+  assert.equal(b[1].durS, 160);
+  assert.equal(b[2].durS, 135 + 42, 'A2: 40+95 en la vuelta 1, y 42 en la 2 (sin descanso al final)');
+  assert.equal(b[0].fc.media, 100);
+  assert.equal(b[1].fc.media, 150);
+  assert.equal(b.reduce((s, x) => s + x.kcal, 0) >= 299, true, 'las calorías repartidas suman el total del reloj');
+  assert.equal(b[1].kcal > b[0].kcal * 0.9, true, 'más pulso pesa más');
+  assert.deepEqual([r.resumen.bloques, r.resumen.bloquesHechos, r.resumen.volumenKg], [2, 2, 60 * 8 + 16 * 10 * 2 + 40 * 10 * 2]);
+  // Un entreno de antes (sin el Set en cada marca): los ejercicios salen sueltos, cada uno con su número.
+  const viejo = JSON.parse(JSON.stringify(sesion));
+  Object.values(viejo.registro.entreno.hechos).forEach((m) => { delete m.s; });
+  assert.deepEqual(filasPorSerie(viejo).bloques.map((x) => [x.numero, x.grupo]), [[1, null], [2, null], [3, null]]);
+  // Sin reloj de pulsera: ni pulso ni calorías.
+  const sin = filasPorSerie(sesion).bloques;
+  assert.deepEqual([sin[0].fc, sin[0].kcal], [null, null]);
+}
+
+/* ---- Un «Por tiempo» en el detalle: rondas y tiempo de cada una ---- */
+{
+  const lapsos = [
+    { tipo: 'trabajo', etiqueta: 'Carrera', texto: '1 km', vuelta: 1, ejercicio: 0 }, { tipo: 'trabajo', etiqueta: 'Wall balls', texto: '20 reps', vuelta: 1, ejercicio: 1 },
+    { tipo: 'trabajo', etiqueta: 'Carrera', texto: '1 km', vuelta: 2, ejercicio: 0 }, { tipo: 'trabajo', etiqueta: 'Wall balls', texto: '20 reps', vuelta: 2, ejercicio: 1 },
+  ];
+  const f = { anota: 'tiempo', valor: 1010, seg: 1010, tramos: [275, 108, 288, 339], ventanas: [[en(0), en(275)], [en(275), en(383)], [en(383), en(671)], [en(671), en(1010)]], lapsos, rondasSeg: [383, 627], meta: 900, pasoMeta: true };
+  const sesion = { registro: { entreno: { inicio: en(0), hechos: { 'r.4': { t: en(1010), n: 'For time', s: 3 } } }, formatos: { 4: f } }, inicio: en(0), fin: en(1010) };
+  const [b] = filasPorSerie(sesion).bloques;
+  assert.equal(b.tipo, 'portiempo');
+  assert.equal(b.nombre, 'For time');
+  assert.deepEqual(b.rondas, { hechas: 2, de: 2, seg: [383, 627] });
+  assert.deepEqual([b.tiempoFinal, b.meta, b.pasoMeta], [1010, 900, true]);
+  assert.deepEqual(b.filas.filter((x) => x.tipo === 'lapso').map((x) => [x.vuelta, x.ejercicio, x.nombre]), [[1, 0, 'Carrera'], [1, 1, 'Wall balls'], [2, 0, 'Carrera'], [2, 1, 'Wall balls']]);
+  // Sprints cortos: lo que importa es el mejor tiempo.
+  const cortos = [{ tipo: 'trabajo', texto: '60 m', vuelta: 1 }, { tipo: 'trabajo', texto: '60 m', vuelta: 2 }];
+  const sp = filasPorSerie({ registro: { entreno: { inicio: en(0), hechos: { 'r.1': { t: en(60), n: 'Sprints' } } }, formatos: { 1: { anota: 'cumplido', tramos: [9, 8.6], ventanas: [[en(0), en(9)], [en(30), en(39)]], lapsos: cortos } } } }).bloques[0];
+  assert.deepEqual([sp.tipo, sp.mejorS, sp.hechos, sp.total], ['sprints', 8.6, 2, 2]);
 }
 
 console.log('prueba-metricas-porserie: todo bien');

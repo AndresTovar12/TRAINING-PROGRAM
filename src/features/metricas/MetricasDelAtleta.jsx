@@ -5,6 +5,7 @@ import HojaFlotante from '@/components/HojaFlotante';
 import { duracionTexto } from '@/lib/metricas/formato';
 import { analisisDeFuerza } from '@/lib/metricas/fuerza';
 import { lecturaParaElAtleta } from '@/lib/metricas/forma';
+import { comoEntreno } from '@/lib/metricas/porSerie';
 import CargaYForma from './CargaYForma';
 import DetalleDeEntreno from './DetalleDeEntreno';
 import Fuerza from './Fuerza';
@@ -40,6 +41,15 @@ function Contenido({ atleta, esAtleta, abrirEn, onCerrar }) {
   const setVista = (v) => { setVistaTal(v); arriba(); };
   const setDetalle = (d) => { setDetalleTal(d); arriba(); };
   const [panel, setPanel] = useState(abrirEn === 'importar' ? 'importar' : null); // null | 'importar' | 'umbrales'
+  // `abrirEn: { sesion }` (la lista «Esta semana» del coach, 11 dic 2026): en cuanto carga, abre el entreno de esa sesión del plan. Con reloj, el del reloj
+  // que se unió a ella; sin reloj, la sesión sola. Si no se encuentra (no se ha subido aún), se queda en el resumen.
+  const [buscaSesion, setBuscaSesion] = useState(abrirEn?.sesion ?? null);
+  if (buscaSesion && !m.cargando) {
+    const conReloj = m.actividades.find((a) => m.sesionDe.get(a.id)?.id === buscaSesion);
+    const sola = conReloj ? null : m.sesionesSinReloj.find((s) => s.id === buscaSesion);
+    setBuscaSesion(null);
+    if (conReloj || sola) setDetalleTal(conReloj ?? comoEntreno(sola));
+  }
   const nombre = atleta.full_name || atleta.username || 'Atleta';
   const hayDatos = m.actividades.length > 0 || m.recuperacion.length > 0 || m.sesionesSinReloj.length > 0;
   const fuerza = useMemo(() => analisisDeFuerza(m.guiadas, { hoy: m.hoy }), [m.guiadas, m.hoy]);

@@ -141,7 +141,7 @@ export default function ResultadoDelBloque({
     nada: null,
   };
 
-  const lineaDelReloj = sugerido?.seg ? `Duró ${relojTexto(sugerido.seg)}` : null;
+  const lineaDelReloj = sugerido?.seg ? `Tiempo ${relojTexto(sugerido.seg)}` : null;
 
   return (
     <PantallaCompleta capa="ventana" zonas="arriba"

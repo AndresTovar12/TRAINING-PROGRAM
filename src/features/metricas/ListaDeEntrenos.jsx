@@ -4,7 +4,7 @@ import { LT, KP, FONT, NUM_STYLE, UI } from '@/lib/theme';
 import { nombreDelDeporte } from '@/lib/metricas/deportes';
 import { diaLocal, lunesDe, sumaDias } from '@/lib/metricas/forma';
 import { distanciaTexto, duracionTexto, fechaCorta, horaTexto, rangoDeSemana } from '@/lib/metricas/formato';
-import { filasPorSerie } from '@/lib/metricas/porSerie';
+import { comoEntreno, filasPorSerie } from '@/lib/metricas/porSerie';
 import { EstadoVacio, MosaicoDeDeporte } from './Piezas';
 import { usePlanOpcional } from '@/contexts/PlanContext';
 import { diaDeLaSesion, programaDelAlmacen } from '@/lib/entrenosDelPlan';
@@ -15,15 +15,6 @@ import IconoDeActividad from '@/features/libre/IconoDeActividad';
 
    Entre los entrenos del reloj van también las sesiones del entreno GUIADO de la app que no tuvieron reloj de pulsera (`sesiones`): sin pulso, pero con su «Por serie».
    Se reconocen por `origen: 'app'`. */
-
-/** Una sesión guiada sin reloj, vestida como un entreno para que la lista y el detalle la traten igual: sin pulso ni gráficas. */
-function comoEntreno(s) {
-  const inicio = new Date(s.inicio);
-  return {
-    id: `sesion:${s.id}`, origen: 'app', deporte: 'fuerza', titulo: s.nombre || 'Entreno guiado', dispositivo: 'App de entreno', sesionId: s.id,
-    inicio: inicio.toISOString(), desfase_min: -inicio.getTimezoneOffset(), duracion_s: Math.max(0, Math.round((s.fin - s.inicio) / 1000)),
-  };
-}
 
 /**
  * Cómo se ve una sesión del plan en la lista (fase 6, 29 oct 2026): su nombre en el plan y el ícono del tipo que eligió el coach, como en «Tus entrenos».
