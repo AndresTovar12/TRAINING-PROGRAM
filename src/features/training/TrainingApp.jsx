@@ -1912,7 +1912,7 @@ const WellnessView = ({ wellness, setWellness, reloj, enHoja = false }) => {
           <FilaDelReloj nombre="Pulso en reposo" icono={HeartPulse} medida={resumen.reposo} reciente={recientes.reposo} />
           <FilaDelReloj nombre="Variabilidad cardiaca" icono={Activity} medida={resumen.hrv} reciente={recientes.hrv} />
           <FilaDelReloj nombre="Sueño" icono={Moon} medida={resumen.sueno} reciente={recientes.sueno} />
-          {!soloLectura && <Fila texto="Ver mi recuperación" tono="enlace" onClick={() => setMetricas('recuperacion')} />}
+          {!soloLectura && <Fila texto="Ver mi recuperación" tono="enlace" onClick={() => setMetricas('salud')} />}
         </Grupo>
       )}
 

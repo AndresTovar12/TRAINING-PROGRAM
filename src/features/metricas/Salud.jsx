@@ -10,7 +10,7 @@ import { TONOS } from './tonos';
 import { saludDisponible } from '@/lib/saludDelTelefono';
 import ConectaTuReloj, { useConectaReloj } from './ConectaTuReloj';
 
-/* RECUPERACIÓN: lo que el reloj mide mientras el atleta NO entrena: pulso en reposo, HRV (variabilidad del pulso) y sueño. Cada línea se compara con lo normal de
+/* SALUD (antes «Recuperación»): lo que el reloj mide mientras el atleta NO entrena: pulso en reposo, HRV (variabilidad del pulso) y sueño. Cada línea se compara con lo normal de
    ese mismo atleta (su promedio de los 30 días anteriores): lo que importa no es el 52 en sí, sino que HOY esté 6 latidos por encima de su 52. */
 
 const RANGOS = [{ id: 30, titulo: '30 días' }, { id: 90, titulo: '3 meses' }, { id: 180, titulo: '6 meses' }];
@@ -49,7 +49,7 @@ function LineaDiaria({ filas, campo, desde, hasta, color, unidad, banda, factor 
   );
 }
 
-export default function Recuperacion({ d, recuperacion, hoy, esAtleta = false }) {
+export default function Salud({ d, recuperacion, hoy, esAtleta = false }) {
   // Dentro de la app del iPhone, el propio atleta conecta su reloj (Mi perfil → Dispositivos); en la web, o para el coach, el export de Apple Salud.
   const conecta = esAtleta && saludDisponible();
   const delReloj = useConectaReloj();
@@ -72,7 +72,8 @@ export default function Recuperacion({ d, recuperacion, hoy, esAtleta = false })
     );
   }
 
-  const noches = filas.filter((f) => f.sueno_s > 0).map((f) => {
+  // Las últimas 14 noches con dato, sea cual sea el periodo de arriba (canvas del 11 dic): más no se leen.
+  const noches = filas.filter((f) => f.sueno_s > 0).slice(-14).map((f) => {
     const profundo = f.sueno_profundo_s ?? 0;
     const rem = f.sueno_rem_s ?? 0;
     return { clave: f.dia, etiqueta: diaCorto(f.dia), partes: [
@@ -95,10 +96,11 @@ export default function Recuperacion({ d, recuperacion, hoy, esAtleta = false })
     <div>
       <Tarjeta style={{ background: t.soft }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-          <div style={eyebrow(LT.text2)}>Recuperación de hoy</div>
+          <div style={eyebrow(LT.text2)}>Cómo está hoy</div>
           <Insignia tono={r.veredicto.tono}>{r.veredicto.titulo}</Insignia>
         </div>
-        <div style={{ fontSize: 15, lineHeight: 1.5, fontWeight: 500, color: LT.text, margin: '10px 0 14px' }}>{r.veredicto.detalle}</div>
+        <div style={{ fontSize: 15, lineHeight: 1.5, fontWeight: 500, color: LT.text, margin: '10px 0 6px' }}>{r.veredicto.detalle}</div>
+        <div style={{ fontSize: 12.5, lineHeight: 1.4, fontWeight: 600, color: LT.text2, margin: '0 0 14px' }}>{esAtleta ? 'Es una señal para que te fijes cómo estás, no un diagnóstico.' : 'Es una señal para preguntarle cómo está, no un diagnóstico.'}</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 14 }}>
           <Dato valor={r.reposo.siete ?? '—'} unidad="lpm" etiqueta={`pulso en reposo${r.reposo.diferencia ? ` (${r.reposo.diferencia > 0 ? '+' : '−'}${Math.abs(r.reposo.diferencia)} vs lo normal)` : ''}`} />
           <Dato valor={r.hrv.siete ?? '—'} unidad="ms" etiqueta={`HRV${r.hrv.diferencia ? ` (${r.hrv.diferencia > 0 ? '+' : '−'}${Math.abs(Math.round(r.hrv.diferencia * 100))} % vs lo normal)` : ''}`} />
@@ -120,17 +122,19 @@ export default function Recuperacion({ d, recuperacion, hoy, esAtleta = false })
         ))}
       </div>
 
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', columnGap: 12 }}>
       <Seccion titulo="Pulso en reposo" ayuda="El pulso de la persona cuando no hace nada. Si de pronto sube 3 o más latidos sobre lo que es normal en esa persona, puede venir con cansancio, enfermedad o estrés. Bajarlo poco a poco con el entrenamiento es buena señal.">
         <Tarjeta relleno={12}><LineaDiaria filas={filas} campo="fc_reposo" desde={desde} hasta={hoy} color="#E0475B" unidad="lpm" banda={(b) => [b - 3, b + 3]} /></Tarjeta>
       </Seccion>
       <Seccion titulo="Variabilidad del pulso (HRV)" ayuda="La HRV mide cuánto varía el tiempo entre latido y latido. Más alta suele significar mejor recuperación. Lo que importa es compararla con lo normal de la misma persona: si baja un 10 % o más y se queda ahí varios días, conviene aligerar.">
         <Tarjeta relleno={12}><LineaDiaria filas={filas} campo="hrv_ms" desde={desde} hasta={hoy} color="#5B3FD6" unidad="ms" banda={(b) => [b * 0.9, b * 1.1]} /></Tarjeta>
       </Seccion>
-      <Seccion titulo="Sueño" ayuda="Las horas dormidas cada noche, partidas en sueño profundo, REM y ligero cuando el reloj lo mide. Menos de 6 horas y media de promedio ya cuenta como señal de alerta.">
+      </div>
+      <Seccion titulo="Sueño" ayuda="Las últimas 14 noches, partidas en sueño profundo, REM y ligero cuando el reloj lo mide. La línea punteada marca las 6 h 30: menos de eso de promedio ya cuenta como señal de alerta.">
         <Tarjeta relleno={12}>
           {noches.length > 1 ? (
             <>
-              <BarrasApiladas barras={noches} altura={190} formato={(v, eje) => (eje ? `${Math.round(v)} h` : `${(Math.round(v * 10) / 10).toFixed(1)} h`)} descripcion="Horas de sueño por noche" />
+              <BarrasApiladas barras={noches} altura={190} formato={(v, eje) => (eje ? `${Math.round(v)} h` : `${(Math.round(v * 10) / 10).toFixed(1)} h`)} descripcion="Horas de sueño por noche, las últimas 14" referencia={{ v: 6.5, etiqueta: '6 h 30' }} />
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', marginTop: 8 }}>
                 {[['Profundo', '#5B3FD6'], ['REM', '#3DA9F5'], ['Ligero o dormido', '#A9C9F5']].map(([n, c]) => (
                   <span key={n} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: LT.text2 }}><span style={{ width: 9, height: 9, borderRadius: 3, background: c }} />{n}</span>

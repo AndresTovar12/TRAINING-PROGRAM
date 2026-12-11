@@ -23,20 +23,8 @@ const repsNumero = (r) => {
 };
 const redondea = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
 
-/**
- * El análisis completo de fuerza a partir de las sesiones guiadas (`sesionesGuiadas`).
- *   hoy        `AAAA-MM-DD` de quien mira
- *   desfaseMin cuántos minutos de diferencia con UTC tiene la hora de quien mira (para saber en qué DÍA cayó cada sesión); por defecto el del equipo
- *
- * Devuelve `{ hay, semana, semanas, maximos, records }`:
- *   semana    esta semana (de lunes a hoy): `{ lunes, kilos, series, hechas, saltadas, sesiones }` y `anterior`: la semana pasada HASTA el mismo día de la semana,
- *             para comparar a la misma altura; `cambio` es el por ciento de diferencia en kilos (o `null` si no hay con qué comparar)
- *   semanas   las últimas 8 semanas (`[{ lunes, kilos, series }]`), de la más vieja a la más nueva, para las barras
- *   maximos   por levantamiento (nombre sin distinguir mayúsculas ni acentos): `{ nombre, e1rm, kg, reps, dia, fuente, record }`, de más a menos reciente
- *   records   los máximos que se estrenaron en los últimos 30 días: la mejor marca de ese levantamiento es de entonces y superó a la anterior
- * `hay` es falso si el atleta no tiene ninguna serie con kilos.
- */
-export function analisisDeFuerza(sesiones, { hoy, desfaseMin } = {}) {
+/** Las series hechas de todas las sesiones (cada una con su día) y, por sesión, cuántas se hicieron y cuántas se saltaron. Lo comparten el análisis y el progreso. */
+function seriesDeSesiones(sesiones, desfaseMin) {
   const series = []; // cada serie hecha, con su día
   const sesionesPorDia = new Map();
   (sesiones ?? []).forEach((s) => {
@@ -53,6 +41,24 @@ export function analisisDeFuerza(sesiones, { hoy, desfaseMin } = {}) {
     });
     if (hechas + saltadas > 0) sesionesPorDia.set(`${s.id}`, { dia, hechas, saltadas });
   });
+  return { series, sesionesPorDia };
+}
+
+/**
+ * El análisis completo de fuerza a partir de las sesiones guiadas (`sesionesGuiadas`).
+ *   hoy        `AAAA-MM-DD` de quien mira
+ *   desfaseMin cuántos minutos de diferencia con UTC tiene la hora de quien mira (para saber en qué DÍA cayó cada sesión); por defecto el del equipo
+ *
+ * Devuelve `{ hay, semana, semanas, maximos, records }`:
+ *   semana    esta semana (de lunes a hoy): `{ lunes, kilos, series, hechas, saltadas, sesiones }` y `anterior`: la semana pasada HASTA el mismo día de la semana,
+ *             para comparar a la misma altura; `cambio` es el por ciento de diferencia en kilos (o `null` si no hay con qué comparar)
+ *   semanas   las últimas `semanas` semanas (8 por defecto; `[{ lunes, kilos, series }]`), de la más vieja a la más nueva, para las barras
+ *   maximos   por levantamiento (nombre sin distinguir mayúsculas ni acentos): `{ nombre, e1rm, kg, reps, dia, fuente, record }`, de más a menos reciente
+ *   records   los máximos que se estrenaron en los últimos 30 días: la mejor marca de ese levantamiento es de entonces y superó a la anterior
+ * `hay` es falso si el atleta no tiene ninguna serie con kilos.
+ */
+export function analisisDeFuerza(sesiones, { hoy, desfaseMin, semanas: cuantasSemanas = 8 } = {}) {
+  const { series, sesionesPorDia } = seriesDeSesiones(sesiones, desfaseMin);
   if (!series.some((x) => x.kg !== null)) return { hay: false, semana: null, semanas: [], maximos: [], records: [] };
 
   const lunesHoy = lunesDe(hoy);
@@ -79,7 +85,7 @@ export function analisisDeFuerza(sesiones, { hoy, desfaseMin } = {}) {
   };
 
   const semanas = [];
-  for (let i = 7; i >= 0; i -= 1) {
+  for (let i = cuantasSemanas - 1; i >= 0; i -= 1) {
     const lunes = sumaDias(lunesHoy, -7 * i);
     semanas.push({ lunes, ...totales(entre(lunes, sumaDias(lunes, 6))) });
   }
@@ -108,4 +114,81 @@ export function analisisDeFuerza(sesiones, { hoy, desfaseMin } = {}) {
   const limite = sumaDias(hoy, -30);
   const records = maximos.filter((m) => m.record && m.dia >= limite).sort((a, b) => (a.dia < b.dia ? 1 : -1));
   return { hay: true, semana, semanas, maximos, records };
+}
+
+/** Cuánto tiene que cambiar una marca para decir que «subió» o «bajó»: menos de esto es «igual» (2 %). */
+export const UMBRAL_DE_CAMBIO = 0.02;
+
+/**
+ * LA SERIE SEMANA POR SEMANA DE CADA EJERCICIO (pestaña Progreso): un punto por semana con la mejor marca de esa semana.
+ *   hoy        `AAAA-MM-DD` de quien mira
+ *   semanas    cuántas semanas hacia atrás (4, 13 o 26)
+ *   medir      `'e1rm'` (máximo estimado, por defecto) o `'peso'` (el peso más alto de la semana, con cualquier número de reps)
+ *   desfaseMin como en `analisisDeFuerza`
+ *
+ * Devuelve `[{ nombre, puntos, mejor, cambio, estado, semanasIgual }]`, el que más se entrenó primero:
+ *   puntos   `[{ lunes, valor, kg, reps, dia, fuente, record }]` solo de las semanas con marca, de la más vieja a la más nueva; `record`: esa marca superó
+ *            a todo lo anterior DEL PERIODO (la primera del periodo no cuenta como récord: no hay con qué compararla)
+ *   mejor    la mejor serie del periodo (`{ valor, kg, reps, dia, fuente }`)
+ *   cambio   por ciento entre la primera y la última marca del periodo (`null` con un solo punto)
+ *   estado   la regla de Andrés/canvas: las ÚLTIMAS 2 SEMANAS contra las 2 de hace un mes (días hoy−13…hoy contra hoy−41…hoy−28), por la mejor marca de cada
+ *            ventana: `'sube'` (+2 % o más), `'baja'` (−2 % o más), `'igual'` o `'sin-base'` si una de las dos ventanas no tiene ninguna marca
+ *   semanasIgual  con `'igual'`: cuántas semanas lleva sin superar su mejor marca (para «Igual hace 5 semanas»)
+ * Solo cuentan series con kilos. Con `medir: 'e1rm'` las de más de 12 reps no cuentan (no se estima); con `'peso'` sí.
+ */
+export function progresoPorEjercicio(sesiones, { hoy, semanas = 13, medir = 'e1rm', desfaseMin } = {}) {
+  const todas = seriesDeSesiones(sesiones, desfaseMin).series.filter((x) => x.kg !== null);
+  const lunesHoy = lunesDe(hoy);
+  const desde = sumaDias(lunesHoy, -7 * (semanas - 1));
+  const valorDe = (x) => (medir === 'peso' ? x.kg : maximoEstimado(x.kg, x.reps));
+  const porNombre = new Map();
+  todas.forEach((x) => {
+    const valor = valorDe(x);
+    if (valor === null || valor === undefined) return;
+    const k = quitaAcentos(x.nombre);
+    if (!porNombre.has(k)) porNombre.set(k, []);
+    porNombre.get(k).push({ ...x, valor });
+  });
+  const lista = [];
+  porNombre.forEach((marcas) => {
+    const delPeriodo = marcas.filter((x) => x.dia >= desde && x.dia <= sumaDias(lunesHoy, 6));
+    if (!delPeriodo.length) return;
+    // La mejor marca de cada semana.
+    const porSemanaMap = new Map();
+    delPeriodo.forEach((x) => {
+      const l = lunesDe(x.dia);
+      const a = porSemanaMap.get(l);
+      if (!a || x.valor > a.valor || (x.valor === a.valor && x.dia > a.dia)) porSemanaMap.set(l, x);
+    });
+    let techo = -Infinity;
+    const puntos = [...porSemanaMap.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([lunes, x], i) => {
+      const record = i > 0 && x.valor > techo;
+      techo = Math.max(techo, x.valor);
+      return { lunes, valor: redondea(x.valor), kg: x.kg, reps: x.reps, dia: x.dia, fuente: x.fuente, record };
+    });
+    const mejorMarca = delPeriodo.reduce((m, x) => (x.valor > m.valor || (x.valor === m.valor && x.dia > m.dia) ? x : m), delPeriodo[0]);
+    const mejor = { valor: redondea(mejorMarca.valor), kg: mejorMarca.kg, reps: mejorMarca.reps, dia: mejorMarca.dia, fuente: mejorMarca.fuente };
+    const primero = puntos[0].valor;
+    const ultimo = puntos[puntos.length - 1].valor;
+    const cambio = puntos.length > 1 && primero > 0 ? Math.round(((ultimo - primero) / primero) * 100) : null;
+
+    // El estado: las últimas 2 semanas contra las 2 de hace un mes, con TODAS las marcas del ejercicio (no solo las del periodo elegido).
+    const mejorEn = (d0, d1) => {
+      const v = marcas.filter((x) => x.dia >= d0 && x.dia <= d1).map((x) => x.valor);
+      return v.length ? Math.max(...v) : null;
+    };
+    const reciente = mejorEn(sumaDias(hoy, -13), hoy);
+    const antes = mejorEn(sumaDias(hoy, -41), sumaDias(hoy, -28));
+    let estado = 'sin-base';
+    if (reciente !== null && antes !== null) {
+      const r = (reciente - antes) / antes;
+      estado = r >= UMBRAL_DE_CAMBIO ? 'sube' : r <= -UMBRAL_DE_CAMBIO ? 'baja' : 'igual';
+    }
+    // Desde cuándo está en su mejor marca: la PRIMERA vez que llegó a ese valor (si la repitió, sigue sin superarla desde entonces).
+    const primeraVez = marcas.filter((x) => x.valor >= mejorMarca.valor).reduce((m, x) => (x.dia < m ? x.dia : m), mejorMarca.dia);
+    const semanasIgual = Math.max(0, Math.round((Date.parse(`${lunesHoy}T00:00:00Z`) - Date.parse(`${lunesDe(primeraVez)}T00:00:00Z`)) / (7 * 86400000)));
+    lista.push({ nombre: mejorMarca.nombre, puntos, mejor, cambio, estado, semanasIgual, veces: delPeriodo.length });
+  });
+  lista.sort((a, b) => b.veces - a.veces || (a.nombre < b.nombre ? -1 : 1));
+  return lista;
 }
