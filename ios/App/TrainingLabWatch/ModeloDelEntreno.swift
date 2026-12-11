@@ -209,6 +209,9 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
        hora (el iPhone lo guarda y, al despertar, la página queda en el mismo paso). Solo cuando el iPhone guía: el entreno propio del reloj no pasa por aquí. */
     private var claveGuiada: String?
     private var colaGuiada: [PasoGuiado] = []
+    /// La hora de envío (`en`, del iPhone) del último estado guiado aplicado. Llega dos veces (contexto + mensaje) y el contexto puede llegar tarde:
+    /// un estado con `en` menor o igual se ignora, así nunca se regresa a uno viejo (11 dic 2026, «el reloj se queda en Descanso»).
+    private var ultimoEnGuiado: Double = 0
     private var sigueSolo = false
     private var listoLocal = false
     private var inicioEntrenoMs: Double?
@@ -733,12 +736,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             hapticoDe = fin
             WKInterfaceDevice.current().play(.notification)
         }
-        // Se acabó el tiempo de un descanso o de un paso que pasa solo: el siguiente, sin esperar al iPhone (y los que también vencieron, cada uno a su hora).
-        var vueltas = 0
-        while activo, vueltas < 20, let fin = finMs, Date().timeIntervalSince1970 * 1000 >= fin, tipo == "descanso" || sigueSolo, !colaGuiada.isEmpty {
-            pasaAlSiguiente(desde: fin)
-            vueltas += 1
-        }
+        avanzaLoQueVencio()
         // La cuenta regresiva en la muñeca (1 dic 2026, «pitidos al final del descanso»): un toque en 3, 2 y 1; el fuerte del cero es el de arriba.
         if activo, let fin = finMs { tresDosUno(fin: fin, ahora: Date().timeIntervalSince1970 * 1000) }
         // LA DISTANCIA EN VIVO AL IPHONE (4 dic 2026, pantalla del tramo): cada 2 s, los metros que lleva el entreno (los de Salud: GPS del reloj o
@@ -892,6 +890,11 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
 
     private func recibeGuiado(_ datos: [String: Any]) {
         DispatchQueue.main.async {
+            // Cada estado se aplica una vez y en orden (llega por contexto y por mensaje). Sin `en` (un iPhone con la app vieja), como antes.
+            if let en = datos["en"] as? Double {
+                if en <= self.ultimoEnGuiado { return }
+                self.ultimoEnGuiado = en
+            }
             // «Seguirlo aquí»: la sesión que entrena solo se cierra y va a medias al iPhone.
             if (datos["orden"] as? String) == "pasa" {
                 if self.entreno?.modo == "sesion" { self.pasaAlTelefono = true; self.termina() }
@@ -928,6 +931,8 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
                 self.empiezaGuiado(configuracionDeApple(deporte: datos["deporte"] as? String ?? "otro", gps: ["correr", "caminar", "bici"].contains(datos["deporte"] as? String ?? "")),
                                    deporte: datos["deporte"] as? String ?? "otro")
             }
+            // Un descanso (o un paso que pasa solo) que ya venció: el siguiente en el acto, a la hora en que venció.
+            self.avanzaLoQueVencio()
         }
     }
 
@@ -1018,6 +1023,16 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
         }
         guard WCSession.default.activationState == .activated, WCSession.default.isReachable else { return }
         WCSession.default.sendMessage(["accion": accion], replyHandler: nil, errorHandler: nil)
+    }
+
+    /// Se acabó el tiempo de un descanso o de un paso que pasa solo: el siguiente, sin esperar al iPhone (y los que también vencieron, cada uno a su hora).
+    /// Corre cada segundo y también en cuanto llega un estado del iPhone (uno que ya venció no espera al siguiente segundo).
+    private func avanzaLoQueVencio() {
+        var vueltas = 0
+        while activo, vueltas < 20, let fin = finMs, Date().timeIntervalSince1970 * 1000 >= fin, tipo == "descanso" || sigueSolo, !colaGuiada.isEmpty {
+            pasaAlSiguiente(desde: fin)
+            vueltas += 1
+        }
     }
 
     /// Enseña el siguiente paso de la cola, empezando a la hora `hora` (ms): un descanso o un paso que pasa solo cuenta su tiempo desde ahí.

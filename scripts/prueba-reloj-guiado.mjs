@@ -3,7 +3,7 @@
    avanza solo; al despertar, la página queda en el MISMO paso que el reloj, con las horas reales, sin doble «Listo» y sin saltarse nada. */
 import assert from 'node:assert/strict';
 import { leeAvance, marcaListo, pasosDeLaSesion, vistaDelEntreno } from '../src/lib/entreno.js';
-import { alcanzaLoQueVencio, aplicaLoDelReloj, colaDelReloj, listoEnElReloj, pasaSoloPorTiempo } from '../src/lib/relojGuiado.js';
+import { alcanzaLoQueVencio, aplicaLoDelReloj, colaDelReloj, descansoAlReloj, listoEnElReloj, pasaSoloPorTiempo } from '../src/lib/relojGuiado.js';
 
 const ex = (name, o = {}) => ({ name, ...o });
 const dia = {
@@ -107,6 +107,26 @@ assert.equal(actual(tras1, s(10)).descanso?.fin, s(90), 'el descanso vence a los
   const iD = actual(tras1, s(10)).descanso.paso;
   pausado.entreno = { ...av, pausas: { ...av.pausas, [iD.clave]: s(30) } };
   assert.equal(actual(alcanzaLoQueVencio(plan, pausado, s(500)), s(500)).descanso?.paso.clave, iD.clave, 'en pausa se queda en el descanso');
+}
+
+// LO QUE VA AL RELOJ EN UN DESCANSO (11 dic 2026): el descanso con tiempo lleva su hora de fin aunque ya venció; el que no tiene segundos, no.
+{
+  const v = actual(tras1, s(10));
+  const enCurso = descansoAlReloj(v.descanso, { nombre: 'Pierna', siguiente: 'Sentadilla', inicioEntreno: s(0) });
+  assert.equal(enCurso.tipo, 'descanso');
+  assert.equal(enCurso.finMs, v.descanso.fin, 'un descanso en curso lleva su hora de fin');
+  const vencido = actual(tras1, s(200)).descanso;
+  assert.ok(vencido.vencido, 'a los 200 s el descanso ya venció');
+  const alVencer = descansoAlReloj(vencido, { nombre: 'Pierna', siguiente: 'Sentadilla', inicioEntreno: s(0) });
+  assert.equal(alVencer.finMs, v.descanso.fin, 'descanso con tiempo vencido lleva finMs (el mismo)');
+  assert.equal(alVencer.inicioMs, undefined, 'y no la hora de inicio del entreno');
+  assert.deepEqual(alVencer, enCurso, 'lo que va al reloj no cambia al vencer: no hace falta reenviarlo');
+  const sinSegundos = descansoAlReloj({ ...vencido, seg: null, fin: null, restan: null, vencido: false }, { nombre: 'Pierna', inicioEntreno: s(0) });
+  assert.equal(sinSegundos.finMs, undefined, 'descanso sin segundos no lleva finMs');
+  assert.equal(sinSegundos.inicioMs, s(0), 'cuenta hacia arriba desde el inicio del entreno');
+  const enPausa = descansoAlReloj({ ...vencido, pausado: true, fin: null, restan: 40 }, { nombre: 'Pierna', inicioEntreno: s(0) });
+  assert.deepEqual([enPausa.tipo, enPausa.fijoS, enPausa.finMs], ['pausa', 40, undefined], 'en pausa se queda quieto con lo que faltaba');
+  console.log('  descanso al reloj: con tiempo lleva su fin aunque venció; sin segundos, no; en pausa, quieto');
 }
 
 console.log('prueba-reloj-guiado: todo bien');
