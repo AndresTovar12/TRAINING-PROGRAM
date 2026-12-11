@@ -35,8 +35,11 @@ const porDistancia = (p) => !!p && p.tipo === 'ejercicio' && p.termina?.por === 
 /** ¿Este tramo es de 200 m o más? */
 export const esTramoLargo = (p) => porDistancia(p) && Number(p.termina.min) >= METROS_DEL_TRAMO;
 
-/** Los tramos largos de lapsos por distancia dentro de un Set con reloj cuentan igual que un paso. */
-const lapsosLargos = (p) => p?.tipo === 'reloj' && p.deLapsos && (p.tramos ?? []).some((t) => t.tipo === 'trabajo' && t.seg == null && Number(t.metros) >= METROS_DEL_TRAMO);
+/** Los tramos largos de lapsos por distancia dentro de un Set con reloj cuentan igual que un paso. Y los ejercicios de 200 m o más de un «Por tiempo»
+    (11 dic 2026: van uno por uno; `metros` en sus miembros, ver `lib/entreno.js`). */
+const lapsosLargos = (p) => p?.tipo === 'reloj' && (
+  (p.deLapsos && (p.tramos ?? []).some((t) => t.tipo === 'trabajo' && t.seg == null && Number(t.metros) >= METROS_DEL_TRAMO))
+  || (p.miembros ?? []).some((m) => Number(m?.metros) >= METROS_DEL_TRAMO));
 
 /**
  * Lo que la sesión pide (desde el 4 dic 2026 ya no depende de con qué entrena: la caminadora no cambia nada):

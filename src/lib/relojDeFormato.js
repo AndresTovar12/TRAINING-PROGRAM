@@ -25,7 +25,7 @@
  *   desde    — la hora a la que arrancó o reanudó (solo si corre)
  *   antes    — milisegundos de los tramos ya terminados (al final, el total)
  *   hechos   — lo que duró cada tramo terminado, en segundos (los parciales)
- *   motivo   — por qué terminó: 'completo' · 'tope' · 'manual'
+ *   motivo   — por qué terminó: 'completo' · 'tope' · 'manual' (un «Por tiempo» nunca termina por 'tope': su meta no corta; ver `pasoLaMeta`)
  *   rondas   — el contador de rondas que lleva el atleta (AMRAP)
  *   tramoDesde — la hora a la que EMPEZÓ el tramo en el que va (con sus pausas dentro; no cambia al reanudar)
  *   ventanas — de cada tramo terminado, `[empezó, terminó]` en milisegundos de la hora (van en el mismo orden que `hechos`). Sirven para
@@ -152,18 +152,37 @@ export function vista(est, plan, ahora, tope = null) {
  * (`ventanas` y `lapsos`): cuándo corrió y qué era (trabajo o descanso, cuánto se planeó, cómo se llamaba y qué pedía, como «400 m»). Así el coach puede ver,
  * por cada lapso, cuánto tardó y —con el reloj de pulsera— cómo iba el pulso.
  */
-export function sugerido(est, plan) {
+export function sugerido(est, plan, { meta = null } = {}) {
   const trabajo = plan.filter((t) => t.tipo === 'trabajo');
   const hechosDeTrabajo = plan.slice(0, est.hechos.length).filter((t) => t.tipo === 'trabajo').length;
+  const seg = Math.floor(est.antes / 1000);
+  // Un «Por tiempo» (11 dic 2026, `meta`): lo que duró cada ronda (la suma de sus tramos, en orden), la meta y si la pasó. La meta no corta: se anota.
+  const rondasSeg = [];
+  if (meta != null) {
+    plan.slice(0, est.hechos.length).forEach((t, k) => {
+      const v = Math.max(1, t.vuelta ?? 1);
+      rondasSeg[v - 1] = (rondasSeg[v - 1] ?? 0) + est.hechos[k];
+    });
+  }
   return {
-    seg: Math.floor(est.antes / 1000),
+    seg,
     rondas: est.rondas,
     tramos: est.hechos,
     ventanas: est.ventanas.length === est.hechos.length ? est.ventanas : [], // un reloj viejo sin ventanas no inventa las que le faltan
-    lapsos: plan.slice(0, est.hechos.length).map((t) => ({ tipo: t.tipo, plan: t.seg, etiqueta: t.etiqueta ?? '', texto: t.texto ?? '', vuelta: t.vuelta })),
+    lapsos: plan.slice(0, est.hechos.length).map((t) => ({
+      tipo: t.tipo, plan: t.seg, etiqueta: t.etiqueta ?? '', texto: t.texto ?? '', vuelta: t.vuelta,
+      ...(Number.isInteger(t.ejercicio) ? { ejercicio: t.ejercicio } : null),
+    })),
     completados: hechosDeTrabajo,
     de: trabajo.length,
+    ...(meta != null ? { rondasSeg: rondasSeg.map((x) => x ?? 0), meta, pasoMeta: seg >= meta } : null),
   };
+}
+
+/** ¿Ya pasó la meta de un «Por tiempo»? (`meta` en segundos; la cuenta es la de todo el Set, con el tramo en curso.) */
+export function pasoLaMeta(est, ahora, meta) {
+  if (meta == null || est.fase === 'listo') return false;
+  return est.antes + enTramo(est, ahora) >= meta * 1000;
 }
 
 /* ------------------------------------------------------------------ */

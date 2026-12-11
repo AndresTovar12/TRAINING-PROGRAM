@@ -85,6 +85,13 @@ export const nuevoId = () => `h${Date.now().toString(36)}${(n0++).toString(36)}$
 export const filaSprint = () => ({ id: nuevoId(), q: '', u: 'm', dq: '', du: 'min' });
 export const setNuevo = () => ({ id: nuevoId(), fmt: 'rep', veces: 3, min: '10', descV: null, descS: null, items: [] });
 
+/** La meta de un Set «Por tiempo» (11 dic 2026), en minutos: la que puso el coach en `min` o 20. Siempre hay meta: ya no existe «sin tope». */
+export const META_EN_MIN = 20;
+export function metaDelSet(set) {
+  const n = Math.round(Number(String(set?.min ?? '').replace(',', '.')));
+  return Number.isFinite(n) && n >= 1 ? Math.min(180, n) : META_EN_MIN;
+}
+
 const UNIDAD_DE_FICHA = { reps: 'reps', seg: 'seg', min: 'min', m: 'm', km: 'km', yd: 'm', cal: 'cal' };
 
 /** Un renglón recién nacido, con lo que dice su ficha. La intensidad de un cardio nace vacía (Andrés: «que salga con el +»). */
