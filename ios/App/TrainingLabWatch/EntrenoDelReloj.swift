@@ -441,3 +441,28 @@ func ritmoDe(_ segPorKm: Double) -> String {
     let s = Int(segPorKm.rounded())
     return String(format: "%d:%02d", s / 60, s % 60)
 }
+
+// MARK: - Cuánto lleva sin el iPhone
+
+/// CUENTA SOLO EL TIEMPO DESPIERTO (12 dic 2026). Con `Date()` contra la hora en que se perdió el iPhone, si el reloj suspendía la app (sin la medición de Salud activa
+/// nada la mantiene despierta), al despertar la cuenta ya pasaba de 15 s y seguía solo con el iPhone al lado. Se revisa cada segundo: si entre dos revisiones pasaron más de
+/// 3 s, la app estuvo dormida y la cuenta empieza de nuevo. La prueba `scripts/prueba-reloj-sigue-solo.mjs` compila este pedazo tal cual (solo usa Foundation).
+struct CuentaSinIphone {
+    static let paraSeguirSolo: TimeInterval = 15
+    static let despierto: TimeInterval = 3
+    private var desde: Date?
+    private var revisado: Date?
+
+    /// Una revisión. `true`: lleva 15 s seguidos, despierto, sin el iPhone.
+    mutating func revisa(sinIphone: Bool, ahora: Date) -> Bool {
+        guard sinIphone else { olvida(); return false }
+        let paso = revisado.map { ahora.timeIntervalSince($0) }
+        revisado = ahora
+        // La primera vez, dormida (más de 3 s) o con la hora cambiada hacia atrás: se empieza a contar ahora.
+        guard let d = desde, let p = paso, p >= 0, p <= Self.despierto else { desde = ahora; return false }
+        return ahora.timeIntervalSince(d) >= Self.paraSeguirSolo
+    }
+
+    mutating func olvida() { desde = nil; revisado = nil }
+}
+// fin de CuentaSinIphone
