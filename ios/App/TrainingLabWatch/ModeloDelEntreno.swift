@@ -215,16 +215,14 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     private var sigueSolo = false
     private var listoLocal = false
     private var inicioEntrenoMs: Double?
-    /* EL RELOJ SIGUE SIN EL IPHONE (11 dic 2026). El id de la sesión (`almacén|llave`, el de `plan.json`) que manda la página con cada estado, desde cuándo el
-       iPhone no está al alcance, y las series que ya se le mandaron (cuando el reloj sigue solo, cada una viaja al iPhone en el acto). */
+    /* EL RELOJ SIGUE SIN EL IPHONE (11 dic 2026). El id de la sesión (`almacén|llave`, el de `plan.json`) que manda la página con cada estado, cuánto lleva sin
+       el iPhone (15 s despierto: un tirón del Bluetooth no debe cambiar de modo), y las series que ya se le mandaron (cuando el reloj sigue solo, cada una viaja al iPhone en el acto). */
     private var idSesionGuiada: String?
-    private var sinTelefonoDesde: Date?
+    private var sinIphone = CuentaSinIphone()
     private var marcasMandadas: Set<String> = []
     /// El iPhone terminó el entreno mientras el reloj seguía solo: el reloj cierra su medición, pero su resultado va como «acompaña» (sin la sesión), porque el iPhone
     /// ya la tiene completa (si no, volvería a aplicarse y saldría repetida).
     private var cierraComoAcompana = false
-    /// Cuánto tiempo sin el iPhone antes de seguir solo: un tirón del Bluetooth de unos segundos no debe cambiar de modo.
-    private static let sinTelefonoParaSeguirSolo: TimeInterval = 15
     private var ultimaNoticia = Date()
     private var hapticoDe: Double?
     /// El 3, 2, 1 de un descanso o un paso por tiempo (1 dic 2026): el último segundo que ya vibró, para no repetirlo.
@@ -1048,7 +1046,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
         listoLocal = false
         inicioEntrenoMs = nil
         idSesionGuiada = nil
-        sinTelefonoDesde = nil
+        sinIphone.olvida()
         titulo = "Training Lab"
         detalle = ""
         pulsoGuiado = []
@@ -1060,10 +1058,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
        Lo hecho se queda hecho: la medición de Salud es la MISMA (el pulso y el tiempo no se reinician). Cada serie que se marca aquí viaja al iPhone en el acto;
        al volver, se pone al día sin repetir nada. Excepción: si la sesión de hoy no está en el reloj, no hay cómo seguirla paso a paso. */
     private func siguesSoloSiSeFueElTelefono() {
-        guard activo, entreno == nil, !telefonoCerca else { sinTelefonoDesde = nil; return }
-        let desde = sinTelefonoDesde ?? Date()
-        sinTelefonoDesde = desde
-        if Date().timeIntervalSince(desde) >= Self.sinTelefonoParaSeguirSolo { seguirSinTelefono() }
+        if sinIphone.revisa(sinIphone: activo && entreno == nil && !telefonoCerca, ahora: Date()) { seguirSinTelefono() }
     }
 
     private func seguirSinTelefono() {

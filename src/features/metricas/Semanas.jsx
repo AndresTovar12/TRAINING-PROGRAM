@@ -72,7 +72,7 @@ function EstaSemana({ d, sinReloj, fuerza, unidadPeso, hoy }) {
         <span style={{ fontSize: 12.5, fontWeight: 600, color: LT.text3, ...NUM_STYLE }}>{rangoDeSemana(lunes)}</span>
       </div>
       <div style={{ fontSize: 12.5, fontWeight: 600, color: LT.text3, margin: '2px 0 6px' }}>De lunes a hoy en las dos.</div>
-      <div style={{ display: 'grid', gridTemplateColumns: '64px minmax(0, 1fr) minmax(0, 1fr) 52px', gap: 8, fontSize: 11.5, fontWeight: 800, color: LT.text3, letterSpacing: 0.4, textTransform: 'uppercase' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '64px minmax(0, 1fr) minmax(0, 1fr) 52px', gap: 8, fontSize: 11.5, fontWeight: 800, color: LT.text3 }}>
         <span /><span>Esta</span><span>Pasada</span><span style={{ visibility: 'hidden' }}>↓ 00 %</span>
       </div>
       <Fila primero nombre="Entrenos" ahora={ahora.entrenos} antes={antes.entrenos} cambio={cambioEnPorCiento(ahora.entrenos, antes.entrenos)} />
