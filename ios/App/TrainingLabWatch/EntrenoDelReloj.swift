@@ -53,6 +53,8 @@ struct EntrenoGuardado: Codable {
     /// Empezó guiado por el iPhone y el reloj siguió solo cuando el iPhone se fue (11 dic 2026): cada serie que se marca aquí viaja al iPhone en el acto
     /// (`mandaMarcasNuevas`), y lo que el iPhone ya había hecho antes lleva `iphone: true`.
     var delGuiado: Bool?
+    /// Cuándo tocó «Deshacer» por última vez (ms): una marca del iPhone de antes de esa hora ya no cuenta (si no, volvería a marcar lo que deshizo).
+    var deshechoEn: Double?
 
     // MARK: Los pasos
 
@@ -254,6 +256,31 @@ struct EntrenoGuardado: Codable {
         clavePasoConMetros = nil
     }
 
+    /// Avanza con lo que se marcó en el iPhone (`avanceConElIphone`): esa serie y todo lo de antes se dan por hechos, a la hora de allá. Llevan `iphone`: no se mandan en el
+    /// resultado ni como toque (el iPhone ya las tiene), así nada sale dos veces.
+    mutating func avanza(con a: AvanceConElIphone, ahora: Double) {
+        guard let i = indiceActual, a.hasta >= i, a.hasta < pasos.count else { return }
+        for p in pasos[i...a.hasta] where marca(de: p) == nil {
+            hechos[p.c] = MarcaDelReloj(t: a.hora, n: p.esDescanso ? nil : nombreCorto(p), reps: nil, kg: nil, seg: nil, p: p.esDescanso ? p.seg : nil, iphone: true)
+        }
+        metrosAlEmpezarPaso = nil
+        clavePasoConMetros = nil
+        pasaLoQueVencio(ahora: ahora)
+    }
+
+    /// Lo que ya venció se pasa en el acto, cada cosa a SU hora (como `avanzaLoQueVencio` cuando guía el iPhone): un descanso con tiempo, o un paso por tiempo que ya
+    /// corría. El último paso no: ese lo cierra el modelo, que también termina el entreno.
+    mutating func pasaLoQueVencio(ahora: Double) {
+        guard pausadoEn == nil else { return }
+        while let i = indiceActual, i < pasos.count - 1 {
+            if let fin = descanso(ahora: ahora)?.fin, ahora >= fin {
+                terminaDescanso(en: fin)
+            } else if pasos[i].porTiempo, let seg = pasos[i].seg, let c = corrido(de: pasos[i], ahora: ahora), c >= Double(seg) * 1000 {
+                terminaPorTiempo(en: ahora - (c - Double(seg) * 1000))
+            } else { return }
+        }
+    }
+
     // MARK: El tiempo
 
     /// Milisegundos de entreno sin contar las pausas.
@@ -446,7 +473,7 @@ func ritmoDe(_ segPorKm: Double) -> String {
 
 /// CUENTA SOLO EL TIEMPO DESPIERTO (12 dic 2026). Con `Date()` contra la hora en que se perdió el iPhone, si el reloj suspendía la app (sin la medición de Salud activa
 /// nada la mantiene despierta), al despertar la cuenta ya pasaba de 15 s y seguía solo con el iPhone al lado. Se revisa cada segundo: si entre dos revisiones pasaron más de
-/// 3 s, la app estuvo dormida y la cuenta empieza de nuevo. La prueba `scripts/prueba-reloj-sigue-solo.mjs` compila este pedazo tal cual (solo usa Foundation).
+/// 3 s, la app estuvo dormida y la cuenta empieza de nuevo. Se prueba con `scripts/prueba-reloj-sigue-solo.mjs`.
 struct CuentaSinIphone {
     static let paraSeguirSolo: TimeInterval = 15
     static let despierto: TimeInterval = 3
@@ -465,4 +492,24 @@ struct CuentaSinIphone {
 
     mutating func olvida() { desde = nil; revisado = nil }
 }
-// fin de CuentaSinIphone
+
+// MARK: - El iPhone volvió y ahí se marcó una serie
+
+/// Hasta qué paso avanza el reloj (ese incluido) y a qué hora se hizo.
+struct AvanceConElIphone: Equatable {
+    var hasta: Int
+    var hora: Double
+}
+
+/// ¿AVANZO, A QUÉ PASO Y DESDE QUÉ HORA? (12 dic 2026). El reloj seguía solo y el iPhone manda la última serie que se marcó allá: `marcada` (su clave) y `marcadaMs` (a qué
+/// hora). `nil`: el reloj no se mueve. Avanza solo si
+///   · el reloj seguía solo después de que guiaba el iPhone, y es la MISMA sesión;
+///   · esa serie va en el paso del reloj o más adelante (nunca regresa; si las dos marcaron la misma, el reloj ya la pasó y queda una sola);
+///   · es una serie: un descanso que acabó por tiempo con el iPhone en un cajón no prueba que la persona vaya ahí;
+///   · se marcó después del último «Deshacer» del reloj.
+/// La hora es la del iPhone, no la de llegada (y nunca una que todavía no pasa).
+func avanceConElIphone(_ e: EntrenoGuardado, sesion: String?, marcada: String?, marcadaMs: Double?, ahora: Double) -> AvanceConElIphone? {
+    guard e.delGuiado == true, let sesion = sesion, sesion == e.sesion?.id, let clave = marcada, let t = marcadaMs, t > 0, t > (e.deshechoEn ?? 0),
+          let i = e.indiceActual, let j = e.pasos.firstIndex(where: { $0.c == clave }), j >= i, !e.pasos[j].esDescanso else { return nil }
+    return AvanceConElIphone(hasta: j, hora: min(t, ahora))
+}
