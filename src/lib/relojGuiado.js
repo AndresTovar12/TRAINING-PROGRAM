@@ -32,6 +32,22 @@ export function descansoAlReloj(descanso, { nombre, siguiente = '', inicioEntren
   };
 }
 
+/**
+ * LA ÚLTIMA SERIE QUE SE MARCÓ (12 dic 2026): `{ marcada, marcadaMs }`, o `{}` si ninguna. Va en cada estado al reloj: si él seguía solo porque el iPhone se fue,
+ * al volver avanza con ella. No cuenta un descanso ni un paso que pasa solo por tiempo: la página los cierra con el iPhone guardado en un cajón, y eso no prueba que
+ * la persona vaya ahí. La más adelantada del plan, hecha o saltada.
+ */
+export function ultimaMarcada(plan, avance) {
+  const { hechos, saltados } = leeAvance(avance);
+  const pasos = plan?.pasos ?? [];
+  for (let i = pasos.length - 1; i >= 0; i -= 1) {
+    const p = pasos[i];
+    const t = Number((hechos[p.clave] ?? saltados[p.clave])?.t);
+    if (p.tipo !== 'descanso' && t > 0 && !pasaSoloPorTiempo(p)) return { marcada: p.clave, marcadaMs: t };
+  }
+  return {};
+}
+
 /** Cuántos pasos de lo que sigue van al reloj (después de uno que el reloj no puede seguir solo, ya no van más). */
 export const PASOS_AL_RELOJ = 12;
 

@@ -3,7 +3,7 @@
    avanza solo; al despertar, la página queda en el MISMO paso que el reloj, con las horas reales, sin doble «Listo» y sin saltarse nada. */
 import assert from 'node:assert/strict';
 import { leeAvance, marcaListo, pasosDeLaSesion, vistaDelEntreno } from '../src/lib/entreno.js';
-import { alcanzaLoQueVencio, aplicaLoDelReloj, colaDelReloj, descansoAlReloj, listoEnElReloj, pasaSoloPorTiempo } from '../src/lib/relojGuiado.js';
+import { alcanzaLoQueVencio, aplicaLoDelReloj, colaDelReloj, descansoAlReloj, listoEnElReloj, pasaSoloPorTiempo, ultimaMarcada } from '../src/lib/relojGuiado.js';
 
 const ex = (name, o = {}) => ({ name, ...o });
 const dia = {
@@ -127,6 +127,30 @@ assert.equal(actual(tras1, s(10)).descanso?.fin, s(90), 'el descanso vence a los
   const enPausa = descansoAlReloj({ ...vencido, pausado: true, fin: null, restan: 40 }, { nombre: 'Pierna', inicioEntreno: s(0) });
   assert.deepEqual([enPausa.tipo, enPausa.fijoS, enPausa.finMs], ['pausa', 40, undefined], 'en pausa se queda quieto con lo que faltaba');
   console.log('  descanso al reloj: con tiempo lleva su fin aunque venció; sin segundos, no; en pausa, quieto');
+}
+
+// LA MISMA SERIE EN LOS DOS, CASI A LA VEZ (12 dic 2026): en el iPhone también queda una sola, la primera.
+{
+  const enElIphone = aplicaLoDelReloj(plan, tras1, [{ accion: 'listo', clave: s2.clave, t: s(150) }], s(150)).registro;
+  const { registro: r, aplicadas } = aplicaLoDelReloj(plan, enElIphone, [{ accion: 'listo', clave: s2.clave, t: s(150.4) }], s(151));
+  assert.equal(aplicadas, 0);
+  assert.equal(leeAvance(r.entreno).hechos[s2.clave].t, s(150));
+  assert.equal(actual(r, s(151)).descanso?.fin, s(240), 'y el descanso que sigue no se cortó');
+  console.log('  la misma serie en los dos casi a la vez: queda una sola y el descanso sigue');
+}
+
+// LA ÚLTIMA SERIE MARCADA, para que el reloj que seguía solo avance con el iPhone (12 dic 2026).
+{
+  assert.deepEqual(ultimaMarcada(plan, null), {}, 'sin nada marcado, nada');
+  assert.deepEqual(ultimaMarcada(plan, tras1.entreno), { marcada: s1.clave, marcadaMs: s(0) });
+  // El descanso venció solo con la página abierta: la última marcada sigue siendo la serie 1 (el reloj no se mueve).
+  assert.deepEqual(ultimaMarcada(plan, alcanzaLoQueVencio(plan, tras1, s(120)).entreno), { marcada: s1.clave, marcadaMs: s(0) });
+  const dos = aplicaLoDelReloj(plan, tras1, [{ accion: 'listo', clave: s2.clave, t: s(150) }], s(160)).registro;
+  assert.deepEqual(ultimaMarcada(plan, dos.entreno), { marcada: s2.clave, marcadaMs: s(150) });
+  // Un paso que pasa solo por tiempo tampoco cuenta.
+  const lista = { pasos: [{ i: 0, clave: 'a', tipo: 'ejercicio', termina: { por: 'boton' } }, { i: 1, clave: 'b', tipo: 'ejercicio', pasaSola: true, termina: { por: 'tiempo', valor: 600 } }] };
+  assert.deepEqual(ultimaMarcada(lista, { v: 1, hechos: { a: { t: 5 }, b: { t: 9 } } }), { marcada: 'a', marcadaMs: 5 });
+  console.log('  última serie marcada: sí un «Listo»; no un descanso ni un paso que pasó por tiempo');
 }
 
 console.log('prueba-reloj-guiado: todo bien');
