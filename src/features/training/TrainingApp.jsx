@@ -1,5 +1,5 @@
 import { conHibrido } from '@/lib/hibridoAlAtleta';
-import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
+import { Fragment, useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import {
   ChevronRight, ChevronLeft, Calendar, Lock,
   Check, X, Calculator, TrendingUp, Edit3, Layers,
@@ -40,7 +40,9 @@ import AvisoDeInvitacion from '@/features/training/AvisoDeInvitacion';
 import { HojaDeBiblioteca, TarjetaDeBiblioteca } from '@/features/training/BibliotecaDeClases';
 import AvisosDeCompra from '@/features/training/AvisosDeCompra';
 import EntrenoLibre from '@/features/libre/EntrenoLibre';
-import TiraDeSemana, { BotonDeDia, fechaDeLaSemana } from '@/features/training/home/TiraDeSemana';
+import TiraDeSemana, { fechaDeLaSemana } from '@/features/training/home/TiraDeSemana';
+import TiraDeEntrenar from '@/features/training/TiraDeEntrenar';
+import { fechaDePagina, paginaDeFecha, primerDiaConSesion, semanasDeEntrenar } from '@/lib/tiraDeEntrenar';
 import { HoyTeToca, HoyTeTocaEquipo, HoyDescansas, HoyEnPausa } from '@/features/training/home/HoyTeToca';
 import { RelojEnHome } from '@/features/reloj/TarjetasDelReloj';
 import { EntrenoEnElReloj, PlanAlReloj } from '@/features/reloj/RelojSinTelefono';
@@ -127,10 +129,11 @@ const Sin1RM = ({ children }) => {
 /* La llave con la que se guarda un día del plan. En un plan por fases, cada día
    del plan tiene la suya. En una rutina que se repite, cada semana del
    CALENDARIO es un registro nuevo: si no, marcar el lunes lo dejaba marcado
-   todos los lunes, y los pesos de una semana pisaban los de la anterior. */
-const useIdDeSesion = () => {
+   todos los lunes, y los pesos de una semana pisaban los de la anterior.
+   `fecha`: un día de la semana que se mira, si no es esta (la tira de «Entrenar» con equipo). */
+const useIdDeSesion = (fecha) => {
   const { kind } = usePlan();
-  return useCallback((phaseId, weekNum, dayIdx) => sessionIdFor(kind, phaseId, weekNum, dayIdx), [kind]);
+  return useCallback((phaseId, weekNum, dayIdx) => sessionIdFor(kind, phaseId, weekNum, dayIdx, fecha), [kind, fecha]);
 };
 
 // Global timeline shown across all internal views
@@ -885,10 +888,10 @@ const tarjetasDelDia = (day) => {
  */
 const CuerpoDelDia = ({
   phase, week, dayIdx: selectedIdx, sessionsData, updateSession, oneRMs,
-  partes, entarjetas = false, abiertasPorDefecto, autor = null,
+  partes, entarjetas = false, abiertasPorDefecto, autor = null, fecha,
 }) => {
   const { t } = usePalabras();
-  const idDeSesion = useIdDeSesion();
+  const idDeSesion = useIdDeSesion(fecha);
   const phaseColor = phase.color || LT.blue;
   const quiere = (parte) => !partes || partes.includes(parte);
   /* Qué sesiones del día están desplegadas. Solo se guarda lo que la persona
@@ -971,6 +974,15 @@ const CuerpoDelDia = ({
 
   // Lo que el atleta anotó de cada ejercicio de la sesión, por su lugar en la lista.
   const ejerciciosAnotados = { exercises: Object.fromEntries(Object.entries(sessionData.exercises || {}).map(([k, v]) => [parseInt(k, 10), v])) };
+
+  // Una semana que la ventana del plan comprado todavía no abre (`lib/ventana.js`): se llega a ella deslizando la tira. No trae nada que entrenar ni que marcar.
+  if (week.bloqueada) {
+    return quiere('sesiones') ? (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: LT.surface, borderRadius: 16, padding: 18, marginBottom: 14, fontSize: 16, fontWeight: 800, color: LT.text }}>
+        <Lock size={18} style={{ color: LT.text3, flexShrink: 0 }} /> Aún no disponible
+      </div>
+    ) : null;
+  }
 
   return (
     <>
@@ -1113,9 +1125,38 @@ const CuerpoDelDia = ({
   );
 };
 
+/**
+ * «Estás viendo lunes · Semana 5», con su «Volver a mi día». `viendo`: qué se mira. `hoyToca`: lo de hoy, o `null` si hoy no hay sesión.
+ */
+const AvisoDeOtroDia = ({ viendo, hoyToca, onVolver }) => (
+  <div style={{
+    display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
+    background: LT.surface, border: 'none', borderRadius: 14,
+    padding: '11px 13px', marginBottom: 14,
+  }}>
+    <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+      <div style={{ fontSize: 13.5, fontWeight: 800, color: LT.text }}>Estás viendo {viendo}</div>
+      <div style={{ fontSize: 12.5, fontWeight: 600, color: LT.text3, marginTop: 2 }}>{hoyToca ? `Hoy te toca: ${hoyToca}` : 'Hoy no tienes sesión.'}</div>
+    </div>
+    {onVolver && (
+      <button
+        type="button"
+        onClick={onVolver}
+        style={{
+          padding: '9px 13px', borderRadius: 11, cursor: 'pointer', touchAction: 'manipulation', flexShrink: 0,
+          border: 'none', background: LT.bg, color: LT.text,
+          fontFamily: FONT, fontSize: 13, fontWeight: 800,
+        }}
+      >
+        Volver a mi día
+      </button>
+    )}
+  </div>
+);
+
 const WeekDetail = ({
   phase, week, dayIdx, onVerPrograma, sessionsData, updateSession, oneRMs, activeSessionId,
-  miDia, onVolverAMiDia, onDiaVisto,
+  miDia, onVolverAMiDia, onDiaVisto, hoy, semanas, pagina, salto, alCambiarSemana,
 }) => {
   const idDeSesion = useIdDeSesion();
   const { estructura, phases: PLAN } = usePlan();
@@ -1123,48 +1164,57 @@ const WeekDetail = ({
   const deCorrido = estructura === 'semanas';
   const semanaDeCorrido = deCorrido ? (semanaGlobal(PLAN, phase.id, week.num) ?? week.num) : null;
 
-  /* Abre en el día de hoy; si hoy no entrena, en el primero de la semana.
+  /* Abre en el día de hoy; si hoy no entrena, en el primero de la semana. Otra semana abre en su primer día con sesión.
      `dayIdx` gana cuando se llega desde la hoja del programa: ahí la persona
-     dijo explícitamente qué día quiere ver. */
-  const initialIdx = useMemo(() => diaQueAbre(week, dayIdx, weekdayToday()), [week, dayIdx]);
-  const [selectedIdx, setSelectedIdx] = useState(initialIdx);
+     dijo explícitamente qué día quiere ver.
+
+     El día abierto vale para UNA semana (`llave`): esta pantalla ya no se vuelve a montar al cambiar de semana, porque la tira tiene que seguir bajo el dedo (12 dic 2026).
+     `vacio`: UN DÍA SIN SESIÓN ELEGIDO EN LA TIRA (7 dic 2026). Va aparte de `idx`, que solo apunta a días que existen y lo usan `hermanasDelDia`, `CuerpoDelDia`,
+     `onDiaVisto` e `idDeSesion`. */
+  const llave = `${phase.id}-${week.num}-${salto ?? 0}`;
+  const abre = () => ({ llave, idx: diaQueAbre(week, dayIdx ?? (pagina ? primerDiaConSesion(week) : null), weekdayToday()), vacio: null });
+  const [abierto, setAbierto] = useState(abre);
+  const actual = abierto.llave === llave ? abierto : abre();
+  if (actual !== abierto) setAbierto(actual);
+  const { idx: selectedIdx, vacio } = actual;
   // Lo que se tiene abierto, para que la hoja del programa marque "VIENDO".
-  useEffect(() => { onDiaVisto?.(selectedIdx); }, [selectedIdx, onDiaVisto]);
-  /* UN DÍA SIN SESIÓN ELEGIDO EN LA TIRA (7 dic 2026). Va aparte de `selectedIdx` (que solo apunta a días que existen y lo usan
-     `hermanasDelDia`, `CuerpoDelDia`, `onDiaVisto` e `idDeSesion`): `{ clave, week }`. Vale solo para la semana en que se tocó. */
-  const [vacioElegido, setVacioElegido] = useState(null);
-  const vacio = vacioElegido?.week === week ? vacioElegido.clave : null;
+  useEffect(() => { onDiaVisto?.(selectedIdx); }, [selectedIdx, llave, onDiaVisto]);
   /* UNA SEMANA SIN DÍAS ES VÁLIDA (6 dic 2026, la «Semana inicial» de Mariane): antes `week.days[0].name` tronaba y salía «Esta pantalla
-     no se pudo mostrar». Ahora un aviso y el mismo botón al programa. Va después de los hooks a propósito. */
-  const selectedDay = diasDeLaSemana(week)[selectedIdx];
-  if (!selectedDay) {
-    return (
-      <div style={{ padding: '14px 18px 110px', background: LT.bg, minHeight: '100svh', fontFamily: FONT }}>
-        <h1 style={{ fontSize: 26, fontWeight: 800, color: LT.text, margin: '4px 0 18px', lineHeight: 1.15, letterSpacing: -0.4, paddingRight: 52 }}>
-          Esta semana no tiene sesiones
-        </h1>
-        {onVerPrograma && (
-          <button
-            type="button" onClick={onVerPrograma} className="kp-press"
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 48, padding: '0 18px', borderRadius: 14,
-              border: 'none', background: LT.blue, color: '#fff', cursor: 'pointer', fontFamily: FONT, fontSize: 15, fontWeight: 800,
-            }}
-          >
-            Ver todo el programa
-            <ChevronRight size={16} />
-          </button>
-        )}
-      </div>
-    );
-  }
+     no se pudo mostrar». Ahora un aviso y el mismo botón al programa; si se llegó deslizando, con su tira para poder seguir. */
+  const selectedDay = diasDeLaSemana(week)[selectedIdx] ?? null;
+  const seDesliza = semanas.hasta > 0 || pagina !== 0;
+
+  /* Los siete días de una semana de la tira, con los números de SUS fechas. La que se mira usa `phase` y `week`; las de al lado salen del plan. */
+  const diasDeLaTira = (n) => {
+    const s = n === pagina ? { phase, week } : semanas.semanaDe(n);
+    const delPlan = diasDeLaSemana(s?.week);
+    return diasDeEstaSemana(fechaDePagina(n, hoy)).map(({ clave, numero, esHoy: mismoDia }) => {
+      const esHoy = n === 0 && mismoDia;
+      const cuales = delPlan.map((d, idx) => ({ d, idx })).filter((x) => x.d.day === clave);
+      const hay = cuales.length > 0;
+      const hecho = hay && cuales.every((x) => sessionsData[idDeSesion(s.phase.id, s.week.num, x.idx)]?.completed);
+      const descanso = hay && cuales.every((x) => esDescanso(x.d));
+      return {
+        corto: clave, numero, esHoy, apagado: !hay, hecho,
+        puesto: n === pagina && (vacio ? clave === vacio : cuales.some((x) => x.idx === selectedIdx)),
+        // La que dejó a medias: el punto lleva un anillo, como antes.
+        empezada: cuales.some((x) => activeSessionId === idDeSesion(s.phase.id, s.week.num, x.idx)),
+        puntos: hay && !descanso ? [tipoDeSesion(cuales[0].d).c] : [],
+        onClick: () => {
+          if (n !== pagina) alCambiarSemana(n, hay ? { dayIdx: cuales[0].idx } : null);
+          else setAbierto(hay ? { llave, idx: cuales[0].idx, vacio: null } : { llave, idx: selectedIdx, vacio: clave });
+        },
+        etiqueta: `${clave} ${numero}${esHoy ? ', hoy' : ''}${!hay ? ': sin sesión' : hecho ? ': hecha' : ''}`,
+      };
+    });
+  };
   // El título nunca junta las sesiones con «+» ni arrastra «· ~70 min»: ver `lib/sesiones.js`.
-  const selectedDayName = sinDuracion(selectedDay.name || '')
+  const selectedDayName = selectedDay ? (sinDuracion(selectedDay.name || '')
     || textoDeSesiones(sesionesDelTitulo(selectedDay))
-    || selectedDay.day;
+    || selectedDay.day) : 'Esta semana no tiene sesiones';
   /* Dos entradas el mismo día de la semana (mañana y tarde) son UN día con dos tarjetas, igual que
      un doble de antes: una por sesión, cada una con el color de su tipo y su botón de terminar. */
-  const hermanas = hermanasDelDia(week, selectedIdx);
+  const hermanas = selectedDay ? hermanasDelDia(week, selectedIdx) : [];
   const agrupadas = hermanas.length > 1;
 
   const nombreDelVacio = vacio ? weekdayLabel(vacio) : '';
@@ -1216,16 +1266,6 @@ const WeekDetail = ({
           : (hermanas.length > 2 ? `${hermanas.length} sesiones` : (agrupadas ? 'Doble sesión' : selectedDayName))}
       </h1>
 
-      {week.emph && (
-        <div style={{
-          marginBottom: 12, borderLeft: `3px solid ${LT.warning}`, fontSize: 13,
-          color: LT.text, lineHeight: 1.55, padding: '8px 13px',
-          background: LT.warning + '0D', borderRadius: '0 8px 8px 0',
-        }}>
-          {week.emph}
-        </div>
-      )}
-
       {/* LA TIRA DE DÍAS, con la fecha de verdad.
 
           Antes eran pestañas con el nombre del día y un subrayado. Andrés pidió
@@ -1235,29 +1275,19 @@ const WeekDetail = ({
 
           Salen los SIETE días, no solo los que entrena: así se ve de un vistazo
           cuántos descansos hay. Los días sin sesión se ven tenues, pero se tocan: abajo sale «Sin sesión este día» (7 dic 2026).
-          Reestructura visual (15 oct 2026): es la misma pieza que la tira de Home (`BotonDeDia`). */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 16 }}>
-        {diasDeEstaSemana().map(({ clave, numero, esHoy }) => {
-          const cuales = week.days.map((d, idx) => ({ d, idx })).filter((x) => x.d.day === clave);
-          const primero = cuales[0];
-          const hay = !!primero;
-          const seleccionado = vacio ? clave === vacio : (hay && cuales.some((x) => x.idx === selectedIdx));
-          const hecho = hay && cuales.every((x) => sessionsData[idDeSesion(phase.id, week.num, x.idx)]?.completed);
-          // La que dejó a medias: el punto lleva un anillo, como antes.
-          const empezada = hay && cuales.some((x) => activeSessionId === idDeSesion(phase.id, week.num, x.idx));
-          const dcat = hay ? tipoDeSesion(primero.d) : null;
-          const descanso = hay && cuales.every((x) => esDescanso(x.d));
+          Reestructura visual (15 oct 2026): es la misma pieza que la tira de Home (`BotonDeDia`), y desde el 12 dic 2026 se desliza como ella (`TiraDeEntrenar`). */}
+      {(selectedDay || seDesliza) && <TiraDeEntrenar pagina={pagina} hasta={semanas.hasta} alCambiar={alCambiarSemana} dias={diasDeLaTira} />}
 
-          return (
-            <BotonDeDia
-              key={clave} corto={clave} numero={numero} puesto={seleccionado} esHoy={esHoy} apagado={!hay}
-              hecho={hecho} empezada={empezada} puntos={hay && !descanso ? [dcat.c] : []}
-              onClick={() => { if (hay) { setVacioElegido(null); setSelectedIdx(primero.idx); } else setVacioElegido({ clave, week }); }}
-              etiqueta={`${clave} ${numero}${esHoy ? ', hoy' : ''}${!hay ? ': sin sesión' : hecho ? ': hecha' : ''}`}
-            />
-          );
-        })}
-      </div>
+      {/* La nota de la semana va DEBAJO de la tira (12 dic 2026): cambia con cada semana, y arriba empujaba la tira mientras se desliza. */}
+      {week.emph && (
+        <div style={{
+          marginBottom: 12, borderLeft: `3px solid ${LT.warning}`, fontSize: 13,
+          color: LT.text, lineHeight: 1.55, padding: '8px 13px',
+          background: LT.warning + '0D', borderRadius: '0 8px 8px 0',
+        }}>
+          {week.emph}
+        </div>
+      )}
 
       {/* ESTÁS VIENDO OTRO DÍA.
           Andrés, 24 sep 2026: "si te metes a ver algún otro día pierdes la
@@ -1269,50 +1299,25 @@ const WeekDetail = ({
           salidas: volver al tuyo, o quedarte con este. Quedarse lo cambia de
           verdad —la portada pasa a decir que hoy te toca este— y solo por hoy:
           mañana vuelve a mandar el calendario. */}
-      {!vacio && !esDescanso(selectedDay) && !(miDia && miDia.phase.id === phase.id
+      {!vacio && selectedDay && !esDescanso(selectedDay) && !(miDia && miDia.phase.id === phase.id
         && miDia.week.num === week.num && hermanas.some((h) => h.idx === miDia.dayIdx)) && (
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
-          background: LT.surface, border: 'none', borderRadius: 14,
-          padding: '11px 13px', marginBottom: 14,
-        }}>
-          <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 800, color: LT.text }}>
-              Estás viendo {weekdayLabel(selectedDay.day)}
-              {deCorrido && miDia && (miDia.week.num !== week.num || miDia.phase.id !== phase.id)
-                ? ` · Semana ${semanaDeCorrido}` : ''}
-              {!deCorrido && miDia && miDia.week.num !== week.num ? ` · Semana ${week.num}` : ''}
-              {!deCorrido && miDia && miDia.phase.id !== phase.id ? ` de ${phase.name}` : ''}
-            </div>
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: LT.text3, marginTop: 2 }}>
-              {miDia
-                ? `Hoy te toca: ${(() => {
-                  // Un día con dos entradas (mañana y tarde) dice sus dos sesiones.
-                  const deHoy = hermanasDelDia(miDia.week, miDia.dayIdx).map((h) => h.day);
-                  return (deHoy.length > 1 ? textoDeSesiones(sesionesDelTitulo(deHoy)) : '')
-                    || sinDuracion(miDia.day?.name || '')
-                    || textoDeSesiones(sesionesDelTitulo(miDia.day))
-                    || tipoDeSesion(miDia.day).label;
-                })()}`
-                : 'Hoy no tienes sesión.'}
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: 7, flexShrink: 0 }}>
-            {miDia && (
-              <button
-                type="button"
-                onClick={onVolverAMiDia}
-                style={{
-                  padding: '9px 13px', borderRadius: 11, cursor: 'pointer', touchAction: 'manipulation',
-                  border: 'none', background: LT.bg, color: LT.text,
-                  fontFamily: FONT, fontSize: 13, fontWeight: 800,
-                }}
-              >
-                Volver a mi día
-              </button>
-            )}
-          </div>
-        </div>
+        <AvisoDeOtroDia
+          // De qué semana, si no es donde va (aunque hoy no tenga sesión).
+          viendo={[
+            weekdayLabel(selectedDay.day),
+            pagina !== 0 ? ` · Semana ${deCorrido ? semanaDeCorrido : week.num}` : '',
+            pagina !== 0 && !deCorrido && semanas.semanaDe(0)?.phase.id !== phase.id ? ` de ${phase.name}` : '',
+          ].join('')}
+          hoyToca={miDia ? (() => {
+            // Un día con dos entradas (mañana y tarde) dice sus dos sesiones.
+            const deHoy = hermanasDelDia(miDia.week, miDia.dayIdx).map((h) => h.day);
+            return (deHoy.length > 1 ? textoDeSesiones(sesionesDelTitulo(deHoy)) : '')
+              || sinDuracion(miDia.day?.name || '')
+              || textoDeSesiones(sesionesDelTitulo(miDia.day))
+              || tipoDeSesion(miDia.day).label;
+          })() : null}
+          onVolver={miDia || pagina ? onVolverAMiDia : null}
+        />
       )}
 
       {vacio ? (
@@ -1320,8 +1325,8 @@ const WeekDetail = ({
         <div style={{ background: LT.surface, border: 'none', borderRadius: 16, padding: 18, marginBottom: 14 }}>
           <div style={{ fontSize: 16, fontWeight: 800, color: LT.text }}>Sin sesión este día</div>
         </div>
-      ) : agrupadas ? (
-        <>
+      ) : !selectedDay ? null : agrupadas ? (
+        <Fragment key={llave}>
           {/* Una tarjeta por sesión, cerradas (se ve de un vistazo todo lo que toca), y lo demás —notas del
               día, «Tus notas» y el porqué científico— UNA sola vez y hasta abajo: igual que `PlanUnificado`. */}
           {hermanas.map(({ idx }) => (
@@ -1338,12 +1343,12 @@ const WeekDetail = ({
               partes={['notasDelDia']}
             />
           ))}
-        </>
+        </Fragment>
       ) : (
         /* UNA sola sesión también va en tarjeta (3 dic 2026, «Despliegue de rutinas»): el mismo look que con dos, pero ABIERTA para que
            «Iniciar entreno» siga a un toque. Las notas del día salen una vez, fuera y abajo (ver `CuerpoDelDia`). */
         <CuerpoDelDia
-          phase={phase} week={week} dayIdx={selectedIdx}
+          key={llave} phase={phase} week={week} dayIdx={selectedIdx}
           sessionsData={sessionsData} updateSession={updateSession} oneRMs={oneRMs}
           entarjetas abiertasPorDefecto
         />
@@ -1352,7 +1357,19 @@ const WeekDetail = ({
       {/* La puerta al programa completo, al final y en voz baja. Antes era lo
           primero de la pantalla y encima era el camino de vuelta obligatorio;
           ahora abre una hoja encima y no se sale de aquí. */}
-      {onVerPrograma && (
+      {onVerPrograma && !selectedDay && (
+        <button
+          type="button" onClick={onVerPrograma} className="kp-press"
+          style={{
+            display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 48, padding: '0 18px', borderRadius: 14,
+            border: 'none', background: LT.blue, color: '#fff', cursor: 'pointer', fontFamily: FONT, fontSize: 15, fontWeight: 800,
+          }}
+        >
+          Ver todo el programa
+          <ChevronRight size={16} />
+        </button>
+      )}
+      {onVerPrograma && selectedDay && (
         <button
           type="button"
           onClick={onVerPrograma}
@@ -1378,7 +1395,7 @@ const WeekDetail = ({
  * `partes` dice cuál pieza dibuja (ver `CuerpoDelDia`). No hay un bloque por persona: las
  * sesiones de todos van juntas, y lo demás sale una sola vez, hasta abajo.
  */
-const FuenteDelDia = ({ fuente, store, setStore, oneRMs, partes, autor, abiertas }) => {
+const FuenteDelDia = ({ fuente, store, setStore, oneRMs, partes, autor, abiertas, fecha }) => {
   const { programa, phase, week, idx } = fuente;
   const sessionsData = useMemo(() => registrosDe(programa, store), [programa, store]);
   const updateSession = useCallback(
@@ -1389,7 +1406,7 @@ const FuenteDelDia = ({ fuente, store, setStore, oneRMs, partes, autor, abiertas
     <CuerpoDelDia
       phase={phase} week={week} dayIdx={idx}
       sessionsData={sessionsData} updateSession={updateSession} oneRMs={oneRMs}
-      partes={partes} entarjetas abiertasPorDefecto={abiertas} autor={autor}
+      partes={partes} entarjetas abiertasPorDefecto={abiertas} autor={autor} fecha={fecha}
     />
   );
   return (
@@ -1419,20 +1436,35 @@ const FuenteDelDia = ({ fuente, store, setStore, oneRMs, partes, autor, abiertas
  * y el porqué científico.
  */
 const PlanUnificado = ({
-  programas, store, setStore, oneRMs, vista, semanaActual, filtro, onFiltro, autores, onVerPrograma, onClaveVista, foco,
+  programas, store, setStore, oneRMs, vista, filtro, onFiltro, autores, onVerPrograma, onClaveVista, foco,
+  hoy, semanas, pagina, llave, alCambiarSemana, hoyToca, onVolverAMiDia,
 }) => {
-  const dias = useMemo(() => semanaUnificada(programas, store, { vista }), [programas, store, vista]);
   const visibles = useCallback(
     (d) => d.fuentes.filter((f) => !filtro || autorDe(f.programa) === filtro),
     [filtro],
   );
-  // Abre en el día que se pidió, o en hoy; si ese día no tiene nada, en el primero que sí.
-  const [clave, setClave] = useState(() => {
-    const quiere = vista?.dia ?? weekdayToday();
-    const conSesion = (c) => { const d = dias.find((x) => x.clave === c); return !!d && visibles(d).length > 0; };
-    return conSesion(quiere) ? quiere : (dias.find((d) => visibles(d).length > 0)?.clave ?? quiere);
-  });
-  useEffect(() => { onClaveVista?.(clave); }, [clave, onClaveVista]);
+  /* Una semana de la tira (`n`: 0 = esta): la del coach en esa página y, desde esta semana en adelante, los programas aparte en SUS semanas de esas mismas fechas. */
+  const cuenta = useCallback((n, queVista) => semanaUnificada(programas, store, { vista: queVista, hoy: fechaDePagina(n, hoy), conAparte: n >= 0 })
+    .map((d) => ({ ...d, esHoy: n === 0 && d.esHoy })), [programas, store, hoy]);
+  const dias = useMemo(() => cuenta(pagina, vista), [cuenta, pagina, vista]);
+  const semanaDe = (n) => {
+    if (n === pagina) return dias;
+    const s = semanas.semanaDe(n);
+    return cuenta(n, s && { faseId: s.phase.id, semana: s.week.num });
+  };
+  const fechaVista = useMemo(() => (pagina ? fechaDePagina(pagina, hoy) : undefined), [pagina, hoy]); // esta semana, la del reloj: como siempre
+  // Abre en el día que se pidió, o en hoy; si ese día no tiene nada (o es otra semana), en el primero que sí. Vale para UNA semana (`llave`): ver `WeekDetail`.
+  const abre = () => {
+    const quiere = vista?.dia ?? (pagina ? null : weekdayToday());
+    const conSesion = dias.filter((d) => visibles(d).length > 0);
+    const primero = conSesion.find((d) => visibles(d).some((f) => !f.descanso)) ?? conSesion[0];
+    return { llave, clave: conSesion.some((d) => d.clave === quiere) ? quiere : (primero?.clave ?? quiere ?? 'Lun') };
+  };
+  const [abierto, setAbierto] = useState(abre);
+  const actual = abierto.llave === llave ? abierto : abre();
+  if (actual !== abierto) setAbierto(actual);
+  const { clave } = actual;
+  useEffect(() => { onClaveVista?.(clave); }, [clave, llave, onClaveVista]);
 
   const dia = dias.find((d) => d.clave === clave) ?? dias[0];
   const fuentes = visibles(dia);
@@ -1457,7 +1489,7 @@ const PlanUnificado = ({
     return () => cancelAnimationFrame(cuadro);
   }, [foco, primera]);
   const nombreDia = weekdayLabel(dia.clave);
-  const titulo = semanaActual && dia.esHoy
+  const titulo = dia.esHoy
     ? `Hoy · ${nombreDia}`
     : nombreDia.charAt(0).toUpperCase() + nombreDia.slice(1);
 
@@ -1473,23 +1505,29 @@ const PlanUnificado = ({
       <FiltroDeAutor autores={autores} filtro={filtro} onFiltro={onFiltro} style={{ marginBottom: 12 }} />
 
       {/* La tira de la semana: cada punto es de un color, el de quien puso esa sesión. */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 16 }}>
-        {dias.map((d) => {
+      <TiraDeEntrenar
+        pagina={pagina} hasta={semanas.hasta} alCambiar={alCambiarSemana}
+        dias={(n) => semanaDe(n).map((d) => {
           const fs = visibles(d);
           const hay = fs.length > 0;
-          const seleccionado = d.clave === clave;
           const hecho = hay && fs.every((f) => f.hecha);
           const descanso = hay && fs.every((f) => f.descanso);
-          const colores = [...new Set(fs.filter((f) => !f.descanso).map((f) => f.programa.color ?? LT.blue))].slice(0, 3);
-          return (
-            <BotonDeDia
-              key={d.clave} corto={d.clave} numero={d.numero} puesto={seleccionado} esHoy={d.esHoy} apagado={!hay}
-              hecho={hecho} puntos={hay && !descanso ? colores : []} onClick={() => setClave(d.clave)}
-              etiqueta={`${d.clave} ${d.numero}${d.esHoy ? ', hoy' : ''}${!hay ? ': sin sesión' : hecho ? ': hecha' : ''}`}
-            />
-          );
+          return {
+            corto: d.clave, numero: d.numero, puesto: n === pagina && d.clave === clave, esHoy: d.esHoy, apagado: !hay, hecho,
+            puntos: hay && !descanso ? [...new Set(fs.filter((f) => !f.descanso).map((f) => f.programa.color ?? LT.blue))].slice(0, 3) : [],
+            onClick: () => { if (n !== pagina) alCambiarSemana(n, { dia: d.clave }); else setAbierto({ llave, clave: d.clave }); },
+            etiqueta: `${d.clave} ${d.numero}${d.esHoy ? ', hoy' : ''}${!hay ? ': sin sesión' : hecho ? ': hecha' : ''}`,
+          };
         })}
-      </div>
+      />
+
+      {/* En otra semana: cuál es y cómo regresar a la de hoy. */}
+      {pagina !== 0 && (
+        <AvisoDeOtroDia
+          viendo={`${nombreDia} ${fechaDeLaSemana(dias.indexOf(dia), fechaDePagina(pagina, hoy)).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })}`}
+          hoyToca={hoyToca} onVolver={onVolverAMiDia}
+        />
+      )}
 
       {fuentes.length === 0 ? (
         <div style={{ background: LT.surface, border: 'none', borderRadius: 16, padding: 18, marginBottom: 14 }}>
@@ -1501,16 +1539,16 @@ const PlanUnificado = ({
         <>
           {fuentes.map((f) => (
             <FuenteDelDia
-              key={`s-${f.programa.id}-${f.phase.id}-${f.week.num}-${f.idx}`}
-              fuente={f} store={store} setStore={setStore} oneRMs={oneRMs}
+              key={`s-${f.programa.id}-${f.phase.id}-${f.week.num}-${f.idx}-${llave}`}
+              fuente={f} fecha={fechaVista} store={store} setStore={setStore} oneRMs={oneRMs}
               partes={['sesiones']} autor={autorDeLaTarjeta(f)}
               abiertas={totalTarjetas <= 1 || foco === `${f.programa.id}-${f.idx}`}
             />
           ))}
           {fuentes.map((f) => (
             <FuenteDelDia
-              key={`n-${f.programa.id}-${f.phase.id}-${f.week.num}-${f.idx}`}
-              fuente={f} store={store} setStore={setStore} oneRMs={oneRMs} partes={['notasDelDia']}
+              key={`n-${f.programa.id}-${f.phase.id}-${f.week.num}-${f.idx}-${llave}`}
+              fuente={f} fecha={fechaVista} store={store} setStore={setStore} oneRMs={oneRMs} partes={['notasDelDia']}
             />
           ))}
         </>
@@ -2401,6 +2439,10 @@ export default function TrainingApp() {
       const c = cursorDePrograma(p, store, hoy);
       return c ? Math.max(mas, semanasPorDelante(p.phases, c)) : mas;
     }, 0), [programas, store, hoy]);
+  // Las semanas de la tira de «Entrenar»: las mismas que en Home. Un programa aparte abierto solo cuenta las suyas.
+  const enEquipo = hayEquipo && !!programaActivo?.esPrincipal;
+  const semanas = useMemo(() => semanasDeEntrenar({ plan: PLAN, kind, cursor, equipo: enEquipo ? semanasDelEquipo : 0 }), [PLAN, kind, cursor, enEquipo, semanasDelEquipo]);
+  const pagina = semanas.paginaDe(view);
   const reanudaPrograma = useCallback((programa) => setStore((prev) => {
     const clave = claveDeCursor(programa);
     const actual = cursorDePrograma(programa, prev);
@@ -2449,10 +2491,13 @@ export default function TrainingApp() {
     setView((v) => ({ ...vista, salto: (v.salto ?? 0) + 1 }));
   };
   // La semana del plan (la del coach) que cae en una fecha futura: para abrir ahí una sesión que se vio en la tira de Home.
-  const vistaEnFecha = (fecha) => {
-    const r = resolveCursor(PLAN, cursorAlDia(PLAN, cursor, fecha));
-    return r ? { level: 'week', phase: r.phase, week: r.week } : vistaDelPlan();
+  const vistaEnPagina = (n) => {
+    const s = semanas.semanaDe(n);
+    return s ? { level: 'week', ...s } : vistaDelPlan();
   };
+  const vistaEnFecha = (fecha) => vistaEnPagina(paginaDeFecha(fecha, hoy));
+  // La tira de «Entrenar» llegó a otra semana (`dia`: el que se tocó, si se tocó uno de la semana de al lado a medio deslizar).
+  const irASemana = (n, dia = null) => setView((v) => ({ ...vistaEnPagina(n), ...dia, salto: v.salto }));
   /* Cambiar de pestaña desde el tablero. La pestaña "Plan" además coloca la
      vista: sin esto, "Ver mi plan" te dejaba donde estuviera `view`, que recién
      abierta la app es la lista de fases. El atleta pedía su plan y le salía un
@@ -2514,9 +2559,6 @@ export default function TrainingApp() {
     semana: view.week.num,
     dia: normalizaDia(view.dia ?? (view.dayIdx != null ? view.week.days?.[view.dayIdx]?.day : undefined)),
   } : null), [view]);
-  const esSemanaActual = !!view.week && (kind === 'weekly'
-    || (!!cursorSession && cursorSession.phase.id === view.phase?.id && cursorSession.week.num === view.week.num));
-  // La hoja marca «VIENDO» el día que se está mirando: se le dice cuál (la posición del primero que coincide).
   const alVerClave = useCallback((clave) => {
     const idx = (view.week?.days ?? []).findIndex((d) => normalizaDia(d.day) === clave);
     setDiaVisto(idx >= 0 ? idx : null);
@@ -2610,12 +2652,15 @@ export default function TrainingApp() {
        siempre, de un solo programa. */
     if (!view.week) {
       content = <PlanLoadingState />;
-    } else if (hayEquipo && programaActivo?.esPrincipal) {
+    } else if (enEquipo) {
       content = (
         <PlanUnificado
-          key={`${view.phase?.id}-${view.week.num}-${view.dia ?? view.dayIdx ?? ''}-${view.salto ?? 0}`}
+          llave={`${view.phase?.id}-${view.week.num}-${view.mas ?? 0}-${view.dia ?? view.dayIdx ?? ''}-${view.salto ?? 0}`}
+          hoy={hoy} semanas={semanas} pagina={pagina} alCambiarSemana={irASemana}
+          hoyToca={textoDeSesiones(sesionesDelTitulo(entradasHoy.map((e) => e.day)))}
+          onVolverAMiDia={() => setView((v) => ({ ...vistaDelPlan(), salto: (v.salto ?? 0) + 1 }))}
           programas={programas} store={store} setStore={setStore} oneRMs={oneRMs}
-          vista={vistaUnificada} semanaActual={esSemanaActual} foco={view.foco}
+          vista={vistaUnificada} foco={view.foco}
           filtro={filtroVigente} onFiltro={setFiltro} autores={autores}
           onVerPrograma={() => setProgramaAbierto(true)}
           onClaveVista={alVerClave}
@@ -2624,15 +2669,15 @@ export default function TrainingApp() {
     } else {
       const dia = (
         <WeekDetail
-          key={`${programaActivo?.id}-${view.phase?.id}-${view.week?.num}-${view.salto ?? 0}`}
+          key={programaActivo?.id} salto={view.salto} hoy={hoy} semanas={semanas} pagina={pagina} alCambiarSemana={irASemana}
           phase={view.phase} week={view.week} dayIdx={view.dayIdx}
           onVerPrograma={() => setProgramaAbierto(true)}
           sessionsData={sessionsData} updateSession={updateSession} oneRMs={oneRMs}
           activeSessionId={activeSessionId}
           miDia={miDia}
           onDiaVisto={setDiaVisto}
-          onVolverAMiDia={() => miDia && setView((v) => ({
-            level: 'week', phase: miDia.phase, week: miDia.week, dayIdx: miDia.dayIdx, salto: (v.salto ?? 0) + 1,
+          onVolverAMiDia={() => setView((v) => ({
+            ...(miDia ? { level: 'week', phase: miDia.phase, week: miDia.week, dayIdx: miDia.dayIdx } : vistaDelPlan()), salto: (v.salto ?? 0) + 1,
           }))} />
       );
       // Un programa aparte (de otro profesional) se abre solo: arriba, de quién es y cómo volver.

@@ -72,7 +72,8 @@ export function cursorDePrograma(programa, store, hoy = new Date()) {
   // Un plan comprado empieza donde lo dejó la compra (fase de entrada y semana en que se compró); sin eso, el calendario contaría desde el día en que abra la app.
   // Si el guardado no cabe en el plan: semana más cercana (mismo plan editado) o el principio (plan nuevo). Ver `reparaCursor`.
   const base = reparaCursor(programa.phases, guardado, { base: programa.cursorBase }).cursor;
-  return cursorAlDia(programa.phases, base, hoy);
+  // Un programa aparte que nunca se ha abierto no trae semana de arranque: cuenta desde hoy. Sin esto, sus semanas que vienen repetían la de hoy.
+  return cursorAlDia(programa.phases, base && !base.fijadoEn ? cursorAlDia(programa.phases, base) : base, hoy);
 }
 
 /** Fase y semana de calendario en que va el atleta dentro de un programa. */
@@ -261,12 +262,14 @@ export function entradasDeHoy(programas, store, hoy = new Date()) {
  * Cada programa se ubica por su propio puntero, salvo con `vista` —{ faseId,
  * semana }—: entonces se enseña ESA semana de la línea del coach (y lo pegado a
  * ella, que tiene las mismas semanas). Los programas aparte van en su propia
- * línea de tiempo y solo salen cuando se mira la semana en que va el atleta.
+ * línea de tiempo y solo salen cuando se mira la semana en que va el atleta, o con
+ * `conAparte` (la tira de «Entrenar», 12 dic 2026): ahí `hoy` es un día de la semana que
+ * se mira y cada uno sale en la suya de esas fechas.
  *
  * Un descanso solo se cuenta si no hay otra sesión ese día: «Descanso» al lado
  * de la sesión del fisio sería una contradicción.
  */
-export function semanaUnificada(programas, store, { vista = null, hoy = new Date() } = {}) {
+export function semanaUnificada(programas, store, { vista = null, hoy = new Date(), conAparte = false } = {}) {
   const dias = diasDeEstaSemana(hoy).map((d) => ({ ...d, fuentes: [] }));
   const principal = (programas ?? []).find((p) => p.esPrincipal) ?? null;
   const cursorCoach = principal ? cursorDePrograma(principal, store, hoy) : null;
@@ -282,7 +285,7 @@ export function semanaUnificada(programas, store, { vista = null, hoy = new Date
       phase = (programa.phases ?? []).find((f) => f.id === vista.faseId) ?? null;
       week = phase?.weekData?.find((w) => w.num === vista.semana) ?? null;
     }
-    if (!week && (!vista || esSemanaActual)) {
+    if (!week && (!vista || esSemanaActual || (conAparte && !delCoach))) {
       ({ phase, week } = ubicacion(programa, cursorDePrograma(programa, store, hoy)));
     }
     if (!week) return;
