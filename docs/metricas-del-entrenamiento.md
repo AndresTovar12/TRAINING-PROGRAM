@@ -24,6 +24,10 @@ Canvas «Entrenos y métricas · propuesta», tablero «Ficha».
 - **Nivel 2, la página** (`MetricasDelAtleta.jsx`). En la compu del coach ocupa el lugar de la ficha (`enPagina`); en el teléfono y en la app del atleta es una pantalla completa. `abrirEn`: `'importar'`, `'umbrales'`, `'salud'`, `{ dia }`, `{ semana }` o `{ sesion }`.
 - **El plan** no se vuelve a pedir: la ficha del coach ya lo tiene y lo manda en `plan`; en la app del atleta sale de `PlanContext`. Se arma solo lo de las semanas que se ven.
 
+### La fila «Apple Watch» de la ficha (`lib/relojVistoPorElCoach.js`)
+
+Hay DOS caminos para los entrenos del reloj. Conectar Apple Salud crea la fila `apple_salud` de `dispositivos_conectados`. Nuestra app del reloj manda los suyos sin eso (`metricas.llego_del_reloj`), así que un atleta puede entrenar con el reloj y no tener fila. Por eso mandan los datos: con fila o con entrenos del reloj, «Conectado»; sin ninguna de las dos, «No conectado»; si algo no se pudo leer y no alcanza para saber, la fila no sale. La recuperación (sueño, pulso en reposo, HRV) solo llega conectando Apple Salud.
+
 ### Qué semana del plan fue cada semana (`lib/semanasDelPlan.js`)
 
 El plan NO guarda fechas: solo dónde va hoy (`wr:cursor`) y cuándo se terminó cada sesión. Con eso:
