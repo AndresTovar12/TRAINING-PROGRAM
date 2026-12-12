@@ -513,3 +513,12 @@ func avanceConElIphone(_ e: EntrenoGuardado, sesion: String?, marcada: String?, 
           let i = e.indiceActual, let j = e.pasos.firstIndex(where: { $0.c == clave }), j >= i, !e.pasos[j].esDescanso else { return nil }
     return AvanceConElIphone(hasta: j, hora: min(t, ahora))
 }
+
+/// El toque que viaja al iPhone por una marca del reloj. `reps`, `kg` (en kilos) y `seg` solo van si la marca los tiene: sin ellos, el iPhone anota lo del plan.
+func toqueDeLaMarca(_ m: MarcaDelReloj, accion: String, clave: String, id: String) -> [String: Any] {
+    var toque: [String: Any] = ["accion": accion, "clave": clave, "t": m.t, "id": id]
+    if let reps = m.reps { toque["reps"] = reps }
+    if let kg = m.kg { toque["kg"] = kg }
+    if let seg = m.seg { toque["seg"] = seg }
+    return toque
+}

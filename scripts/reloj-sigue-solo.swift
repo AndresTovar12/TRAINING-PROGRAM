@@ -96,4 +96,13 @@ do {
     r = llega(&e, "0.2.0", s(230), ahora: s(231))
     ok("marcarla después en el iPhone sí cuenta", r)
 }
+do {
+    var e = solo()
+    e.terminaDescanso(en: s(150))
+    e.listo(reps: "6", kg: "77.5", en: s(200))
+    let t = toqueDeLaMarca(e.hechos["0.2.0"]!, accion: "listo", clave: "0.2.0", id: "e1:0.2.0")
+    ok("el toque de una serie lleva lo que se cambió en el reloj", t["reps"] as? String == "6" && t["kg"] as? String == "77.5" && t["seg"] == nil && t["t"] as? Double == s(200))
+    let d = toqueDeLaMarca(e.hechos["d.0.1.0"]!, accion: "listo", clave: "d.0.1.0", id: "e1:d.0.1.0")
+    ok("sin cambios, el toque va como siempre", Set(d.keys) == ["accion", "clave", "t", "id"])
+}
 exit(fallas == 0 ? 0 : 1)

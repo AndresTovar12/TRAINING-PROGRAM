@@ -174,7 +174,11 @@ final class ReceptorDelReloj: NSObject, WCSessionDelegate {
     private func recibeAccionGuiada(_ m: [String: Any]) {
         guard let accion = m["accion"] as? String, let clave = m["clave"] as? String, let t = m["t"] as? Double else { return }
         let id = (m["id"] as? String) ?? UUID().uuidString
-        let toque: [String: Any] = ["id": id, "accion": accion, "clave": clave, "t": t]
+        var toque: [String: Any] = ["id": id, "accion": accion, "clave": clave, "t": t]
+        // Lo que se cambió en esa serie en el reloj (12 dic 2026): reps y kilos (texto) y segundos.
+        if let reps = m["reps"] as? String { toque["reps"] = reps }
+        if let kg = m["kg"] as? String { toque["kg"] = kg }
+        if let seg = m["seg"] as? Int { toque["seg"] = seg }
         disco.sync {
             var lista = (UserDefaults.standard.array(forKey: llaveAcciones) as? [[String: Any]]) ?? []
             guard !lista.contains(where: { ($0["id"] as? String) == id }) else { return }

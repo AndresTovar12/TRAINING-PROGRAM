@@ -132,7 +132,24 @@ export function alcanzaLoQueVencio(plan, registro, ahora, { kilosDe = () => null
 }
 
 /**
- * Los toques del reloj (`[{ accion: 'listo' | 'siguiente', clave, t }]`), cada uno a SU hora y en orden, sobre el avance puesto al día (puro). Antes de cada
+ * Un toque del reloj tal como lo guardó el plugin → `{ id, accion, clave, t, real? }`, o `null` si no se entiende. `real`: lo que la persona cambió en esa serie en el
+ * reloj (`reps`, `kg` en kilos, `seg`), solo lo que traiga (12 dic 2026: antes se perdía y, si la sesión se terminaba en el iPhone, quedaba anotado lo del plan).
+ */
+export function leeToqueDelReloj(a) {
+  const id = String(a?.id ?? '');
+  const accion = String(a?.accion ?? '');
+  const clave = String(a?.clave ?? '');
+  const t = Number(a?.t);
+  if (!id || !clave || !(t > 0) || (accion !== 'listo' && accion !== 'siguiente')) return null;
+  const real = {};
+  if (Number(a.reps) > 0) real.reps = String(a.reps);
+  if (Number(a.kg) > 0) real.kg = String(a.kg);
+  if (Number(a.seg) > 0) real.seg = Number(a.seg);
+  return { id, accion, clave, t, ...(Object.keys(real).length ? { real } : null) };
+}
+
+/**
+ * Los toques del reloj (`[{ accion: 'listo' | 'siguiente', clave, t, real? }]`), cada uno a SU hora y en orden, sobre el avance puesto al día (puro). Antes de cada
  * uno, se alcanza lo que venció hasta su hora. Solo cuenta si su paso es el que tocaba a esa hora: uno ya hecho (repetido) o uno que no toca se ignora.
  * Al final, al día hasta `ahora`. Devuelve `{ registro, aplicadas }` (`aplicadas`: cuántas cambiaron algo).
  */
@@ -145,7 +162,7 @@ export function aplicaLoDelReloj(plan, registro, acciones, ahora, { kilosDe = ()
     r = alcanzaLoQueVencio(plan, r, t, { kilosDe, conPesoDe });
     const v = vistaDelEntreno(plan, r.entreno, t);
     if (v.estado === 'fin' || v.actual?.clave !== a.clave) continue;
-    if (a.accion === 'listo') r = aplicaAcciones(plan, r, [{ accion: 'serieHecha', clave: a.clave, t }], { kilosDe, conPesoDe });
+    if (a.accion === 'listo') r = aplicaAcciones(plan, r, [{ accion: 'serieHecha', clave: a.clave, t, real: a.real }], { kilosDe, conPesoDe });
     else if (a.accion === 'siguiente') r = { ...r, entreno: saltaPaso(plan, r.entreno, t, a.clave) };
     else continue;
     aplicadas += 1;
