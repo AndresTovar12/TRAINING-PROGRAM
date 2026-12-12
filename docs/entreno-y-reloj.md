@@ -310,7 +310,7 @@ Con «Teléfono y reloj», si el iPhone se apaga o se aleja, el entreno NO se de
 - **Si el iPhone vuelve y ahí se marca una serie, el reloj avanza con ella** (12 dic 2026). Cada estado lleva la última serie marcada y su hora (`marcada`, `marcadaMs`: `ultimaMarcada` en `lib/relojGuiado.js`). `avanceConElIphone` decide si avanza, a qué paso y desde qué hora: solo en la misma sesión, solo hacia adelante, solo con una serie (un descanso que acabó por tiempo no cuenta) y a la hora en que se marcó en el iPhone. Si el descanso que sigue ya venció, pasa al siguiente a su hora. Esas series llevan `iphone: true`: no se mandan otra vez. Vibra una vez, y durante 1.5 s no toma un «Listo» (sería el de la misma serie).
 - **Si el iPhone termina primero** (volvió y la persona cerró el entreno ahí), el reloj cierra su medición y manda un resultado «acompaña» sin la sesión: la sesión no se aplica dos veces.
 - **Límites.** En pausa no cambia de modo (quitaría la pausa solo). Un Set con reloj o un tramo con distancia que iba a la mitad vuelve a empezar en el reloj. Sin la sesión en el plan del reloj, sigue como antes (la cierra a los 45 min sin noticias).
-  «Deshacer» en el reloj no deshace en el iPhone lo que ya se le mandó.
+  «Deshacer» en el reloj también deshace esa serie en el iPhone (toque `deshacer`, 12 dic 2026), si es la última hecha ahí.
 - Pruebas: `scripts/prueba-reloj-sin-iphone.mjs`, sección 3, y `scripts/prueba-reloj-sigue-solo.mjs` (compila con Swift `CuentaSinIphone` y `avanceConElIphone`). Lo de Swift (`seguirSinTelefono`, `mandaMarcasNuevas` en `ModeloDelEntreno.swift`) no se puede correr sin un reloj: falta probarlo en uno real.
 
 ## 11. La pantalla de carrera (2 nov 2026)

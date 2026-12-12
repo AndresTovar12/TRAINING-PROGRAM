@@ -587,7 +587,13 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
         tramoVisto = [:]
         ultimoMinutoVibro = nil
         estadoAvisado = [:]
-        cambia { $0.deshaz(); $0.deshechoEn = ahoraMs() }
+        let ahora = ahoraMs()
+        var deshecha: String?
+        cambia { deshecha = $0.deshaz(); $0.deshechoEn = ahora }
+        // Si seguía solo, el iPhone ya tiene esa serie: se deshace allá también (12 dic 2026). Si no, al volver a marcarla con otro peso se quedaba el primero.
+        if let e = entreno, e.delGuiado == true, let clave = deshecha {
+            mandaToque(["accion": "deshacer", "clave": clave, "t": ahora, "id": "\(e.id):\(clave):deshacer:\(Int64(ahora))"])
+        }
         pagina = 1
     }
     func saltaEjercicio() {
@@ -1143,7 +1149,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             if let m = e.hechos[p.c] { marca = m; accion = "listo" } else if let m = e.saltados[p.c] { marca = m; accion = "siguiente" } else { continue }
             if marca.iphone == true { continue }
             marcasMandadas.insert(p.c)
-            mandaToque(toqueDeLaMarca(marca, accion: accion, clave: p.c, id: "\(e.id):\(p.c)"))
+            mandaToque(toqueDeLaMarca(marca, accion: accion, clave: p.c, id: "\(e.id):\(p.c):\(Int64(marca.t))"))
         }
     }
 
