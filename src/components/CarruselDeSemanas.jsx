@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /* EL CARRUSEL DE SEMANAS (Andrés, 16 oct 2026: «da la impresión de que se puede deslizar… el deslizamiento no acompaña el dedo»). Lo usan la tira de días de Home
-   (`TiraDeSemana`) y la fila de días de «Entrenos y métricas» (`Entrenos.jsx`, 12 dic 2026): una página por semana, del ancho de la caja. El desplazamiento es el NATIVO del
+   (`TiraDeSemana`), la de «Entrenar» (`TiraDeEntrenar`) y la fila de días de «Entrenos y métricas» (`Entrenos.jsx`, 12 dic 2026): una página por semana, del ancho de la caja. El desplazamiento es el NATIVO del
    teléfono: sigue al dedo, con inercia y con el «imán» que la deja en una semana entera. Al quedarse quieta en otra página avisa con `alCambiar(n)`; si la página cambia
    desde fuera («Volver a hoy», las flechas, el calendario), va a ella con animación. Tocar un día no se confunde con deslizar: si el dedo arrastró, el teléfono no manda el toque.
 
@@ -10,10 +10,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
      etiqueta(n)    cómo se llama esa página para quien usa lector de pantalla.
      hueco          px entre una semana y la otra (solo se ve al deslizar).
      cerca          con muchas semanas: dibuja solo las `cerca` de cada lado de la que se ve; las demás son espacio vacío. Se va moviendo al deslizar, antes de llegar.
+     sombra         px de aire abajo para la sombra del día elegido (la caja la cortaría); no mueve lo que sigue.
      estiloPagina   cómo acomoda sus días cada página. */
 const QUIETA_MS = 90;
 
-export default function CarruselDeSemanas({ cuantas, pagina, alCambiar, dibuja, etiqueta, etiquetaGeneral, hueco = 0, cerca = Infinity, estiloPagina }) {
+export default function CarruselDeSemanas({ cuantas, pagina, alCambiar, dibuja, etiqueta, etiquetaGeneral, hueco = 0, sombra = 0, cerca = Infinity, estiloPagina }) {
   const caja = useRef(null);
   const reloj = useRef(null);
   const conDedo = useRef(false);
@@ -83,7 +84,7 @@ export default function CarruselDeSemanas({ cuantas, pagina, alCambiar, dibuja, 
       ref={caja} onScroll={alMover} onTouchStart={() => { conDedo.current = true; }} onTouchEnd={suelta} onTouchCancel={suelta} className="sin-barra" aria-label={etiquetaGeneral}
       style={{
         display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', overscrollBehaviorX: 'contain', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none',
-        ...(hueco ? { margin: `0 ${-hueco / 2}px` } : null),
+        ...(hueco || sombra ? { margin: `0 ${-hueco / 2}px ${-sombra}px`, paddingBottom: sombra } : null),
       }}
     >
       {Array.from({ length: cuantas }, (_, n) => {
