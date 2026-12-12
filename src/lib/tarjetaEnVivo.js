@@ -308,6 +308,7 @@ export function avisoDelPasoPorTiempo(paso) {
  *
  * Es seguro repetirla: una serie ya marcada no se vuelve a marcar, y «+15» solo suma si ese descanso es el que va. Una acción de un paso que ya no existe
  * (el coach cambió el plan) se ignora. Escribe también el registro de siempre (`exercises[idx]`: reps y peso planeados), como el «Listo» de la página.
+ * `real` (`{ reps, kg, seg }`, solo del reloj): lo que la persona cambió en esa serie; se anota en lugar de lo del plan.
  * `kilosDe(p)` → `{ kg }` o `null`; `conPesoDe(p)` → si el ejercicio lleva peso.
  */
 export function aplicaAcciones(plan, registro, acciones, { kilosDe = () => null, conPesoDe = () => false } = {}) {
@@ -324,9 +325,9 @@ export function aplicaAcciones(plan, registro, acciones, { kilosDe = () => null,
     }
     if (a.accion !== 'serieHecha' && a.accion !== 'empezarYa') continue;
     if (av.hechos[p.clave]) continue;
-    r = { ...r, entreno: marcaListo(plan, r.entreno, t, undefined, p.clave) };
+    r = { ...r, entreno: marcaListo(plan, r.entreno, t, a.real, p.clave) };
     if (p.tipo === 'ejercicio' && p.idx !== undefined) {
-      const dato = exDataTrasListo({ paso: p, exData: r.exercises?.[p.idx], kgPlaneados: kilosDe(p)?.kg ?? null, conPeso: !!conPesoDe(p) });
+      const dato = exDataTrasListo({ paso: p, exData: r.exercises?.[p.idx], kgPlaneados: kilosDe(p)?.kg ?? null, conPeso: !!conPesoDe(p), real: a.real });
       if (dato) r = { ...r, exercises: { ...(r.exercises || {}), [p.idx]: dato } };
     }
   }
