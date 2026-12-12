@@ -130,6 +130,20 @@ export function conVueltaAnotada(exData, i, dato) {
   return { ...exData, vueltas, ...resumenDeVueltas(vueltas) };
 }
 
+/**
+ * Lo mismo, sin lo que se anotó en una vuelta (`campos`: 'weight', 'repsHechas', 'unidadHecha'), con el resumen rehecho. `i` = null: un ejercicio de una sola serie.
+ * Es para deshacer una serie que se marcó en el reloj con otro peso.
+ */
+export function sinLoAnotado(exData, i, campos) {
+  const sin = (x) => Object.fromEntries(Object.entries(esObjeto(x) ? x : {}).filter(([k]) => !campos.includes(k)));
+  if (i === null) return sin(exData);
+  if (!esObjeto(exData?.vueltas) || !esObjeto(exData.vueltas[i])) return exData;
+  const vueltas = { ...exData.vueltas, [i]: sin(exData.vueltas[i]) };
+  const { weight, repsHechas, ...resto } = exData;
+  void weight; void repsHechas;
+  return { ...resto, vueltas, ...resumenDeVueltas(vueltas) };
+}
+
 /** En cuántas de las `total` vueltas hay algo anotado. */
 export function vueltasAnotadas(exData, total) {
   let n = 0;
