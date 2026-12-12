@@ -367,3 +367,15 @@ Las tres capas y la salida van en UNA llamada a `addPolylines` y se quitan junta
 - WebKit con perfil de iPhone (SE 375×667 y 430×932), página temporal `qa-carrera.html` / `qa-carrera-nativo.html` (excluidas de git; cronómetro, reloj y guardado falsos; servidor en el 5173 con `--mode production` para que el archivo del mapa deje entrar): nada se encima, ningún número se corta, cada botón recibe su toque (`elementFromPoint`), pausa y regreso desde las dos vistas, «Finalizar» manteniendo guarda y soltarlo antes no, el aviso de 12 s, gimnasio con y sin pulso, y con el puente falso: tres capas en una llamada y 12 px entre los botones del mapa y la tarjeta.
 - El Swift se revisó con `swiftc -typecheck` contra el SDK de macOS con imitaciones (ActivityKit, Capacitor; `AppIntent` en lugar de `LiveActivityIntent`, que no existe en macOS). El parche se probó aplicándolo sobre el paquete recién bajado.
 - **Solo en el iPhone:** la línea de verdad sobre MapKit (halo, borde, degradado, sin parpadeo), la cámara y la brújula con el mapa vivo detrás de los números, el botón de la pantalla bloqueada, el pulso del Apple Watch, y la barra de la app en «antes de salir».
+
+## La tira de días de «Entrenar» se desliza (12 dic 2026)
+
+Igual que la de Home y con la misma pieza (`components/CarruselDeSemanas.jsx`); la de «Entrenar» es `features/training/TiraDeEntrenar.jsx` y sus semanas salen de `lib/tiraDeEntrenar.js`.
+
+- **Semanas:** esta y las que le quedan al plan; con equipo, hasta donde llega el programa más largo. Una rutina que se repite no se desliza. Una semana de antes, elegida en «Ver todo el programa», agrega sus páginas a la izquierda mientras se esté ahí.
+- **Cada página usa sus fechas.** La página se cuenta desde donde va el atleta: deslizar, «Ver todo el programa» y «Volver a mi día» solo cambian la semana que se mira (`view`) y la tira va a ella.
+- **Al llegar a otra semana** se abre su primer día con sesión. `WeekDetail` y `PlanUnificado` ya no se vuelven a montar al cambiar de semana (la tira tiene que seguir bajo el dedo): el día abierto vale para una `llave` (semana + salto).
+- **Con equipo**, cada programa sale en SU semana de esas fechas (`semanaUnificada` con `conAparte`), y lo que se anota de una rutina va a la semana que se mira.
+- La nota de la semana va debajo de la tira. Una semana que un plan comprado aún no abre dice «Aún no disponible».
+
+Prueba: `scripts/prueba-tira-de-entrenar.mjs`.
