@@ -1131,7 +1131,8 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     /// ¿Acaba de avanzar con el iPhone? Si la persona marca la misma serie en los dos casi a la vez, su «Listo» del reloj caería en el paso que sigue (cortaría el descanso).
     private var recienAvanzo: Bool { avanzoElIphoneEn.map { Date().timeIntervalSince($0) < 1.5 } ?? false }
 
-    /// Cada serie (o descanso) que se marca en el reloj mientras sigue solo viaja al iPhone con su id, su clave y su hora (`aplicaLoDelReloj` la aplica una vez, a su hora).
+    /// Cada serie (o descanso) que se marca en el reloj mientras sigue solo viaja al iPhone con su id, su clave, su hora y lo que se cambió en ella: reps, kilos o segundos
+    /// (`aplicaLoDelReloj` la aplica una vez, a su hora). Así no se pierde nada aunque la sesión se termine en el iPhone.
     /// Lo que ya se mandó no se repite. Al terminar, el resultado completo manda: si hay diferencia con estas marcas sueltas, gana el resultado.
     private func mandaMarcasNuevas() {
         guard let e = entreno, e.delGuiado == true else { return }
@@ -1142,7 +1143,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             if let m = e.hechos[p.c] { marca = m; accion = "listo" } else if let m = e.saltados[p.c] { marca = m; accion = "siguiente" } else { continue }
             if marca.iphone == true { continue }
             marcasMandadas.insert(p.c)
-            mandaToque(["accion": accion, "clave": p.c, "t": marca.t, "id": "\(e.id):\(p.c)"])
+            mandaToque(toqueDeLaMarca(marca, accion: accion, clave: p.c, id: "\(e.id):\(p.c)"))
         }
     }
 

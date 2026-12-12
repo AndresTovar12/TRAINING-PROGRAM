@@ -10,6 +10,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { leeToqueDelReloj } from '@/lib/relojGuiado';
 import { enCursoDelReloj, firmaDelPlan } from '@/lib/relojSinTelefono';
 import { conTiempoLimite } from '@/lib/tiempoLimite';
 
@@ -114,8 +115,7 @@ export async function accionesGuardadasDelReloj() {
   try {
     const r = await alReloj('acciones');
     return (Array.isArray(r?.acciones) ? r.acciones : [])
-      .map((a) => ({ id: String(a?.id ?? ''), accion: String(a?.accion ?? ''), clave: String(a?.clave ?? ''), t: Number(a?.t) }))
-      .filter((a) => a.id && a.clave && a.t > 0 && (a.accion === 'listo' || a.accion === 'siguiente'))
+      .map(leeToqueDelReloj).filter(Boolean)
       .sort((a, b) => a.t - b.t);
   } catch { return []; }
 }
