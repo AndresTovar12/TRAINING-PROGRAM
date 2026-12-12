@@ -3,6 +3,9 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { AVISO_RELOJ_CAMBIO, estadoDelReloj, fijaUsuarioDelReloj } from '@/lib/relojApple';
 import { saludDisponible } from '@/lib/saludDelTelefono';
+import { SIN_LEER, leeRelojDelAtleta } from '@/lib/relojVistoPorElCoach';
+
+export { cuandoDicho, diaDicho, filaDelReloj, queConecto } from '@/lib/relojVistoPorElCoach';
 
 /* EL APPLE WATCH DE ESTA PERSONA, para toda la app (fase 5, 29 oct 2026). Una sola fuente para Home, Dispositivos, la página del reloj, la página del entreno,
    Mis métricas y el inicio de cuenta, para que todas digan lo mismo.
@@ -58,9 +61,6 @@ async function apuntaLoQueVioElTelefono(fila, reloj, userId) {
   if (error) { apuntado = ''; return fila; }
   return { ...fila, reloj: nuevo };
 }
-
-/** Lo que el coach puede decir del reloj de su atleta, con la fila `apple_salud`: `'reloj'` (se vio un Apple Watch emparejado), `'salud'` (conectó Salud) o `null`. */
-export const queConecto = (conexion) => (!conexion ? null : conexion.reloj?.emparejado === true ? 'reloj' : 'salud');
 
 let pidiendo = null;
 /** Vuelve a leer la conexión de la cuenta, el reloj emparejado y la marca de este iPhone. */
@@ -178,49 +178,21 @@ export async function ultimoDelReloj(atletaId, desdeIso) {
   return error ? null : data?.[0]?.inicio ?? null;
 }
 
-const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-const diaDe = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-/** «hoy», «ayer» o «el 26 de oct», en la hora de quien mira. */
-export function diaDicho(iso, ahora = new Date()) {
-  const d = new Date(iso);
-  if (diaDe(d) === diaDe(ahora)) return 'hoy';
-  const ayer = new Date(ahora); ayer.setDate(ayer.getDate() - 1);
-  if (diaDe(d) === diaDe(ayer)) return 'ayer';
-  return `el ${d.getDate()} de ${MESES[d.getMonth()]}`;
-}
-/** «hoy, 9:41 a. m.», «ayer, 7:40 a. m.» o «26 oct, 7:40 a. m.». */
-export function cuandoDicho(iso, ahora = new Date()) {
-  const d = new Date(iso);
-  const hora = d.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
-  const dia = diaDicho(iso, ahora);
-  return `${dia.startsWith('el ') ? `${d.getDate()} ${MESES[d.getMonth()]}` : dia}, ${hora}`;
-}
-
 /**
- * EL RELOJ DE UN ATLETA, VISTO POR SU COACH (fase 5): si conectó su Apple Watch y desde cuándo, cuántos entrenos llegaron y el último, y si hoy ya se le pidió
- * que lo conectara. `{ listo, conexion, n, ultimo, pidioHoy, recarga }`. El coach ve los datos del reloj desde que el atleta conecta; no hay interruptor.
+ * EL RELOJ DE UN ATLETA, VISTO POR SU COACH (fase 5): si está conectado, su último entreno y si hoy ya se le pidió que lo conectara. Lo lee `leeRelojDelAtleta`
+ * (`lib/relojVistoPorElCoach.js`): `{ listo, estado, tipo, conexion, ultimo, pidioHoy, recarga }`. El coach ve los datos del reloj sin ningún interruptor.
  */
 export function useRelojDelAtleta(atletaId, profesionalId) {
-  const [s, setS] = useState({ de: null, conexion: null, n: 0, ultimo: null, pidioHoy: false });
+  const [s, setS] = useState({ de: null });
   const [vez, setVez] = useState(0);
   useEffect(() => {
     if (!atletaId) return undefined;
     let vivo = true;
-    (async () => {
-      const [{ data: conexion, error }, pidio] = await Promise.all([
-        supabase.from('dispositivos_conectados').select('conectado_en,ultima_sincronizacion,reloj').eq('user_id', atletaId).eq('proveedor', 'apple_salud').maybeSingle().then((r) => r, (e) => ({ data: null, error: e })),
-        profesionalId
-          ? supabase.from('mensajes').select('id', { count: 'exact', head: true }).eq('atleta_id', atletaId).eq('profesional_id', profesionalId).eq('tipo', 'reloj')
-            .gt('creado_en', new Date(Date.now() - 20 * 3600000).toISOString()).then(({ count }) => (count ?? 0) > 0, () => false)
-          : false,
-      ]);
-      if (error) return; // sin señal no se sabe si está conectado: no se dice «No conectado»
-      const c = conexion ? await cuentaDelReloj(atletaId, conexion.conectado_en) : { n: 0, ultimo: null };
-      if (vivo) setS({ de: atletaId, conexion: conexion ?? null, n: c.n, ultimo: c.ultimo, pidioHoy: pidio });
-    })();
+    leeRelojDelAtleta(supabase, atletaId, profesionalId).then((r) => { if (vivo) setS({ de: atletaId, ...r }); });
     return () => { vivo = false; };
   }, [atletaId, profesionalId, vez]);
-  return { ...s, listo: s.de === atletaId, recarga: () => setVez((v) => v + 1) };
+  const listo = s.de === atletaId;
+  return { ...SIN_LEER, ...(listo ? s : null), listo, recarga: () => setVez((v) => v + 1) };
 }
 
 /** El coach le pide al atleta que conecte su reloj: un mensaje con la tarjeta «Conecta tu Apple Watch». Una vez al día (la base lo cuida: `YA_HOY`). */

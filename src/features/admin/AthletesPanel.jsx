@@ -55,7 +55,7 @@ import { useAvisosVistos } from '@/lib/useAvisosVistos';
 import { useAviso } from '@/components/AvisoPasajero';
 import { esArranque, guardaLugar, leeLugar } from '@/lib/lugar';
 import { useLugar, useScrollLugar } from '@/lib/useLugar';
-import { diaDicho, pideConectarReloj, queConecto, useRelojDelAtleta } from '@/lib/relojConectado';
+import { diaDicho, filaDelReloj, pideConectarReloj, queConecto, useRelojDelAtleta } from '@/lib/relojConectado';
 import PantallaCompleta from '@/components/PantallaCompleta';
 
 function useIsNarrow(breakpoint = 880) {
@@ -1256,7 +1256,6 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
       </span>
     </article>
   ) : null;
-  const puedePedirReloj = relojDelAtleta.listo && !conexionDelReloj && !soloNotas && !!onIrA;
   const pedirReloj = async () => {
     try {
       await pideConectarReloj(athlete.id);
@@ -1267,10 +1266,8 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
     relojDelAtleta.recarga();
   };
   /* Una sola fila dice si está conectado; sin conectar, tocarla se lo pide (una vez al día). «Apple Watch» si no ha conectado nada: es lo que se le pide. */
-  const filaDelReloj = soloNotas || !relojDelAtleta.listo ? null : conexionDelReloj
-    ? { texto: conReloj ? 'Apple Watch' : 'Apple Salud', detalle: relojDelAtleta.n > 0 ? `Conectado · último entreno ${diaDicho(relojDelAtleta.ultimo)}` : 'Conectado · esperando su primer entreno' }
-    : relojDelAtleta.pidioHoy ? { texto: 'Apple Watch', detalle: 'No conectado · Ya se lo pediste hoy' }
-      : { texto: 'Apple Watch', detalle: puedePedirReloj ? 'No conectado · tócalo para pedirle que lo conecte' : 'No conectado', onClick: puedePedirReloj ? pedirReloj : undefined };
+  const relojEnLaFicha = soloNotas ? null : filaDelReloj(relojDelAtleta, { puedePedir: !!onIrA });
+  const filaReloj = relojEnLaFicha && { ...relojEnLaFicha, onClick: relojEnLaFicha.pide ? pedirReloj : undefined };
 
   /* ENTRENOS Y MÉTRICAS (canvas «Entrenos y métricas · propuesta», tablero «Ficha», 12 dic 2026). Lo que hizo estos días, para los puntos morados de «Esta semana» (lo que
      entrenó fuera de su plan) y para «el último el miércoles». El plan que ya está cargado aquí se le pasa a la página: no se vuelve a pedir. */
@@ -1344,7 +1341,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
       {!soloNotas && (
         <AccionFicha icon={HeartPulse} titulo="Entrenos y métricas" detalle={detalleDeEntrenos} detalleEntero onClick={() => setVerMetricas('ver')} />
       )}
-      {filaDelReloj && <AccionFicha icon={Watch} titulo={filaDelReloj.texto} detalle={filaDelReloj.detalle} detalleEntero onClick={filaDelReloj.onClick} />}
+      {filaReloj && <AccionFicha icon={Watch} titulo={filaReloj.texto} detalle={filaReloj.detalle} detalleEntero onClick={filaReloj.onClick} />}
       {onVerComoAtleta && (
         <AccionFicha
           icon={Eye}
@@ -1743,7 +1740,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
                 detalle={planReal ? (mover ? `Va en ${mover.textoActual}${mover.enPausa ? ' · En pausa' : ''} · mover o pausar` : `${tamano} · ${plural(totalSessions, 'sesión', 'sesiones')}`) : 'Solo para leer'} onClick={() => setVerPlan(true)} />
             )}
             <Fila izquierda={<IconoDeFila><HeartPulse size={18} /></IconoDeFila>} texto="Entrenos y métricas" detalle={detalleDeEntrenos} onClick={() => setVerMetricas('ver')} />
-            {filaDelReloj && <Fila izquierda={<IconoDeFila><Watch size={18} /></IconoDeFila>} texto={filaDelReloj.texto} detalle={filaDelReloj.detalle} onClick={filaDelReloj.onClick} />}
+            {filaReloj && <Fila izquierda={<IconoDeFila><Watch size={18} /></IconoDeFila>} texto={filaReloj.texto} detalle={filaReloj.detalle} onClick={filaReloj.onClick} />}
             {onVerComoAtleta && (
               <Fila izquierda={<IconoDeFila><Eye size={18} /></IconoDeFila>} texto={t('Entrar como el atleta')} detalle="Su app tal cual la ve. Nada se guarda." onClick={() => onVerComoAtleta(athlete)} />
             )}
