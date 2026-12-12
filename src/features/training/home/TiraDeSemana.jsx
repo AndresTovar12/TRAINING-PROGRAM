@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
 import { Check } from 'lucide-react';
+import CarruselDeSemanas from '@/components/CarruselDeSemanas';
 import { FONT, KP, NUM_STYLE, UI } from '@/lib/theme';
 
 /**
@@ -81,60 +81,23 @@ function SieteDias({ dias, elegido, fecha, onElegir }) {
  * La tira de Home: cada día se toca (Andrés, 15 oct: «que cuando el atleta le pique vea su home de ese día») y la tarjeta azul enseña lo
  * de ese día. `dias`: los de `weekOverview` (o su versión de equipo). `elegido`: la posición (0 = lunes). `onElegir(posición)`.
  *
- * SE DESLIZA CON EL DEDO (Andrés, 16 oct 2026: «da la impresión de que se puede deslizar… el deslizamiento no acompaña el dedo»). Con
- * `semanas` ([{ fecha, dias }], esta semana primero) la tira es un carrusel: cada semana es una página del ancho de la tira y el
- * desplazamiento es el NATIVO del teléfono (sigue al dedo, con inercia y con el «imán» que la deja en una semana entera). Al quedarse quieta
- * en otra página avisa con `onSemana(n)`. `semana`: la que se mira (también la mueve desde fuera, p. ej. «Volver a hoy»).
- * Sin `semanas`, es la tira de siempre, de una sola semana.
+ * SE DESLIZA CON EL DEDO con `semanas` ([{ fecha, dias }], esta semana primero): cada semana es una página de `CarruselDeSemanas`, que al quedarse quieta en otra avisa con
+ * `onSemana(n)`. `semana`: la que se mira (también la mueve desde fuera, p. ej. «Volver a hoy»). Sin `semanas`, es la tira de siempre, de una sola semana.
  */
 export default function TiraDeSemana({ dias = [], elegido, onElegir, semanas = null, semana = 0, onSemana }) {
-  const caja = useRef(null);
-  const quieta = useRef(null);
-  const paginas = semanas?.length > 1 ? semanas : null;
-
-  // Si la semana cambia desde fuera («Volver a hoy»), la tira va a ella.
-  useEffect(() => {
-    const el = caja.current;
-    if (!el || !paginas) return;
-    const destino = semana * el.clientWidth;
-    if (Math.abs(el.scrollLeft - destino) > 2) el.scrollTo({ left: destino, behavior: 'smooth' });
-  }, [semana, paginas]);
-
-  if (!paginas) {
+  if (!(semanas?.length > 1)) {
     return (
       <div role="group" aria-label="Tu semana" style={{ display: 'flex', gap: 4 }}>
         <SieteDias dias={dias} elegido={elegido} onElegir={onElegir} />
       </div>
     );
   }
-
-  // Cuando deja de moverse, ¿en qué semana quedó?
-  const alMover = () => {
-    clearTimeout(quieta.current);
-    quieta.current = setTimeout(() => {
-      const el = caja.current;
-      if (!el) return;
-      const n = Math.round(el.scrollLeft / el.clientWidth);
-      if (n !== semana) onSemana?.(n);
-    }, 90);
-  };
-
   return (
-    <div
-      ref={caja} onScroll={alMover} className="sin-barra" aria-label="Tus semanas"
-      style={{
-        display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', overscrollBehaviorX: 'contain',
-        WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none',
-      }}
-    >
-      {paginas.map((p, n) => (
-        <div
-          key={n} role="group" aria-label={n === 0 ? 'Esta semana' : `Semana ${n + 1}`}
-          style={{ flex: '0 0 100%', minWidth: 0, display: 'flex', gap: 4, scrollSnapAlign: 'start', scrollSnapStop: 'always' }}
-        >
-          <SieteDias dias={p.dias} elegido={n === semana ? elegido : null} fecha={p.fecha} onElegir={(i) => { if (n !== semana) onSemana?.(n); onElegir?.(i); }} />
-        </div>
-      ))}
-    </div>
+    <CarruselDeSemanas
+      cuantas={semanas.length} pagina={semana} alCambiar={onSemana} etiquetaGeneral="Tus semanas" etiqueta={(n) => (n === 0 ? 'Esta semana' : `Semana ${n + 1}`)} estiloPagina={{ display: 'flex', gap: 4 }}
+      dibuja={(n) => (
+        <SieteDias dias={semanas[n].dias} elegido={n === semana ? elegido : null} fecha={semanas[n].fecha} onElegir={(i) => { if (n !== semana) onSemana?.(n); onElegir?.(i); }} />
+      )}
+    />
   );
 }

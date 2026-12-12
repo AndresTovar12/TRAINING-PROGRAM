@@ -89,7 +89,7 @@ do {
     var e = solo()
     e.terminaDescanso(en: s(150))
     e.listo(en: s(200))
-    e.deshaz()
+    ok("«Deshacer» dice qué serie deshizo (para avisarle al iPhone)", e.deshaz() == "0.2.0")
     e.deshechoEn = s(210)
     var r = llega(&e, "0.2.0", s(200), ahora: s(220))
     ok("«Deshacer» en el reloj: el iPhone no la vuelve a marcar", !r && e.actual?.c == "0.2.0")
