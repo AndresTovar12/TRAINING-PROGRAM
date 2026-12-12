@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Activity, ChevronDown, Loader2 } from 'lucide-react';
 import { LT, KP, FONT, NUM_STYLE, UI } from '@/lib/theme';
 import { COLOR_DE_DEPORTE, ICONOS, TONOS } from './tonos';
@@ -22,7 +22,7 @@ export function MosaicoDeDeporte({ deporte, size = 40 }) {
 /** Una tarjeta blanca (la de siempre del sistema Kinetic). */
 export function Tarjeta({ children, style, relleno = 16, ...resto }) {
   return (
-    <div {...resto} style={{ background: KP.surface, borderRadius: UI.rGrupo, boxShadow: UI.sombraGrupo, padding: relleno, ...style }}>
+    <div className="tl-tarjeta" {...resto} style={{ background: KP.surface, borderRadius: UI.rGrupo, boxShadow: UI.sombraGrupo, padding: relleno, ...style }}>
       {children}
     </div>
   );
@@ -66,42 +66,65 @@ export function Insignia({ tono = 'neutro', children, icono: Icono }) {
   );
 }
 
-/** Las pestañas de arriba (Resumen · Entrenos · Carga · Recuperación). Una sola fila que se desplaza si no cabe. */
+/**
+ * LAS PESTAÑAS DE ARRIBA (canvas «Pestañas pulidas», 12 dic 2026): ícono y título, y un fondo azul que se desliza a la elegida. `items`: `[{ id, titulo, icono }]`.
+ * Las letras blancas son una segunda capa recortada al mismo fondo: al deslizarse, cada letra cambia de color justo cuando el azul pasa por ella.
+ */
 export function Pestanas({ items, valor, onChange, etiqueta }) {
-  // Con 5 pestañas en un teléfono la última queda fuera de la pantalla y nada dice que se puede deslizar (auditoría p110): la elegida se centra sola y, si hay más a un lado, un degradado lo avisa.
-  const caja = useRef(null);
-  const [mas, setMas] = useState({ izq: false, der: false });
-  const mide = () => {
-    const el = caja.current;
-    if (el) setMas({ izq: el.scrollLeft > 4, der: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+  const n = items.length;
+  const i = Math.max(0, items.findIndex((it) => it.id === valor));
+  const columnas = { display: 'grid', gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` };
+  const letreros = (color) => items.map(({ id, titulo, icono: Icono }) => (
+    <span key={id} className="tl-pestana" style={{ color }}>
+      <Icono size={20} strokeWidth={2.2} /><span>{titulo}</span>
+    </span>
+  ));
+  const alTeclear = (e) => {
+    const paso = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!paso) return;
+    e.preventDefault();
+    const j = (i + paso + n) % n;
+    onChange(items[j].id);
+    e.currentTarget.querySelectorAll('[role="tab"]')[j]?.focus();
   };
-  useEffect(() => {
-    mide();
-    const el = caja.current;
-    el?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
-  }, [valor, items.length]);
-  // estilo-ok: el degradado es la señal de «hay más pestañas hacia este lado» (no decoración)
-  const aviso = (lado) => ({ position: 'absolute', top: 0, bottom: 0, [lado]: 0, width: 26, pointerEvents: 'none', borderRadius: 14, background: `linear-gradient(to ${lado === 'right' ? 'left' : 'right'}, ${LT.surface2} 30%, rgba(237,239,243,0))` });
   return (
-    <div style={{ position: 'relative' }}>
-    <div ref={caja} onScroll={mide} role="tablist" aria-label={etiqueta} style={{ display: 'flex', gap: 4, padding: 4, background: LT.surface2, borderRadius: 14, overflowX: 'auto', scrollbarWidth: 'none' }}>
-      {items.map((it) => {
-        const activa = it.id === valor;
-        return (
+    <div className="tl-pestanas">
+      <style>{ESTILO_DE_PESTANAS}</style>
+      <div role="tablist" aria-label={etiqueta} onKeyDown={alTeclear} style={{ position: 'relative', ...columnas, background: KP.surface, borderRadius: UI.rGrupo, boxShadow: UI.sombraGrupo }}>
+        {items.map((it) => (
           <button
-            key={it.id} type="button" role="tab" aria-selected={activa} onClick={() => onChange(it.id)}
-            style={{
-              flex: '1 0 auto', minHeight: 40, padding: '0 clamp(8px, 2.6vw, 14px)', borderRadius: 11, border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: 'clamp(12.5px, 3.5vw, 14px)', fontWeight: 800, whiteSpace: 'nowrap',
-              background: activa ? LT.surface : 'transparent', color: activa ? LT.text : LT.text2, boxShadow: activa ? '0 1px 3px rgba(17,19,24,0.12)' : 'none', touchAction: 'manipulation',
-            }}
-          >
-            {it.titulo}
-          </button>
-        );
-      })}
+            key={it.id} type="button" role="tab" aria-selected={it.id === valor} aria-label={it.titulo} tabIndex={it.id === valor ? 0 : -1} onClick={() => onChange(it.id)}
+            style={{ position: 'relative', zIndex: DENTRO.medio, minHeight: 58, border: 'none', background: 'transparent', borderRadius: UI.rGrupo, cursor: 'pointer', touchAction: 'manipulation' }}
+          />
+        ))}
+        <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', ...columnas }}>{letreros('#4B5160')}</div>
+        <div
+          aria-hidden="true" className="tl-pestanas-azul"
+          style={{ position: 'absolute', inset: 0, pointerEvents: 'none', ...columnas, background: KP.blue, borderRadius: UI.rGrupo, clipPath: `inset(0 ${((n - 1 - i) * 100) / n}% 0 ${(i * 100) / n}% round ${UI.rGrupo}px)` }}
+        >
+          {letreros('#fff')}
+        </div>
+      </div>
     </div>
-    {mas.izq && <span aria-hidden="true" style={aviso('left')} />}
-    {mas.der && <span aria-hidden="true" style={aviso('right')} />}
+  );
+}
+// Angosta (teléfono): el título debajo del ícono, para que las cuatro quepan enteras.
+const ESTILO_DE_PESTANAS = `
+.tl-pestanas{container-type:inline-size}
+.tl-pestana{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;padding:0 6px;font-size:15.5px;font-weight:700;letter-spacing:-0.01em;white-space:nowrap}
+.tl-pestanas-azul{transition:clip-path 280ms cubic-bezier(0.23,1,0.32,1)}
+@container (max-width:520px){.tl-pestana{flex-direction:column;gap:3px;font-size:12.5px}}
+@media (prefers-reduced-motion:reduce){.tl-pestanas-azul{transition-duration:0ms}}
+`;
+
+/** Algo no cargó (sin señal): qué falta, en una frase, y «Reintentar». Lo demás de la pantalla sigue. */
+export function AvisoDeFallo({ texto, onClick }) {
+  return (
+    <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px 10px 14px', borderRadius: 14, background: KP.amberSoft, color: '#7a3d00', fontSize: 13.5, fontWeight: 600, lineHeight: 1.4 }}>
+      <span style={{ flex: 1, minWidth: 0 }}>{texto}</span>
+      {onClick && (
+        <button type="button" onClick={onClick} className="kp-press" style={{ minHeight: 36, padding: '0 12px', borderRadius: 10, border: 'none', background: '#fff', color: LT.text, fontFamily: FONT, fontSize: 13.5, fontWeight: 700, cursor: 'pointer', flexShrink: 0, touchAction: 'manipulation' }}>Reintentar</button>
+      )}
     </div>
   );
 }

@@ -207,13 +207,14 @@ export function useRelojDelAtleta(atletaId, profesionalId) {
     if (!atletaId) return undefined;
     let vivo = true;
     (async () => {
-      const [{ data: conexion }, pidio] = await Promise.all([
-        supabase.from('dispositivos_conectados').select('conectado_en,ultima_sincronizacion,reloj').eq('user_id', atletaId).eq('proveedor', 'apple_salud').maybeSingle().then((r) => r, () => ({ data: null })),
+      const [{ data: conexion, error }, pidio] = await Promise.all([
+        supabase.from('dispositivos_conectados').select('conectado_en,ultima_sincronizacion,reloj').eq('user_id', atletaId).eq('proveedor', 'apple_salud').maybeSingle().then((r) => r, (e) => ({ data: null, error: e })),
         profesionalId
           ? supabase.from('mensajes').select('id', { count: 'exact', head: true }).eq('atleta_id', atletaId).eq('profesional_id', profesionalId).eq('tipo', 'reloj')
             .gt('creado_en', new Date(Date.now() - 20 * 3600000).toISOString()).then(({ count }) => (count ?? 0) > 0, () => false)
           : false,
       ]);
+      if (error) return; // sin señal no se sabe si está conectado: no se dice «No conectado»
       const c = conexion ? await cuentaDelReloj(atletaId, conexion.conectado_en) : { n: 0, ultimo: null };
       if (vivo) setS({ de: atletaId, conexion: conexion ?? null, n: c.n, ultimo: c.ultimo, pidioHoy: pidio });
     })();

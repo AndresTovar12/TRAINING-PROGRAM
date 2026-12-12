@@ -144,6 +144,8 @@ const UI = {
   azul: 'linear-gradient(140deg, #2448E8 0%, #1733B8 48%, #0D1A66 100%)',
   azulVertical: 'linear-gradient(180deg, #1E40E0 0%, #1530A8 55%, #0C1A5E 100%)',
   azulSombra: '0 14px 32px rgba(23,51,184,0.26)',
+  // Lo que hace fuera de su plan (pestaña Entrenos, 12 dic 2026): el mismo degradado, en morado.
+  morado: 'linear-gradient(140deg, #4B3BB5 0%, #2E2378 100%)',
   // Superficies y hilos
   fondo: '#F2F3F7',
   tarjeta: '#FFFFFF',
