@@ -342,6 +342,7 @@ export function PlanProvider({ children }) {
         profesional: profesionalDe(miembro),
         altaEn: miembro?.alta_en ?? null,
         title: row.title,
+        creado: row.created_at ?? null,
         phases,
         kind: row.data?.kind === 'weekly' ? 'weekly' : 'periodized',
         estructura: estructuraDelPlan(row.data),

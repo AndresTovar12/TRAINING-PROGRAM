@@ -14,10 +14,11 @@ import { sesionesGuiadas, uneConActividades } from '@/lib/metricas/porSerie';
    Y lo de ANTES de conectar el reloj (`listPrevias`, fase 5): solo para la condición, la fatiga y «lo normal»; ninguna lista lo enseña.
 
    También se leen sus entrenos GUIADOS de la app (`user_app_state`): de cada serie y lapso se sabe a qué hora fue, y con eso el detalle de un entreno del reloj
-   enseña «Por serie» (ver `lib/metricas/porSerie.js`). Si esa lectura falla, las métricas siguen: solo se quedan sin esa sección. */
+   enseña «Por serie» (ver `lib/metricas/porSerie.js`). De ahí sale también cómo va en su plan (`deLaApp`: sus sesiones y dónde va). Si esa lectura falla, las métricas siguen y
+   `falloDeLaApp` lo dice: sin ella no se sabe qué hizo del plan, y no se marca nada como saltado. */
 
 export function useMetricas(atletaId) {
-  const [estado, setEstado] = useState({ cargando: true, error: null, actividades: [], recuperacion: [], previas: null, umbrales: null, genero: 'm', escritos: null, guiadas: [] });
+  const [estado, setEstado] = useState({ cargando: true, error: null, actividades: [], recuperacion: [], previas: null, umbrales: null, genero: 'm', escritos: null, guiadas: [], deLaApp: null, falloDeLaApp: false });
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
@@ -25,16 +26,22 @@ export function useMetricas(atletaId) {
     (async () => {
       try {
         const hoy = hoyLocal();
-        const [actividades, recuperacion, umbrales, guiadas, previas] = await Promise.all([
+        const [actividades, recuperacion, umbrales, app, previas] = await Promise.all([
           listActividades(atletaId, { desdeDia: sumaDias(hoy, -456) }),
           listRecuperacion(atletaId, { desdeDia: sumaDias(hoy, -365) }),
           umbralesDe(atletaId),
-          getAthleteState(atletaId).then((r) => sesionesGuiadas(r?.data)).catch(() => []),
+          getAthleteState(atletaId).then((r) => ({ data: r?.data ?? {} }), () => null),
           listPrevias(atletaId).catch(() => null),
         ]);
-        if (!cancelado) setEstado({ cargando: false, error: null, actividades, recuperacion, previas, umbrales: umbrales.umbrales, genero: umbrales.genero, escritos: umbrales.escritos, guiadas });
+        if (!cancelado) {
+          setEstado((s) => ({
+            cargando: false, error: null, actividades, recuperacion, previas, umbrales: umbrales.umbrales, genero: umbrales.genero, escritos: umbrales.escritos,
+            // Si esta lectura falló al recargar, se queda lo que ya había.
+            guiadas: app ? sesionesGuiadas(app.data) : s.guiadas, deLaApp: app ? app.data : s.deLaApp, falloDeLaApp: !app,
+          }));
+        }
       } catch (e) {
-        if (!cancelado) setEstado((s) => ({ ...s, cargando: false, error: e?.message ?? 'No se pudieron cargar las métricas' }));
+        if (!cancelado) setEstado((s) => ({ ...s, cargando: false, error: e?.message ?? 'sin datos' }));
       }
     })();
     return () => { cancelado = true; };
