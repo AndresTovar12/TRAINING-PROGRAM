@@ -1,54 +1,132 @@
-import { useMemo, useRef, useState } from 'react';
-import { Activity, ChevronLeft, Settings2, Upload } from 'lucide-react';
-import { LT, KP, FONT } from '@/lib/theme';
-import HojaFlotante from '@/components/HojaFlotante';
-import { duracionTexto } from '@/lib/metricas/formato';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Activity, CalendarDays, ChevronLeft, HeartPulse, ListChecks, TrendingUp, Upload } from 'lucide-react';
+import { LT, KP, FONT, UI } from '@/lib/theme';
+import PantallaCompleta from '@/components/PantallaCompleta';
 import { analisisDeFuerza } from '@/lib/metricas/fuerza';
-import { lecturaParaElAtleta } from '@/lib/metricas/forma';
+import { lecturaParaElAtleta, lunesDe, sumaDias } from '@/lib/metricas/forma';
 import { comoEntreno } from '@/lib/metricas/porSerie';
-import DetalleDeEntreno from './DetalleDeEntreno';
+import { calendarioDelPlan, entrenosPorDia } from '@/lib/semanasDelPlan';
+import { usePlanOpcional } from '@/contexts/PlanContext';
+import { DENTRO } from '@/lib/capas';
+import Entrenos from './Entrenos';
 import ImportarEntrenos from './ImportarEntrenos';
-import ListaDeEntrenos from './ListaDeEntrenos';
-import { Boton, Cargando, EstadoVacio, Pestanas } from './Piezas';
+import { AvisoDeFallo, Boton, Cargando, EstadoVacio, Pestanas } from './Piezas';
 import Progreso from './Progreso';
 import Salud from './Salud';
 import Semanas from './Semanas';
 import UmbralesDelAtleta from './UmbralesDelAtleta';
 import { useMetricas } from './useMetricas';
-import { DENTRO } from '@/lib/capas';
 
-/* LAS MÉTRICAS DE UN ATLETA: la pantalla que el coach abre desde su ficha (y el atleta desde su perfil) para ver cómo entrena de verdad, según su reloj.
-   Cuatro pestañas (11 dic 2026, canvas «Entrenos y métricas · propuesta»): Entrenos, Progreso (los pesos ejercicio por ejercicio; antes «Fuerza»), Semanas (la semana,
-   las últimas semanas, la intensidad y la carga; antes «Resumen» y «Carga») y Salud (antes «Recuperación»); el detalle de cada entreno, la importación de archivos y
-   los umbrales de pulso. «Resumen» se quitó con el OK de Andrés: cada cosa suya pasó a una de las cuatro.
+/* «ENTRENOS Y MÉTRICAS» DE UN ATLETA (canvas «Entrenos y métricas · propuesta», tablero «Ficha», 12 dic 2026): la página que el coach abre desde su ficha, y el atleta desde
+   su perfil («Mis entrenos y métricas»), para ver cómo entrena de verdad. Ya no es una ventana encima: en la compu del coach ocupa el lugar de la ficha, con su «‹ Nombre»
+   para volver; en el teléfono (y en la app del atleta) es una pantalla completa.
+
+   Cuatro pestañas: Entrenos (una semana a la vez, día por día: `Entrenos.jsx`), Progreso, Semanas y Salud. Importar archivos y los umbrales de pulso se abren desde la
+   ficha del coach; en la app del atleta, aquí mismo.
 
    Andrés (10 oct 2026): «es muy importante (especialmente con el Apple Watch y app instalable) que el coach pueda ver todas las métricas del entrenamiento…
    ritmo cardiaco, etc.»; «se comparte todo»; y que el tablero «sea fácil de entender». Los datos son del atleta: los ve y los puede importar, y los ve quien
    lo atiende (su coach o su equipo). Ver `docs/metricas-del-entrenamiento.md`. */
 
 const PESTANAS = [
-  { id: 'entrenos', titulo: 'Entrenos' }, { id: 'progreso', titulo: 'Progreso' }, { id: 'semanas', titulo: 'Semanas' }, { id: 'salud', titulo: 'Salud' },
+  { id: 'entrenos', titulo: 'Entrenos', icono: ListChecks }, { id: 'progreso', titulo: 'Progreso', icono: TrendingUp },
+  { id: 'semanas', titulo: 'Semanas', icono: CalendarDays }, { id: 'salud', titulo: 'Salud', icono: HeartPulse },
 ];
+const SEMANAS_ATRAS = 64; // los 15 meses que pide `useMetricas`
 
-function Contenido({ atleta, esAtleta, abrirEn, onCerrar }) {
+/** El plan del atleta en SU app, con la forma que usa esta página. El coach lo manda desde la ficha (`plan`), que ya lo tiene cargado. */
+function usePlanPropio() {
+  const ctx = usePlanOpcional();
+  return useMemo(() => {
+    const programas = (ctx?.programas ?? []).map((p) => ({ clave: p.clave, phases: p.phases, kind: p.kind, estructura: p.estructura, creado: p.creado ?? null, profesion: p.profesional?.profesion ?? null, principal: p.esPrincipal }));
+    const suyo = programas.find((p) => p.principal) ?? programas[0] ?? null;
+    return { programas, clave: suyo?.clave ?? null };
+  }, [ctx?.programas]);
+}
+
+/** El marco: en la compu del coach, la página donde estaba la ficha; si no, una pantalla completa con «‹» fijo arriba. */
+function Marco({ enPagina, volverA, titulo, alVolver, children }) {
+  // Al abrir se empieza desde arriba, y al volver la ficha queda a la altura en que estaba.
+  useLayoutEffect(() => {
+    if (!enPagina) return undefined;
+    const antes = window.scrollY;
+    window.scrollTo(0, 0);
+    return () => window.scrollTo(0, antes);
+  }, [enPagina]);
+  useEffect(() => {
+    if (enPagina) return undefined;
+    const alTeclear = (e) => { if (e.key === 'Escape') alVolver(); };
+    document.addEventListener('keydown', alTeclear);
+    return () => document.removeEventListener('keydown', alTeclear);
+  }, [enPagina, alVolver]);
+  const boton = (
+    <button
+      type="button" onClick={alVolver} className="kp-press"
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minHeight: 46, maxWidth: '100%', padding: '0 18px 0 14px', borderRadius: UI.rBoton, border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: 15, fontWeight: 700, background: UI.relleno, color: KP.ink, touchAction: 'manipulation' }}
+    >
+      <ChevronLeft size={17} style={{ flexShrink: 0 }} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{volverA}</span>
+    </button>
+  );
+  const encabezado = <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, letterSpacing: -0.5, lineHeight: 1.15, color: KP.ink }}>{titulo}</h1>;
+  if (enPagina) {
+    return (
+      <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 16, fontFamily: FONT, color: LT.text, '--pegado': '76px', '--hoja-px': '0px', '--hoja-pb': '0px' }}>
+        <div>{boton}</div>
+        {encabezado}
+        <div>{children}</div>
+      </div>
+    );
+  }
+  return (
+    <PantallaCompleta
+      capa="ventana" altoVisible quieta enPortal role="dialog" aria-modal="true" aria-label={titulo} className="animate-fade-in" fondo={UI.fondo} fondoEncabezado={UI.fondo} zonas="arriba"
+      encabezado={<div style={{ width: '100%', maxWidth: 1080, margin: '0 auto', boxSizing: 'border-box', padding: '10px 16px 8px' }}>{boton}</div>}
+      style={{ fontFamily: FONT, color: LT.text }}
+    >
+      <div data-hoja-cuerpo style={{ maxWidth: 1080, margin: '0 auto', boxSizing: 'border-box', padding: '6px 16px calc(24px + var(--zona-abajo))', '--pegado': '0px', '--hoja-px': '16px', '--hoja-pb': 'calc(24px + var(--zona-abajo))' }}>
+        {encabezado}
+        <div style={{ marginTop: 14 }}>{children}</div>
+      </div>
+    </PantallaCompleta>
+  );
+}
+
+function Contenido({ atleta, esAtleta, abrirEn, onCerrar, planDelCoach, enPagina }) {
   const m = useMetricas(atleta.id);
+  const propio = usePlanPropio();
+  const plan = planDelCoach ?? propio;
+  const almacen = plan.clave ? `wr:sessions@${plan.clave}` : 'wr:sessions';
   const contenido = useRef(null);
   const [vista, setVistaTal] = useState(abrirEn === 'recuperacion' || abrirEn === 'salud' ? 'salud' : 'entrenos');
-  const [detalle, setDetalleTal] = useState(null);
-  // Al cambiar de pestaña o abrir un entreno se empieza desde arriba (la hoja ya venía desplazada de la pantalla anterior).
-  const arriba = () => contenido.current?.closest('[data-hoja-cuerpo]')?.scrollTo({ top: 0 });
+  // Al cambiar de pestaña o abrir un panel se empieza desde arriba.
+  const arriba = () => (contenido.current?.closest('[data-cuerpo]') ?? window).scrollTo(0, 0);
   const setVista = (v) => { setVistaTal(v); arriba(); };
-  const setDetalle = (d) => { setDetalleTal(d); arriba(); };
-  const [panel, setPanel] = useState(abrirEn === 'importar' ? 'importar' : null); // null | 'importar' | 'umbrales'
-  // `abrirEn: { sesion }` (la lista «Esta semana» del coach, 11 dic 2026): en cuanto carga, abre el entreno de esa sesión del plan. Con reloj, el del reloj
-  // que se unió a ella; sin reloj, la sesión sola. Si no se encuentra (no se ha subido aún), se queda en el resumen.
+  const [panel, setPanelTal] = useState(abrirEn === 'importar' || abrirEn === 'umbrales' ? abrirEn : null); // null | 'importar' | 'umbrales'
+  const setPanel = (p) => { setPanelTal(p); arriba(); };
+  // Dónde está la pestaña Entrenos. `abrirEn: { dia }` abre ese día; `{ semana }` (un lunes), esa semana; si no, la de hoy.
+  const [lugar, ponLugar] = useState(() => ({ lunes: lunesDe(abrirEn?.dia ?? abrirEn?.semana ?? m.hoy), dia: abrirEn?.dia ?? null, abierta: undefined }));
+
+  const porDia = useMemo(
+    () => entrenosPorDia({ actividades: m.actividades, sesionDe: m.sesionDe, sueltas: m.sesionesSinReloj, almacen, comoEntreno, sinSesiones: !m.deLaApp }),
+    [m.actividades, m.sesionDe, m.sesionesSinReloj, almacen, m.deLaApp],
+  );
+  const programa = plan.programas.find((p) => p.clave === plan.clave) ?? null;
+  // Sin lo que marcó en la app no se sabe qué hizo del plan: no se arma (si no, todo saldría como saltado).
+  const calendario = useMemo(() => (!programa || !m.deLaApp ? null : calendarioDelPlan({
+    fases: programa.phases, kind: programa.kind, estructura: programa.estructura, creado: programa.creado, hoy: m.hoy, sesiones: m.deLaApp[almacen] ?? {},
+    // Lo pegado al programa del coach no tiene puntero propio: sigue al del coach.
+    cursor: m.deLaApp[plan.clave && !String(plan.clave).endsWith(':sobre') ? `wr:cursor@${plan.clave}` : 'wr:cursor'] ?? null,
+  })), [programa, m.deLaApp, m.hoy, almacen, plan.clave]);
+
+  // `abrirEn: { sesion }`: en cuanto carga, la semana y el día en que hizo esa sesión del plan (o, si no está registrada, el día que le tocaba esta semana).
   const [buscaSesion, setBuscaSesion] = useState(abrirEn?.sesion ?? null);
   if (buscaSesion && !m.cargando) {
-    const conReloj = m.actividades.find((a) => m.sesionDe.get(a.id)?.id === buscaSesion);
-    const sola = conReloj ? null : m.sesionesSinReloj.find((s) => s.id === buscaSesion);
     setBuscaSesion(null);
-    if (conReloj || sola) setDetalleTal(conReloj ?? comoEntreno(sola));
+    const hecha = [...porDia.entries()].find(([, lista]) => lista.some((x) => x.sesion?.id === buscaSesion));
+    const dia = hecha?.[0] ?? calendario?.semana(lunesDe(m.hoy)).dias.find((d) => d.sesiones.some((s) => s.id === buscaSesion))?.dia;
+    if (dia) ponLugar({ lunes: lunesDe(dia), dia, abierta: hecha ? hecha[1].find((x) => x.sesion?.id === buscaSesion).clave : undefined });
   }
+
   const nombre = atleta.full_name || atleta.username || 'Atleta';
   const hayDatos = m.actividades.length > 0 || m.recuperacion.length > 0 || m.sesionesSinReloj.length > 0;
   const fuerza = useMemo(() => analisisDeFuerza(m.guiadas, { hoy: m.hoy }), [m.guiadas, m.hoy]);
@@ -59,101 +137,98 @@ function Contenido({ atleta, esAtleta, abrirEn, onCerrar }) {
     return lectura ? { ...m.d, recuperacion: { ...m.d.recuperacion, veredicto: { ...m.d.recuperacion.veredicto, detalle: lectura.detalle } } } : m.d;
   }, [m.d, esAtleta]);
 
-  // Los de la lista: los del reloj y también las sesiones guiadas sin reloj (si no, la cabecera decía «0 entrenos» sobre una lista de 5).
-  const totalDeEntrenos = m.actividades.length + m.sesionesSinReloj.length;
-  const subtitulo = m.cargando && !hayDatos ? '' : `${totalDeEntrenos} ${totalDeEntrenos === 1 ? 'entreno' : 'entrenos'}${m.d.estaSemana?.duracion_s ? ` · esta semana ${duracionTexto(m.d.estaSemana.duracion_s)}` : ''}`;
-  const botonDeImportar = (
-    <Boton principal icono={Upload} onClick={() => setPanel('importar')}>Importar entrenos</Boton>
-  );
+  const fallos = [
+    m.error && { texto: 'No se pudo actualizar. Lo que ves es lo último que cargó.', reintenta: m.recarga },
+    plan.fallo && { texto: `No se pudo cargar ${esAtleta ? 'tu' : 'su'} plan. Los entrenos sí se ven.`, reintenta: plan.reintenta },
+    m.falloDeLaApp && { texto: `No se pudo leer lo que ${esAtleta ? 'marcaste' : 'marcó'} en la app: faltan ${esAtleta ? 'tus' : 'sus'} sesiones del plan y los ejercicios. Lo del reloj sí se ve.`, reintenta: m.recarga },
+  ].filter(Boolean);
 
-  const acciones = (
-    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-      <Boton pequeno icono={Upload} onClick={() => setPanel('importar')}>Importar</Boton>
-      <Boton pequeno icono={Settings2} onClick={() => setPanel('umbrales')}>Umbrales de pulso</Boton>
-    </div>
-  );
+  // En la ficha del coach, «Importar» y «Umbrales» se abren directo: al salir se vuelve a la ficha. En la app del atleta viven aquí.
+  const sueltoDeLaFicha = !esAtleta && (abrirEn === 'importar' || abrirEn === 'umbrales') && panel === abrirEn;
+  const cierraPanel = () => (sueltoDeLaFicha ? onCerrar() : setPanel(null));
+  const titulo = panel === 'importar' ? 'Importar entrenos' : panel === 'umbrales' ? 'Umbrales de pulso' : esAtleta ? 'Mis entrenos y métricas' : 'Entrenos y métricas';
+  const volverA = panel && !sueltoDeLaFicha ? 'Entrenos y métricas' : esAtleta ? 'Volver' : nombre;
 
   let cuerpo;
-  if (panel) {
+  if (panel === 'importar') {
     cuerpo = (
-      <div>
-        <button
-          type="button" onClick={() => setPanel(null)}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 2, padding: '6px 10px 6px 4px', border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: FONT, fontSize: 14.5, fontWeight: 800, color: LT.blue, touchAction: 'manipulation' }}
-        >
-          <ChevronLeft size={18} /> Métricas
-        </button>
-        {panel === 'importar' && (
-          <ImportarEntrenos
-            atletaId={atleta.id} actividades={m.actividades} esAtleta={esAtleta}
-            alTerminar={() => { m.recarga(); setPanel(null); setVista('entrenos'); }} alCancelar={() => setPanel(null)}
-          />
-        )}
-        {panel === 'umbrales' && m.umbrales && (
-          <UmbralesDelAtleta esAtleta={esAtleta} atletaId={atleta.id} umbrales={m.umbrales} escritos={m.escritos} alGuardar={() => { m.recarga(); setPanel(null); }} alCancelar={() => setPanel(null)} />
-        )}
-      </div>
+      <ImportarEntrenos
+        atletaId={atleta.id} actividades={m.actividades} esAtleta={esAtleta}
+        alTerminar={() => { m.recarga(); setPanel(null); setVista('entrenos'); }} alCancelar={cierraPanel}
+      />
     );
+  } else if (panel === 'umbrales') {
+    cuerpo = m.umbrales ? (
+      <UmbralesDelAtleta esAtleta={esAtleta} atletaId={atleta.id} umbrales={m.umbrales} escritos={m.escritos} alGuardar={() => { m.recarga(); cierraPanel(); }} alCancelar={cierraPanel} />
+    ) : m.error ? <AvisoDeFallo texto="No se pudieron cargar los umbrales. Revisa tu conexión." onClick={m.recarga} /> : <Cargando />;
   } else if (m.error && !hayDatos) {
     cuerpo = (
-      <EstadoVacio icono={Activity} titulo="No se pudieron cargar las métricas" texto={m.error}>
+      <EstadoVacio icono={Activity} titulo={`No se pudieron cargar ${esAtleta ? 'tus' : 'sus'} entrenos`} texto="Revisa tu conexión y vuelve a intentarlo.">
         <Boton principal onClick={m.recarga}>Reintentar</Boton>
       </EstadoVacio>
     );
   } else if (m.cargando && !hayDatos) {
-    cuerpo = <Cargando texto="Cargando las métricas…" />;
-  } else if (detalle) {
-    // Un entreno del reloj trae su sesión guiada si se hizo a la vez; una sesión guiada sin reloj (`origen: 'app'`) es solo esa sesión y no se puede borrar de aquí.
-    const sesion = detalle.origen === 'app' ? m.sesionesSinReloj.find((s) => s.id === detalle.sesionId) ?? null : m.sesionDe.get(detalle.id) ?? null;
-    cuerpo = (
-      <DetalleDeEntreno
-        key={detalle.id} actividad={detalle} sesion={sesion} unidadPeso={unidadPeso} conStickers={esAtleta} atletaId={atleta.id}
-        alVolver={() => setDetalle(null)} puedeBorrar={detalle.origen !== 'app'} alBorrado={() => { setDetalle(null); m.recarga(); }}
-      />
-    );
-  } else if (!hayDatos) {
-    cuerpo = (
-      <>
-        <EstadoVacio
-          icono={Activity} titulo={esAtleta ? 'Aquí verás cómo entrenas' : `Todavía no hay métricas de ${nombre}`}
-          texto={esAtleta
-            ? 'Trae tus entrenos del Apple Watch u otro reloj y verás tu pulso, tu ritmo, tu carga y cómo recuperas. Tu coach también los ve.'
-            : 'Cuando se importen sus entrenos del reloj (Apple Watch, Garmin, Strava…) verás su pulso, su ritmo, su carga y cómo recupera. Se pueden importar desde su perfil o desde aquí.'}
-        >
-          {botonDeImportar}
-        </EstadoVacio>
-      </>
-    );
+    cuerpo = <Cargando texto="Cargando los entrenos…" />;
   } else {
+    const vacio = (
+      <EstadoVacio
+        icono={Activity} titulo={esAtleta ? 'Aquí verás cómo entrenas' : `Todavía no hay métricas de ${nombre}`}
+        texto={esAtleta
+          ? 'Trae tus entrenos del Apple Watch u otro reloj y verás tu pulso, tu ritmo, tu carga y cómo recuperas. Tu coach también los ve.'
+          : 'Cuando se importen sus entrenos del reloj (Apple Watch, Garmin, Strava…) verás su pulso, su ritmo, su carga y cómo recupera. Se pueden importar desde su perfil o desde aquí.'}
+      >
+        <Boton principal icono={Upload} onClick={() => setPanel('importar')}>Importar entrenos</Boton>
+      </EstadoVacio>
+    );
+    const sinNada = !hayDatos && !(vista === 'entrenos' && calendario);
     cuerpo = (
       <>
-        {/* Las pestañas se quedan arriba al desplazarse: el coach salta de una a otra sin volver a subir. */}
-        <div style={{ position: 'sticky', top: 'calc(var(--hoja-pt, 0px) * -1)', zIndex: DENTRO.tope, background: LT.bg, margin: 'calc(var(--hoja-pt, 0px) * -1) calc(var(--hoja-px, 18px) * -1) 0', padding: 'calc(var(--hoja-pt, 0px) + 2px) var(--hoja-px, 18px) 8px' }}>
-          <Pestanas items={PESTANAS} valor={vista} onChange={setVista} etiqueta="Métricas" />
+        {/* Las pestañas se quedan arriba al desplazarse: se salta de una a otra sin volver a subir. */}
+        <div style={{ position: 'sticky', top: 'var(--pegado)', zIndex: DENTRO.tope, background: UI.fondo, margin: '-8px calc(var(--hoja-px) * -1) 0', padding: '8px var(--hoja-px)' }}>
+          <Pestanas items={PESTANAS} valor={vista} onChange={setVista} etiqueta={esAtleta ? 'Tus entrenos y métricas' : `Secciones de ${nombre}`} />
         </div>
-        {acciones}
-        <div style={{ marginTop: 16 }}>
-          {vista === 'entrenos' && <ListaDeEntrenos d={m.d} hoy={m.hoy} alAbrir={setDetalle} puedeImportar alImportar={botonDeImportar} sesiones={m.sesionesSinReloj} />}
-          {vista === 'progreso' && <Progreso fuerza={fuerza} guiadas={m.guiadas} hoy={m.hoy} unidadPeso={unidadPeso} />}
-          {vista === 'semanas' && <Semanas d={m.d} umbrales={m.umbrales} guiadas={m.guiadas} sinReloj={m.sesionesSinReloj} hoy={m.hoy} unidadPeso={unidadPeso} />}
-          {vista === 'salud' && <Salud d={d} recuperacion={m.recuperacion} hoy={m.hoy} esAtleta={esAtleta} />}
+        {esAtleta && (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+            <Boton pequeno icono={Upload} onClick={() => setPanel('importar')}>Importar</Boton>
+            <Boton pequeno icono={HeartPulse} onClick={() => setPanel('umbrales')}>Umbrales de pulso</Boton>
+          </div>
+        )}
+        <div style={{ marginTop: esAtleta ? 12 : 4 }}>
+          {sinNada ? vacio : (
+            <>
+              {vista === 'entrenos' && (
+                <Entrenos
+                  lugar={lugar} ponLugar={ponLugar} calendario={calendario} porDia={porDia} plan={plan} hoy={m.hoy} primera={lunesDe(sumaDias(m.hoy, -7 * SEMANAS_ATRAS))} esAtleta={esAtleta}
+                  unidadPeso={unidadPeso} atletaId={atleta.id} alBorrado={m.recarga} fallos={fallos}
+                />
+              )}
+              {vista !== 'entrenos' && fallos.length > 0 && <div style={{ display: 'grid', gap: 8, marginBottom: 12 }}>{fallos.map((f) => <AvisoDeFallo key={f.texto} texto={f.texto} onClick={f.reintenta} />)}</div>}
+              {vista === 'progreso' && <Progreso fuerza={fuerza} guiadas={m.guiadas} hoy={m.hoy} unidadPeso={unidadPeso} />}
+              {vista === 'semanas' && <Semanas d={m.d} umbrales={m.umbrales} guiadas={m.guiadas} sinReloj={m.sesionesSinReloj} hoy={m.hoy} unidadPeso={unidadPeso} />}
+              {vista === 'salud' && <Salud d={d} recuperacion={m.recuperacion} hoy={m.hoy} esAtleta={esAtleta} />}
+            </>
+          )}
         </div>
       </>
     );
   }
 
   return (
-    <HojaFlotante titulo={esAtleta ? 'Mis métricas' : `Métricas · ${nombre}`} subtitulo={subtitulo} onCerrar={onCerrar} ancho={1080}>
-      <div ref={contenido} style={{ color: LT.text, background: 'transparent' }}>
-        {m.cargando && hayDatos && <div role="status" style={{ /* estilo-ok: barrita de carga */ position: 'sticky', top: 0, height: 3, background: `linear-gradient(90deg, ${KP.blue}, transparent)`, borderRadius: 2, marginBottom: 6 }} />}
-        {cuerpo}
-      </div>
-    </HojaFlotante>
+    <Marco enPagina={enPagina} volverA={volverA} titulo={titulo} alVolver={panel ? cierraPanel : onCerrar}>
+      {m.cargando && hayDatos && <div role="status" aria-label="Actualizando" style={{ /* estilo-ok: barrita de carga */ height: 3, background: `linear-gradient(90deg, ${KP.blue}, transparent)`, borderRadius: 2, marginBottom: 6 }} />}
+      <div ref={contenido}>{cuerpo}</div>
+    </Marco>
   );
 }
 
-/** `atleta`: `{ id, full_name, username }`. `esAtleta`: lo abre el propio atleta (cambia los textos). `abrirEn`: `'importar'` para llegar directo a traer archivos, `'salud'` (o `'recuperacion'`, el nombre de antes) para abrir en esa pestaña. */
-export default function MetricasDelAtleta({ atleta, esAtleta = false, abrirEn = null, onCerrar }) {
+/**
+ * `atleta`: `{ id, full_name, username }`. `esAtleta`: lo abre el propio atleta (cambia los textos a «tu»).
+ * `abrirEn`: `'importar'` o `'umbrales'` para llegar directo a ese panel; `'salud'` (o `'recuperacion'`, su nombre de antes) para abrir en esa pestaña; `{ sesion }`, `{ dia }`
+ * (`AAAA-MM-DD`) o `{ semana }` (un lunes) para abrir Entrenos en esa semana y ese día.
+ * `plan`: el plan que ya tiene la ficha del coach: `{ programas: [{ clave, phases, kind, estructura, creado, profesion }], clave, fallo, reintenta }`. `clave`: cuál es «su plan».
+ * `enPagina`: se dibuja donde está (la compu del coach) en vez de como pantalla completa.
+ */
+export default function MetricasDelAtleta({ atleta, esAtleta = false, abrirEn = null, onCerrar, plan = null, enPagina = false }) {
   // Con `key` por atleta: al cambiar de persona, todo empieza de cero.
-  return <Contenido key={atleta.id} atleta={atleta} esAtleta={esAtleta} abrirEn={abrirEn} onCerrar={onCerrar} />;
+  return <Contenido key={atleta.id} atleta={atleta} esAtleta={esAtleta} abrirEn={abrirEn} onCerrar={onCerrar} planDelCoach={plan} enPagina={enPagina} />;
 }
