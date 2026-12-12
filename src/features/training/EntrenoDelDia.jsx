@@ -17,7 +17,7 @@ import {
   aplicaAcciones, avisoDelDescanso, colaDeLaTarjeta, tarjetaDeDescanso, tarjetaDeSerie, tarjetaDeTerminado,
 } from '@/lib/tarjetaEnVivo';
 import { accionesGuardadasDelReloj, confirmaAccionesDelReloj, enviaAlReloj, escuchaReloj, terminaEnReloj } from '@/lib/relojApple';
-import { aplicaLoDelReloj, colaDelReloj, descansoAlReloj, listoEnElReloj, pasaSoloPorTiempo, ultimaMarcada } from '@/lib/relojGuiado';
+import { aplicaLoDelReloj, colaDelReloj, descansoAlReloj, leeToqueDelReloj, listoEnElReloj, pasaSoloPorTiempo, ultimaMarcada } from '@/lib/relojGuiado';
 import { preparaAudio, pitido } from '@/lib/pitidos';
 import { isLoadedExercise, sinDuracion } from '@/lib/training-utils';
 import { cargaPorPorcentaje } from '@/lib/cargaPorcentaje';
@@ -638,7 +638,9 @@ export default function EntrenoDelDia({
     // cuando la página dormía, o el reloj ya iba en otro paso), se aplica a su hora con todo lo demás (`ponteAlDia`). Sin clave (reloj viejo): como siempre.
     alAccion: (a, e) => {
       if (!e?.clave) { accionesDelReloj.current[a]?.(); return; }
-      if (document.visibilityState === 'visible' && e.clave === claveDelReloj.current && (a === 'listo' || a === 'siguiente')) {
+      // Si en el reloj cambió reps o kilos, también va por `ponteAlDia`: es el que los anota.
+      const conDatos = !!leeToqueDelReloj(e)?.real;
+      if (!conDatos && document.visibilityState === 'visible' && e.clave === claveDelReloj.current && (a === 'listo' || a === 'siguiente')) {
         accionesDelReloj.current[a]?.();
         if (e.id) confirmaAccionesDelReloj([e.id]);
         return;

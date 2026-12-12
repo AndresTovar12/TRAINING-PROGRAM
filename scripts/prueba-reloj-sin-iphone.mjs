@@ -9,7 +9,7 @@ import {
   idDeSesionDelReloj, natacionDe, planParaElReloj, preparaLibreDelReloj, saltaLosDelReloj, sesionParaElReloj,
 } from '../src/lib/relojSinTelefono.js';
 import { leeAvance, marcaListo, pasosDeLaSesion, terminaEntreno, vistaDelEntreno } from '../src/lib/entreno.js';
-import { aplicaLoDelReloj } from '../src/lib/relojGuiado.js';
+import { aplicaLoDelReloj, leeToqueDelReloj } from '../src/lib/relojGuiado.js';
 import { readFileSync } from 'node:fs';
 import { construyeActividad, preparaEntreno, separaRepetidos } from '../src/lib/metricas/construye.js';
 import { estimaUmbrales } from '../src/lib/metricas/calculos.js';
@@ -660,6 +660,36 @@ prueba('el id que la página le manda al reloj es el MISMO con el que el reloj c
     assert.equal(reg.exercises[0].vueltas[2].repsHechas, '6');
     // Llegar dos veces (la cola reintenta) no cambia nada.
     assert.equal(aplicaSesionDelReloj(nuevo, r), nuevo);
+  });
+  prueba('la sesión se termina en el IPHONE: los 77.5 kg y las 6 reps que se pusieron en el reloj no se pierden', () => {
+    // Como los guarda el plugin. La serie 2 con lo que se cambió en el reloj; la 3, tal cual el plan.
+    const delPlugin = [
+      { id: 'e1:d.0.1.0', accion: 'listo', clave: 'd.0.1.0', t: t(150) },
+      { id: 'e1:0.2.0', accion: 'listo', clave: '0.2.0', t: t(240), reps: '6', kg: '77.5' },
+      { id: 'e1:d.0.2.0', accion: 'listo', clave: 'd.0.2.0', t: t(330) },
+      { id: 'e1:0.3.0', accion: 'listo', clave: '0.3.0', t: t(420) },
+    ];
+    const leidos = delPlugin.map(leeToqueDelReloj);
+    assert.deepEqual(leidos[1], { id: 'e1:0.2.0', accion: 'listo', clave: '0.2.0', t: t(240), real: { reps: '6', kg: '77.5' } });
+    const opciones = { kilosDe: (p) => kilosDelPaso(p, fuerza.exercises[p.idx], { oneRMs: ONE_RMS, unidad: 'kg' }), conPesoDe: () => true };
+    const plan75 = opciones.kilosDe(delPlan.pasos.find((p) => p.clave === '0.2.0'));
+    assert.equal(String(plan75.kg), '75', 'el plan pedía 75 kg');
+    const { registro: alDia } = aplicaLoDelReloj(delPlan, delIphone, leidos, t(450), opciones);
+    const fin = { ...alDia, entreno: terminaEntreno(alDia.entreno, t(460)), completed: true, completedAt: new Date(t(460)).toISOString() };
+    const serie2 = fin.entreno.hechos['0.2.0'];
+    assert.deepEqual([serie2.kg, serie2.reps, serie2.t], ['77.5', '6', t(240)]);
+    assert.deepEqual([fin.exercises[0].vueltas[1].weight, fin.exercises[0].vueltas[1].repsHechas], ['77.5', '6'], 'y así queda anotada (progreso, récords, el coach)');
+    assert.deepEqual([fin.exercises[0].vueltas[2].weight, fin.exercises[0].vueltas[2].repsHechas], ['75', '8'], 'la que no se cambió, con lo del plan');
+    assert.equal(Object.keys(fin.entreno.hechos).filter((c) => c.startsWith('0.')).length, 3, 'tres series, ninguna dos veces');
+    // Los mismos toques otra vez (mensaje y fila), ya terminada: nada cambia.
+    const otra = aplicaLoDelReloj(delPlan, fin, [...leidos, ...leidos], t(500), opciones);
+    assert.equal(otra.aplicadas, 0);
+    assert.deepEqual(otra.registro.exercises, fin.exercises);
+  });
+  prueba('un toque raro del reloj no inventa datos', () => {
+    assert.equal(leeToqueDelReloj({ id: 'x', accion: 'otra', clave: '0.2.0', t: 5 }), null);
+    assert.equal(leeToqueDelReloj({ id: 'x', accion: 'listo', clave: '0.2.0' }), null);
+    assert.deepEqual(leeToqueDelReloj({ id: 'x', accion: 'listo', clave: '0.2.0', t: 5, reps: '', kg: 'nada', seg: 0 }), { id: 'x', accion: 'listo', clave: '0.2.0', t: 5 });
   });
   prueba('si el resultado llega ANTES que los toques sueltos, los toques ya no cambian nada (no se regresa ni se duplica)', () => {
     const r = leeResultado(delRelojSolo());
