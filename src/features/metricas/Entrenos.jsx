@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { Check, X } from 'lucide-react';
 import { FONT, KP, LT, NUM_STYLE, UI } from '@/lib/theme';
-import { lunesDe, sumaDias } from '@/lib/metricas/forma';
+import CarruselDeSemanas from '@/components/CarruselDeSemanas';
+import { diasEntre, lunesDe, sumaDias } from '@/lib/metricas/forma';
 import { fechaLarga } from '@/lib/metricas/formato';
 import { diaDeLaSesion, programaDelAlmacen } from '@/lib/entrenosDelPlan';
 import { diaQueSeAbre } from '@/lib/semanasDelPlan';
@@ -41,10 +42,10 @@ const redonda = (fondo, Icono) => (
   <span style={{ width: 20, height: 20, borderRadius: 10, background: fondo, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icono size={12} color="#fff" strokeWidth={3.4} /></span>
 );
 
-function FilaDeDias({ lunes, semana, porDia, hoy, elegido, alElegir, textos }) {
+/** Los 7 días de UNA semana. `esta`: es la semana que se mira; las de al lado se ven al deslizar, pero no se llega a ellas con el teclado ni con el lector de pantalla. */
+function DiasDeLaSemana({ lunes, semana, porDia, hoy, elegido, alElegir, textos, esta }) {
   return (
-    <div className="tl-dias">
-      <style>{ESTILO_DE_DIAS}</style>
+    <div className="tl-dias" aria-hidden={!esta}>
       <div role="tablist" aria-label="Días de la semana" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6 }}>
         {DIAS.map((nombreCorto, i) => {
           const dia = sumaDias(lunes, i);
@@ -59,10 +60,10 @@ function FilaDeDias({ lunes, semana, porDia, hoy, elegido, alElegir, textos }) {
           const apagada = d?.estado === 'viene' || d?.estado === 'pausa';
           return (
             <button
-              key={dia} type="button" role="tab" className="kp-press tl-dia" aria-selected={activo} onClick={() => alElegir(dia)}
+              key={dia} type="button" role="tab" className="kp-press tl-dia" aria-selected={activo} tabIndex={esta ? undefined : -1} onClick={() => alElegir(dia)}
               aria-label={`${DIAS_LARGOS[i]} ${Number(dia.slice(8))}${dia === hoy ? ', hoy' : ''}${d?.nombre ? `, ${d.nombre}, ${NOMBRE_DEL_ESTADO[d.estado]}` : ''}${recorridas ? `, ${recorridas} ${textos.delPlan.toLowerCase()} de otro día` : ''}${fuera ? `, ${fuera} ${textos.fuera.toLowerCase()}` : ''}`}
               style={{
-                display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1, minWidth: 0, minHeight: 74, padding: '10px 12px', borderRadius: 16, textAlign: 'left', boxSizing: 'border-box', cursor: 'pointer', fontFamily: FONT, touchAction: 'manipulation',
+                display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1, minWidth: 0, minHeight: 84, padding: '10px 12px', borderRadius: 16, textAlign: 'left', boxSizing: 'border-box', cursor: 'pointer', fontFamily: FONT, touchAction: 'manipulation',
                 // estilo-ok: el contorno azul dice cuál es el día elegido
                 border: `2px solid ${activo ? KP.blue : 'transparent'}`, background: activo ? KP.blueSoft : vacio ? 'rgba(255,255,255,0.55)' : UI.tarjeta, transition: 'background-color 160ms ease-out, border-color 160ms ease-out, transform 140ms ease-out',
               }}
@@ -88,11 +89,35 @@ function FilaDeDias({ lunes, semana, porDia, hoy, elegido, alElegir, textos }) {
     </div>
   );
 }
+/**
+ * LA FILA DE DÍAS SE DESLIZA, con el mismo carrusel que la tira de Home (`CarruselDeSemanas`, 12 dic 2026). Hacia atrás en el tiempo: la primera página es la semana más vieja
+ * que se puede ver (`primera`, la misma de las flechas) y la última, a la derecha, es la de hoy.
+ */
+function FilaDeDias({ lunes, primera, calendario, porDia, hoy, elegido, alElegir, alCambiarSemana, textos }) {
+  const lunesDeLa = (n) => sumaDias(primera, 7 * n);
+  // Todas las semanas miden lo mismo, para que lo de abajo no brinque al deslizar. Solo hoy puede llevar tres renglones en un teléfono (palomita, «Hoy» y puntos).
+  const deHoy = porDia.get(hoy) ?? [];
+  const estadoDeHoy = calendario?.semana(lunesDe(hoy)).dias.find((d) => d.dia === hoy);
+  const hoyLleno = estadoDeHoy?.estado === 'hecha' && deHoy.some((x) => !x.delPlan || !estadoDeHoy.sesiones.some((s) => s.id === x.sesion.id.split('#')[0]));
+  return (
+    <div style={{ '--alto-dia': hoyLleno ? '98px' : '74px' }}>
+      <style>{ESTILO_DE_DIAS}</style>
+      <CarruselDeSemanas
+        cuantas={diasEntre(primera, lunesDe(hoy)) / 7 + 1} pagina={Math.max(0, diasEntre(primera, lunes) / 7)} cerca={4} hueco={6} alCambiar={(n) => alCambiarSemana(lunesDeLa(n))}
+        etiquetaGeneral="Días, semana por semana" etiqueta={(n) => `Semana del ${fecha(lunesDeLa(n))}`}
+        dibuja={(n) => {
+          const l = lunesDeLa(n);
+          return <DiasDeLaSemana lunes={l} semana={calendario?.semana(l) ?? null} porDia={porDia} hoy={hoy} elegido={l === lunes ? elegido : null} alElegir={(x) => alElegir(l, x)} textos={textos} esta={l === lunes} />;
+        }}
+      />
+    </div>
+  );
+}
 const ESTILO_DE_DIAS = `
 .tl-dias{container-type:inline-size}
 @container (max-width:620px){
   .tl-dia-nombre{display:none}
-  .tl-dia{min-height:62px !important;padding:8px 2px !important;align-items:center !important}
+  .tl-dia{min-height:var(--alto-dia) !important;padding:8px 2px !important;align-items:center !important}
   .tl-dia-marcas{flex-direction:column;justify-content:flex-end;gap:4px !important}
 }
 `;
@@ -169,7 +194,10 @@ export default function Entrenos({ lugar, ponLugar, calendario, porDia, plan, ho
         lunes={lunes} hoy={hoy} primera={primera} semanaDe={(l) => calendario?.semana(l) ?? null} fueraDe={(x) => (porDia.get(x) ?? []).filter((e) => e.delPlan === false).length}
         textos={textos} alElegir={(l) => ponLugar({ lunes: lunesDe(l), dia: null, abierta: undefined })}
       />
-      <FilaDeDias lunes={lunes} semana={semana} porDia={porDia} hoy={hoy} elegido={dia} textos={textos} alElegir={(x) => ponLugar({ lunes, dia: x, abierta: undefined })} />
+      <FilaDeDias
+        lunes={lunes} primera={primera} calendario={calendario} porDia={porDia} hoy={hoy} elegido={dia} textos={textos}
+        alElegir={(l, x) => ponLugar({ lunes: l, dia: x, abierta: undefined })} alCambiarSemana={(l) => ponLugar({ lunes: l, dia: null, abierta: undefined })}
+      />
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', margin: '10px 2px 0' }}>
         <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, letterSpacing: -0.4, color: KP.ink }}>{mayuscula(fecha(dia))}</h2>
         {entrenos.length > 1 && <span style={{ fontSize: 14, fontWeight: 700, color: LT.text2, ...NUM_STYLE }}>{entrenos.length} entrenos</span>}

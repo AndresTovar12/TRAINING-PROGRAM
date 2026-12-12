@@ -686,6 +686,37 @@ prueba('el id que la página le manda al reloj es el MISMO con el que el reloj c
     assert.equal(otra.aplicadas, 0);
     assert.deepEqual(otra.registro.exercises, fin.exercises);
   });
+  prueba('marcar, «Deshacer» y volver a marcar con otro peso en el reloj: en el iPhone queda el último', () => {
+    const opciones = { kilosDe: (p) => kilosDelPaso(p, fuerza.exercises[p.idx], { oneRMs: ONE_RMS, unidad: 'kg' }), conPesoDe: () => true };
+    const toque = (accion, clave, seg, o = {}) => leeToqueDelReloj({ id: `e1:${clave}:${accion}:${seg}`, accion, clave, t: t(seg), ...o });
+    const marca = toque('listo', '0.2.0', 240, { kg: '77.5', reps: '6' });
+    const deshace = toque('deshacer', '0.2.0', 250);
+    const queda = (r) => [leeAvance(r.entreno).hechos['0.2.0']?.t, r.exercises?.[0]?.vueltas?.[1]?.weight, r.exercises?.[0]?.vueltas?.[1]?.repsHechas];
+    const antes = aplicaLoDelReloj(delPlan, delIphone, [toque('listo', 'd.0.1.0', 150)], t(200), opciones).registro;
+    // Con otro peso, todo junto (el iPhone estaba apagado) o de uno en uno (estaba cerca).
+    const otra = toque('listo', '0.2.0', 260, { kg: '70' });
+    const junto = aplicaLoDelReloj(delPlan, antes, [marca, deshace, otra], t(270), opciones).registro;
+    assert.deepEqual(queda(junto), [t(260), '70', '8'], 'el peso nuevo, y las reps del plan (las 6 eran de la marca deshecha)');
+    let uno = antes;
+    [marca, deshace, otra].forEach((x) => { uno = aplicaLoDelReloj(delPlan, uno, [x], x.t, opciones).registro; });
+    assert.deepEqual(queda(uno), queda(junto));
+    // Sin cambiar nada al volver a marcarla: lo del plan, no lo de la marca deshecha.
+    const igual = aplicaLoDelReloj(delPlan, antes, [marca, deshace, toque('listo', '0.2.0', 260)], t(270), opciones).registro;
+    assert.deepEqual(queda(igual), [t(260), '75', '8']);
+    // Solo «Deshacer»: la serie vuelve a estar pendiente, con su descanso; la serie 1 sigue.
+    const sin = aplicaLoDelReloj(delPlan, antes, [marca, deshace], t(255), opciones).registro;
+    assert.equal(vistaDelEntreno(delPlan, sin.entreno, t(255)).actual.clave, '0.2.0');
+    assert.ok(leeAvance(sin.entreno).hechos['0.1.0']);
+    // Los mismos toques otra vez: nada cambia (un «Deshacer» viejo no quita la marca nueva).
+    const repetido = aplicaLoDelReloj(delPlan, junto, [marca, deshace, otra], t(280), opciones);
+    assert.equal(repetido.aplicadas, 0);
+    assert.deepEqual(queda(repetido.registro), queda(junto));
+    // En el iPhone ya iba en la serie 3: un «Deshacer» de la 2 que llega tarde no le quita nada.
+    const adelante = aplicaLoDelReloj(delPlan, antes, [marca, toque('listo', 'd.0.2.0', 245), toque('listo', '0.3.0', 248)], t(249), opciones).registro;
+    const tarde = aplicaLoDelReloj(delPlan, adelante, [deshace], t(250), opciones);
+    assert.equal(tarde.aplicadas, 0);
+    assert.ok(leeAvance(tarde.registro.entreno).hechos['0.3.0'] && leeAvance(tarde.registro.entreno).hechos['0.2.0']);
+  });
   prueba('un toque raro del reloj no inventa datos', () => {
     assert.equal(leeToqueDelReloj({ id: 'x', accion: 'otra', clave: '0.2.0', t: 5 }), null);
     assert.equal(leeToqueDelReloj({ id: 'x', accion: 'listo', clave: '0.2.0' }), null);

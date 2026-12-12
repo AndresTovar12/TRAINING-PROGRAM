@@ -14,7 +14,8 @@
         «Listo»); uno de un paso que todavía no toca, tampoco (nada se salta).
    Se prueba con `scripts/prueba-reloj-guiado.mjs`. El modo «solo reloj» no pasa por aquí (el reloj entrena solo y ya termina sus descansos). */
 import { colaDeLaTarjeta, textoDePiezas, aplicaAcciones } from './tarjetaEnVivo.js';
-import { empiezaPaso, leeAvance, saltaPaso, vistaDelEntreno } from './entreno.js';
+import { empiezaPaso, leeAvance, saltaPaso, vistaDelEntreno, vuelveAtras } from './entreno.js';
+import { sinLoAnotado } from './porVuelta.js';
 
 /**
  * Lo que el reloj enseña durante un descanso (11 dic 2026, «el reloj se queda en Descanso»). Un descanso con tiempo y sin pausa SIEMPRE lleva su hora de
@@ -132,6 +133,29 @@ export function alcanzaLoQueVencio(plan, registro, ahora, { kilosDe = () => null
 }
 
 /**
+ * «Deshacer» en el reloj mientras seguía solo: la misma serie se deshace aquí, con los descansos que la siguieron. Solo si es la última que está hecha y se hizo antes de
+ * ese toque (si ya se volvió a marcar, o aquí se avanzó más, no se toca). También se quita lo que esa marca había anotado (reps y kilos que se cambiaron): si no, al volver
+ * a marcarla sin cambios se quedaba el peso de antes. `null` si no hay nada que deshacer.
+ */
+function deshaceLaUltima(plan, registro, clave, t) {
+  const { hechos, saltados } = leeAvance(registro.entreno);
+  const marca = hechos[clave] ?? saltados[clave];
+  if (!marca || !(Number(marca.t) <= t)) return null;
+  const entreno = vuelveAtras(plan, registro.entreno);
+  const despues = leeAvance(entreno);
+  const i = plan.pasos.findIndex((p) => p.clave === clave);
+  const paso = plan.pasos[i];
+  // `vuelveAtras` quita la última: si no era esta, aquí ya se iba más adelante.
+  if (despues.hechos[clave] || despues.saltados[clave] || plan.pasos.slice(0, i).some((p) => p.tipo !== 'descanso' && (hechos[p.clave] ?? saltados[p.clave]) && !(despues.hechos[p.clave] ?? despues.saltados[p.clave]))) return null;
+  const sale = { ...registro, entreno };
+  const dato = paso?.idx === undefined ? null : registro.exercises?.[paso.idx];
+  if (!dato || !(marca.reps || marca.kg)) return sale;
+  const campos = [...(marca.reps ? ['repsHechas', 'unidadHecha'] : []), ...(marca.kg ? ['weight'] : [])];
+  const limpio = sinLoAnotado(dato, paso.vueltas > 1 ? paso.vuelta - 1 : null, campos);
+  return { ...sale, exercises: { ...registro.exercises, [paso.idx]: limpio } };
+}
+
+/**
  * Un toque del reloj tal como lo guardó el plugin → `{ id, accion, clave, t, real? }`, o `null` si no se entiende. `real`: lo que la persona cambió en esa serie en el
  * reloj (`reps`, `kg` en kilos, `seg`), solo lo que traiga (12 dic 2026: antes se perdía y, si la sesión se terminaba en el iPhone, quedaba anotado lo del plan).
  */
@@ -140,7 +164,7 @@ export function leeToqueDelReloj(a) {
   const accion = String(a?.accion ?? '');
   const clave = String(a?.clave ?? '');
   const t = Number(a?.t);
-  if (!id || !clave || !(t > 0) || (accion !== 'listo' && accion !== 'siguiente')) return null;
+  if (!id || !clave || !(t > 0) || !['listo', 'siguiente', 'deshacer'].includes(accion)) return null;
   const real = {};
   if (Number(a.reps) > 0) real.reps = String(a.reps);
   if (Number(a.kg) > 0) real.kg = String(a.kg);
@@ -149,7 +173,7 @@ export function leeToqueDelReloj(a) {
 }
 
 /**
- * Los toques del reloj (`[{ accion: 'listo' | 'siguiente', clave, t, real? }]`), cada uno a SU hora y en orden, sobre el avance puesto al día (puro). Antes de cada
+ * Los toques del reloj (`[{ accion: 'listo' | 'siguiente' | 'deshacer', clave, t, real? }]`), cada uno a SU hora y en orden, sobre el avance puesto al día (puro). Antes de cada
  * uno, se alcanza lo que venció hasta su hora. Solo cuenta si su paso es el que tocaba a esa hora: uno ya hecho (repetido) o uno que no toca se ignora.
  * Al final, al día hasta `ahora`. Devuelve `{ registro, aplicadas }` (`aplicadas`: cuántas cambiaron algo).
  */
@@ -161,6 +185,11 @@ export function aplicaLoDelReloj(plan, registro, acciones, ahora, { kilosDe = ()
     const t = Number(a.t);
     r = alcanzaLoQueVencio(plan, r, t, { kilosDe, conPesoDe });
     const v = vistaDelEntreno(plan, r.entreno, t);
+    if (a.accion === 'deshacer') {
+      const sin = deshaceLaUltima(plan, r, a.clave, t);
+      if (sin) { r = sin; aplicadas += 1; }
+      continue;
+    }
     if (v.estado === 'fin' || v.actual?.clave !== a.clave) continue;
     if (a.accion === 'listo') r = aplicaAcciones(plan, r, [{ accion: 'serieHecha', clave: a.clave, t, real: a.real }], { kilosDe, conPesoDe });
     else if (a.accion === 'siguiente') r = { ...r, entreno: saltaPaso(plan, r.entreno, t, a.clave) };

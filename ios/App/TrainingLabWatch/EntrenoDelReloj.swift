@@ -236,11 +236,13 @@ struct EntrenoGuardado: Codable {
     }
 
     /// «Deshacer el último Listo»: el último paso hecho (y los descansos que le siguieron) vuelve a estar pendiente, con lo que tuviera a medias.
-    mutating func deshaz() {
+    /// Devuelve la clave del paso que se deshizo, o `nil` si no había ninguno.
+    @discardableResult
+    mutating func deshaz() -> String? {
         let tope = indiceActual ?? pasos.count
         var j = tope - 1
         while j >= 0 && pasos[j].esDescanso { j -= 1 }
-        guard j >= 0 else { return }
+        guard j >= 0 else { return nil }
         var k = j
         while k <= tope && k < pasos.count {
             let c = pasos[k].c
@@ -254,6 +256,7 @@ struct EntrenoGuardado: Codable {
         }
         metrosAlEmpezarPaso = nil
         clavePasoConMetros = nil
+        return pasos[j].c
     }
 
     /// Avanza con lo que se marcó en el iPhone (`avanceConElIphone`): esa serie y todo lo de antes se dan por hechos, a la hora de allá. Llevan `iphone`: no se mandan en el
