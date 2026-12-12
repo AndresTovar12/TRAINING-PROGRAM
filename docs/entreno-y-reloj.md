@@ -300,7 +300,7 @@ Andrés aprobó los dibujos («reloj sin el teléfono, todo junto y revisado») 
 
 Con «Teléfono y reloj», si el iPhone se apaga o se aleja, el entreno NO se detiene: el reloj sigue en la misma sesión y en el mismo paso, sin botón y sin preguntar.
 
-- **Qué lo dispara.** El iPhone lleva más de 15 s fuera de alcance (`sessionReachabilityDidChange`; menos es un tirón del Bluetooth) y el reloj tiene la sesión de hoy en su plan.
+- **Qué lo dispara.** El iPhone lleva 15 s fuera de alcance con el reloj DESPIERTO (`CuentaSinIphone`; menos es un tirón del Bluetooth; si la app estuvo suspendida más de 3 s, la cuenta empieza de nuevo: el modo guiado no siempre tiene la medición de Salud que la mantiene despierta) y el reloj tiene la sesión de hoy en su plan.
   La página manda en cada estado el id de la sesión (`sesion` = `almacén|llave`, `idDeSesionDelReloj`); el reloj la busca en `plan.json` y se coloca en el paso de `clave`.
 - **Lo hecho se queda hecho.** La medición de Salud es la misma (el pulso y el tiempo no se reinician); el reloj solo le suma la ubicación si la sesión la pide.
   Los pasos anteriores quedan como hechos con `iphone: true`: el reloj los da por hechos pero NO los manda en su resultado, para no pisar lo que el iPhone anotó.
@@ -310,7 +310,7 @@ Con «Teléfono y reloj», si el iPhone se apaga o se aleja, el entreno NO se de
 - **Si el iPhone termina primero** (volvió y la persona cerró el entreno ahí), el reloj cierra su medición y manda un resultado «acompaña» sin la sesión: la sesión no se aplica dos veces.
 - **Límites.** En pausa no cambia de modo (quitaría la pausa solo). Un Set con reloj o un tramo con distancia que iba a la mitad vuelve a empezar en el reloj. Sin la sesión en el plan del reloj, sigue como antes (la cierra a los 45 min sin noticias).
   «Deshacer» en el reloj no deshace en el iPhone lo que ya se le mandó.
-- Pruebas: `scripts/prueba-reloj-sin-iphone.mjs`, sección 3. Lo de Swift (`seguirSinTelefono`, `mandaMarcasNuevas` en `ModeloDelEntreno.swift`) no se puede correr sin un reloj: falta probarlo en uno real.
+- Pruebas: `scripts/prueba-reloj-sin-iphone.mjs`, sección 3, y `scripts/prueba-reloj-sigue-solo.mjs` (compila `CuentaSinIphone` con Swift). Lo de Swift (`seguirSinTelefono`, `mandaMarcasNuevas` en `ModeloDelEntreno.swift`) no se puede correr sin un reloj: falta probarlo en uno real.
 
 ## 11. La pantalla de carrera (2 nov 2026)
 
