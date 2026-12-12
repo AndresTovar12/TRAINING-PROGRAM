@@ -329,11 +329,11 @@ function Grupo({ bloques, abiertas, alternar, ...resto }) {
 
 /**
  * `resultado`: lo que devuelve `filasPorSerie` (con `bloques`). `unidadPeso`: 'kg' o 'lb', la del atleta. `conReloj`: hay un entreno de reloj de pulsera
- * unido. `fcMax`: el pulso máximo del atleta (para el color de cada pulso).
+ * unido. `fcMax`: el pulso máximo del atleta (para el color de cada pulso). `todasAbiertas`: empieza con la tabla de cada ejercicio a la vista; cada una se cierra.
  */
-export default function PorSerie({ resultado, unidadPeso = 'kg', conReloj = false, fcMax = null }) {
+export default function PorSerie({ resultado, unidadPeso = 'kg', conReloj = false, fcMax = null, todasAbiertas = false }) {
   const bloques = resultado?.bloques ?? [];
-  const [abiertas, setAbiertas] = useState(() => new Set(bloques.length === 1 ? [bloques[0].clave] : []));
+  const [abiertas, setAbiertas] = useState(() => new Set(todasAbiertas || bloques.length === 1 ? bloques.map((b) => b.clave) : []));
   if (!bloques.length) return null;
   const alternar = (k) => setAbiertas((a) => { const n = new Set(a); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const conPulso = conReloj && resultado.hayPulso;

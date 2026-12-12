@@ -3,7 +3,7 @@ import {
   Loader2, Plus, Trash2, X, ChevronRight, ChevronLeft, Pencil,
   CalendarClock, User as UserIcon, Shield, ClipboardList,
   UserMinus, Power, AlertTriangle, Eye, ChevronDown, ChevronUp, UserPlus,
-  Check, Copy, Share2, CircleCheck, RotateCcw, CalendarPlus, FolderOpen, ListChecks, HeartPulse, MessageCircle, Bell,
+  Check, Copy, Share2, CircleCheck, RotateCcw, CalendarPlus, FolderOpen, ListChecks, HeartPulse, MessageCircle, Watch,
   Link2, KeyRound, ShoppingBag, QrCode, BarChart3,
 } from 'lucide-react';
 import {
@@ -33,11 +33,13 @@ import { useAuth } from '@/contexts/AuthContext';
 import { usePalabras } from '@/contexts/PalabrasContext';
 import { useConfirmacion } from '@/components/Confirmacion';
 import AbreMetricas from '@/features/metricas/AbreMetricas';
+import { useEntrenosDeLaFicha } from '@/features/metricas/useEntrenosDeLaFicha';
 import { useIsDesktop } from '@/lib/useViewport';
 import { T, FONT, KP, UI } from '@/lib/theme';
 import { Avatar as Iniciales, Buscador, Fila, Grupo, IconoDeFila, Pastilla } from '@/components/ui';
 import { plural, pluralS } from '@/lib/plural';
-import { esDescanso, dondeVa, sessionIdFor, estructuraDelPlan, semanaDelAtleta } from '@/lib/training-utils';
+import { esDescanso, dondeVa, sessionIdFor, estructuraDelPlan, semanaDelAtleta, expandeMicrociclos } from '@/lib/training-utils';
+import { hoyLocal, lunesDe, sumaDias } from '@/lib/metricas/forma';
 import { colorDePrograma, esProgramaFantasma, nombreCorto, rolDeProfesion } from '@/lib/programas';
 import { fasesConPegadas, reglasDe } from '@/lib/pegadas';
 import AsignarAlAtleta from '@/features/misplanes/AsignarAlAtleta';
@@ -53,7 +55,7 @@ import { useAvisosVistos } from '@/lib/useAvisosVistos';
 import { useAviso } from '@/components/AvisoPasajero';
 import { esArranque, guardaLugar, leeLugar } from '@/lib/lugar';
 import { useLugar, useScrollLugar } from '@/lib/useLugar';
-import { cuandoDicho, diaDicho, pideConectarReloj, queConecto, useRelojDelAtleta } from '@/lib/relojConectado';
+import { diaDicho, pideConectarReloj, queConecto, useRelojDelAtleta } from '@/lib/relojConectado';
 import PantallaCompleta from '@/components/PantallaCompleta';
 
 function useIsNarrow(breakpoint = 880) {
@@ -729,14 +731,16 @@ function ZonaAdministracion({ athlete, isMaster, soyElCoach, onCambiado, onElimi
 }
 
 /** Una de las acciones grandes de la ficha del atleta. */
-function AccionFicha({ icon: Icon, titulo, detalle, onClick, primaria, abierto }) {
+function AccionFicha({ icon: Icon, titulo, detalle, onClick, primaria, abierto, detalleEntero = false }) {
+  // Sin `onClick` solo informa («Apple Watch · Conectado»): no es un botón ni lleva flecha.
+  const Caja = onClick ? 'button' : 'div';
   return (
-    <button
-      type="button"
+    <Caja
+      type={onClick ? 'button' : undefined}
       onClick={onClick}
       style={{
         width: '100%', display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left',
-        padding: '14px 15px', borderRadius: 14, cursor: 'pointer', fontFamily: FONT,
+        padding: '14px 15px', borderRadius: 14, cursor: onClick ? 'pointer' : 'default', boxSizing: 'border-box', fontFamily: FONT,
         border: 'none',
         background: primaria ? KP.blue : UI.tarjeta,
         boxShadow: primaria ? '0 8px 20px rgba(30,64,224,0.22)' : '0 1px 2px rgba(17,19,24,0.04)',
@@ -757,18 +761,18 @@ function AccionFicha({ icon: Icon, titulo, detalle, onClick, primaria, abierto }
           <span style={{
             display: 'block', fontSize: 12.5, fontWeight: 600, marginTop: 2,
             color: primaria ? 'rgba(255,255,255,0.86)' : T.text2,
-            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+            ...(detalleEntero ? { lineHeight: 1.35 } : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }),
           }}>
             {detalle}
           </span>
         )}
       </span>
-      {abierto === undefined
+      {!onClick ? null : abierto === undefined
         ? <ChevronRight size={18} color={primaria ? 'rgba(255,255,255,0.8)' : T.text3} style={{ flexShrink: 0 }} />
         : (abierto
           ? <ChevronUp size={18} color={T.text3} style={{ flexShrink: 0 }} />
           : <ChevronDown size={18} color={T.text3} style={{ flexShrink: 0 }} />)}
-    </button>
+    </Caja>
   );
 }
 
@@ -921,6 +925,66 @@ function HojaDelPlanDeAtleta({ athlete, programas, equipoDe, state, inicialId, o
   );
 }
 
+/**
+ * «Esta semana» en la ficha, día por día (canvas «Entrenos y métricas · propuesta», 12 dic 2026): qué le tocaba, la palomita verde si lo hizo, «Saltada» si no, y un punto
+ * morado por cada entreno fuera de su plan. Un día con algo hecho abre «Entrenos y métricas» en ese día; al final, las semanas anteriores. `alAbrir`: lo que va a `abrirEn`.
+ */
+function SemanaDeLaFicha({ dias, fueraDe, alAbrir }) {
+  const lunes = lunesDe(hoyLocal());
+  const filas = dias.map((d, i) => {
+    const dia = sumaDias(lunes, i);
+    const fuera = fueraDe(dia);
+    const hecha = d.estado === 'hecha';
+    const saltada = d.estado === 'saltada';
+    const contenido = (
+      <>
+        <span style={{ width: 34, fontSize: 13.5, fontWeight: 600, color: d.esHoy ? KP.blue : KP.ink3, flexShrink: 0 }}>{d.clave}</span>
+        <span style={{ flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: 500, color: d.nombre ? KP.ink : KP.ink3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {d.nombre || (d.estado === 'descanso' ? 'Descanso' : 'Sin sesión')}
+        </span>
+        {fuera > 0 && (
+          <span style={{ display: 'inline-flex', gap: 4, flexShrink: 0 }} title={`${plural(fuera, 'entreno', 'entrenos')} fuera de su plan`}>
+            {Array.from({ length: Math.min(4, fuera) }, (_, k) => <span key={k} style={{ width: 8, height: 8, borderRadius: 4, background: KP.violet }} />)}
+          </span>
+        )}
+        {hecha && (
+          <span title="Hecha" style={{ width: 24, height: 24, borderRadius: 12, background: KP.mint, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <Check size={14} color="#fff" strokeWidth={3} aria-hidden="true" />
+          </span>
+        )}
+        {(saltada || d.estado === 'hoy') && <span style={{ fontSize: 13.5, fontWeight: 700, color: saltada ? KP.danger : KP.blue, flexShrink: 0 }}>{saltada ? 'Saltada' : 'Hoy'}</span>}
+      </>
+    );
+    if (!hecha && !fuera) return <div key={d.clave} className="ui-fila" style={{ display: 'flex', alignItems: 'center', gap: 14, minHeight: 54, padding: '8px 16px' }}>{contenido}</div>;
+    return (
+      <button
+        key={d.clave} type="button" className="ui-fila" onClick={() => alAbrir({ dia })}
+        aria-label={`Ver los entrenos del ${d.clave}${d.nombre ? `, ${d.nombre}` : ''}${hecha ? ', hecha' : saltada ? ', saltada' : ''}${fuera ? `, ${fuera} fuera de su plan` : ''}`}
+        style={{ display: 'flex', alignItems: 'center', gap: 14, minHeight: 56, padding: '8px 14px 8px 16px', width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'left', fontFamily: FONT, touchAction: 'manipulation' }}
+      >
+        {contenido}
+        <span aria-hidden="true" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 36, padding: '0 10px', borderRadius: 10, background: KP.blueSoft, color: KP.blue, flexShrink: 0 }}>
+          <BarChart3 size={17} strokeWidth={2.4} /><ChevronRight size={14} strokeWidth={2.6} />
+        </span>
+      </button>
+    );
+  });
+  return (
+    <>
+      <div style={{ fontSize: 17, fontWeight: 800, color: KP.ink, margin: '6px 2px -2px', fontFamily: FONT }}>Esta semana</div>
+      <Grupo>
+        {filas}
+        <button
+          type="button" className="ui-fila" onClick={() => alAbrir({ semana: sumaDias(lunes, -7) })}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, width: '100%', minHeight: 52, border: 'none', background: 'transparent', color: KP.blue, fontFamily: FONT, fontSize: 15, fontWeight: 700, cursor: 'pointer', touchAction: 'manipulation' }}
+        >
+          Ver semanas anteriores <ChevronRight size={16} strokeWidth={2.4} aria-hidden="true" />
+        </button>
+      </Grupo>
+    </>
+  );
+}
+
 function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile, onReassigned, onAltaCambiada, onIncluyeCambiado, onEliminado, onVerComoAtleta, tokenInvitacion, onEquipoCambiado, onIrA }) {
   const esCompu = useIsDesktop();
   const pregunta = useConfirmacion();
@@ -943,8 +1007,11 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
   // «Asignar de Mis planes»: darle a este atleta algo que se guardó (programa, rutina o workout).
   const [asignando, setAsignando] = useState(false);
   const [seccion, setSeccion] = useState(null); // null | 'como-va' | 'cambios' | 'notas' | 'equipo' | 'cuenta'
-  // Las métricas del reloj (pulso, ritmo, carga, recuperación): una hoja aparte, se baja al abrirla.
-  const [verMetricas, setVerMetricas] = useState(false);
+  /* «Entrenos y métricas» (12 dic 2026): el segundo nivel de la ficha. `null` = cerrada; abierta, dónde (`abrirEn` de `MetricasDelAtleta`): `{ dia }`, `{ semana }`,
+     'importar', 'umbrales' o `'ver'` (esta semana). En la compu ocupa el lugar de la ficha; en el teléfono, la pantalla completa. */
+  const [verMetricas, setVerMetricas] = useState(null);
+  const [falloCarga, setFalloCarga] = useState(false);
+  const [vezCarga, setVezCarga] = useState(0);
   /* Las notas de consulta (y dar de alta) son de fisios y solo de quien atiende
      a esta persona: ni el master ni otro profesional las ven, aunque la lista
      les enseñe al paciente. La base lo impone; esto solo evita ofrecer un botón
@@ -1061,12 +1128,16 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
         setFilasPegadas(pg);
         setState(s);
         setEquipoDe(eq);
+        setFalloCarga(false);
+      } catch {
+        // Sin señal: se dice (antes la ficha enseñaba «Todavía no tiene plan», que no es cierto).
+        if (!cancelled) setFalloCarga(true);
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
     return () => { cancelled = true; };
-  }, [athlete.id, soloNotas]);
+  }, [athlete.id, soloNotas, vezCarga]);
 
   async function onDeletePlan() {
     if (!plan) return;
@@ -1166,9 +1237,8 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
         </div>
   ) : null;
 
-  /* EL APPLE WATCH DEL ATLETA (fase 5, 29 oct 2026). El coach ve sus datos del reloj desde que conecta (no hay interruptor). Al conectar, una tarjeta lo dice;
-     el renglón «Métricas del reloj» dice desde cuándo y el último entreno. Si no lo ha conectado, «Pedirle que conecte su reloj»: un mensaje con el botón para
-     conectar, una vez al día. */
+  /* EL APPLE WATCH DEL ATLETA (fase 5, 29 oct 2026). El coach ve sus datos del reloj desde que conecta (no hay interruptor). Al conectar, una tarjeta lo dice. La fila
+     «Apple Watch» (o «Apple Salud») dice si está conectado y su último entreno; si no, tocarla le manda un mensaje con el botón para conectar, una vez al día. */
   const relojDelAtleta = useRelojDelAtleta(soloNotas ? null : athlete.id, profile?.id);
   const [abiertaEn] = useState(() => Date.now());
   const conexionDelReloj = relojDelAtleta.conexion;
@@ -1176,16 +1246,13 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
   const cuandoConecto = conexionDelReloj ? diaDicho(conexionDelReloj.conectado_en) : null;
   // «Apple Watch» solo si su iPhone vio uno emparejado (`reloj.emparejado`, 5 nov 2026); con solo Salud, «Apple Salud». Cuentas viejas, sin el dato: Salud.
   const conReloj = queConecto(conexionDelReloj) === 'reloj';
-  const detalleDelReloj = !relojDelAtleta.listo || soloNotas ? 'Pulso, ritmo, carga y recuperación'
-    : !conexionDelReloj ? 'Todavía no conecta Apple Salud'
-      : `Apple Salud conectado ${cuandoConecto === 'hoy' ? 'hoy' : `desde ${cuandoConecto}`}${conReloj ? ' · con Apple Watch' : ''} · ${relojDelAtleta.n > 0 ? `último entreno ${cuandoDicho(relojDelAtleta.ultimo)}` : 'esperando su primer entreno'}`;
   const recienConecto = !!conexionDelReloj && abiertaEn - Date.parse(conexionDelReloj.conectado_en) < 7 * 86400000;
   const tarjetaDelReloj = recienConecto ? (
     <article style={{ display: 'grid', gridTemplateColumns: '40px 1fr', gap: 12, alignItems: 'center', background: UI.tarjeta, borderRadius: 20, padding: 14, boxShadow: '0 1px 2px rgba(17,19,24,.04)', fontFamily: FONT, marginBottom: 8 }}>
       <span style={{ width: 36, height: 36, borderRadius: 11, background: KP.mintSoft, color: KP.mint, display: 'grid', placeItems: 'center' }}><Check size={20} /></span>
       <span>
         <b style={{ display: 'block', fontSize: 15, lineHeight: 1.3, color: KP.ink }}>{nombreDelAtleta} conectó {conReloj ? 'su Apple Watch' : 'Apple Salud'} {cuandoConecto}</b>
-        <span style={{ display: 'block', fontSize: 13, color: KP.ink2, marginTop: 2, lineHeight: 1.35 }}>{cuandoConecto === 'hoy' ? 'Desde hoy' : 'Desde ese día'} ves su pulso, su carga y su recuperación en «Métricas del reloj».</span>
+        <span style={{ display: 'block', fontSize: 13, color: KP.ink2, marginTop: 2, lineHeight: 1.35 }}>{cuandoConecto === 'hoy' ? 'Desde hoy' : 'Desde ese día'} ves su pulso, su carga y su recuperación en Entrenos y métricas.</span>
       </span>
     </article>
   ) : null;
@@ -1199,9 +1266,38 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
     }
     relojDelAtleta.recarga();
   };
-  const filaPedirReloj = relojDelAtleta.pidioHoy
-    ? { texto: 'Ya se lo pediste hoy', detalle: 'Le llegó un mensaje con el botón para conectar', onClick: undefined }
-    : { texto: 'Pedirle que conecte su reloj', detalle: 'Le llega un mensaje con el botón para conectar', onClick: pedirReloj };
+  /* Una sola fila dice si está conectado; sin conectar, tocarla se lo pide (una vez al día). «Apple Watch» si no ha conectado nada: es lo que se le pide. */
+  const filaDelReloj = soloNotas || !relojDelAtleta.listo ? null : conexionDelReloj
+    ? { texto: conReloj ? 'Apple Watch' : 'Apple Salud', detalle: relojDelAtleta.n > 0 ? `Conectado · último entreno ${diaDicho(relojDelAtleta.ultimo)}` : 'Conectado · esperando su primer entreno' }
+    : relojDelAtleta.pidioHoy ? { texto: 'Apple Watch', detalle: 'No conectado · Ya se lo pediste hoy' }
+      : { texto: 'Apple Watch', detalle: puedePedirReloj ? 'No conectado · tócalo para pedirle que lo conecte' : 'No conectado', onClick: puedePedirReloj ? pedirReloj : undefined };
+
+  /* ENTRENOS Y MÉTRICAS (canvas «Entrenos y métricas · propuesta», tablero «Ficha», 12 dic 2026). Lo que hizo estos días, para los puntos morados de «Esta semana» (lo que
+     entrenó fuera de su plan) y para «el último el miércoles». El plan que ya está cargado aquí se le pasa a la página: no se vuelve a pedir. */
+  const deLaFicha = useEntrenosDeLaFicha(soloNotas ? null : athlete.id, state?.data, `wr:sessions${sufijo}`, verMetricas);
+  const detalleDeEntrenos = [semana && !mover?.enPausa && semana.tocan > 0 ? `${semana.hechas} de ${semana.tocan} esta semana` : null, deLaFicha.textoDelUltimo].filter(Boolean).join(' · ') || 'Su semana, sus pesos, su carga y su salud';
+  const planParaMetricas = useMemo(() => ({
+    clave: miClave, fallo: falloCarga, reintenta: () => setVezCarga((v) => v + 1),
+    programas: programas.map((p) => ({
+      clave: p.profesional_id ?? null, phases: expandeMicrociclos(p.data?.phases ?? []), kind: p.data?.kind === 'weekly' ? 'weekly' : 'periodized', estructura: estructuraDelPlan(p.data),
+      creado: p.created_at ?? null, profesion: equipoDe.find((m) => m.profesional_id === p.profesional_id)?.profesion ?? null,
+    })).concat(filasPegadas.map((f) => ({ clave: `${f.profesional_id}:sobre`, phases: [], profesion: equipoDe.find((m) => m.profesional_id === f.profesional_id)?.profesion ?? null })))
+      // Quien es de su equipo y ya no tiene programa activo: sus sesiones viejas siguen diciendo de quién eran («De su fisio»).
+      .concat(equipoDe.filter((m) => !programas.some((p) => p.profesional_id === m.profesional_id)).map((m) => ({ clave: m.profesional_id, phases: [], profesion: m.profesion ?? null }))),
+  }), [programas, filasPegadas, equipoDe, miClave, falloCarga]);
+  const paginaDeMetricas = verMetricas ? (
+    <AbreMetricas atleta={athlete} abrirEn={verMetricas === 'ver' ? null : verMetricas} plan={planParaMetricas} enPagina={esCompu} onCerrar={() => setVerMetricas(null)} />
+  ) : null;
+  const enlacesDeMetricas = !soloNotas && (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 14px', padding: '0 6px' }}>
+      {[['importar', 'Importar entrenos'], ['umbrales', 'Umbrales de pulso']].map(([id, texto]) => (
+        <button key={id} type="button" onClick={() => setVerMetricas(id)} style={{ minHeight: 34, padding: 0, border: 'none', background: 'transparent', color: KP.blue, fontFamily: FONT, fontSize: 13, fontWeight: 600, cursor: 'pointer', touchAction: 'manipulation' }}>{texto}</button>
+      ))}
+    </div>
+  );
+  const estaSemanaPorDia = semana && !mover?.enPausa && (
+    <SemanaDeLaFicha dias={semana.dias} fueraDe={deLaFicha.fueraDe} alAbrir={setVerMetricas} />
+  );
 
   const acciones = (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
@@ -1218,13 +1314,15 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
           onClick={() => setPegando(true)}
         />
       )}
-      <AccionFicha
+      {falloCarga ? (
+        <AccionFicha icon={RotateCcw} titulo="No se pudo cargar su plan" detalle="Revisa tu conexión y toca para reintentar" detalleEntero onClick={() => setVezCarga((v) => v + 1)} />
+      ) : <AccionFicha
         icon={planReal ? Pencil : Plus}
         titulo={propio ? (planReal ? 'Editar mi programa' : 'Crear mi programa') : t(planReal ? 'Editar el plan' : 'Crear el plan')}
         detalle={planReal ? planReal.title : 'Todavía no tiene ninguno'}
         primaria={!puedePegar}
         onClick={() => setBuilding(true)}
-      />
+      />}
       {!soloNotas && (
         <AccionFicha
           icon={FolderOpen}
@@ -1244,16 +1342,9 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
         />
       )}
       {!soloNotas && (
-        <AccionFicha
-          icon={HeartPulse}
-          titulo="Métricas del reloj"
-          detalle={detalleDelReloj}
-          onClick={() => setVerMetricas(true)}
-        />
+        <AccionFicha icon={HeartPulse} titulo="Entrenos y métricas" detalle={detalleDeEntrenos} detalleEntero onClick={() => setVerMetricas('ver')} />
       )}
-      {puedePedirReloj && (
-        <AccionFicha icon={Bell} titulo={filaPedirReloj.texto} detalle={filaPedirReloj.detalle} onClick={filaPedirReloj.onClick ?? (() => {})} />
-      )}
+      {filaDelReloj && <AccionFicha icon={Watch} titulo={filaDelReloj.texto} detalle={filaDelReloj.detalle} detalleEntero onClick={filaDelReloj.onClick} />}
       {onVerComoAtleta && (
         <AccionFicha
           icon={Eye}
@@ -1272,6 +1363,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
           onClick={onCambiarAlta}
         />
       )}
+      {enlacesDeMetricas}
     </div>
   );
 
@@ -1315,7 +1407,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
           onClose={() => setPegando(false)}
         />
       )}
-      {verMetricas && <AbreMetricas atleta={athlete} abrirEn={verMetricas?.sesion ? verMetricas : null} onCerrar={() => setVerMetricas(false)} />}
+      {!esCompu && paginaDeMetricas}
     </>
   );
 
@@ -1438,7 +1530,12 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: T.text2, padding: '12px 0', fontWeight: 600 }}>
           <Loader2 size={16} className="spin" /> Cargando…
         </div>
-      ) : acciones}
+      ) : (
+        <>
+          {acciones}
+          {estaSemanaPorDia && <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 16 }}>{estaSemanaPorDia}</div>}
+        </>
+      )}
       {ventanas}
 
       {/* Arriba del todo y sin plegar: cuando un coach acaba de dar de alta a
@@ -1533,9 +1630,6 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
      una tarjeta flotante encima de la lista. */
   const semanaGlobal = semana ? phases.slice(0, semana.faseIdx).reduce((n, f) => n + (f.weekData?.length || 0), 0) + semana.semanaIdx + 1 : 0;
   const tipoDePlan = estructura === 'rutina' ? 'Rutina semanal' : estructura === 'semanas' ? pluralS(totalWeeks, 'semana') : `Por fases · ${pluralS(phases.length, 'fase')}`;
-  const ESTADO_DEL_DIA = {
-    hecha: ['Hecha', KP.mint], saltada: ['Saltada', KP.danger], hoy: ['Hoy', KP.blue], viene: ['', KP.ink3], descanso: ['', KP.ink3], nada: ['', KP.ink3],
-  };
   const cifra = (valor, texto, color) => (
     <div style={{ background: UI.tarjeta, borderRadius: UI.rGrupo, boxShadow: UI.sombraGrupo, padding: '14px 16px', minWidth: 0 }}>
       <div style={{ fontSize: 26, fontWeight: 800, color, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{valor}</div>
@@ -1559,9 +1653,12 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
         <button type="button" onClick={onClose} style={botonArriba(false)}><ChevronLeft size={17} /> {t('Mis atletas')}</button>
         <span style={{ flex: 1 }} />
         {mandarMensaje && <button type="button" onClick={mandarMensaje} style={botonArriba(false)}>Mensaje</button>}
-        <button type="button" onClick={() => setBuilding(true)} style={botonArriba(true)}>
-          {propio ? (planReal ? 'Editar mi programa' : 'Crear mi programa') : t(planReal ? 'Editar el plan' : 'Crear el plan')}
-        </button>
+        {/* Si el plan no cargó, no se ofrece crearlo: ya puede tener uno. */}
+        {!falloCarga && (
+          <button type="button" onClick={() => setBuilding(true)} style={botonArriba(true)}>
+            {propio ? (planReal ? 'Editar mi programa' : 'Crear mi programa') : t(planReal ? 'Editar el plan' : 'Crear el plan')}
+          </button>
+        )}
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.5fr) minmax(300px, 1fr)', gap: 22, alignItems: 'start' }}>
@@ -1599,6 +1696,11 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
                 <span>{semana ? `${plural(semana.tocan, 'sesión', 'sesiones')} esta semana` : ''}</span>
               </span>
             </button>
+          ) : falloCarga ? (
+            <div role="alert" style={{ background: UI.tarjeta, borderRadius: 24, padding: '22px 20px', boxShadow: UI.sombraGrupo, display: 'flex', alignItems: 'center', gap: 14 }}>
+              <span style={{ flex: 1, fontSize: 15.5, fontWeight: 600, color: KP.ink2, lineHeight: 1.4 }}>No se pudo cargar su plan. Revisa tu conexión.</span>
+              <button type="button" onClick={() => setVezCarga((v) => v + 1)} style={botonArriba(false)}>Reintentar</button>
+            </div>
           ) : (
             <div style={{ background: UI.tarjeta, borderRadius: 24, padding: '22px 20px', boxShadow: UI.sombraGrupo, display: 'flex', alignItems: 'center', gap: 14 }}>
               <span style={{ flex: 1, fontSize: 17, fontWeight: 700, color: KP.ink }}>{t('Todavía no tiene plan')}</span>
@@ -1622,44 +1724,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
             </div>
           )}
 
-          {semana && !mover?.enPausa && (
-            <>
-              <div style={{ fontSize: 17, fontWeight: 800, color: KP.ink, margin: '6px 2px -2px' }}>Esta semana</div>
-              <Grupo>
-                {semana.dias.map((d) => {
-                  const [texto, color] = ESTADO_DEL_DIA[d.estado];
-                  // Un día hecho (canvas «Entrenos y métricas», opción E + botón 5-A): la palomita verde y el botón a sus métricas; toda la fila abre ese entreno.
-                  if (d.estado === 'hecha' && d.idsHechos?.length) {
-                    return (
-                      <button
-                        key={d.clave} type="button" className="ui-fila" onClick={() => setVerMetricas({ sesion: d.idsHechos[d.idsHechos.length - 1] })}
-                        aria-label={`Ver métricas de ${d.nombre || d.clave}`}
-                        style={{ display: 'flex', alignItems: 'center', gap: 14, minHeight: 56, padding: '8px 14px 8px 16px', width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'left', fontFamily: FONT, touchAction: 'manipulation' }}
-                      >
-                        <span style={{ width: 34, fontSize: 13.5, fontWeight: 600, color: d.esHoy ? KP.blue : KP.ink3, flexShrink: 0 }}>{d.clave}</span>
-                        <span style={{ flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: 500, color: KP.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.nombre || 'Sesión'}</span>
-                        <span title="Hecha" style={{ width: 24, height: 24, borderRadius: 12, background: KP.mint, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                          <Check size={14} color="#fff" strokeWidth={3} aria-hidden="true" />
-                        </span>
-                        <span aria-hidden="true" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 36, padding: '0 10px', borderRadius: 10, background: KP.blueSoft, color: KP.blue, flexShrink: 0 }}>
-                          <BarChart3 size={17} strokeWidth={2.4} /><ChevronRight size={14} strokeWidth={2.6} />
-                        </span>
-                      </button>
-                    );
-                  }
-                  return (
-                    <div key={d.clave} className="ui-fila" style={{ display: 'flex', alignItems: 'center', gap: 14, minHeight: 54, padding: '8px 16px' }}>
-                      <span style={{ width: 34, fontSize: 13.5, fontWeight: 600, color: d.esHoy ? KP.blue : KP.ink3, flexShrink: 0 }}>{d.clave}</span>
-                      <span style={{ flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: 500, color: d.nombre ? KP.ink : KP.ink3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {d.nombre || (d.estado === 'descanso' ? 'Descanso' : 'Sin sesión')}
-                      </span>
-                      {texto && d.estado !== 'descanso' && <span style={{ fontSize: 13.5, fontWeight: 700, color, flexShrink: 0 }}>{texto}</span>}
-                    </div>
-                  );
-                })}
-              </Grupo>
-            </>
-          )}
+          {estaSemanaPorDia}
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
@@ -1677,10 +1742,8 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
               <Fila izquierda={<IconoDeFila><ClipboardList size={18} /></IconoDeFila>} texto={t('Ver el plan')}
                 detalle={planReal ? (mover ? `Va en ${mover.textoActual}${mover.enPausa ? ' · En pausa' : ''} · mover o pausar` : `${tamano} · ${plural(totalSessions, 'sesión', 'sesiones')}`) : 'Solo para leer'} onClick={() => setVerPlan(true)} />
             )}
-            <Fila izquierda={<IconoDeFila><HeartPulse size={18} /></IconoDeFila>} texto="Métricas del reloj" detalle={detalleDelReloj} onClick={() => setVerMetricas(true)} />
-            {puedePedirReloj && (
-              <Fila izquierda={<IconoDeFila><Bell size={18} /></IconoDeFila>} texto={filaPedirReloj.texto} tono={filaPedirReloj.onClick ? 'enlace' : undefined} detalle={filaPedirReloj.detalle} onClick={filaPedirReloj.onClick} />
-            )}
+            <Fila izquierda={<IconoDeFila><HeartPulse size={18} /></IconoDeFila>} texto="Entrenos y métricas" detalle={detalleDeEntrenos} onClick={() => setVerMetricas('ver')} />
+            {filaDelReloj && <Fila izquierda={<IconoDeFila><Watch size={18} /></IconoDeFila>} texto={filaDelReloj.texto} detalle={filaDelReloj.detalle} onClick={filaDelReloj.onClick} />}
             {onVerComoAtleta && (
               <Fila izquierda={<IconoDeFila><Eye size={18} /></IconoDeFila>} texto={t('Entrar como el atleta')} detalle="Su app tal cual la ve. Nada se guarda." onClick={() => onVerComoAtleta(athlete)} />
             )}
@@ -1694,6 +1757,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
                 onClick={onCambiarAlta} />
             )}
           </Grupo>
+          {enlacesDeMetricas}
           {/* Lo que antes iba plegado en la ficha: aquí abajo, igual de plegado. */}
           {!loading && (
             <CambiosDelPlan
@@ -1716,8 +1780,8 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
 
   return esCompu ? (
     <div style={{ gridColumn: '1 / -1' }}>
-      {paginaCompu}
-      {building && !loading && (
+      {paginaDeMetricas ?? paginaCompu}
+      {building && !loading && !falloCarga && (
         <PlanBuilder
           athlete={athlete}
           planRow={plan}
@@ -1737,7 +1801,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
     <div style={{ background: UI.fondo, borderRadius: 24, padding: 22, boxShadow: KP.shCard }}>
       {soloNotas ? cuerpoSoloNotas : cuerpo}
 
-      {building && !loading && (
+      {building && !loading && !falloCarga && (
         <PlanBuilder
           athlete={athlete}
           planRow={plan}

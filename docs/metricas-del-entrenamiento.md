@@ -11,10 +11,34 @@
 | Lectores | `src/lib/metricas/leeFit.js`, `leeXml.js` (GPX y TCX), `leeAppleSalud.js`, `importa.js` | De un archivo del reloj a «entrenos crudos» con muestras (pulso, ruta, altura, cadencia, potencia). Todo en trozos, en un Worker. |
 | Cuentas | `calculos.js`, `forma.js`, `derivados.js`, `construye.js` | Zonas, carga, vueltas por kilómetro, condición/fatiga/forma, recuperación. Puro: se prueba con Node. |
 | Base | `src/lib/metricasApi.js` | Leer y guardar en Supabase (entrenos, series, recuperación diaria, umbrales). |
-| Pantallas | `src/features/metricas/` | La hoja de métricas con cuatro pestañas (11 dic 2026: **Entrenos · Progreso · Semanas · Salud**; «Resumen» se quitó: la semana, las 12 semanas y el esfuerzo pasaron a Semanas, la carga y la forma también, la recuperación se llama Salud y Fuerza se llama Progreso), el detalle, la importación y los umbrales. |
-| Entradas | `AthletesPanel.jsx` (coach: «Métricas del reloj» en la ficha) y `ProfileScreen.jsx` (atleta: «Mis métricas del reloj») | Las dos abren `MetricasDelAtleta` (carga perezosa: no pesa en el paquete principal). |
+| Pantallas | `src/features/metricas/` | «Entrenos y métricas» (12 dic 2026): una PÁGINA, no una ventana. Cuatro pestañas: **Entrenos · Progreso · Semanas · Salud**. Entrenos (`Entrenos.jsx`, `SelectorDeSemana.jsx`, `TarjetaDeEntreno.jsx`) enseña una semana a la vez. Ver «Dos niveles» abajo. |
+| Entradas | `AthletesPanel.jsx` (coach: «Entrenos y métricas», «Esta semana» y los enlaces «Importar entrenos» y «Umbrales de pulso» de la ficha) y `TarjetaDeMisMetricas.jsx` (atleta: «Mis entrenos y métricas») | Las dos abren `MetricasDelAtleta` (carga perezosa: no pesa en el paquete principal). |
 
 Pruebas: `node scripts/prueba-metricas-calculos.mjs`, `-forma.mjs`, `-lectura.mjs`, `-importa.mjs` (todas con archivos inventados).
+
+## Dos niveles: la ficha y «Entrenos y métricas» (12 dic 2026)
+
+Canvas «Entrenos y métricas · propuesta», tablero «Ficha».
+
+- **Nivel 1, la ficha** (`AthletesPanel.jsx`). «Esta semana» (`SemanaDeLaFicha`) lleva un punto morado por cada entreno fuera de su plan; un día con algo hecho abre el nivel 2 en ese día. `useEntrenosDeLaFicha` pide solo 35 días de entrenos.
+- **Nivel 2, la página** (`MetricasDelAtleta.jsx`). En la compu del coach ocupa el lugar de la ficha (`enPagina`); en el teléfono y en la app del atleta es una pantalla completa. `abrirEn`: `'importar'`, `'umbrales'`, `'salud'`, `{ dia }`, `{ semana }` o `{ sesion }`.
+- **El plan** no se vuelve a pedir: la ficha del coach ya lo tiene y lo manda en `plan`; en la app del atleta sale de `PlanContext`. Se arma solo lo de las semanas que se ven.
+
+### Qué semana del plan fue cada semana (`lib/semanasDelPlan.js`)
+
+El plan NO guarda fechas: solo dónde va hoy (`wr:cursor`) y cuándo se terminó cada sesión. Con eso:
+
+1. La semana de hoy es la del puntero (lo mismo que dice la ficha).
+2. Una semana pasada con sesiones hechas es la semana del plan de esas sesiones.
+3. Las de en medio se llenan solo si la cuenta cuadra.
+4. Antes de la primera semana: «Antes del plan». En pausa: «En pausa», sin saltadas.
+5. Lo demás no se sabe y se dice («—»). **Nunca se marca una sesión como saltada por adivinar.**
+
+Si no se pudo leer lo que marcó en la app, no se arma el plan ni se dice «fuera de su plan»: un aviso lo explica, con «Reintentar».
+
+Lo de su fisio u otro profesional cuenta como fuera de su plan y dice de quién es. Una sesión del plan hecha otro día: palomita en su día, con «la hizo el …», y un punto azul en el día en que la hizo.
+
+Pruebas: `scripts/prueba-semanas-del-plan.mjs`.
 
 ## 1b. Salud diaria, «Por serie» y Fuerza (10 oct 2026, segunda vuelta)
 
@@ -92,7 +116,7 @@ Un entreno crudo es `{ formato, deporte, deporte_original, titulo, dispositivo, 
 ## 6. Cómo probarlo sin datos de nadie
 
 1. `node scripts/genera-demo-metricas.mjs <carpeta>` inventa 14 semanas de un corredor (`export.zip` de Apple Salud con ~85 entrenos y 97 días de recuperación, más un `.fit`, un `.gpx` repetido y un `.tcx`) con una historia: bloque fuerte al final, una gripe en la semana 7, y los últimos 5 días con el pulso en reposo subiendo. Misma semilla = mismos archivos.
-2. Con el servidor de desarrollo corriendo y una **cuenta de pruebas** con sesión abierta: abrir la ficha de su paciente → «Métricas del reloj» → «Importar entrenos» y soltar los archivos. (Subir archivos en pruebas automáticas: `DataTransfer` + `change` sobre el `input[type=file]` oculto.)
+2. Con el servidor de desarrollo corriendo y una **cuenta de pruebas** con sesión abierta: abrir la ficha de su paciente → «Importar entrenos» y soltar los archivos. (Subir archivos en pruebas automáticas: `DataTransfer` + `change` sobre el `input[type=file]` oculto.)
 3. Para abrir la hoja directo, sin pasar por la lista y la ficha: una página temporal en la raíz (`qa-metricas.html` + `qa-metricas.jsx`) que monta `MetricasDelAtleta` con los mismos proveedores de `main.jsx` (`AuthProvider`, `ConfirmacionProvider`, `AvisoProvider`) y la sesión de pruebas ya abierta: `/qa-metricas.html?atleta=<uuid>&nombre=…[&esAtleta=1][&abrir=importar]`. **No se sube**: se borra antes del commit.
 4. Para borrar lo importado y repetir: la app solo borra entrenos de uno en uno (con confirmación); en pruebas se borra con la sesión del QA por la API (`DELETE /rest/v1/actividades?atleta_id=eq.<id>` y lo mismo en `recuperacion_diaria`; las series caen en cascada).
 

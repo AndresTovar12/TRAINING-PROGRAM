@@ -94,7 +94,7 @@ export default function TarjetaDeMisMetricas({ atleta }) {
       )}
 
       <Grupo pie="Tu coach también las ve, para entrenarte mejor.">
-        <Fila izquierda={<IconoDeFila><Activity size={18} /></IconoDeFila>} texto="Ver mis métricas" detalle="Pulso, ritmo, carga y recuperación" onClick={() => setAbierta('ver')} />
+        <Fila izquierda={<IconoDeFila><Activity size={18} /></IconoDeFila>} texto="Mis entrenos y métricas" detalle="Tu semana, tus pesos, tu carga y tu salud" onClick={() => setAbierta('ver')} />
         <Fila izquierda={<IconoDeFila><Upload size={18} /></IconoDeFila>} texto="Importar entrenos" detalle={enLaApp ? 'Un archivo de Garmin, Strava u otra app' : 'Del Apple Watch, Garmin, Strava…'} onClick={() => setAbierta('importar')} />
       </Grupo>
       {abierta && <AbreMetricas atleta={atleta} esAtleta abrirEn={abierta === 'importar' ? 'importar' : null} onCerrar={() => setAbierta(null)} />}
