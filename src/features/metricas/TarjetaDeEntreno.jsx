@@ -112,5 +112,5 @@ export default function TarjetaDeEntreno({ e, cara, fuente, textos, abierta, alA
     </article>
   );
 }
-// Las tarjetas de adentro van sobre blanco: llevan un borde para que se vean.
+// estilo-ok: las tarjetas de adentro van sobre blanco; sin una línea no se sabe dónde acaba cada ejercicio
 const BORDES = `.tl-entreno-abierto .tl-bloque,.tl-entreno-abierto .tl-tarjeta{border:1px solid ${KP.line}}.tl-entreno-abierto section:first-of-type{margin-top:14px !important}`;

@@ -63,6 +63,7 @@ function FilaDeDias({ lunes, semana, porDia, hoy, elegido, alElegir, textos }) {
               aria-label={`${DIAS_LARGOS[i]} ${Number(dia.slice(8))}${dia === hoy ? ', hoy' : ''}${d?.nombre ? `, ${d.nombre}, ${NOMBRE_DEL_ESTADO[d.estado]}` : ''}${recorridas ? `, ${recorridas} ${textos.delPlan.toLowerCase()} de otro día` : ''}${fuera ? `, ${fuera} ${textos.fuera.toLowerCase()}` : ''}`}
               style={{
                 display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1, minWidth: 0, minHeight: 74, padding: '10px 12px', borderRadius: 16, textAlign: 'left', boxSizing: 'border-box', cursor: 'pointer', fontFamily: FONT, touchAction: 'manipulation',
+                // estilo-ok: el contorno azul dice cuál es el día elegido
                 border: `2px solid ${activo ? KP.blue : 'transparent'}`, background: activo ? KP.blueSoft : vacio ? 'rgba(255,255,255,0.55)' : UI.tarjeta, transition: 'background-color 160ms ease-out, border-color 160ms ease-out, transform 140ms ease-out',
               }}
             >
@@ -100,15 +101,14 @@ const TONO = { saltada: ['#9A3A00', KP.amberSoft], hoy: [KP.blueDk, KP.blueSoft]
 /** Lo que no es un entreno registrado: una sesión del plan que no hizo (o la hizo otro día), o un día sin nada. */
 function Aviso({ titulo, texto, etiqueta, tono }) {
   const [color, fondo] = TONO[tono] ?? TONO.nada;
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 14, border: '1.5px dashed #C9CED8', borderRadius: 18, padding: '14px 18px', fontFamily: FONT }}>
-      <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: 'block', fontSize: 16.5, fontWeight: 800, color: '#4B5160', overflowWrap: 'anywhere' }}>{titulo}</span>
-        <span style={{ display: 'block', fontSize: 14, color: LT.text2, marginTop: 2, lineHeight: 1.4 }}>{texto}</span>
-      </span>
-      {etiqueta && <span style={{ fontSize: 13, fontWeight: 700, borderRadius: 9, padding: '6px 11px', flexShrink: 0, color, background: fondo }}>{etiqueta}</span>}
-    </div>
-  );
+  // estilo-ok: el borde punteado distingue lo que NO es un entreno registrado (una sesión que no hizo) de las tarjetas de lo que sí hizo
+  return <div style={{ display: 'flex', alignItems: 'center', gap: 14, border: '1.5px dashed #C9CED8', borderRadius: 18, padding: '14px 18px', fontFamily: FONT }}>
+    <span style={{ flex: 1, minWidth: 0 }}>
+      <span style={{ display: 'block', fontSize: 16.5, fontWeight: 800, color: '#4B5160', overflowWrap: 'anywhere' }}>{titulo}</span>
+      <span style={{ display: 'block', fontSize: 14, color: LT.text2, marginTop: 2, lineHeight: 1.4 }}>{texto}</span>
+    </span>
+    {etiqueta && <span style={{ fontSize: 13, fontWeight: 700, borderRadius: 9, padding: '6px 11px', flexShrink: 0, color, background: fondo }}>{etiqueta}</span>}
+  </div>;
 }
 
 /** De dónde salió un entreno: la persona que le puso esa sesión («De su fisio»), o con qué se midió («App + Apple Watch»). */

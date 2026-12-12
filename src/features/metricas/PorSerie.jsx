@@ -306,12 +306,13 @@ function Grupo({ bloques, abiertas, alternar, ...resto }) {
     <div>
       <div style={{ fontSize: 13, fontWeight: 800, color: KP.blue, margin: '4px 0 8px 60px', display: 'flex', alignItems: 'center', gap: 6 }}>
         <Link2 size={14} strokeWidth={2.4} aria-hidden="true" />
-        {g.numero} · {g.nombre.toUpperCase()} {g.letra}{g.vueltas ? ` · ${g.vueltas} ${g.vueltas === 1 ? 'vuelta' : 'vueltas'}` : ''}
+        {g.numero} · {g.nombre} {g.letra}{g.vueltas ? ` · ${g.vueltas} ${g.vueltas === 1 ? 'vuelta' : 'vueltas'}` : ''}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         {bloques.map((b, i) => (
           <div key={b.clave} style={{ position: 'relative', display: 'flex', gap: 14, alignItems: 'flex-start' }}>
             {i < bloques.length - 1 && (
+              // estilo-ok: la barra une A1 con A2 y pasa del color de uno al del otro (biserie C7, elegida por Andrés)
               <span aria-hidden="true" style={{ position: 'absolute', left: 21, top: 44, bottom: -14, width: 4, borderRadius: 2, background: `linear-gradient(180deg, ${colores[i]}, ${colores[i + 1]})` }} />
             )}
             <span style={{ width: 46, height: 46, borderRadius: 23, background: colores[i], color: '#fff', fontWeight: 800, fontSize: 15, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', marginTop: 12, boxShadow: `0 0 0 4px ${UI_FONDO}`, position: 'relative' }}>
