@@ -269,11 +269,12 @@ public class EntrenoWatchPlugin: CAPPlugin, CAPBridgedPlugin {
         var datos: [String: Any] = ["orden": "estado"]
         // `clave`, `cola`, `sigueSolo`, `local`, `inicioEntrenoMs` (8 dic 2026): lo que sigue, para que el reloj avance aunque la página duerma.
         // `alerta` (11 dic 2026): «meta» cuando un «Por tiempo» llegó a su meta; el reloj vibra una vez.
+        // `marcada`, `marcadaMs` (12 dic 2026): la última serie que se marcó; si el reloj seguía solo, avanza con ella.
         // `sesion` (11 dic 2026): el id de la sesión en el plan del reloj; con él, si el iPhone se va, el reloj la sigue solo en el mismo paso.
-        for clave in ["titulo", "detalle", "tipo", "deporte", "boton", "tramo", "clave", "cola", "alerta", "sesion"] {
+        for clave in ["titulo", "detalle", "tipo", "deporte", "boton", "tramo", "clave", "cola", "alerta", "sesion", "marcada"] {
             if let v = call.getString(clave) { datos[clave] = v }
         }
-        for clave in ["finMs", "inicioMs", "fijoS", "inicioEntrenoMs"] {
+        for clave in ["finMs", "inicioMs", "fijoS", "inicioEntrenoMs", "marcadaMs"] {
             if let v = call.getDouble(clave) { datos[clave] = v }
         }
         for clave in ["sigueSolo", "local"] {

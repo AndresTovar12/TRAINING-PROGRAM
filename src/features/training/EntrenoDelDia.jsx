@@ -17,7 +17,7 @@ import {
   aplicaAcciones, avisoDelDescanso, colaDeLaTarjeta, tarjetaDeDescanso, tarjetaDeSerie, tarjetaDeTerminado,
 } from '@/lib/tarjetaEnVivo';
 import { accionesGuardadasDelReloj, confirmaAccionesDelReloj, enviaAlReloj, escuchaReloj, terminaEnReloj } from '@/lib/relojApple';
-import { aplicaLoDelReloj, colaDelReloj, descansoAlReloj, listoEnElReloj, pasaSoloPorTiempo } from '@/lib/relojGuiado';
+import { aplicaLoDelReloj, colaDelReloj, descansoAlReloj, listoEnElReloj, pasaSoloPorTiempo, ultimaMarcada } from '@/lib/relojGuiado';
 import { preparaAudio, pitido } from '@/lib/pitidos';
 import { isLoadedExercise, sinDuracion } from '@/lib/training-utils';
 import { cargaPorPorcentaje } from '@/lib/cargaPorcentaje';
@@ -405,7 +405,7 @@ export default function EntrenoDelDia({
     const alReloj = conElReloj && pasoDelReloj ? {
       clave: pasoDelReloj.clave, inicioEntrenoMs: entreno.inicio,
       // Cómo conoce el reloj esta sesión: si el iPhone se va, la sigue él solo, en este mismo paso (11 dic 2026).
-      ...(idDelReloj ? { sesion: idDelReloj } : null),
+      ...(idDelReloj ? { sesion: idDelReloj, ...ultimaMarcada(plan, entreno) } : null),
       cola: JSON.stringify(colaDelReloj(plan, pasoDelReloj.i, { kilosDe: kilosParaAviso, conPesoDe: conPeso })),
       sigueSolo: !quieto && !enDescanso && pasaSoloPorTiempo(paso) && !!finDeLaCuenta,
       local: !quieto && (enDescanso || (listoEnElReloj(paso) && !tramoDelReloj && botonDelReloj === null)),

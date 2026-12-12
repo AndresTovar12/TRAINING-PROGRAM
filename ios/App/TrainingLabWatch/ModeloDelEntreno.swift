@@ -219,6 +219,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
        el iPhone (15 s despierto: un tirón del Bluetooth no debe cambiar de modo), y las series que ya se le mandaron (cuando el reloj sigue solo, cada una viaja al iPhone en el acto). */
     private var idSesionGuiada: String?
     private var sinIphone = CuentaSinIphone()
+    private var avanzoElIphoneEn: Date?
     private var marcasMandadas: Set<String> = []
     /// El iPhone terminó el entreno mientras el reloj seguía solo: el reloj cierra su medición, pero su resultado va como «acompaña» (sin la sesión), porque el iPhone
     /// ya la tiene completa (si no, volvería a aplicarse y saldría repetida).
@@ -435,7 +436,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
 
     /// «Listo»: marca la serie (o el descanso) con lo que se cambió, y si era la última, termina.
     func listo() {
-        guard let e = entreno, let p = e.actual else { return }
+        guard !recienAvanzo, let e = entreno, let p = e.actual else { return }
         let ahora = ahoraMs()
         var reps: String?
         var kg: String?
@@ -473,6 +474,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     }
 
     func saltaDescanso() {
+        guard !recienAvanzo else { return }
         cambia { $0.listo(en: ahoraMs()) }
         if entreno?.completo == true { termina() }
     }
@@ -585,7 +587,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
         tramoVisto = [:]
         ultimoMinutoVibro = nil
         estadoAvisado = [:]
-        cambia { $0.deshaz() }
+        cambia { $0.deshaz(); $0.deshechoEn = ahoraMs() }
         pagina = 1
     }
     func saltaEjercicio() {
@@ -916,6 +918,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             }
             // El reloj siguió solo cuando el iPhone se fue y el iPhone terminó el entreno: el reloj cierra su medición, sin mandar la sesión otra vez.
             if self.entreno?.delGuiado == true, (datos["orden"] as? String) == "fin" { self.cierraComoAcompana = true; self.termina(); return }
+            if self.entreno?.delGuiado == true { self.alcanzaAlIphone(datos); return }
             // Hay un entreno del reloj en curso: el reloj sigue mandando (el iPhone ya lo sabe y no deja empezar otro).
             if self.entreno != nil { return }
             self.ultimaNoticia = Date()
@@ -1106,6 +1109,27 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
         publicaEstado()
         WKInterfaceDevice.current().play(.click)
     }
+
+    /// El iPhone volvió y ahí se marcó una serie: el reloj avanza con ella, a la hora en que se marcó allá, y vibra una vez. Si avanza, a qué paso y desde qué hora lo
+    /// decide `avanceConElIphone`; lo demás que diga el iPhone no mueve al reloj.
+    private func alcanzaAlIphone(_ datos: [String: Any]) {
+        let ahora = ahoraMs()
+        guard let e = entreno,
+              let a = avanceConElIphone(e, sesion: datos["sesion"] as? String, marcada: datos["marcada"] as? String, marcadaMs: datos["marcadaMs"] as? Double, ahora: ahora) else { return }
+        // Lo que estuviera a medias en la pantalla era del paso que ya se hizo.
+        ajuste = nil
+        ajustando = false
+        preguntaDelSet = nil
+        veredicto = nil
+        avanzoElIphoneEn = Date()
+        cambia { $0.avanza(con: a, ahora: ahora) }
+        WKInterfaceDevice.current().play(.notification)
+        // Era la última: el iPhone ya la tiene completa. El reloj cierra su medición sin mandar la sesión otra vez.
+        if entreno?.completo == true { cierraComoAcompana = true; termina() }
+    }
+
+    /// ¿Acaba de avanzar con el iPhone? Si la persona marca la misma serie en los dos casi a la vez, su «Listo» del reloj caería en el paso que sigue (cortaría el descanso).
+    private var recienAvanzo: Bool { avanzoElIphoneEn.map { Date().timeIntervalSince($0) < 1.5 } ?? false }
 
     /// Cada serie (o descanso) que se marca en el reloj mientras sigue solo viaja al iPhone con su id, su clave y su hora (`aplicaLoDelReloj` la aplica una vez, a su hora).
     /// Lo que ya se mandó no se repite. Al terminar, el resultado completo manda: si hay diferencia con estas marcas sueltas, gana el resultado.
