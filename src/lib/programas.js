@@ -1,6 +1,6 @@
 import {
   cursorAlDia, reparaCursor, resolveCursor, sessionForToday, sessionIdFor,
-  esDescanso, diasDeEstaSemana,
+  esDescanso, diasDeEstaSemana, isoWeekKey, selloDelPlan, semanasEnOrden, semanasEntre, sessionId,
 } from '@/lib/training-utils';
 import { minutosDelNombre, sesionQueRepite, sesionesDelTitulo, sinDuracion, textoDeSesiones } from '@/lib/sesiones';
 import { esDeSalud } from '@/lib/palabras';
@@ -58,6 +58,34 @@ export function escribeRegistro(setStore, programa, id, actualiza) {
 /** La llave donde vive el puntero de un programa: `wr:cursor` o `wr:cursor@<profesional>`. */
 export const claveDeCursor = (programa) => claveDeRegistro('wr:cursor', programa);
 
+/**
+ * De dónde se cuentan las semanas de un programa: `{ cursor, motivo }` (`motivo` como en `reparaCursor`). Siempre trae `fijadoEn`.
+ *
+ * Con marcador guardado (o el de la compra), ese; si ya no cabe en el plan: la semana más cercana (mismo plan editado) o el principio (plan nuevo).
+ *
+ * SIN marcador, empieza en la semana de hoy (12 dic 2026). Si el atleta ya hizo algo de este programa, sigue donde se quedó: la última semana con una
+ * sesión hecha o, si la hizo en una semana del calendario ya pasada, la que le sigue. Nunca se salta semanas que no ha visto: son ejercicios de un
+ * tratamiento que sube poco a poco.
+ */
+function puntoDePartida(programa, store, ahora = new Date()) {
+  const { phases } = programa;
+  const { cursor, motivo } = reparaCursor(phases, store?.[claveDeCursor(programa)], { base: programa.cursorBase });
+  if (!cursor || cursor.fijadoEn) return { cursor, motivo };
+  if (programa.kind === 'weekly' || (motivo !== 'nuevo' && motivo !== 'plan-nuevo')) return { cursor: cursorAlDia(phases, cursor, ahora), motivo };
+  const registros = registrosDe(programa, store);
+  const semanas = semanasEnOrden(phases);
+  const hechasEn = ({ faseId, semana }) => {
+    const suyas = sessionId(faseId, semana, '');
+    return Object.entries(registros).filter(([id, r]) => r?.completed && id.startsWith(suyas)).map(([, r]) => r);
+  };
+  const i = semanas.map((s) => hechasEn(s).length > 0).lastIndexOf(true);
+  if (i < 0) return { cursor: cursorAlDia(phases, cursor, ahora), motivo };
+  const ultima = Math.max(...hechasEn(semanas[i]).map((r) => Date.parse(r.completedAt) || 0));
+  const yaPaso = ultima > 0 && semanasEntre(isoWeekKey(new Date(ultima)), isoWeekKey(ahora)) > 0;
+  const { faseId, semana } = semanas[Math.min(i + (yaPaso ? 1 : 0), semanas.length - 1)];
+  return { cursor: cursorAlDia(phases, { phaseId: faseId, weekNum: semana, dayIdx: 0 }, ahora), motivo };
+}
+
 /** El puntero de un programa, puesto al día con el calendario. NO lo guarda. */
 export function cursorDePrograma(programa, store, hoy = new Date()) {
   // Lo pegado va donde va el coach: misma fase y misma semana.
@@ -68,12 +96,25 @@ export function cursorDePrograma(programa, store, hoy = new Date()) {
       ? { phaseId: delCoach.phaseId, weekNum: delCoach.weekNum, dayIdx: 0, fijadoEn: delCoach.fijadoEn, ...(delCoach.pausa ? { pausa: delCoach.pausa } : null) }
       : null;
   }
-  const guardado = store?.[claveDeRegistro('wr:cursor', programa)];
-  // Un plan comprado empieza donde lo dejó la compra (fase de entrada y semana en que se compró); sin eso, el calendario contaría desde el día en que abra la app.
-  // Si el guardado no cabe en el plan: semana más cercana (mismo plan editado) o el principio (plan nuevo). Ver `reparaCursor`.
-  const base = reparaCursor(programa.phases, guardado, { base: programa.cursorBase }).cursor;
-  // Un programa aparte que nunca se ha abierto no trae semana de arranque: cuenta desde hoy. Sin esto, sus semanas que vienen repetían la de hoy.
-  return cursorAlDia(programa.phases, base && !base.fijadoEn ? cursorAlDia(programa.phases, base) : base, hoy);
+  return cursorAlDia(programa.phases, puntoDePartida(programa, store).cursor, hoy);
+}
+
+/**
+ * Los programas que el atleta ya ve pero cuyas semanas todavía no se cuentan desde ninguna fecha: `[{ clave, visto, cursor }]` por guardar (ver
+ * `useArranqueDeProgramas`). `visto`: lo que había en esa clave. El del fisio o uno comprado se hacen desde «Entrenar», junto a lo del coach; antes el
+ * marcador solo se guardaba al ABRIR ese programa aparte, y a quien nunca lo abría le salía siempre la semana 1.
+ * El del coach no va aquí (lo guarda `useMarcadorAlDia`), ni lo que no avanza solo: una rutina que se repite, lo pegado, uno sin sesiones o ya de alta.
+ */
+export function programasPorArrancar(programas, store, ahora = new Date()) {
+  return (programas ?? []).filter((p) => !p.esPrincipal && !p.sobre && !p.sigueA && !p.esDemo && !p.altaEn && p.hasPlan && p.conSesiones && p.kind !== 'weekly')
+    .flatMap((p) => {
+      const clave = claveDeCursor(p);
+      const visto = store?.[clave];
+      // Ya se cuenta desde una fecha: la suya o la de la compra.
+      if (reparaCursor(p.phases, visto, { base: p.cursorBase }).cursor?.fijadoEn) return [];
+      const { cursor, motivo } = puntoDePartida(p, store, ahora);
+      return cursor ? [{ clave, visto, cursor: { ...selloDelPlan(p.phases, cursor), ...(motivo ? { motivo } : null) } }] : [];
+    });
 }
 
 /** Fase y semana de calendario en que va el atleta dentro de un programa. */
