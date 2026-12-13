@@ -42,8 +42,9 @@ import { HojaDeBiblioteca, TarjetaDeBiblioteca } from '@/features/training/Bibli
 import AvisosDeCompra from '@/features/training/AvisosDeCompra';
 import EntrenoLibre from '@/features/libre/EntrenoLibre';
 import TiraDeSemana, { fechaDeLaSemana } from '@/features/training/home/TiraDeSemana';
+import BotonHoy from '@/features/training/BotonHoy';
 import TiraDeEntrenar from '@/features/training/TiraDeEntrenar';
-import { fechaDePagina, paginaDeFecha, primerDiaConSesion, semanasDeEntrenar } from '@/lib/tiraDeEntrenar';
+import { fechaDePagina, paginaDeFecha, primerDiaConSesion, semanasDeEntrenar, textoDelDia } from '@/lib/tiraDeEntrenar';
 import { HoyTeToca, HoyTeTocaEquipo, HoyDescansas, HoyEnPausa } from '@/features/training/home/HoyTeToca';
 import { RelojEnHome } from '@/features/reloj/TarjetasDelReloj';
 import { EntrenoEnElReloj, PlanAlReloj } from '@/features/reloj/RelojSinTelefono';
@@ -1126,44 +1127,17 @@ const CuerpoDelDia = ({
   );
 };
 
-/**
- * «Estás viendo lunes · Semana 5», con su «Volver a mi día». `viendo`: qué se mira. `hoyToca`: lo de hoy, o `null` si hoy no hay sesión.
- */
-const AvisoDeOtroDia = ({ viendo, hoyToca, onVolver }) => (
-  <div style={{
-    display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
-    background: LT.surface, border: 'none', borderRadius: 14,
-    padding: '11px 13px', marginBottom: 14,
-  }}>
-    <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-      <div style={{ fontSize: 13.5, fontWeight: 800, color: LT.text }}>Estás viendo {viendo}</div>
-      <div style={{ fontSize: 12.5, fontWeight: 600, color: LT.text3, marginTop: 2 }}>{hoyToca ? `Hoy te toca: ${hoyToca}` : 'Hoy no tienes sesión.'}</div>
-    </div>
-    {onVolver && (
-      <button
-        type="button"
-        onClick={onVolver}
-        style={{
-          padding: '9px 13px', borderRadius: 11, cursor: 'pointer', touchAction: 'manipulation', flexShrink: 0,
-          border: 'none', background: LT.bg, color: LT.text,
-          fontFamily: FONT, fontSize: 13, fontWeight: 800,
-        }}
-      >
-        Volver a mi día
-      </button>
-    )}
-  </div>
-);
+/** Qué día se ve en «Entrenar», arriba del título (12 dic 2026): en azul si es hoy, gris si es otro. Es lo único que lo dice. Ver `textoDelDia`. */
+const FechaQueSeVe = ({ fecha, esHoy, semana }) => {
+  const texto = textoDelDia({ fecha, esHoy, semana });
+  return texto ? <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.3, color: esHoy ? KP.blue : KP.ink2, marginTop: 4, paddingRight: 52 }}>{texto}</div> : null;
+};
 
 const WeekDetail = ({
   phase, week, dayIdx, onVerPrograma, sessionsData, updateSession, oneRMs, activeSessionId,
-  miDia, onVolverAMiDia, onDiaVisto, hoy, semanas, pagina, salto, alCambiarSemana,
+  aHoy, numeroDeSemana, onVolverAHoy, onDiaVisto, hoy, semanas, pagina, salto, alCambiarSemana,
 }) => {
   const idDeSesion = useIdDeSesion();
-  const { estructura, phases: PLAN } = usePlan();
-  // "Varias semanas": se dice la semana de corrido y no la fase.
-  const deCorrido = estructura === 'semanas';
-  const semanaDeCorrido = deCorrido ? (semanaGlobal(PLAN, phase.id, week.num) ?? week.num) : null;
 
   /* Abre en el día de hoy; si hoy no entrena, en el primero de la semana. Otra semana abre en su primer día con sesión.
      `dayIdx` gana cuando se llega desde la hoja del programa: ahí la persona
@@ -1171,9 +1145,14 @@ const WeekDetail = ({
 
      El día abierto vale para UNA semana (`llave`): esta pantalla ya no se vuelve a montar al cambiar de semana, porque la tira tiene que seguir bajo el dedo (12 dic 2026).
      `vacio`: UN DÍA SIN SESIÓN ELEGIDO EN LA TIRA (7 dic 2026). Va aparte de `idx`, que solo apunta a días que existen y lo usan `hermanasDelDia`, `CuerpoDelDia`,
-     `onDiaVisto` e `idDeSesion`. */
+     `onDiaVisto` e `idDeSesion`.
+     `aHoy`: se tocó «Hoy» (12 dic 2026). Queda en el día de hoy aunque no tenga sesión. */
   const llave = `${phase.id}-${week.num}-${salto ?? 0}`;
-  const abre = () => ({ llave, idx: diaQueAbre(week, dayIdx ?? (pagina ? primerDiaConSesion(week) : null), weekdayToday()), vacio: null });
+  const claveDeHoy = weekdayToday(hoy);
+  const abre = () => ({
+    llave, idx: diaQueAbre(week, dayIdx ?? (pagina ? primerDiaConSesion(week) : null), claveDeHoy),
+    vacio: aHoy && !diasDeLaSemana(week).some((d) => d.day === claveDeHoy) ? claveDeHoy : null,
+  });
   const [abierto, setAbierto] = useState(abre);
   const actual = abierto.llave === llave ? abierto : abre();
   if (actual !== abierto) setAbierto(actual);
@@ -1219,6 +1198,10 @@ const WeekDetail = ({
   const agrupadas = hermanas.length > 1;
 
   const nombreDelVacio = vacio ? weekdayLabel(vacio) : '';
+  // El día que se ve (con su fecha de verdad) y si es hoy. Una semana sin días, abierta en esta semana, no es «otro día».
+  const claveVista = vacio ?? selectedDay?.day ?? (pagina ? null : claveDeHoy);
+  const esHoyVisto = pagina === 0 && claveVista === claveDeHoy;
+  const posicionVista = diasDeEstaSemana(hoy).findIndex((d) => d.clave === claveVista);
 
   return (
     <div style={{ padding: '14px 18px 110px', background: LT.bg, minHeight: '100svh', fontFamily: FONT }}>
@@ -1258,8 +1241,9 @@ const WeekDetail = ({
           hoja que se abre desde el final de la pantalla. */}
       {/* SIN LA LÍNEA GRIS bajo el título. Aquí iba «Esta semana · 1/5 días» (y «Semana 3 de 8 · …»). Andrés, 9 oct 2026: «letritas grises que no
           sirven de nada»; dónde va en el programa lo dice la hoja del programa y los días hechos, la tira de abajo. */}
+      <FechaQueSeVe fecha={posicionVista < 0 ? null : fechaDeLaSemana(posicionVista, fechaDePagina(pagina, hoy))} esHoy={esHoyVisto} semana={numeroDeSemana} />
       <h1 style={{
-        fontSize: 26, fontWeight: 800, color: LT.text, margin: '4px 0 14px',
+        fontSize: 26, fontWeight: 800, color: LT.text, margin: '2px 0 14px',
         lineHeight: 1.15, letterSpacing: -0.4, paddingRight: 52,
       }}>
         {vacio
@@ -1288,37 +1272,6 @@ const WeekDetail = ({
         }}>
           {week.emph}
         </div>
-      )}
-
-      {/* ESTÁS VIENDO OTRO DÍA.
-          Andrés, 24 sep 2026: "si te metes a ver algún otro día pierdes la
-          noción de que si ese día que estás viendo es donde vas o es otro que
-          seleccionaste, o qué pasa si quiere mover el día". Eligió que "mover
-          el día" signifique "hoy hago este otro".
-
-          Sale solo cuando lo abierto no es tu día de hoy, y ofrece las dos
-          salidas: volver al tuyo, o quedarte con este. Quedarse lo cambia de
-          verdad —la portada pasa a decir que hoy te toca este— y solo por hoy:
-          mañana vuelve a mandar el calendario. */}
-      {!vacio && selectedDay && !esDescanso(selectedDay) && !(miDia && miDia.phase.id === phase.id
-        && miDia.week.num === week.num && hermanas.some((h) => h.idx === miDia.dayIdx)) && (
-        <AvisoDeOtroDia
-          // De qué semana, si no es donde va (aunque hoy no tenga sesión).
-          viendo={[
-            weekdayLabel(selectedDay.day),
-            pagina !== 0 ? ` · Semana ${deCorrido ? semanaDeCorrido : week.num}` : '',
-            pagina !== 0 && !deCorrido && semanas.semanaDe(0)?.phase.id !== phase.id ? ` de ${phase.name}` : '',
-          ].join('')}
-          hoyToca={miDia ? (() => {
-            // Un día con dos entradas (mañana y tarde) dice sus dos sesiones.
-            const deHoy = hermanasDelDia(miDia.week, miDia.dayIdx).map((h) => h.day);
-            return (deHoy.length > 1 ? textoDeSesiones(sesionesDelTitulo(deHoy)) : '')
-              || sinDuracion(miDia.day?.name || '')
-              || textoDeSesiones(sesionesDelTitulo(miDia.day))
-              || tipoDeSesion(miDia.day).label;
-          })() : null}
-          onVolver={miDia || pagina ? onVolverAMiDia : null}
-        />
       )}
 
       {vacio ? (
@@ -1384,6 +1337,7 @@ const WeekDetail = ({
           <ChevronRight size={14} />
         </button>
       )}
+      <BotonHoy visible={!esHoyVisto} onClick={onVolverAHoy} />
     </div>
   );
 };
@@ -1438,7 +1392,7 @@ const FuenteDelDia = ({ fuente, store, setStore, oneRMs, partes, autor, abiertas
  */
 const PlanUnificado = ({
   programas, store, setStore, oneRMs, vista, filtro, onFiltro, autores, onVerPrograma, onClaveVista, foco,
-  hoy, semanas, pagina, llave, alCambiarSemana, hoyToca, onVolverAMiDia,
+  hoy, semanas, pagina, llave, alCambiarSemana, numeroDeSemana, onVolverAHoy,
 }) => {
   const visibles = useCallback(
     (d) => d.fuentes.filter((f) => !filtro || autorDe(f.programa) === filtro),
@@ -1456,6 +1410,7 @@ const PlanUnificado = ({
   const fechaVista = useMemo(() => (pagina ? fechaDePagina(pagina, hoy) : undefined), [pagina, hoy]); // esta semana, la del reloj: como siempre
   // Abre en el día que se pidió, o en hoy; si ese día no tiene nada (o es otra semana), en el primero que sí. Vale para UNA semana (`llave`): ver `WeekDetail`.
   const abre = () => {
+    if (vista?.aHoy) return { llave, clave: weekdayToday(hoy) }; // se tocó «Hoy»: el día de hoy, tenga o no sesión
     const quiere = vista?.dia ?? (pagina ? null : weekdayToday());
     const conSesion = dias.filter((d) => visibles(d).length > 0);
     const primero = conSesion.find((d) => visibles(d).some((f) => !f.descanso)) ?? conSesion[0];
@@ -1490,17 +1445,16 @@ const PlanUnificado = ({
     return () => cancelAnimationFrame(cuadro);
   }, [foco, primera]);
   const nombreDia = weekdayLabel(dia.clave);
-  const titulo = dia.esHoy
-    ? `Hoy · ${nombreDia}`
-    : nombreDia.charAt(0).toUpperCase() + nombreDia.slice(1);
+  const esHoyVisto = pagina === 0 && dia.clave === weekdayToday(hoy);
 
   return (
     <div style={{ padding: '14px 18px 110px', background: LT.bg, minHeight: '100svh', fontFamily: FONT }}>
+      <FechaQueSeVe fecha={fechaDeLaSemana(dias.indexOf(dia), fechaDePagina(pagina, hoy))} esHoy={esHoyVisto} semana={numeroDeSemana} />
       <h1 style={{
-        fontSize: 26, fontWeight: 800, color: LT.text, margin: '4px 0 14px',
+        fontSize: 26, fontWeight: 800, color: LT.text, margin: '2px 0 14px',
         lineHeight: 1.15, letterSpacing: -0.4, paddingRight: 52,
       }}>
-        {titulo}
+        {nombreDia.charAt(0).toUpperCase() + nombreDia.slice(1)}
       </h1>
 
       <FiltroDeAutor autores={autores} filtro={filtro} onFiltro={onFiltro} style={{ marginBottom: 12 }} />
@@ -1521,14 +1475,6 @@ const PlanUnificado = ({
           };
         })}
       />
-
-      {/* En otra semana: cuál es y cómo regresar a la de hoy. */}
-      {pagina !== 0 && (
-        <AvisoDeOtroDia
-          viendo={`${nombreDia} ${fechaDeLaSemana(dias.indexOf(dia), fechaDePagina(pagina, hoy)).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })}`}
-          hoyToca={hoyToca} onVolver={onVolverAMiDia}
-        />
-      )}
 
       {fuentes.length === 0 ? (
         <div style={{ background: LT.surface, border: 'none', borderRadius: 16, padding: 18, marginBottom: 14 }}>
@@ -1569,6 +1515,7 @@ const PlanUnificado = ({
           <ChevronRight size={14} />
         </button>
       )}
+      <BotonHoy visible={!esHoyVisto} onClick={onVolverAHoy} />
     </div>
   );
 };
@@ -1800,9 +1747,6 @@ const HomeView = ({
             dias={week.days} elegido={pos} onElegir={(i) => setPosVista(i === posHoy ? null : i)}
             semanas={semanasDeLaTira} semana={semanaVista} onSemana={setSemanaVista}
           />
-          {!esHoyVista && (
-            <Boton tipo="texto" chico onClick={volverAHoy} estilo={{ alignSelf: 'flex-start', marginTop: -4 }}>← Volver a hoy</Boton>
-          )}
           {/* CON EQUIPO la sesión de hoy es UNA tarjeta con lo de todos, cada cosa con el nombre de quien la puso
               (Andrés, 1 oct 2026). Sin equipo, la de un programa. */}
           {hayEquipo && <FiltroDeAutor autores={autores} filtro={filtro} onFiltro={onFiltro} />}
@@ -1867,6 +1811,7 @@ const HomeView = ({
           <AvisosDeCompra porAtender={comprasPorAtender} fallo={comprasFallo} reintenta={reintentaCompras} />
         </div>
       </div>
+      <BotonHoy visible={!esHoyVista} onClick={volverAHoy} />
     </div>
   );
 };
@@ -2500,6 +2445,10 @@ export default function TrainingApp() {
   };
   const vistaEnFecha = (fecha) => vistaEnPagina(paginaDeFecha(fecha, hoy));
   // La tira de «Entrenar» llegó a otra semana (`dia`: el que se tocó, si se tocó uno de la semana de al lado a medio deslizar).
+  // El botón «Hoy»: esta semana, en el día de hoy aunque no tenga sesión (`aHoy`).
+  const volverAHoy = () => setView((v) => ({ ...vistaDelPlan(), aHoy: true, salto: (v.salto ?? 0) + 1 }));
+  // Qué semana del plan es la que se mira, si no es esta, contada de corrido. Si el plan del coach ya acabó y sigue el de otra persona (`mas`), no tiene número.
+  const numeroDeSemana = pagina !== 0 && kind !== 'weekly' && view.week && !view.mas ? semanaGlobal(PLAN, view.phase?.id, view.week.num) : null;
   const irASemana = (n, dia = null) => setView((v) => ({ ...vistaEnPagina(n), ...dia, salto: v.salto }));
   /* Cambiar de pestaña desde el tablero. La pestaña "Plan" además coloca la
      vista: sin esto, "Ver mi plan" te dejaba donde estuviera `view`, que recién
@@ -2560,6 +2509,7 @@ export default function TrainingApp() {
   const vistaUnificada = useMemo(() => (view.week ? {
     faseId: view.phase?.id,
     semana: view.week.num,
+    aHoy: !!view.aHoy,
     dia: normalizaDia(view.dia ?? (view.dayIdx != null ? view.week.days?.[view.dayIdx]?.day : undefined)),
   } : null), [view]);
   const alVerClave = useCallback((clave) => {
@@ -2660,8 +2610,7 @@ export default function TrainingApp() {
         <PlanUnificado
           llave={`${view.phase?.id}-${view.week.num}-${view.mas ?? 0}-${view.dia ?? view.dayIdx ?? ''}-${view.salto ?? 0}`}
           hoy={hoy} semanas={semanas} pagina={pagina} alCambiarSemana={irASemana}
-          hoyToca={textoDeSesiones(sesionesDelTitulo(entradasHoy.map((e) => e.day)))}
-          onVolverAMiDia={() => setView((v) => ({ ...vistaDelPlan(), salto: (v.salto ?? 0) + 1 }))}
+          numeroDeSemana={numeroDeSemana} onVolverAHoy={volverAHoy}
           programas={programas} store={store} setStore={setStore} oneRMs={oneRMs}
           vista={vistaUnificada} foco={view.foco}
           filtro={filtroVigente} onFiltro={setFiltro} autores={autores}
@@ -2677,11 +2626,8 @@ export default function TrainingApp() {
           onVerPrograma={() => setProgramaAbierto(true)}
           sessionsData={sessionsData} updateSession={updateSession} oneRMs={oneRMs}
           activeSessionId={activeSessionId}
-          miDia={miDia}
           onDiaVisto={setDiaVisto}
-          onVolverAMiDia={() => setView((v) => ({
-            ...(miDia ? { level: 'week', phase: miDia.phase, week: miDia.week, dayIdx: miDia.dayIdx } : vistaDelPlan()), salto: (v.salto ?? 0) + 1,
-          }))} />
+          aHoy={!!view.aHoy} numeroDeSemana={numeroDeSemana} onVolverAHoy={volverAHoy} />
       );
       // Un programa aparte (de otro profesional) se abre solo: arriba, de quién es y cómo volver.
       // (Solo si hay un programa del coach al que volver: un atleta cuyo único programa es el
