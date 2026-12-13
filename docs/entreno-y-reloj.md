@@ -373,7 +373,7 @@ Las tres capas y la salida van en UNA llamada a `addPolylines` y se quitan junta
 Igual que la de Home y con la misma pieza (`components/CarruselDeSemanas.jsx`); la de «Entrenar» es `features/training/TiraDeEntrenar.jsx` y sus semanas salen de `lib/tiraDeEntrenar.js`.
 
 - **Semanas:** esta y las que le quedan al plan; con equipo, hasta donde llega el programa más largo. Una rutina que se repite no se desliza. Una semana de antes, elegida en «Ver todo el programa», agrega sus páginas a la izquierda mientras se esté ahí.
-- **Cada página usa sus fechas.** La página se cuenta desde donde va el atleta: deslizar, «Ver todo el programa» y «Volver a mi día» solo cambian la semana que se mira (`view`) y la tira va a ella.
+- **Cada página usa sus fechas.** La página se cuenta desde donde va el atleta: deslizar, «Ver todo el programa» y el botón «Hoy» solo cambian la semana que se mira (`view`) y la tira va a ella.
 - **Al llegar a otra semana** se abre su primer día con sesión. `WeekDetail` y `PlanUnificado` ya no se vuelven a montar al cambiar de semana (la tira tiene que seguir bajo el dedo): el día abierto vale para una `llave` (semana + salto).
 - **Con equipo**, cada programa sale en SU semana de esas fechas (`semanaUnificada` con `conAparte`), y lo que se anota de una rutina va a la semana que se mira.
 - La nota de la semana va debajo de la tira. Una semana que un plan comprado aún no abre dice «Aún no disponible».
@@ -390,3 +390,14 @@ Un programa aparte (el del fisio, uno comprado) se hace desde «Entrenar», junt
 - **Para no pisar un marcador bueno** espera al estado de la base (`confirmado`) y a los programas del servidor (`planDeLaBase`, no la copia del teléfono), y solo escribe si la clave sigue como se vio. Va con motivo `nuevo`, que la base no deja poner encima de uno con fase.
 
 Pruebas: `scripts/prueba-arranque-de-programas.mjs` y el caso 9 de `scripts/prueba-marcador-al-abrir.mjs`.
+
+## El botón flotante «Hoy» (12 dic 2026)
+
+Canvas «Entrenos y métricas · propuesta», pizarra «Estás viendo…», opción C. `features/training/BotonHoy.jsx`, el mismo en Home y en Entrenar (solo y con equipo). Reemplaza la tarjeta «Estás viendo… · Volver a mi día» y el enlace «← Volver a hoy».
+
+- **Sale** solo cuando el día que se ve no es hoy. Si hoy no hay sesión, Entrenar sigue abriendo en el primer día de la semana que sí tiene, así que ahí sale desde el principio.
+- **Al tocarlo** regresa a esta semana, en el día de hoy aunque no tenga sesión (`view.aHoy`: «Sin sesión este día»), y la página sube a la tira. La subida espera a que se dibuje hoy: si la página se acorta a medio subir, Safari la cancela.
+- **Dónde:** 11 px arriba del punto ●, con la zona segura; en la computadora, a 24 px del borde, centrado en el contenido. Deja abajo su espacio: al final de la página no tapa nada. Con el teclado abierto se quita, como la barra.
+- **Escondido** usa `visibility`: sin toques ni foco. Animación en `.tl-hoy` (`index.css`); con «reducir movimiento», solo se funde.
+- **Durante una demo**, en el teléfono, no sale: ahí flota «Salir de la demo».
+- **La fecha** de arriba del título en Entrenar es lo único que dice qué día se ve (`textoDelDia`). «Semana 4» se cuenta desde el principio del plan, como «vas en la 3» de la hoja del programa. Con equipo, el título ya no repite «Hoy ·».

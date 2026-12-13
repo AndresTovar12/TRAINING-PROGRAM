@@ -55,3 +55,14 @@ export function primerDiaConSesion(week) {
   }
   return null;
 }
+
+/**
+ * Qué día se ve, arriba del título: «Hoy · sábado 12 de diciembre»; otro día, «Jueves 10 de diciembre», y en otra semana, además su número («· Semana 4»), contado desde el
+ * principio del plan, como «vas en la 3» de la hoja del programa. `fecha` null (una semana sin días): solo su número.
+ */
+export function textoDelDia({ fecha, esHoy = false, semana = null }) {
+  const parte = (o) => fecha.toLocaleDateString('es-MX', o);
+  const dia = fecha ? `${parte({ weekday: 'long' })} ${fecha.getDate()} de ${parte({ month: 'long' })}` : '';
+  if (esHoy) return `Hoy · ${dia}`;
+  return [dia.charAt(0).toUpperCase() + dia.slice(1), semana ? `Semana ${semana}` : ''].filter(Boolean).join(' · ');
+}
