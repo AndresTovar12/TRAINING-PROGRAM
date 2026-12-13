@@ -379,3 +379,14 @@ Igual que la de Home y con la misma pieza (`components/CarruselDeSemanas.jsx`); 
 - La nota de la semana va debajo de la tira. Una semana que un plan comprado aún no abre dice «Aún no disponible».
 
 Prueba: `scripts/prueba-tira-de-entrenar.mjs`.
+
+## Las semanas del programa del fisio empiezan a contarse solas (12 dic 2026)
+
+Un programa aparte (el del fisio, uno comprado) se hace desde «Entrenar», junto a lo del coach. Pero su marcador (`wr:cursor@<clave>`) solo se guardaba al abrirlo en «Programas aparte»: sin marcador, la app contaba «desde hoy» cada día y salía siempre la semana 1, ya con palomita si se había hecho.
+
+- **Ahora** se guarda en cuanto el atleta abre la app y ve el programa (`useArranqueDeProgramas` → `programasPorArrancar` en `lib/programas.js`). Igual si el fisio cambia su programa por otro.
+- **Quien ya estaba atorado** sigue donde se quedó: la última semana con una sesión hecha o, si la hizo en una semana ya pasada, la que le sigue. Nunca se salta semanas que no ha visto (es un tratamiento que sube poco a poco); el fisio puede moverlo a otra.
+- **No arranca:** una rutina que se repite, lo pegado al programa del coach, uno sin sesiones, uno ya de alta. Un plan comprado cuenta desde su compra.
+- **Para no pisar un marcador bueno** espera al estado de la base (`confirmado`) y a los programas del servidor (`planDeLaBase`, no la copia del teléfono), y solo escribe si la clave sigue como se vio. Va con motivo `nuevo`, que la base no deja poner encima de uno con fase.
+
+Pruebas: `scripts/prueba-arranque-de-programas.mjs` y el caso 9 de `scripts/prueba-marcador-al-abrir.mjs`.
