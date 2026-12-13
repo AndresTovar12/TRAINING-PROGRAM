@@ -19,7 +19,7 @@ register('data:text/javascript,' + encodeURIComponent(`
   }
 `));
 
-const { fechaDePagina, paginaDeFecha, primerDiaConSesion, semanasDeEntrenar } = await import('../src/lib/tiraDeEntrenar.js');
+const { fechaDePagina, paginaDeFecha, primerDiaConSesion, semanasDeEntrenar, textoDelDia } = await import('../src/lib/tiraDeEntrenar.js');
 const { cursorAlDia, diasDeEstaSemana, isoWeekKey, semanasPorDelante } = await import('../src/lib/training-utils.js');
 const { semanaUnificada } = await import('../src/lib/programas.js');
 
@@ -84,4 +84,10 @@ assert.deepEqual(nombres(puntero(), -1), ['Lun 30 A', 'Mié 2 B'], 'una semana d
 const ahora = new Date();
 const suelto = semanaUnificada([{ ...fisio, esPrincipal: false }], {}, { hoy: fechaDePagina(2, ahora) }).flatMap((d) => d.fuentes.map((f) => f.day.name));
 assert.deepEqual(suelto, ['Fisio 3']);
+// La fecha de arriba del título.
+assert.equal(textoDelDia({ fecha: hoy, esHoy: true }), 'Hoy · sábado 12 de diciembre');
+assert.equal(textoDelDia({ fecha: new Date(2026, 11, 10) }), 'Jueves 10 de diciembre');
+assert.equal(textoDelDia({ fecha: new Date(2026, 11, 14), semana: 4 }), 'Lunes 14 de diciembre · Semana 4');
+assert.equal(textoDelDia({ fecha: null, semana: 4 }), 'Semana 4');
+
 console.log('prueba-tira-de-entrenar: todo bien');

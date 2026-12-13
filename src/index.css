@@ -438,6 +438,24 @@ html.mapa-nativo-pantalla [data-mapa-portal] {
 @keyframes kp-entra { from { opacity: 0; transform: scale(0.96); filter: blur(2px); } }
 @media (prefers-reduced-motion: reduce) { @keyframes kp-entra { from { opacity: 0; } } }
 
+/* El botón flotante «Hoy» de Home y Entrenar (`BotonHoy`, 12 dic 2026): aparece subiendo 12 px y se va igual. Escondido no recibe foco (`visibility`, que espera a que
+   termine de irse). Con «reducir movimiento», solo se funde: el `!important` le gana a la regla general de abajo, que quitaría también el fundido. */
+.tl-hoy {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(12px);
+  transition: opacity 0.18s ease-out, transform 0.18s ease-out, visibility 0s linear 0.18s;
+}
+.tl-hoy[data-visible] { opacity: 1; visibility: visible; transform: none; transition: opacity 0.18s ease-out, transform 0.18s ease-out; }
+.tl-hoy button { transition: transform 0.12s ease-out; }
+.tl-hoy button:active { transform: scale(0.97); }
+.tl-hoy button:focus-visible { outline: 3px solid #1E40E0; outline-offset: 3px; } /* estilo-ok: foco visible (accesibilidad) */
+@media (prefers-reduced-motion: reduce) {
+  .tl-hoy { transform: none; transition: opacity 0.18s ease-out, visibility 0s linear 0.18s !important; }
+  .tl-hoy[data-visible] { transition: opacity 0.18s ease-out !important; }
+  .tl-hoy button:active { transform: none; }
+}
+
 /* Skeleton shimmer para estados de carga (mejor que un spinner largo) */
 @keyframes kp-shimmer {
   0% {
