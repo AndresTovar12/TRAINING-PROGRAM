@@ -31,6 +31,7 @@ import { maximoParaHome, useUnRM } from '@/lib/unRM';
 import { portadaParaAtleta, videosParaAtleta } from '@/lib/videos';
 import { useAppState, useStorage } from '@/contexts/AppStateContext';
 import { useMarcadorAlDia } from '@/features/training/useMarcadorAlDia';
+import { useArranqueDeProgramas } from '@/features/training/useArranqueDeProgramas';
 import { useDiaDeHoy } from '@/lib/useDiaDeHoy';
 import { pideAbrirEntreno, hayEntrenoPendiente } from '@/lib/entrenoPendiente';
 import { preparaAudio } from '@/lib/pitidos';
@@ -2301,7 +2302,7 @@ const EntrenarSinPlan = ({ alIrAHome, alIrAExplorar }) => {
 
 export default function TrainingApp() {
   const {
-    phases: PLAN, hasPlan, planLoading, kind, estructura, programas, bibliotecas, demoActiva, cierraDemo, programaActivo, elegirPrograma, claveDe,
+    phases: PLAN, hasPlan, planLoading, planDeLaBase, kind, estructura, programas, bibliotecas, demoActiva, cierraDemo, programaActivo, elegirPrograma, claveDe,
   } = usePlan();
   const { soloLectura } = usePerfilDeLaVista();
   const { store, setStore } = useAppState();
@@ -2357,6 +2358,8 @@ export default function TrainingApp() {
   const { cursor, setCursor } = useMarcadorAlDia({
     PLAN, planLoading, kind, estructura, clave: claveDe('wr:cursor'), base: programaActivo?.cursorBase ?? null, hoy, soloLectura,
   });
+  // Los otros (el del fisio, uno comprado) empiezan a contar sus semanas en cuanto el atleta los ve, los abra aparte o no.
+  useArranqueDeProgramas({ programas, listo: !planLoading && planDeLaBase && !soloLectura });
 
   const cursorSession = useMemo(() => resolveCursor(PLAN, cursor), [PLAN, cursor]);
   // En una rutina que se repite no hay puntero que avance: la sesión activa es la de hoy.

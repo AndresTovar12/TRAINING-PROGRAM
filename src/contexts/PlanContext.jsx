@@ -142,6 +142,7 @@ export function PlanProvider({ children }) {
   const [comprasFallo, setComprasFallo] = useState(false); // la lista de compras no pudo bajar (sin señal, servidor caído, sesión cerrada en otro aparato): se avisa en vez de callar (p9)
   const [demo, setDemo] = useState(null);               // un workout de DEMOSTRACIÓN que se está haciendo (mientras dura, es el único «programa»); null = ninguno
   const [planLoading, setPlanLoading] = useState(true);
+  const [planDeLaBase, setPlanDeLaBase] = useState(false); // los programas a la vista son los del servidor (no la copia del teléfono, que puede ser de un plan viejo)
   const [exercisesBase, setExercisesBase] = useState([]);
   const [overridesTodas, setOverridesTodas] = useState([]);
   const [mediasTodas, setMediasTodas] = useState([]);
@@ -207,11 +208,12 @@ export function PlanProvider({ children }) {
       yaDibujado.current = null;
       return undefined;
     }
-    if (yaDibujado.current !== userId) setPlanLoading(true);
+    if (yaDibujado.current !== userId) { setPlanLoading(true); setPlanDeLaBase(false); }
     (async () => {
+      let deLaCopia = false;
       try {
         const { rows, pegadas, nombres } = await deLaBaseOLaCopia({
-          conCopia, clave: llaveDeCopia('programas'), alUsarCopia: marcaCopia, copiaPrimero,
+          conCopia, clave: llaveDeCopia('programas'), alUsarCopia: (primero) => { deLaCopia = true; marcaCopia(primero); }, copiaPrimero,
           pide: async () => {
             // Las pegadas van aparte y sin tumbar nada: si fallan, el atleta ve sus programas (salvo por falta de señal: entonces mejor la copia, que sí las trae).
             const [r, p] = await Promise.all([getProgramas(userId), getSesionesPegadas(userId).catch((e) => { if (esFaltaDeSenal(e)) throw e; return []; })]);
@@ -225,6 +227,7 @@ export function PlanProvider({ children }) {
         setFilas(rows ?? []);
         setFilasPegadas(pegadas ?? []);
         setMiembros(nombres ?? null);
+        setPlanDeLaBase(!deLaCopia);
         yaDibujado.current = userId;
       } catch {
         if (!cancelled && yaDibujado.current !== userId) { setFilas([]); setFilasPegadas([]); setMiembros(null); }
@@ -490,6 +493,7 @@ export function PlanProvider({ children }) {
       // La ciencia del plan (los recuadros de todo el plan; los de cada fase van dentro de la fase).
       ciencia: activo?.ciencia ?? [],
       planLoading,
+      planDeLaBase,
       exercises: activo?.exercises ?? aplicarOverrides(exercisesBase, []),
       medias: activo?.medias ?? [],
       resolveExercise: activo?.resolveExercise ?? (() => null),
@@ -506,7 +510,7 @@ export function PlanProvider({ children }) {
       elegirPrograma,
       claveDe,
     }),
-    [activo, programas, bibliotecas, comprasPorAtender, comprasFallo, reintentaCompras, demo, planLoading, exercisesBase, elegirPrograma, claveDe],
+    [activo, programas, bibliotecas, comprasPorAtender, comprasFallo, reintentaCompras, demo, planLoading, planDeLaBase, exercisesBase, elegirPrograma, claveDe],
   );
 
   return <PlanContext.Provider value={value}>{children}</PlanContext.Provider>;
