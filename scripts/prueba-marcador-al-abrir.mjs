@@ -89,6 +89,7 @@ const { createRoot } = await import('react-dom/client');
 const { aplicarParche } = await vite.ssrLoadModule('/src/lib/estadoPorPartes.js');
 const { AppStateProvider, useAppState } = await vite.ssrLoadModule('/src/contexts/AppStateContext.jsx');
 const { useMarcadorAlDia } = await vite.ssrLoadModule('/src/features/training/useMarcadorAlDia.js');
+const { useArranqueDeProgramas } = await vite.ssrLoadModule('/src/features/training/useArranqueDeProgramas.js');
 const { isoWeekKey } = await vite.ssrLoadModule('/src/lib/training-utils.js');
 const { claveDelEstado } = await vite.ssrLoadModule('/src/lib/copiaDelEstado.js');
 const h = React.createElement;
@@ -101,6 +102,10 @@ const PLAN = ['f1', 'f2', 'f3', 'f4'].map((id, i) => ({
 }));
 const HOY = new Date();
 const MARCADOR = { phaseId: 'f3', weekNum: 4, dayIdx: 0, fijadoEn: isoWeekKey(HOY), planFases: ['f1', 'f2', 'f3', 'f4'], pos: 15, motivo: 'calendario' };
+
+const NINGUNO = [];
+/* El programa aparte de su fisio (el coach no lo ve en `wr:cursor`: va en `wr:cursor@fis`). */
+const DEL_FISIO = [{ id: 'p2', clave: 'fis', esPrincipal: false, kind: 'periodized', phases: PLAN, hasPlan: true, conSesiones: true, altaEn: null }];
 
 /* Lo que la pantalla tiene del plan: vacío y «cargando» hasta que la prueba lo suelta (como `PlanProvider`). */
 let ponPlan = () => {};
@@ -118,6 +123,7 @@ function Marcador() {
     f();
   }, [plan]);
   useMarcadorAlDia({ PLAN: plan.PLAN, planLoading: plan.planLoading, kind: 'periodized', clave: 'wr:cursor', hoy: HOY, soloLectura: false });
+  useArranqueDeProgramas({ programas: plan.programas ?? NINGUNO, listo: !plan.planLoading });
   return null;
 }
 
@@ -272,6 +278,31 @@ try {
     await turno();
     paso(`un teléfono con la copia mala (${que}) sana solo al abrir: se ve y se guarda el marcador de la base`);
   }
+
+  /* 9 · EL PROGRAMA DEL FISIO (12 dic 2026, ver `useArranqueDeProgramas`): sus semanas empiezan a contarse al abrir la app, sin abrirlo aparte; una sola vez, y nunca
+     encima del que ya está en la base, aunque la base conteste en medio del dibujo. */
+  const DE_FISIO_EN_LA_BASE = { ...MARCADOR, phaseId: 'f2', weekNum: 3, pos: 8 };
+  const deFisio = () => base.subidas.filter((s) => s['wr:cursor@fis']).map((s) => `${s['wr:cursor@fis'].phaseId}/${s['wr:cursor@fis'].weekNum} ${s['wr:cursor@fis'].motivo}`);
+  for (const conCopia of [true, false]) {
+    for (const enCarrera of [true, false]) {
+      for (const yaTiene of [true, false]) {
+        const enLaBase = { 'wr:cursor': structuredClone(MARCADOR), ...(yaTiene ? { 'wr:cursor@fis': DE_FISIO_EN_LA_BASE } : null) };
+        raiz = await abre({ conCopia, enLaBase });
+        if (enCarrera) alDibujarElPlan = sueltaLectura;
+        ponPlan({ PLAN, planLoading: false, programas: DEL_FISIO });
+        for (let i = 0; i < 10; i += 1) await turno();
+        assert.deepEqual(deFisio(), [], 'nada se sube antes de leer la base');
+        if (!enCarrera) sueltaLectura();
+        await esperaContestando(1500);
+        assert.deepEqual(deFisio(), yaTiene ? [] : ['f1/1 nuevo'], `copia ${conCopia}, carrera ${enCarrera}, ya tiene ${yaTiene}`);
+        if (yaTiene) assert.deepEqual(base.estado['wr:cursor@fis'], DE_FISIO_EN_LA_BASE);
+        assert.deepEqual(marcadoresSubidos(), [], 'el del coach no se toca');
+        raiz.unmount();
+        await turno();
+      }
+    }
+  }
+  paso('el programa del fisio arranca solo al abrir la app, una vez, y no pisa el que ya está en la base');
 
   console.log(`\n✓ ${pasos} pruebas del marcador al abrir la app`);
 } finally {
