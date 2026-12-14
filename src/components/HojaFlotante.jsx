@@ -17,6 +17,8 @@ import { LT, FONT, KP, NUM_STYLE, UI } from '@/lib/theme';
  *   teléfono    → pantalla completa, con flecha para volver
  *
  * `pie` (opcional): un pie fijo abajo, fuera del desplazamiento.
+ * `atras` (opcional, 14 dic 2026): la hoja tiene un paso anterior; la flecha (también en computadora) y Escape regresan a él en vez de cerrar.
+ * `accion` (opcional): algo a la derecha del título («Ajustar», «Hoy»). `nombre`: cómo se llama la hoja para el lector de pantalla si no lleva título.
  * `ancho` (opcional, 580 px por defecto): lo ancho que es la card en computadora; las métricas, con sus gráficas, piden más.
  *
  * Se dibuja colgada del documento y no dentro de la pantalla que la abre: un
@@ -24,14 +26,15 @@ import { LT, FONT, KP, NUM_STYLE, UI } from '@/lib/theme';
  * recortaría. Ya pasó con la cámara y con las listas desplegables.
  */
 // `capa`: su nivel en `lib/capas.js` («ventana»). Se cuelga de <body> al abrirse, así que queda encima de la pantalla que la abre aunque compartan nivel.
-export default function HojaFlotante({ titulo, subtitulo, onCerrar, pie = null, ancho = 580, capa = 'ventana', children }) {
+export default function HojaFlotante({ titulo, subtitulo, onCerrar, atras = null, accion = null, nombre, pie = null, ancho = 580, capa = 'ventana', children }) {
   const esCompu = useIsDesktop();
+  const regresa = atras ?? onCerrar;
 
   useEffect(() => {
-    const alTeclear = (e) => { if (e.key === 'Escape') onCerrar(); };
+    const alTeclear = (e) => { if (e.key === 'Escape') regresa(); };
     document.addEventListener('keydown', alTeclear);
     return () => document.removeEventListener('keydown', alTeclear);
-  }, [onCerrar]);
+  }, [regresa]);
 
   /* Con la hoja abierta, lo de atrás no se mueve (`quieta` de `PantallaCompleta`): `overflow: hidden` no basta en iPhone —Safari desplaza igual—;
      lo único que funciona es fijar el body y devolverlo a su sitio al cerrar. */
@@ -43,9 +46,9 @@ export default function HojaFlotante({ titulo, subtitulo, onCerrar, pie = null, 
       padding: esCompu ? '20px 20px 12px' : 'calc(12px + var(--zona-arriba)) 16px 10px',
       background: esCompu ? 'transparent' : UI.fondo,
     }}>
-      {!esCompu && (
+      {(!esCompu || atras) && (
         <button
-          type="button" onClick={onCerrar} aria-label="Volver"
+          type="button" onClick={regresa} aria-label="Volver"
           style={{
             width: 42, height: 42, borderRadius: 13, flexShrink: 0, border: 'none',
             background: UI.relleno, color: LT.text, cursor: 'pointer', display: 'grid', placeItems: 'center',
@@ -64,6 +67,7 @@ export default function HojaFlotante({ titulo, subtitulo, onCerrar, pie = null, 
           </div>
         )}
       </div>
+      {accion}
       {esCompu && (
         <button
           type="button" onClick={onCerrar} aria-label="Cerrar"
@@ -107,7 +111,7 @@ export default function HojaFlotante({ titulo, subtitulo, onCerrar, pie = null, 
     return (
       <PantallaCompleta
         capa={capa} zonas="ninguna" altoVisible quieta enPortal
-        role="dialog" aria-modal="true" aria-label={titulo}
+        role="dialog" aria-modal="true" aria-label={nombre ?? titulo}
         className="animate-fade-in"
         style={{ background: UI.fondo, display: 'flex', flexDirection: 'column', fontFamily: FONT }}
       >
@@ -128,7 +132,7 @@ export default function HojaFlotante({ titulo, subtitulo, onCerrar, pie = null, 
       }}
     >
       <div
-        role="dialog" aria-modal="true" aria-label={titulo}
+        role="dialog" aria-modal="true" aria-label={nombre ?? titulo}
         className="animate-fade-in"
         style={{
           width: '100%', maxWidth: ancho, maxHeight: 'min(86vh, 900px)',
