@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Undo2 } from 'lucide-react';
 import { Boton, HojaDeAbajo, FilaDeHoja } from '@/components/ui';
 import CarruselDeSemanas from '@/components/CarruselDeSemanas';
 import { useAviso } from '@/components/AvisoPasajero';
@@ -11,7 +11,7 @@ import { BotonDeDia } from '@/features/training/home/TiraDeSemana';
 import {
   claveDeDias, conCambioDeDia, diasPorQuitar, duenoDelPrograma, movimientoDeSesion, nombreCorto, planConSuPuntero, registrosDe, rolDelPrograma, semanaUnificada,
 } from '@/lib/programas';
-import { aFecha, cambioPara, diaConMes, diaYNumero, fechasDeSemana, lineaDelPlan, sesionEnElPlan } from '@/lib/cambiosDeDia';
+import { aFecha, cambioPara, diaConMes, diaYNumero, fechasDeSemana, lineaDelPlan, sesionEnElPlan, textoReprogramado } from '@/lib/cambiosDeDia';
 import { diasEntre, lunesDe, sumaDias } from '@/lib/metricas/forma';
 import { claveDeDia } from '@/lib/training-utils';
 import { sinDuracion } from '@/lib/sesiones';
@@ -112,7 +112,10 @@ function HojaCambiarDeDia({ programa, id, conAbrir, programas, store, setStore, 
   const ahora = movimiento?.ahora ?? (guardado && guardado.de === sesion.dia ? guardado.a : sesion.dia);
   const nombre = sinDuracion(sesion.day.name || '') || tipoDeSesion(sesion.day).label;
   const quien = nombreCorto(duenoDelPrograma(programa, coach)?.full_name) || (programa.comprado ? programa.title : `tu ${rolDelPrograma(programa)}`);
-  const detalle = `De ${quien} · ${diaYNumero(ahora)}${ahora !== sesion.dia ? ` · era el ${diaYNumero(sesion.dia)}` : ''}`;
+  const movida = ahora !== sesion.dia;
+  const detalle = `De ${quien} · ${diaYNumero(ahora)}${movida ? ` · ${textoReprogramado(sesion.dia)}` : ''}`;
+  // Reprogramado: se puede regresar a su día del plan mientras ese día no haya pasado (y se pueda mover).
+  const puedeRegresar = movida && !!movimiento && sesion.dia >= movimiento.desde && sesion.dia <= movimiento.hasta;
 
   // Elegir su día original es regresarla: el botón y el aviso lo dicen así.
   const deVuelta = (dia) => dia === sesion.dia;
@@ -146,8 +149,16 @@ function HojaCambiarDeDia({ programa, id, conAbrir, programas, store, setStore, 
 
   return (
     <HojaDeAbajo titulo={nombre} detalle={detalle} onCerrar={alCerrar}>
+      {movida && movimiento && !puedeRegresar && (
+        <p style={{ margin: '10px 2px 0', fontSize: 13, fontWeight: 500, color: LT.text2 }}>El {diaYNumero(sesion.dia)} ya pasó: no se puede regresar ahí.</p>
+      )}
+      {puedeRegresar && (
+        <div style={{ marginTop: 10, boxShadow: 'inset 0 1px 0 #ECEEF2' }}>
+          <FilaDeHoja icono={Undo2} texto={`Regresar al ${diaYNumero(sesion.dia)}`} detalle="Donde estaba en tu plan" onClick={() => pasaA(sesion.dia)} />
+        </div>
+      )}
       {conAbrir
-        ? <div style={{ marginTop: 10, boxShadow: 'inset 0 1px 0 #ECEEF2' }}><FilaDeHoja texto="Abrir entreno" onClick={() => { alCerrar(); alAbrirEntreno?.({ programa, dia: ahora, sesion: { ...sesion, id } }); }} /></div>
+        ? <div style={{ marginTop: puedeRegresar ? 0 : 10, boxShadow: puedeRegresar ? 'none' : 'inset 0 1px 0 #ECEEF2' }}><FilaDeHoja texto="Abrir entreno" onClick={() => { alCerrar(); alAbrirEntreno?.({ programa, dia: ahora, sesion: { ...sesion, id } }); }} /></div>
         : movimiento && <div aria-hidden="true" style={{ height: 1, background: '#ECEEF2', marginTop: 14 }} />}
       {movimiento && (
         <>

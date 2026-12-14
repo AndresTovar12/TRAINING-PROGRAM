@@ -27,6 +27,9 @@ const posicionDelDia = (dia) => diasEntre(lunesDe(dia), dia);
 export const diaYNumero = (dia) => `${LARGOS[posicionDelDia(dia)]} ${Number(dia.slice(8))}`;
 /** «martes 15 dic». */
 export const diaConMes = (dia) => `${diaYNumero(dia)} ${MESES[Number(dia.slice(5, 7)) - 1]}`;
+const CORTOS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+/** La marca de un entreno que el atleta cambió de día, igual en toda la app: «Reprogramado – sáb 19» (`dia`: el otro día, el de antes o el nuevo). */
+export const textoReprogramado = (dia) => `Reprogramado – ${CORTOS[posicionDelDia(dia)]} ${Number(dia.slice(8))}`;
 /** «28 dic». */
 export const fechaCorta = (dia) => `${Number(dia.slice(8))} ${MESES[Number(dia.slice(5, 7)) - 1]}`;
 /** «7 – 13 dic» o «30 nov – 6 dic», de la semana que empieza ese lunes. */
