@@ -8,6 +8,7 @@ import {
   dondeVa, esDescanso, isLoadedExercise, sesionQueRepite, sessionIdFor,
   enOrdenDeSemana,
 } from './app/training-utils.js'
+import { diaConMes } from './app/cambiosDeDia.js'
 import { textoMeta, leeCantidad, MEDIDAS, esCluster, descansoEnTiempo, esSinDescanso } from './app/medidas.js'
 import { vueltasDe, ejercicioDeVuelta, parcheDeVueltas, rondasDe } from './app/porVuelta.js'
 import { lapsosDe, parcheDeLapsos, aLapsos, comoEjercicio, MAX_LAPSOS } from './app/lapsos.js'
@@ -520,8 +521,8 @@ export function nombreDelDia(dia: any): string {
     || (esDescanso(dia) ? 'Descanso' : tipoDeSesion(dia).label)
 }
 
-/** La semana en una línea por día: "Lun · Lower (hecha)". */
-export function describirSemana(semana: any, idDe?: (diaIdx: number) => string, registros?: any) {
+/** La semana en una línea por día: "Lun · Lower (hecha)". `cambios`: lo que el atleta cambió de día (`cambiosDelPrograma`); se dice a cuál lo pasó. */
+export function describirSemana(semana: any, idDe?: (diaIdx: number) => string, registros?: any, cambios?: Map<string, any>) {
   return enOrdenDeSemana(semana.days ?? []).map(({ day, idx }: any) => {
     const id = idDe?.(idx)
     return {
@@ -529,12 +530,13 @@ export function describirSemana(semana: any, idDe?: (diaIdx: number) => string, 
       sesion: nombreDelDia(day),
       tipo: tipoDeSesion(day).label,
       ...(id && registros ? { hecha: !!registros[id]?.completed } : {}),
+      ...(id && cambios?.has(id) ? { movida: `movida por el atleta al ${diaConMes(cambios.get(id).a)}` } : {}),
     }
   })
 }
 
 /** El plan entero en pocas líneas: fases, semanas y dónde va el atleta. */
-export function resumenDelPlan(plan: Plan, cursor: any, fecha: Date) {
+export function resumenDelPlan(plan: Plan, cursor: any, fecha: Date, cambios?: Map<string, any>) {
   const kind = tipoDePlan(plan)
   const fases = fasesDe(plan)
   const aqui = dondeVa(fases, kind, cursor, fecha)
@@ -542,7 +544,9 @@ export function resumenDelPlan(plan: Plan, cursor: any, fecha: Date) {
   if (aqui) {
     const fase = fases.find((f) => f.id === aqui.faseId)
     const semana = fase?.weekData?.find((w: any) => w.num === aqui.semana)
-    const dia = aqui.dia != null ? semana?.days?.[aqui.dia] : null
+    // Si la de hoy la pasó a otro día, hoy no le toca (`ver_dia_de_atleta` dice qué sí).
+    const sigueHoy = aqui.dia != null && !cambios?.has(idDeSesion(plan, fase, semana, aqui.dia, fecha))
+    const dia = sigueHoy ? semana?.days?.[aqui.dia] : null
     vaEn = {
       fase: fase?.name,
       semana: aqui.semana,

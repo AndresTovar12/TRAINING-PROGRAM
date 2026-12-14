@@ -38,7 +38,8 @@ import { useIsDesktop } from '@/lib/useViewport';
 import { T, FONT, KP, UI } from '@/lib/theme';
 import { Avatar as Iniciales, Buscador, Fila, Grupo, IconoDeFila, Pastilla } from '@/components/ui';
 import { plural, pluralS } from '@/lib/plural';
-import { esDescanso, dondeVa, sessionIdFor, estructuraDelPlan, semanaDelAtleta, expandeMicrociclos } from '@/lib/training-utils';
+import { esDescanso, dondeVa, sessionIdFor, estructuraDelPlan, semanaDelAtleta, expandeMicrociclos, reparaCursor } from '@/lib/training-utils';
+import { cambiosDeDia, diaYNumero } from '@/lib/cambiosDeDia';
 import { hoyLocal, lunesDe, sumaDias } from '@/lib/metricas/forma';
 import { colorDePrograma, esProgramaFantasma, nombreCorto, rolDeProfesion } from '@/lib/programas';
 import { fasesConPegadas, reglasDe } from '@/lib/pegadas';
@@ -941,6 +942,8 @@ function SemanaDeLaFicha({ dias, fueraDe, alAbrir }) {
         <span style={{ width: 34, fontSize: 13.5, fontWeight: 600, color: d.esHoy ? KP.blue : KP.ink3, flexShrink: 0 }}>{d.clave}</span>
         <span style={{ flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: 500, color: d.nombre ? KP.ink : KP.ink3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {d.nombre || (d.estado === 'descanso' ? 'Descanso' : 'Sin sesión')}
+          {/* El atleta la pasó a este día («Cambiar de día», 14 dic 2026). */}
+          {d.movidas?.length > 0 && <span style={{ display: 'block', fontSize: 12.5, color: KP.ink2, overflow: 'hidden', textOverflow: 'ellipsis' }}>La cambió de día: era el {diaYNumero(d.movidas[0])}</span>}
         </span>
         {fuera > 0 && (
           <span style={{ display: 'inline-flex', gap: 4, flexShrink: 0 }} title={`${plural(fuera, 'entreno', 'entrenos')} fuera de su plan`}>
@@ -1182,7 +1185,13 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
 
   // Su semana, día por día, para la página de la ficha en la compu.
   const semana = useMemo(
-    () => semanaDelAtleta(plan?.data?.phases ?? [], plan?.data?.kind === 'weekly' ? 'weekly' : 'periodized', state?.data?.[`wr:cursor${sufijo}`], state?.data?.[`wr:sessions${sufijo}`] ?? {}),
+    () => {
+      const fases = plan?.data?.phases ?? [];
+      const kind = plan?.data?.kind === 'weekly' ? 'weekly' : 'periodized';
+      const puntero = state?.data?.[`wr:cursor${sufijo}`];
+      const cambios = cambiosDeDia({ phases: fases, kind, cursor: reparaCursor(fases, puntero).cursor }, state?.data?.[`wr:dias${sufijo}`]);
+      return semanaDelAtleta(fases, kind, puntero, state?.data?.[`wr:sessions${sufijo}`] ?? {}, new Date(), cambios);
+    },
     [plan, state, sufijo],
   );
 

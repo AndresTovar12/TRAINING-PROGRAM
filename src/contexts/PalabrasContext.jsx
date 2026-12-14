@@ -29,7 +29,7 @@ export function PalabrasProvider({ perfil, children }) {
   useEffect(() => {
     if (!idDelCoach) return undefined;
     let cancelado = false;
-    supabase.from('profiles').select('profesion, full_name').eq('id', idDelCoach).maybeSingle()
+    supabase.from('profiles').select('profesion, full_name, avatar_url').eq('id', idDelCoach).maybeSingle()
       .then(({ data }) => {
         if (cancelado || !data) return;
         guardaCache(idDelCoach, data);
@@ -40,13 +40,13 @@ export function PalabrasProvider({ perfil, children }) {
 
   const value = useMemo(() => {
     const coach = esPro
-      ? { profesion: perfil?.profesion ?? null, full_name: perfil?.full_name ?? null }
+      ? { profesion: perfil?.profesion ?? null, full_name: perfil?.full_name ?? null, avatar_url: perfil?.avatar_url ?? null }
       : (idDelCoach ? (leidos[idDelCoach] ?? leeCache(idDelCoach)) : null);
     const salud = esDeSalud(coach?.profesion);
     const instructor = esInstructor(coach?.profesion);
     const modo = modoDePalabras(coach?.profesion);
     return { salud, instructor, coach, t: (x) => traduce(x, modo) };
-  }, [esPro, perfil?.profesion, perfil?.full_name, idDelCoach, leidos]);
+  }, [esPro, perfil?.profesion, perfil?.full_name, perfil?.avatar_url, idDelCoach, leidos]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

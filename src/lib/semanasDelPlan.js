@@ -41,12 +41,14 @@ export function lunesDeSemanaIso(clave) {
  * `fases`: las del plan. `kind`: 'weekly' (una rutina que se repite) o 'periodized'. `estructura`: 'fases' | 'semanas' | 'rutina' (cómo se nombra la semana).
  * `cursor`: el `wr:cursor` del atleta. `sesiones`: su `wr:sessions` de ESTE plan. `hoy`: `AAAA-MM-DD`. `creado`: cuándo se creó el plan (ISO), si se sabe.
  *
+ * `cambios`: las sesiones que el atleta pasó a otro día (`cambiosDeDia`, `lib/cambiosDeDia.js`): salen en su día nuevo, con `era` (el que le tocaba), y en el viejo ya no cuentan.
+ *
  * Devuelve `null` sin plan, o `{ semana(lunes) }`: `{ lunes, estado, etiqueta, etiquetaLarga, dias }`.
  *   `estado`: 'plan' (se sabe qué semana era) · 'antes' (antes del plan) · 'pausa' (el plan estaba en pausa) · 'futura' · 'despues' (ya no hay más plan) · 'sinDato'.
  *   `dias`: 7 (de lunes a domingo), `{ dia, sesiones: [{ id, nombre, estado, hechaEl }], nombre, estado }`; `estado` del día y de cada sesión:
  *   'hecha' · 'saltada' · 'hoy' · 'viene' · 'pausa' · 'libre' (no le tocaba nada).
  */
-export function calendarioDelPlan({ fases, kind = 'periodized', estructura = 'fases', cursor = null, sesiones = {}, hoy, creado = null }) {
+export function calendarioDelPlan({ fases, kind = 'periodized', estructura = 'fases', cursor = null, sesiones = {}, hoy, creado = null, cambios = new Map() }) {
   const plan = expandeMicrociclos(fases ?? []) ?? [];
   const lista = plan.flatMap((fase, faseIdx) => (fase.weekData ?? []).map((semana, semanaIdx) => ({ fase, faseIdx, semana, semanaIdx })));
   if (!lista.length) return null;
@@ -118,14 +120,16 @@ export function calendarioDelPlan({ fases, kind = 'periodized', estructura = 'fa
       const dia = sumaDias(lunes, i);
       const tocan = (semana.days ?? []).map((day, dayIdx) => ({ day, dayIdx }))
         .filter(({ day }) => (DE_DIA[day?.day] ?? day?.day) === clave && !esDescanso(day))
-        .map(({ day, dayIdx }) => {
-          const id = sessionIdFor(semanal ? 'weekly' : 'periodized', fase.id, semana.num, dayIdx, aFecha(dia));
+        .map(({ day, dayIdx }) => ({ day, id: sessionIdFor(semanal ? 'weekly' : 'periodized', fase.id, semana.num, dayIdx, aFecha(dia)) }))
+        .filter(({ id }) => cambios.get(id)?.de !== dia)
+        .concat([...cambios.values()].filter((c) => c.a === dia).map((c) => ({ day: c.day, id: c.id, era: c.de })))
+        .map(({ day, id, era }) => {
           const registro = sesiones?.[id];
           const cuando = diasHecha(registro);
           const deEstaSemana = cuando.find((d) => lunesDe(d) === lunes) ?? null;
           const hecha = lunes === lunesDeHoy || semanal || (veces.get(pos) ?? 1) < 2 ? !!registro?.completed || cuando.length > 0 : !!deEstaSemana;
           const estado = hecha ? 'hecha' : enPausa ? 'pausa' : dia < hoy ? 'saltada' : dia === hoy ? 'hoy' : 'viene';
-          return { id, nombre: sinDuracion(day.name || '') || 'Sesión', estado, hechaEl: hecha ? deEstaSemana ?? cuando[0] ?? null : null };
+          return { id, nombre: sinDuracion(day.name || '') || 'Sesión', estado, hechaEl: hecha ? deEstaSemana ?? cuando[0] ?? null : null, ...(era ? { era } : null) };
         });
       const estado = !tocan.length ? 'libre' : tocan.every((s) => s.estado === 'hecha') ? 'hecha' : tocan.find((s) => s.estado !== 'hecha').estado;
       return { dia, sesiones: tocan, nombre: tocan.map((s) => s.nombre).join(' + ') || null, estado };
