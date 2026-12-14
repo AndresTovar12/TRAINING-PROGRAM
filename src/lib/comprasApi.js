@@ -9,15 +9,23 @@ import { supabase } from '@/lib/supabase';
    (null mientras un personalizado no se entrega). Solo trae las compras de QUIEN ENTRÓ: quien ve la app de otra persona («Ver como») no recibe nada. */
 export async function leeMisCompras() {
   /* Antes de despertar a la función (que tarda lo suyo la primera vez), se pregunta a la base —rápido— si esta persona tiene alguna compra viva. Casi nadie la tiene todavía:
-     que todos abran la app esperando a una función que va a contestar «nada» no vale la pena. */
+     que todos abran la app esperando a una función que va a contestar «nada» no vale la pena.
+     De paso se sabe cuáles guardó (`guardada_en`, 13 dic 2026): esas no salen en su semana. */
   const { data: sesion } = await supabase.auth.getSession();
   const uid = sesion?.session?.user?.id;
   if (!uid) return [];
-  const { count, error: errCuenta } = await supabase.from('compras').select('id', { count: 'exact', head: true })
+  const { data: vivas, error: errVivas } = await supabase.from('compras').select('id, guardada_en')
     .eq('atleta_id', uid).in('estado', ['activa', 'gracia', 'vencida', 'por_armar']);
-  if (errCuenta) throw errCuenta;
-  if (!count) return [];
+  if (errVivas) throw errVivas;
+  if (!vivas?.length) return [];
   const { data, error } = await supabase.functions.invoke('programa-comprado', { body: {} });
   if (error) throw error;
-  return Array.isArray(data?.compras) ? data.compras : [];
+  const guardadas = new Map(vivas.map((c) => [c.id, c.guardada_en ?? null]));
+  return (Array.isArray(data?.compras) ? data.compras : []).map((c) => ({ ...c, guardada_en: guardadas.get(c.compra_id) ?? null }));
+}
+
+/** Guarda una compra (deja de salir en Home, Entrenar, el reloj y «Tu programa») o la regresa. Solo la suya: lo cuida la base (`guarda_compra`). */
+export async function guardaCompra(compraId, guardar) {
+  const { error } = await supabase.rpc('guarda_compra', { p_compra: compraId, p_guardar: guardar });
+  if (error) throw new Error(error.code === '42501' ? error.message : 'No se pudo guardar. Revisa tu internet e inténtalo otra vez.');
 }

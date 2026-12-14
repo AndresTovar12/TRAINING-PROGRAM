@@ -12,7 +12,7 @@ import { alVolverLaSenal, esFaltaDeSenal, haySenalAhora, marcaSinSenal } from '@
 import { ESPERA_EN_VIVO_MS, FUERA_MINIMO_MS, alVolverALaApp, escuchaPlanes, loEscribiYo } from '@/lib/planesEnVivo';
 import { estructuraDelPlan, expandeMicrociclos } from '@/lib/training-utils';
 import { adaptadorDeRegistros, fasesConPegadas, reglasDe } from '@/lib/pegadas';
-import { colorDePrograma, tieneSesiones } from '@/lib/programas';
+import { colorDePrograma, programaBase, tieneSesiones } from '@/lib/programas';
 import { conNombreDeSuFicha } from '@/lib/nombreDeLaFicha';
 import { normalizaCiencia } from '@/lib/ciencia';
 import { diasDeWorkout, planDeRutina } from '@/lib/misPlanesDatos';
@@ -249,8 +249,13 @@ export function PlanProvider({ children }) {
     return () => { cancelled = true; };
   }, [userId, soloLectura, conCopia, llaveDeCopia, marcaCopia, vuelta, copiaPrimero]);
   const reintentaCompras = useCallback(async () => {
-    try { setComprados(await leeMisCompras()); setComprasFallo(false); } catch { setComprasFallo(true); }
-  }, []);
+    try {
+      const c = await leeMisCompras();
+      setComprados(c); setComprasFallo(false);
+      if (conCopia) guardaEnElTelefono(llaveDeCopia('compras'), { valor: c, en: Date.now() }); // al volver a abrir se dibuja primero la copia
+      return c;
+    } catch { setComprasFallo(true); return null; }
+  }, [conCopia, llaveDeCopia]);
 
   // Repertorio para media viva (best-effort: si falla, la app sigue sin media)
   useEffect(() => {
@@ -304,7 +309,7 @@ export function PlanProvider({ children }) {
   /* Un programa por plan activo. Los de equipo solo cuentan mientras esa persona
      siga en el equipo (si el atleta la quita, su programa se esconde; la base no
      borra nada y al volver a agregarla regresa todo). */
-  const programas = useMemo(() => {
+  const conGuardados = useMemo(() => {
     const activos = miembros ? new Set(miembros.filter((m) => m.estado === 'activo').map((m) => m.profesional_id)) : null;
     // Lo que hace falta para pintar los ejercicios de UN profesional: el
     // repertorio con SUS versiones, sus medios y cómo resolver un ejercicio.
@@ -407,6 +412,7 @@ export function PlanProvider({ children }) {
         clave: `compra:${c.compra_id}`,
         esPrincipal: false,
         comprado: true,
+        guardado: !!c.guardada_en,
         compra: {
           id: c.compra_id, estado: c.estado, tipo: c.tipo, inicio: c.inicio, periodoHasta: c.periodo_hasta, graciaHasta: c.gracia_hasta, entregaLimite: c.entrega_limite,
           chat: !!c.chat, tecnica: !!c.tecnica, ventanaSemanas: c.ventana_semanas ?? null, resumen: c.programa?.resumen ?? null,
@@ -461,18 +467,22 @@ export function PlanProvider({ children }) {
     todos.forEach((p) => { if (!autores.includes(p.profesionalId)) autores.push(p.profesionalId); });
     return todos.map((p) => ({ ...p, color: colorDePrograma(autores.indexOf(p.profesionalId)) }));
   }, [filas, filasPegadas, comprados, demo, miembros, exercisesBase, overridesTodas, mediasTodas, masterId, userId, principalId]);
+  /* GUARDADOS (13 dic 2026, Mis planes → «Guardar»): un plan comprado que el atleta quitó de su semana no está en `programas`, así que no sale en ninguna parte. `conGuardados`
+     los trae a todos, solo para el historial: lo que entrenó con él conserva su nombre y su página. */
+  const programas = useMemo(() => conGuardados.filter((p) => !p.guardado), [conGuardados]);
+  const aLaVista = useMemo(() => comprados.filter((c) => !c.guardada_en), [comprados]);
 
   /* Las BIBLIOTECAS de clases que compró («todas mis clases»): una por compra, con las clases que trae la función en este momento. `estado` decide si se ven (vencida = lista vacía y «Renovar»). */
-  const bibliotecas = useMemo(() => comprados.filter((c) => c.biblioteca).map((c) => ({
+  const bibliotecas = useMemo(() => aLaVista.filter((c) => c.biblioteca).map((c) => ({
     id: c.compra_id, titulo: c.titulo, estado: c.estado, clases: c.biblioteca.clases ?? [], vendedor: c.vendedor ?? null,
-  })), [comprados]);
+  })), [aLaVista]);
 
   /* Los planes comprados que NO están al día (p10): vencidos y en gracia, para decirlo en vez de que desaparezcan. */
-  const comprasPorAtender = useMemo(() => comprados.filter((c) => !c.biblioteca && (c.estado === 'vencida' || c.estado === 'gracia')).map((c) => ({
+  const comprasPorAtender = useMemo(() => aLaVista.filter((c) => !c.biblioteca && (c.estado === 'vencida' || c.estado === 'gracia')).map((c) => ({
     id: c.compra_id, titulo: c.titulo, estado: c.estado, vendedor: c.vendedor ?? null, slug: c.slug ?? null,
-  })), [comprados]);
+  })), [aLaVista]);
 
-  const activo = programas.find((p) => p.id === activoId) ?? programas[0] ?? null;
+  const activo = programas.find((p) => p.id === activoId) ?? programaBase(programas);
   const elegirPrograma = useCallback((planId) => setActivoId(planId), []);
 
   // Clave de un registro del atleta para el programa activo: `wr:sessions` o
@@ -499,6 +509,7 @@ export function PlanProvider({ children }) {
       resolveExercise: activo?.resolveExercise ?? (() => null),
       // Varios programas
       programas,
+      conGuardados,
       bibliotecas,
       comprasPorAtender,
       comprasFallo,
@@ -510,7 +521,7 @@ export function PlanProvider({ children }) {
       elegirPrograma,
       claveDe,
     }),
-    [activo, programas, bibliotecas, comprasPorAtender, comprasFallo, reintentaCompras, demo, planLoading, planDeLaBase, exercisesBase, elegirPrograma, claveDe],
+    [activo, programas, conGuardados, bibliotecas, comprasPorAtender, comprasFallo, reintentaCompras, demo, planLoading, planDeLaBase, exercisesBase, elegirPrograma, claveDe],
   );
 
   return <PlanContext.Provider value={value}>{children}</PlanContext.Provider>;

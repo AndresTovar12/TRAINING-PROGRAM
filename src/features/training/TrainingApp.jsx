@@ -68,7 +68,7 @@ const Explorar = lazy(() => import('@/features/explorar/Explorar'));
 const EntradaPendiente = lazy(() => import('@/features/tienda/EntradaPendiente'));
 import {
   autorDe, autoresDe, entradasDeHoy, escribeRegistro, etiquetaDePrograma, nombreCorto, registrosDe,
-  normalizaDia, resumenDeLaSemana, semanaUnificada, claveDeCursor, cursorDePrograma,
+  normalizaDia, resumenDeLaSemana, semanaUnificada, claveDeCursor, cursorDePrograma, programaBase, programasAparte,
 } from '@/lib/programas';
 import FichaEjercicio from '@/features/training/FichaEjercicio';
 import TarjetaDeSesion from '@/features/training/TarjetaDeSesion';
@@ -817,9 +817,9 @@ const HojaDelPrograma = ({
         alTocarPegada={alTocarPegada}
       />
 
-      {/* PROGRAMAS APARTE: los que un profesional armó por su cuenta (otro deporte,
-          un tratamiento). No son parte de este programa: tienen sus propias fases
-          y semanas, así que se abren por separado. */}
+      {/* PROGRAMAS APARTE: todos los demás (el del coach si se está viendo otro, los que un
+          profesional armó por su cuenta y los comprados). Tienen sus propias fases y semanas, así
+          que se abren por separado. Uno comprado sin nada que abrir (vencido, en preparación) lo dice. */}
       {aparte.length > 0 && (
         <div style={{ marginTop: 22 }}>
           <div style={{ fontSize: 16, fontWeight: 700, color: LT.text, margin: '0 4px 9px' }}>Programas aparte</div>
@@ -828,10 +828,11 @@ const HojaDelPrograma = ({
               <button
                 key={p.id}
                 type="button"
+                disabled={!p.hasPlan}
                 onClick={() => onAbrirAparte?.(p)}
                 className="kp-press"
                 style={{
-                  display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', cursor: p.hasPlan ? 'pointer' : 'default',
                   fontFamily: FONT, background: LT.surface, borderRadius: 14, padding: '12px 14px',
                   border: 'none', boxShadow: UI.sombraGrupo,
                 }}
@@ -843,14 +844,14 @@ const HojaDelPrograma = ({
                     {p.title}
                   </span>
                   <span style={{ display: 'block', fontSize: 12, color: LT.text2, marginTop: 2 }}>
-                    {p.kind === 'weekly'
+                    {!p.hasPlan ? (p.compra?.estado === 'por_armar' ? 'En preparación' : 'Vencido') : p.kind === 'weekly'
                       ? 'Rutina semanal'
                       : [p.estructura === 'semanas' ? null : pluralS(p.phases.length, 'fase'), pluralS(semanasDelPlan(p.phases), 'semana')]
                         .filter(Boolean).join(' · ')}
                     {p.altaEn ? ' · te dio de alta' : ''}
                   </span>
                 </span>
-                <ChevronRight size={17} color={LT.text3} style={{ flexShrink: 0 }} />
+                {p.hasPlan && <ChevronRight size={17} color={LT.text3} style={{ flexShrink: 0 }} />}
               </button>
             ))}
           </div>
@@ -2263,6 +2264,9 @@ export default function TrainingApp() {
     const con = programas.filter((p) => p.conSesiones && !p.altaEn);
     return con.length > 1 || (con.length === 1 && !con[0].esPrincipal && programas.some((p) => p.esPrincipal));
   }, [programas]);
+  // El que abren Home y Entrenar, con lo de los demás adentro: el del coach o, sin coach, el primero con sesiones. `enBase`: no se está viendo uno aparte.
+  const base = useMemo(() => programaBase(programas), [programas]);
+  const enBase = programaActivo?.id === base?.id;
   // El filtro «Ver: Todo · Andrés · Ana». Solo esconde; vale mientras esa persona tenga algo.
   const [filtro, setFiltro] = useState(null);
   const filtroVigente = filtro && autores.some((a) => a.id === filtro) ? filtro : null;
@@ -2307,6 +2311,18 @@ export default function TrainingApp() {
   useArranqueDeProgramas({ programas, listo: !planLoading && planDeLaBase && !soloLectura });
 
   const cursorSession = useMemo(() => resolveCursor(PLAN, cursor), [PLAN, cursor]);
+  /* SI EL PLAN CAMBIA CON «ENTRENAR» ABIERTO (13 dic 2026; p. ej. en Mi perfil guardó un plan o lo volvió a empezar): la semana que se miraba ya no es la suya.
+     · El programa base es otro → la vista queda en blanco y cae en la semana de ese programa (ver el efecto de abajo).
+     · Es el mismo, pero va en otra semana → si se miraba la de antes, se va con él. Quien miraba otra semana se queda donde estaba. */
+  const marca = { base: base?.id ?? null, programa: programaActivo?.id ?? null, donde: cursorSession && kind !== 'weekly' ? `${cursorSession.phase.id}|${cursorSession.week.num}` : null };
+  const [marcaVista, setMarcaVista] = useState(marca);
+  if (marca.base !== marcaVista.base || marca.programa !== marcaVista.programa || marca.donde !== marcaVista.donde) {
+    setMarcaVista(marca);
+    if (marcaVista.base && marca.base !== marcaVista.base) setView({ level: 'week' });
+    else if (marca.programa === marcaVista.programa && marca.donde && marcaVista.donde && view.week && `${view.phase?.id}|${view.week.num}` === marcaVista.donde) {
+      setView({ level: 'week', phase: cursorSession.phase, week: cursorSession.week, salto: (view.salto ?? 0) + 1 });
+    }
+  }
   // En una rutina que se repite no hay puntero que avance: la sesión activa es la de hoy.
   /* TU DÍA, UNO SOLO PARA TODA LA APP.
      Antes había dos respuestas: la portada ("hoy te toca") miraba tu semana y
@@ -2388,7 +2404,7 @@ export default function TrainingApp() {
       return c ? Math.max(mas, semanasPorDelante(p.phases, c)) : mas;
     }, 0), [programas, store, hoy]);
   // Las semanas de la tira de «Entrenar»: las mismas que en Home. Un programa aparte abierto solo cuenta las suyas.
-  const enEquipo = hayEquipo && !!programaActivo?.esPrincipal;
+  const enEquipo = hayEquipo && enBase;
   const semanas = useMemo(() => semanasDeEntrenar({ plan: PLAN, kind, cursor, equipo: enEquipo ? semanasDelEquipo : 0 }), [PLAN, kind, cursor, enEquipo, semanasDelEquipo]);
   const pagina = semanas.paginaDe(view);
   const reanudaPrograma = useCallback((programa) => setStore((prev) => {
@@ -2434,8 +2450,8 @@ export default function TrainingApp() {
     const vista = { level: 'week', phase: lugar.fase, week: lugar.semana, dayIdx: lugar.dayIdx };
     setFiltro(null); // un día del coach no se vería si el filtro dejara solo a otra persona
     setTab('plan');
-    if (programa && !programa.esPrincipal) { cambiarPrograma(programa.id, vista); return; }
-    if (!programaActivo?.esPrincipal) elegirPrograma(null);
+    if (programa && programa.id !== base?.id) { cambiarPrograma(programa.id, vista); return; }
+    if (!enBase) elegirPrograma(null);
     setView((v) => ({ ...vista, salto: (v.salto ?? 0) + 1 }));
   };
   // La semana del plan (la del coach) que cae en una fecha futura: para abrir ahí una sesión que se vio en la tira de Home.
@@ -2461,7 +2477,7 @@ export default function TrainingApp() {
     // en la semana del coach (ver el efecto de abajo).
     if (t === 'home') elegirPrograma(null);
     if (t === 'plan') {
-      if (programaActivo?.esPrincipal) setView(vistaDelPlan());
+      if (enBase) setView(vistaDelPlan());
       else { elegirPrograma(null); setView({ level: 'week' }); }
     }
   };
@@ -2481,10 +2497,10 @@ export default function TrainingApp() {
     : null), [hayEquipo, programas, store, filtroVigente]);
   const altasDeEquipo = useMemo(() => programas.filter((p) => altaReciente(p.altaEn)), [programas]);
 
-  // Programas armados por su cuenta por un profesional (no pegados al del coach): se abren aparte.
+  // Los demás programas (el del fisio, los comprados; el del coach si se está viendo otro): se abren aparte desde la hoja.
   const aparte = useMemo(
-    () => (programaActivo?.esPrincipal ? programas.filter((p) => !p.esPrincipal && !p.sobre && p.conSesiones) : []),
-    [programas, programaActivo?.esPrincipal],
+    () => programasAparte(programas, programaActivo?.id),
+    [programas, programaActivo?.id],
   );
   // Lo que otros le pegaron a una semana del programa, para enseñarlo dentro de su día en la hoja.
   const pegadasDe = useCallback((fase, semana) => programas
@@ -2629,10 +2645,9 @@ export default function TrainingApp() {
           onDiaVisto={setDiaVisto}
           aHoy={!!view.aHoy} numeroDeSemana={numeroDeSemana} onVolverAHoy={volverAHoy} />
       );
-      // Un programa aparte (de otro profesional) se abre solo: arriba, de quién es y cómo volver.
-      // (Solo si hay un programa del coach al que volver: un atleta cuyo único programa es el
-      // de un profesional no tiene a dónde «volver».)
-      content = programaActivo && !programaActivo.esPrincipal && programas.some((p) => p.esPrincipal) ? (
+      // Un programa aparte (el de otro profesional, otro comprado) se abre solo: arriba, de quién es y cómo volver.
+      // (Quien solo tiene uno ya está en el suyo: no tiene a dónde «volver».)
+      content = !enBase ? (
         <>
           <div style={{ padding: '18px 68px 0 18px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <button
