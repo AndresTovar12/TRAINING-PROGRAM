@@ -297,9 +297,8 @@ const TITULO_EN_CALMA = { tamanos: [26, 22, 19, 17], umbrales: [20, 34, 52] };
 /**
  * Hoy no entrena: la misma tarjeta, en calma. Dice qué sigue y lleva a su plan.
  * `siguiente`: «Sigue: viernes · Lower Strength», o null (entonces sale `vacia`).
- * `seFueron`: renglones de lo que el atleta pasó de este día a otro («“Técnica de carrera” pasó al martes 15 dic»); van en lugar de los otros.
  */
-export function HoyDescansas({ titulo, siguiente, vacia, boton, onVerPlan, cuando, estilo, seFueron = [] }) {
+export function HoyDescansas({ titulo, siguiente, vacia, boton, onVerPlan, cuando, estilo }) {
   return (
     <Marco etiqueta="Descanso" punto="#9DB4FF" fecha={cuando?.fecha} estilo={estilo}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 18 }}>
@@ -308,10 +307,7 @@ export function HoyDescansas({ titulo, siguiente, vacia, boton, onVerPlan, cuand
         </span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <NombreDeSesion texto={titulo} {...TITULO_EN_CALMA} />
-          {seFueron.map((linea) => (
-            <span key={linea} className="texto-largo" style={{ display: 'block', fontSize: 14, fontWeight: 600, lineHeight: 1.4, opacity: 0.85, marginTop: 3 }}>{linea}</span>
-          ))}
-          {!seFueron.length && (siguiente ?? vacia) && <span className="texto-largo" style={{ display: 'block', fontSize: 14, fontWeight: 600, lineHeight: 1.4, opacity: 0.85, marginTop: 3 }}>{pegaSeparadores(siguiente ?? vacia)}</span>}
+          {(siguiente ?? vacia) && <span className="texto-largo" style={{ display: 'block', fontSize: 14, fontWeight: 600, lineHeight: 1.4, opacity: 0.85, marginTop: 3 }}>{pegaSeparadores(siguiente ?? vacia)}</span>}
         </div>
       </div>
       <button type="button" className="kp-press" onClick={onVerPlan} style={{ ...botonBlanco, width: '100%', marginTop: 20 }}>

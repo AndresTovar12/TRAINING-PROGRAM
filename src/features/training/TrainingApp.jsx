@@ -17,7 +17,7 @@ import { useRecuperacionReciente } from '@/lib/useRecuperacionReciente';
 import AbreMetricas from '@/features/metricas/AbreMetricas';
 import {
   sessionIdFor, calc1RM, today, isLoadedExercise, resolveCursor, findPreviousWeight, historialDePeso, formatIntensity, weekdayToday, weekdayLabel,
-  esDescanso, diasDeEstaSemana, dondeVa, semanasPorDelante, reanudarPlan, semanaGlobal, semanasDelPlan, diasDeLaSemana, claveDeDia,
+  esDescanso, diasDeEstaSemana, semanasPorDelante, reanudarPlan, semanaGlobal, diasDeLaSemana, claveDeDia,
 } from '@/lib/training-utils';
 import HojaFlotante from '@/components/HojaFlotante';
 import { aKilos, desdeKilos, etiquetaUnidad } from '@/lib/unidades';
@@ -63,8 +63,8 @@ const Explorar = lazy(() => import('@/features/explorar/Explorar'));
 const EntradaPendiente = lazy(() => import('@/features/tienda/EntradaPendiente'));
 import {
   autorDe, autoresDe, entradasDeHoy, escribeRegistro, etiquetaDePrograma, nombreCorto, registrosDe,
-  normalizaDia, resumenDeLaSemana, semanaUnificada, claveDeCursor, cursorDePrograma, programaBase, programasAparte,
-  cambiosDePrograma, lineasDeLoQueSeFue, planConSuPuntero, sesionesDeHoy,
+  normalizaDia, resumenDeLaSemana, semanaUnificada, claveDeCursor, cursorDePrograma, programaBase,
+  cambiosDePrograma, planConSuPuntero, sesionesDeHoy,
 } from '@/lib/programas';
 import { aFecha, lineaDelPlan, sesionEnElPlan, textoReprogramado } from '@/lib/cambiosDeDia';
 import { CambiarDeDiaProvider, useCambiarDeDia } from '@/features/training/CambiarDeDia';
@@ -85,7 +85,7 @@ import {
 } from '@/lib/sesiones';
 import { setTag, groupIntoSets } from '@/lib/setsDeUnaSesion';
 import { aspectoDelTipo } from '@/lib/aspectoDelTipo';
-import { plural, pluralS, rondasQueDecir } from '@/lib/plural';
+import { plural, rondasQueDecir } from '@/lib/plural';
 import { textoMeta, textoDeHecho, cargaEnSuUnidad } from '@/lib/medidas';
 import {
   formatoDeMiembros, expande, resumenDeFormato, textoDeResultado, tramosDeTrabajo,
@@ -1022,11 +1022,10 @@ const FechaQueSeVe = ({ fecha, esHoy, semana }) => {
   return texto ? <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.3, color: esHoy ? KP.blue : KP.ink2, marginTop: 4, paddingRight: 52 }}>{texto}</div> : null;
 };
 
-/** Un día sin nada que hacer. Si el atleta pasó algo de ese día a otro, dice a dónde (14 dic 2026). */
-const SinSesion = ({ texto = 'Sin sesión este día', seFueron }) => (
+/** Un día sin nada que hacer. Lo que el atleta pasó de ese día a otro no se dice aquí: solo en «Tu calendario» (14 dic 2026, segunda vuelta). */
+const SinSesion = ({ texto = 'Sin sesión este día' }) => (
   <div style={{ background: LT.surface, border: 'none', borderRadius: 16, padding: 18, marginBottom: 14 }}>
     <div style={{ fontSize: 16, fontWeight: 800, color: LT.text }}>{texto}</div>
-    {lineasDeLoQueSeFue(seFueron).map((linea) => <div key={linea} style={{ fontSize: 14, fontWeight: 500, color: LT.text2, lineHeight: 1.45, marginTop: 4 }}>{linea}</div>)}
   </div>
 );
 
@@ -1052,7 +1051,7 @@ const WeekDetail = ({
   const abre = () => {
     const quiere = diaPedido ?? (dayIdx != null ? normalizaDia(week.days?.[dayIdx]?.day) : null) ?? (pagina && !aHoy ? null : claveDeHoy);
     const suyo = dias.find((d) => d.clave === quiere);
-    if (suyo && (aHoy || diaPedido || suyo.fuentes.length || suyo.seFueron.length)) return { llave, clave: quiere };
+    if (suyo && (aHoy || diaPedido || suyo.fuentes.length)) return { llave, clave: quiere };
     const primero = dias.find((d) => d.fuentes.some((f) => !f.descanso)) ?? dias.find((d) => d.fuentes.length);
     return { llave, clave: primero?.clave ?? null };
   };
@@ -1171,7 +1170,7 @@ const WeekDetail = ({
 
       {vacio ? (
         // Ni el cuerpo del día ni «Iniciar entreno».
-        <SinSesion seFueron={dia.seFueron} />
+        <SinSesion />
       ) : !selectedDay ? null : agrupadas ? (
         <Fragment key={llave}>
           {/* Una tarjeta por sesión, cerradas (se ve de un vistazo todo lo que toca), y lo demás —notas del
@@ -1308,8 +1307,7 @@ const PlanUnificado = ({
     const quiere = vista?.dia ?? (pagina ? null : weekdayToday());
     const conSesion = dias.filter((d) => visibles(d).length > 0);
     const primero = conSesion.find((d) => visibles(d).some((f) => !f.descanso)) ?? conSesion[0];
-    const seVacio = dias.some((d) => d.clave === quiere && d.seFueron.length > 0); // lo que tocaba se pasó a otro día: ahí se dice a dónde
-    return { llave, clave: seVacio || conSesion.some((d) => d.clave === quiere) ? quiere : (primero?.clave ?? quiere ?? 'Lun') };
+    return { llave, clave: conSesion.some((d) => d.clave === quiere) ? quiere : (primero?.clave ?? quiere ?? 'Lun') };
   };
   const [abierto, setAbierto] = useState(abre);
   const actual = abierto.llave === llave ? abierto : abre();
@@ -1372,7 +1370,7 @@ const PlanUnificado = ({
       />
 
       {fuentes.length === 0 ? (
-        <SinSesion texto={filtro ? 'Ese día no hay nada de esta persona' : undefined} seFueron={dia.seFueron.filter((x) => !filtro || autorDe(x.programa) === filtro)} />
+        <SinSesion texto={filtro ? 'Ese día no hay nada de esta persona' : undefined} />
       ) : (
         <>
           {fuentes.map((f) => (
@@ -1564,17 +1562,14 @@ const HomeView = ({
   const etiquetaDeFase = kind === 'weekly' ? 'Tu rutina' : deCorrido ? 'Tu programa' : `Fase ${faseDeHoy?.num ?? ''}`;
   const conLibre = !soloLectura && atletaId && !demoActiva;
 
-  // Lo que el atleta pasó de este día a otro: si el día se quedó vacío, la tarjeta dice a dónde.
-  const seFueron = lineasDeLoQueSeFue(week.days[pos]?.seFueron);
   const descanso = (
     <HoyDescansas
       /* Si el coach puso descanso, se dice descanso: "no tienes rutina asignada" suena a que algo falta, y no falta nada. */
       titulo={esHoyVista
-        ? (week.days[pos]?.descanso || seFueron.length ? 'Hoy descansas' : 'Hoy no te toca entrenar')
+        ? (week.days[pos]?.descanso ? 'Hoy descansas' : 'Hoy no te toca entrenar')
         : `${weekdayLabel(week.days[pos]?.key).replace(/^./, (c) => c.toUpperCase())}: ${week.days[pos]?.descanso ? 'descanso' : 'sin sesión'}`}
       siguiente={esHoyVista && week.next ? `Sigue: ${weekdayLabel(week.next.key)}${nombreDeSemana(week.next) ? ` · ${nombreDeSemana(week.next)}` : ''}` : null}
       vacia={esHoyVista ? t('Aún no hay entrenamientos en tu semana.') : null}
-      seFueron={seFueron}
       cuando={cuando}
       boton={t('Ver mi plan')}
       onVerPlan={() => onGoTab('plan')}
@@ -2194,7 +2189,7 @@ export default function TrainingApp() {
   const hoy = useDiaDeHoy();
   /* El marcador del plan: dónde va, al día con el calendario, y guardado cuando la app lo mueve sola (ver `useMarcadorAlDia`). Un plan comprado empieza
      donde lo dejó la compra (`cursorBase`). */
-  const { cursor, setCursor } = useMarcadorAlDia({
+  const { cursor } = useMarcadorAlDia({
     PLAN, planLoading, kind, estructura, clave: claveDe('wr:cursor'), base: programaActivo?.cursorBase ?? null, hoy, soloLectura,
   });
   // Los otros (el del fisio, uno comprado) empiezan a contar sus semanas en cuanto el atleta los ve, los abra aparte o no.
