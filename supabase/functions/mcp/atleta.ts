@@ -14,6 +14,8 @@ import {
   cursorAlDia, findPreviousWeight, historialDePeso, reparaCursor, sessionForToday, today,
 } from './app/training-utils.js'
 import { aKilos, desdeKilos } from './app/unidades.js'
+import { cambiosDeDia, cambiosDelDia, diaConMes, diaYNumero, lineaDelPlan, lunesDePosicion } from './app/cambiosDeDia.js'
+import { lunesDe, sumaDias } from './app/metricas/forma.js'
 
 const SOLO_LEER = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const
 const ESCRIBE = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const
@@ -51,10 +53,39 @@ export const registrosDe = (estado: Record<string, any>, pr: Registrable) => {
   return pr.adaptador ? pr.adaptador.vista(guardado) : guardado
 }
 
+/**
+ * Lo que el atleta cambió de día (14 dic 2026, `src/lib/cambiosDeDia.js`), con llaves de posición: `wr:dias` (o `wr:dias@…`). Una sesión movida cuenta en su día nuevo; lo
+ * anotado sigue bajo su llave de siempre.
+ */
+export const diasDe = (estado: Record<string, any>, pr: Registrable) => {
+  const guardado = estado[claveDeRegistro('wr:dias', sufijoDe(pr))] ?? {}
+  return pr.adaptador ? pr.adaptador.vista(guardado) : guardado
+}
+
+const ORDEN_DEL_DIA: Dia[] = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+
+/** Los cambios de día que valen en un programa: `Map(llave → { de, a, day, … })`. */
+export type Cambios = Map<string, any>
+export const cambiosDelPrograma = (estado: Record<string, any>, pr: Registrable & { plan: Plan }): Cambios => {
+  const fases = fasesDe(pr.plan)
+  return cambiosDeDia({ phases: fases, kind: tipoDePlan(pr.plan), cursor: reparaCursor(fases, cursorDe(estado, pr)).cursor }, diasDe(estado, pr)) as Cambios
+}
+
+/** Para decirlo en una respuesta: «movida por el atleta, era el martes 8». */
+export const comoMovida = (s: { era?: string }) => (s.era ? { movida: `movida por el atleta, era el ${diaYNumero(s.era)}` } : {})
+/** Para un día que se quedó sin una sesión: a dónde la pasó el atleta. */
+export const loQueSeFue = (u: Pick<Ubicacion, 'seFueron'>) => (u.seFueron.length
+  ? { cambiadas_de_dia: u.seFueron.map((x) => `${x.nombre}: movida por el atleta al ${diaConMes(x.a)}`) } : {})
+
+/** Una sesión del día que se mira. `era`: el día que le tocaba (`AAAA-MM-DD`), si el atleta la pasó a este. */
+export interface SesionDelDia { fase: any; semana: any; i: number; id: string; era?: string }
+
 export interface Ubicacion {
   fase: any
   semana: any
-  entradas: number[]
+  sesiones: SesionDelDia[]
+  /** Las que el atleta pasó de este día a otro. */
+  seFueron: { nombre: string; a: string }[]
   dia: Dia
   fecha: { date: Date; texto: string }
   esHoy: boolean
@@ -63,19 +94,34 @@ export interface Ubicacion {
 /**
  * Qué día del plan se quiere. Sin nada, el de HOY con la misma cuenta que el
  * teléfono del atleta (incluido el día que haya elegido cambiar hoy). Con
- * `dia` y sin fase ni semana, ese día de la semana en la que va.
+ * `dia` y sin fase ni semana, ese día de la semana en la que va. `dias`: lo que el atleta cambió de día (`diasDe`).
  */
-export function ubicarDia(plan: Plan, cursorGuardado: any, args: { fecha?: string; fase?: string | number; semana?: number; dia?: string }): Ubicacion {
+export function ubicarDia(plan: Plan, cursorGuardado: any, args: { fecha?: string; fase?: string | number; semana?: number; dia?: string }, dias: Record<string, any> = {}): Ubicacion {
   const fases = fasesDe(plan)
   const kind = tipoDePlan(plan)
   const f = fechaDelAtleta(args.fecha)
   const cursor = cursorDeHoy(fases, cursorGuardado, f.date)
+  // Con las entradas del plan de ese día, las sesiones que de verdad le quedan: sin las que pasó a otro día y con las que pasó a este.
+  const arma = (fase: any, semana: any, entradas: number[], dia: Dia, esHoy: boolean): Ubicacion => {
+    const suPlan = { phases: fases, kind, cursor: reparaCursor(fases, cursorGuardado).cursor }
+    const linea: any = Object.keys(dias).length ? lineaDelPlan(suPlan) : null
+    const pos = linea && !linea.semanal && (args.fase != null || args.semana != null)
+      ? linea.semanas.findIndex((x: any) => x.phase.id === fase?.id && x.week.num === semana?.num) : -1
+    const queDia = sumaDias(pos >= 0 ? lunesDePosicion(linea, pos)! : lunesDe(f.texto), ORDEN_DEL_DIA.indexOf(dia))
+    const { salen, llegan } = cambiosDelDia(cambiosDeDia(suPlan, dias), queDia) as { salen: Set<string>; llegan: any[] }
+    const todas = entradas.map((i) => ({ fase, semana, i, id: idDeSesion(plan, fase, semana, i, f.date) }))
+    return {
+      fase, semana, dia, fecha: f, esHoy,
+      sesiones: [...todas.filter((x) => !salen.has(x.id)), ...llegan.map((c) => ({ fase: c.phase, semana: c.week, i: c.idx, id: c.id, era: c.de }))],
+      seFueron: todas.filter((x) => salen.has(x.id)).map((x) => ({ nombre: semana.days[x.i].name ?? 'Sesión', a: dias[x.id].a })),
+    }
+  }
 
   if (args.fase == null && args.semana == null && !args.dia) {
     const hoy = sessionForToday(fases, kind, cursor, f.date)
     if (hoy) {
       const entradas = hoy.week.days.map((d: any, i: number) => (d.day === hoy.day.day ? i : -1)).filter((i: number) => i >= 0)
-      return { fase: hoy.phase, semana: hoy.week, entradas, dia: hoy.day.day, fecha: f, esHoy: true }
+      return arma(hoy.phase, hoy.week, entradas, hoy.day.day, true)
     }
   }
 
@@ -90,7 +136,7 @@ export function ubicarDia(plan: Plan, cursorGuardado: any, args: { fecha?: strin
   const semana = fase.weekData[sIdx]
   const dia = args.dia ? diaDesdeTexto(args.dia) : f.dia
   const entradas = (semana?.days ?? []).map((d: any, i: number) => (d.day === dia ? i : -1)).filter((i: number) => i >= 0)
-  return { fase, semana, entradas, dia, fecha: f, esHoy: false }
+  return arma(fase, semana, entradas, dia, false)
 }
 
 /* ------------------------------------------------------------------ */
@@ -132,7 +178,7 @@ const avisoDeAlta = (dados: Programa[]) => (dados.length
 export function ubicarEnTodos(elegidos: Programa[], estado: Record<string, any>, args: any) {
   const resultados = elegidos.map((pr) => {
     try {
-      return { pr, u: ubicarDia(pr.plan, cursorDe(estado, pr), args) as Ubicacion | null, registros: registrosDe(estado, pr), error: null as Error | null }
+      return { pr, u: ubicarDia(pr.plan, cursorDe(estado, pr), args, diasDe(estado, pr)) as Ubicacion | null, registros: registrosDe(estado, pr), error: null as Error | null }
     } catch (e) {
       if (e instanceof Aviso) return { pr, u: null, registros: {} as any, error: e as Error }
       throw e
@@ -140,21 +186,21 @@ export function ubicarEnTodos(elegidos: Programa[], estado: Record<string, any>,
   })
   const buenos = resultados.filter((r) => r.u)
   if (!buenos.length) throw resultados[0].error!
-  return buenos as { pr: Programa; u: Ubicacion; registros: any; error: null }[]
+  return buenos.map((r) => ({ ...r, cambios: cambiosDelPrograma(estado, r.pr) })) as { pr: Programa; u: Ubicacion; registros: any; cambios: Cambios; error: null }[]
 }
 
-type Candidato = { i: number; llave: string; ex: any }
+type Candidato = { i: number; id: string; llave: string; ex: any }
 
 /** Los ejercicios que se pueden anotar ese día, con su llave. */
 const candidatosDelDia = (u: Ubicacion): Candidato[] =>
-  u.entradas.flatMap((i) => ejerciciosConLlave(u.semana, i)
+  u.sesiones.flatMap(({ semana, i, id }) => ejerciciosConLlave(semana, i)
     .filter(({ ex }) => !ex.isNote && ex.name)
-    .map(({ ex, llave }) => ({ i, llave, ex })))
+    .map(({ ex, llave }) => ({ i, id, llave, ex })))
 
 /** Un ejercicio del día por su número "n" o su nombre. */
 function encontrarEjercicio(candidatos: Candidato[], u: Ubicacion, ref: string): Candidato {
   const texto = String(ref).trim()
-  if (/^\d+(-\d+)?$/.test(texto) && u.entradas.length === 1) {
+  if (/^\d+(-\d+)?$/.test(texto) && u.sesiones.length === 1) {
     const c = candidatos.find((x) => x.llave === texto)
     if (c) return c
   }
@@ -195,7 +241,7 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
     if (!programas.length) return respuesta({ plan: null, mensaje: p(SIN_PLAN) })
     const hoy = fechaDelAtleta()
     const resumen = (pr: Programa) => ({
-      ...resumenDelPlan(pr.plan, cursorDe(estado, pr), hoy.date),
+      ...resumenDelPlan(pr.plan, cursorDe(estado, pr), hoy.date, cambiosDelPrograma(estado, pr)),
       sesiones_hechas: Object.values(registrosDe(estado, pr)).filter((s: any) => s?.completed).length,
     })
     const elegidos = de ? elegirProgramas(programas, de) : programas
@@ -225,18 +271,19 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
     const { elegidos, dadosDeAlta } = programasQueSeVen(programas, de)
     const ubicados = ubicarEnTodos(elegidos, estado, args)
     const aviso = avisoDeAlta(dadosDeAlta)
-    const conSesion = ubicados.filter((x) => x.u.entradas.length)
+    const conSesion = ubicados.filter((x) => x.u.sesiones.length)
     if (!conSesion.length) {
       const { u } = ubicados[0]
       const cuando = u.esHoy ? 'Hoy' : `El ${NOMBRE_DIA[u.dia].toLowerCase()}`
       const semana = (x: (typeof ubicados)[number]) =>
-        describirSemana(x.u.semana, (i) => idDeSesion(x.pr.plan, x.u.fase, x.u.semana, i, x.u.fecha.date), x.registros)
+        describirSemana(x.u.semana, (i) => idDeSesion(x.pr.plan, x.u.fase, x.u.semana, i, x.u.fecha.date), x.registros, x.cambios)
       if (ubicados.length === 1) {
         return respuesta({
           fecha: u.fecha.texto,
           dia: NOMBRE_DIA[u.dia],
           ...(rotular ? { de: ubicados[0].pr.de } : {}),
           mensaje: `${cuando} ${p('no hay sesión en tu plan.')}`,
+          ...loQueSeFue(u),
           tu_semana: semana(ubicados[0]),
           ...aviso,
         })
@@ -252,9 +299,9 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
     const sesiones = conSesion.flatMap(({ pr, u, registros }) => {
       const kind = tipoDePlan(pr.plan)
       const fases = fasesDe(pr.plan)
-      return u.entradas.map((i) => {
-        const id = idDeSesion(pr.plan, u.fase, u.semana, i, u.fecha.date)
-        const d = describirDia(u.fase, u.semana, i, registros[id])
+      return u.sesiones.map((s) => {
+        const { id } = s
+        const d: any = { ...comoMovida(s), ...describirDia(s.fase, s.semana, s.i, registros[id]) }
         // El peso de la vez anterior, igual que "Antes: X kg" en la app.
         d.ejercicios = d.ejercicios.map((e: any) => {
           if (!e.nombre || !e.lleva_peso) return e
@@ -277,14 +324,14 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
     if (!programas.length) throw new Aviso(p(SIN_PLAN))
     const rotular = conEquipo(programas)
     const { elegidos, dadosDeAlta } = programasQueSeVen(programas, de)
-    const armar = ({ pr, u, registros }: { pr: Programa; u: Ubicacion; registros: any }) => {
+    const armar = ({ pr, u, registros, cambios }: { pr: Programa; u: Ubicacion; registros: any; cambios: Cambios }) => {
       const idDe = (i: number) => idDeSesion(pr.plan, u.fase, u.semana, i, u.fecha.date)
       return {
         fase: u.fase.name,
         semana: u.semana.num,
         ...(u.semana.label ? { nombre_de_la_semana: u.semana.label } : {}),
         ...(u.semana.load ? { carga: u.semana.load } : {}),
-        dias: describirSemana(u.semana, idDe, registros),
+        dias: describirSemana(u.semana, idDe, registros, cambios),
       }
     }
     const ubicados = ubicarEnTodos(elegidos, estado, { fecha: args.fecha, dia: fechaDelAtleta(args.fecha).dia })
@@ -399,8 +446,8 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
       const vigentes = nombrado ? posibles : posibles.filter((x) => !x.altaEn)
       const conSesion = (vigentes.length ? vigentes : posibles).flatMap((x) => {
         try {
-          const ub = ubicarDia(x.plan, cursorDe(estado, x), args)
-          return ub.entradas.length ? [{ pr: x, u: ub }] : []
+          const ub = ubicarDia(x.plan, cursorDe(estado, x), args, diasDe(estado, x))
+          return ub.sesiones.length ? [{ pr: x, u: ub }] : []
         } catch (e) {
           if (e instanceof Aviso) return []
           throw e
@@ -416,8 +463,8 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
 
     const plan = pr.plan
     const claveSesiones = claveDeRegistro('wr:sessions', sufijoDe(pr))
-    const u = ubicarDia(plan, cursorDe(estado, pr), args)
-    if (!u.entradas.length) throw new Aviso(`${u.esHoy ? 'Hoy' : `El ${NOMBRE_DIA[u.dia].toLowerCase()}`} ${p('no hay sesión en tu plan')}${rotular ? ` de ${pr.de}` : ''}: no hay dónde anotar.`)
+    const u = ubicarDia(plan, cursorDe(estado, pr), args, diasDe(estado, pr))
+    if (!u.sesiones.length) throw new Aviso(`${u.esHoy ? 'Hoy' : `El ${NOMBRE_DIA[u.dia].toLowerCase()}`} ${p('no hay sesión en tu plan')}${rotular ? ` de ${pr.de}` : ''}: no hay dónde anotar.`)
     const registros = registrosDe(estado, pr)
     const candidatos = candidatosDelDia(u)
 
@@ -425,7 +472,7 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
     const anotado: any[] = []
     for (const item of args.ejercicios ?? []) {
       const c = encontrarEjercicio(candidatos, u, item.ejercicio)
-      const id = idDeSesion(plan, u.fase, u.semana, c.i, u.fecha.date)
+      const { id } = c
       const dato: Record<string, string> = {}
       if (item.peso != null) dato.weight = String(aKilos(item.peso, item.unidad_peso ?? quien.unidad))
       if (item.hecho != null && String(item.hecho).trim() !== '') dato.repsHechas = String(item.hecho).trim()
@@ -442,7 +489,7 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
     // Las sesiones que se tocaron; si no se anotó ningún ejercicio, todas las del día.
     const ids = Object.keys(parche).length
       ? Object.keys(parche)
-      : u.entradas.map((i) => idDeSesion(plan, u.fase, u.semana, i, u.fecha.date))
+      : u.sesiones.map((s) => s.id)
     if (args.notas) {
       for (const id of ids) {
         const previas = registros[id]?.notes
@@ -467,7 +514,7 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
       listo: true,
       fecha: u.fecha.texto,
       ...(rotular ? { programa: pr.de } : {}),
-      sesion: u.entradas.map((i) => u.semana.days[i].name).join(' + '),
+      sesion: u.sesiones.map((s) => s.semana.days[s.i].name).join(' + '),
       anotado,
       ...(args.notas ? { notas: args.notas } : {}),
       ...(args.terminada != null ? { terminada: args.terminada } : {}),

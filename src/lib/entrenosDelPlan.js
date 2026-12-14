@@ -9,18 +9,12 @@
 
    Este archivo no importa nada de la app (ni `@/`): lo cargan tal cual las pruebas de Node (`scripts/prueba-entrenos-del-plan.mjs`). */
 import { sesionesGuiadas, tramoDeLaSesion, uneConActividades } from './metricas/porSerie.js';
-import { sesionQueRepite } from './training-utils.js';
+import { lugarDeSesion, sesionQueRepite } from './training-utils.js';
 
 const esObjeto = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
-/** Dónde vive una sesión por su llave: `{ phaseId, weekNum, dayIdx }`, `{ semanal: true, dayIdx }` o `null`. */
-export function lugarDeSesion(id) {
-  const llave = String(id ?? '').split('#')[0];
-  const semanal = /^wk-.+-d(\d+)$/.exec(llave);
-  if (semanal) return { semanal: true, dayIdx: Number(semanal[1]) };
-  const m = /^(.+)-w(\d+)-d(\d+)$/.exec(llave);
-  return m ? { phaseId: m[1], weekNum: Number(m[2]), dayIdx: Number(m[3]) } : null;
-}
+// Dónde vive una sesión por su llave. Vive en `training-utils` porque el conector también la usa; aquí se reexporta para quien ya la pide de este archivo.
+export { lugarDeSesion };
 
 /** El programa de un almacén (`wr:sessions` = el que no tiene clave; `wr:sessions@x` = el de clave `x`), o `null`. */
 export function programaDelAlmacen(programas, almacen) {

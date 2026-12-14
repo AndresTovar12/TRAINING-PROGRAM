@@ -7,6 +7,7 @@ import { aspectoDelTipo } from '@/lib/aspectoDelTipo';
 import { etiquetaDePrograma } from '@/lib/programas';
 import { useRelojEmparejado } from '@/lib/entrenasCon';
 import EntrenasCon from '@/features/training/home/EntrenasCon';
+import { EnlaceCambiarDeDia } from '@/features/training/CambiarDeDia';
 
 /**
  * La tarjeta azul «Hoy te toca» de Home (reestructura visual, 15 oct 2026). Sustituye al «cartel» del 9 oct
@@ -137,6 +138,8 @@ const Raya = () => <i aria-hidden="true" style={{ display: 'block', height: 1, b
  * Un programa. `sesiones`: [{ id, day, nombre, meta: ['Cancha', '4 ejercicios', '60 min'] }] (`id`: la llave de la sesión, para «Entrenas con»; una o las dos de un día con
  * mañana y tarde, o las que sean). `completada`: el día ya está hecho («Empezar» pasa a «Ver detalle»).
  *
+ * `onCambiarDeDia` (de cada sesión, 14 dic 2026): el enlace «Cambiar de día» debajo de SUS botones; sin él no sale (empezada, hecha o sin a dónde moverla). La tarjeta crece hacia abajo.
+ *
  * Cada sesión: [ícono + nombre + meta] en una fila y, DEBAJO, su botón de ancho completo. El nombre nunca comparte renglón con un botón.
  */
 export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAbrir, cuando, estilo }) {
@@ -180,6 +183,7 @@ export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAb
                   {conReloj && !s.hecha && s.id && <EntrenasCon sesionId={s.id} nombre={s.nombre} />}
                 </div>
               )}
+              {cadaUna && s.onCambiarDeDia && <EnlaceCambiarDeDia blanco nombre={s.nombre} onClick={s.onCambiarDeDia} estilo={{ margin: '-8px 0 -10px' }} />}
             </div>
           </Fragment>
         ))}
@@ -193,6 +197,7 @@ export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAb
           {conReloj && !completada && sesiones.length === 1 && sesiones[0].id && <EntrenasCon sesionId={sesiones[0].id} nombre={sesiones[0].nombre} unSolo alto={54} radio={18} />}
         </div>
       )}
+      {!cadaUna && sesiones[0]?.onCambiarDeDia && <EnlaceCambiarDeDia blanco nombre={sesiones[0].nombre} onClick={sesiones[0].onCambiarDeDia} estilo={{ margin: '4px 0 -10px' }} />}
     </Marco>
   );
 }
@@ -201,11 +206,12 @@ export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAb
  * Con equipo (coach, fisio…): lo de hoy de todos en UNA tarjeta, y cada sesión abre la suya. Va con el nombre de
  * quien la puso (Andrés, 1 oct 2026: «el programa es un todo; la autoría es etiqueta»).
  * `entradas`: las de `entradasDeHoy` ({ programa, day, dayIdx, partes: [{ nombre, ejercicios, minutos, hecha }] }).
+ * `cambiarDeDia(entrada)`: devuelve qué hace el enlace «Cambiar de día» de esa entrada, o `null` si no lleva.
  *
  * Cada fila es un botón entero. Arriba una franja con [ícono · quién la puso · el play redondo] y DEBAJO el nombre con todo el ancho de la fila:
  * antes el nombre compartía renglón con el ícono y el play y quedaba en una columna de ~110 px.
  */
-export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, estilo }) {
+export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, estilo, cambiarDeDia = null }) {
   const [abierta, setAbierta] = useState(false);
   const conReloj = useRelojEmparejado();
   const filas = entradas.flatMap((e) => e.partes.map((p) => ({ e, p })));
@@ -219,8 +225,10 @@ export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, es
         {visibles.map(({ e, p }) => {
           const meta = [p.minutos || null].filter(Boolean);
           const autor = conAutor ? etiquetaDePrograma(e.programa) : null;
+          const alCambiar = p.hecha ? null : cambiarDeDia?.(e);
           return (
-            <div key={`${e.programa.id}-${e.dayIdx}-${p.bloque ?? 'dia'}`} style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+            <div key={`${e.programa.id}-${e.id}-${p.bloque ?? 'dia'}`} style={{ display: 'flex', flexDirection: 'column' }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
             <button
               type="button" onClick={() => onAbrir(e)} className="kp-press"
               aria-label={`${autor ? `${autor}: ` : ''}${p.nombre ?? ''}. ${p.hecha ? 'Terminada' : 'Empezar'}`} title={p.nombre}
@@ -254,6 +262,8 @@ export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, es
             {/* «Entrenas con», a un lado de la fila (la fila entera ya es un botón: no puede llevar otro adentro). */}
             {conReloj && !p.hecha && e.id && <EntrenasCon sesionId={e.id} nombre={p.nombre} unSolo={filas.length === 1} radio={20} />}
             </div>
+            {alCambiar && <EnlaceCambiarDeDia blanco nombre={p.nombre} onClick={alCambiar} />}
+            </div>
           );
         })}
         {faltan > 0 && <BotonDeMas abierta={abierta} faltan={faltan} onClick={() => setAbierta((a) => !a)} />}
@@ -268,8 +278,9 @@ const TITULO_EN_CALMA = { tamanos: [26, 22, 19, 17], umbrales: [20, 34, 52] };
 /**
  * Hoy no entrena: la misma tarjeta, en calma. Dice qué sigue y lleva a su plan.
  * `siguiente`: «Sigue: viernes · Lower Strength», o null (entonces sale `vacia`).
+ * `seFueron`: renglones de lo que el atleta pasó de este día a otro («“Técnica de carrera” pasó al martes 15 dic»); van en lugar de los otros.
  */
-export function HoyDescansas({ titulo, siguiente, vacia, boton, onVerPlan, cuando, estilo }) {
+export function HoyDescansas({ titulo, siguiente, vacia, boton, onVerPlan, cuando, estilo, seFueron = [] }) {
   return (
     <Marco etiqueta="Descanso" punto="#9DB4FF" fecha={cuando?.fecha} estilo={estilo}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 18 }}>
@@ -278,7 +289,10 @@ export function HoyDescansas({ titulo, siguiente, vacia, boton, onVerPlan, cuand
         </span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <NombreDeSesion texto={titulo} {...TITULO_EN_CALMA} />
-          {(siguiente ?? vacia) && <span className="texto-largo" style={{ display: 'block', fontSize: 14, fontWeight: 600, lineHeight: 1.4, opacity: 0.85, marginTop: 3 }}>{pegaSeparadores(siguiente ?? vacia)}</span>}
+          {seFueron.map((linea) => (
+            <span key={linea} className="texto-largo" style={{ display: 'block', fontSize: 14, fontWeight: 600, lineHeight: 1.4, opacity: 0.85, marginTop: 3 }}>{linea}</span>
+          ))}
+          {!seFueron.length && (siguiente ?? vacia) && <span className="texto-largo" style={{ display: 'block', fontSize: 14, fontWeight: 600, lineHeight: 1.4, opacity: 0.85, marginTop: 3 }}>{pegaSeparadores(siguiente ?? vacia)}</span>}
         </div>
       </div>
       <button type="button" className="kp-press" onClick={onVerPlan} style={{ ...botonBlanco, width: '100%', marginTop: 20 }}>

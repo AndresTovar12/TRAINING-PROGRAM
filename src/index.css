@@ -511,6 +511,15 @@ html.mapa-nativo-pantalla [data-mapa-portal] {
 .animate-sheet { animation: sheet-up 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
 @media (prefers-reduced-motion: reduce) { .animate-sheet { animation: none; } }
 
+/* «Cambiar de día» (14 dic 2026): al abrir la hoja, la tira de días se asoma sola una vez, para que se note que se desliza. Mueve lo de adentro, no el desplazamiento. */
+@keyframes tira-se-asoma { 0%, 100% { transform: none; } 45% { transform: translateX(-34px); } }
+.tira-que-se-asoma > div > div { animation: tira-se-asoma 900ms cubic-bezier(0.77, 0, 0.175, 1) 450ms 1; }
+@media (prefers-reduced-motion: reduce) { .tira-que-se-asoma > div > div { animation: none; } }
+/* Los renglones de `HojaDeAbajo`: un hilo abajo de cada uno. */
+.ui-fila-hoja { box-shadow: inset 0 -1px 0 #ECEEF2; }
+button.ui-fila-hoja:active { background: #F7F8FB; }
+button.ui-fila-hoja:focus-visible { outline: 2px solid #1E40E0; outline-offset: -2px; } /* estilo-ok: anillo de foco del teclado */
+
 /* Fila de pestañas que se desliza sin enseñar la barra de scroll.
    La barra gris del sistema aparecía debajo de los días de la semana y se leía
    como un elemento más de la interfaz: una raya que no significa nada y que

@@ -30,7 +30,9 @@ const ARCHIVOS = ['training-utils.js', 'medidas.js', 'theme.js', 'unidades.js', 
   'entreno.js', 'hibridoAlAtleta.js', 'cargaPorcentaje.js', 'setsDeUnaSesion.js', 'enQueVas.js', 'relojSinTelefono.js', 'entrenoDatos.js', 'entrenoLibre.js',
   'actividades.js', 'recorrido.js', 'rutaSilenciosa.js', 'ubicacion.js', 'metricas/calculos.js', 'metricas/construye.js',
   // Agentes con archivos (23 nov 2026): las mismas ligas de video y el mismo tope por archivo que la app.
-  'ligas.js', 'espacio.js'];
+  'ligas.js', 'espacio.js',
+  // «Cambiar de día» (14 dic 2026): qué sesión toca cada día, con lo que el atleta movió.
+  'cambiosDeDia.js'];
 const destino = join(raiz, 'supabase/functions/mcp/app');
 const soloRevisar = process.argv.includes('--revisar');
 

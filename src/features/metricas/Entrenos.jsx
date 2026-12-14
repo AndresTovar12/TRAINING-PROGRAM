@@ -4,6 +4,7 @@ import { FONT, KP, LT, NUM_STYLE, UI } from '@/lib/theme';
 import CarruselDeSemanas from '@/components/CarruselDeSemanas';
 import { diasEntre, lunesDe, sumaDias } from '@/lib/metricas/forma';
 import { fechaLarga } from '@/lib/metricas/formato';
+import { diaYNumero } from '@/lib/cambiosDeDia';
 import { diaDeLaSesion, programaDelAlmacen } from '@/lib/entrenosDelPlan';
 import { diaQueSeAbre } from '@/lib/semanasDelPlan';
 import { rolDeProfesion } from '@/lib/programas';
@@ -25,12 +26,12 @@ const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 /* Los textos, en «su» para quien lo atiende y en «tu» para el atleta. */
 const PARA = {
   coach: {
-    delPlan: 'De su plan', fuera: 'Fuera de su plan', salto: 'La saltó', hoy: 'Le toca hoy', hizoEl: 'la hizo el', aMano: 'la marcó como hecha, sin registrar el entreno',
+    delPlan: 'De su plan', fuera: 'Fuera de su plan', salto: 'La saltó', hoy: 'Le toca hoy', hizoEl: 'la hizo el', movio: 'la cambió de día: era el', aMano: 'la marcó como hecha, sin registrar el entreno',
     nada: 'Este día no había nada en su plan y no registró otro entreno.', porVenir: 'Este día no le toca nada de su plan.', sinDato: 'No registró entrenos. No se sabe qué semana de su plan era: el plan no guarda fechas.',
     sinPlan: 'No registró entrenos este día.', deQuien: (rol) => `De su ${rol}`, comprado: 'De un plan que compró',
   },
   atleta: {
-    delPlan: 'De tu plan', fuera: 'Fuera de tu plan', salto: 'La saltaste', hoy: 'Te toca hoy', hizoEl: 'la hiciste el', aMano: 'la marcaste como hecha, sin registrar el entreno',
+    delPlan: 'De tu plan', fuera: 'Fuera de tu plan', salto: 'La saltaste', hoy: 'Te toca hoy', hizoEl: 'la hiciste el', movio: 'la cambiaste de día: era el', aMano: 'la marcaste como hecha, sin registrar el entreno',
     nada: 'Este día no había nada en tu plan y no registraste otro entreno.', porVenir: 'Este día no te toca nada de tu plan.', sinDato: 'No registraste entrenos. No se sabe qué semana de tu plan era: el plan no guarda fechas.',
     sinPlan: 'No registraste entrenos este día.', deQuien: (rol) => `De tu ${rol}`, comprado: 'De un plan que compraste',
   },
@@ -178,9 +179,10 @@ export default function Entrenos({ lugar, ponLugar, calendario, porDia, plan, ho
       const otro = registrada ?? s.hechaEl;
       return { clave: s.id, titulo: s.nombre, tono: 'hecha', etiqueta: 'Hecha', texto: `${textos.delPlan} · ${otro && otro !== dia ? `${textos.hizoEl} ${fecha(otro)}` : textos.aMano}` };
     }
-    if (registrada === dia) return { clave: s.id, titulo: s.nombre, texto: textos.delPlan, tono: 'nada', etiqueta: 'Sin terminar' };
+    const delPlan = s.era ? `${textos.delPlan} · ${textos.movio} ${diaYNumero(s.era)}` : textos.delPlan;
+    if (registrada === dia) return { clave: s.id, titulo: s.nombre, texto: delPlan, tono: 'nada', etiqueta: 'Sin terminar' };
     const [tono, etiqueta] = { saltada: ['saltada', textos.salto], hoy: ['hoy', textos.hoy], pausa: ['nada', 'En pausa'] }[s.estado] ?? ['nada', 'Por hacer'];
-    return { clave: s.id, titulo: s.nombre, texto: textos.delPlan, tono, etiqueta };
+    return { clave: s.id, titulo: s.nombre, texto: delPlan, tono, etiqueta };
   }).filter(Boolean);
   if (!avisos.length && !entrenos.length) {
     const sabe = semana && semana.estado !== 'sinDato' && semana.estado !== 'antes';

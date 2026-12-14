@@ -11,12 +11,12 @@ import {
 import {
   buscarFase, buscarSemana, conEquipo, describirDia, describirSemana, diaDesdeEntrada, etiquetasDelCoach,
   elegirPrograma, equipoDe, faseNueva,
-  fasesDe, firmasDeGrupos, guardarFases, idDeSesion, miProgramaCon, nombreDelDia, nombresDeEjercicios, planesActivos, programaQueEdito, planQueEdito,
+  fasesDe, firmasDeGrupos, guardarFases, miProgramaCon, nombreDelDia, nombresDeEjercicios, planesActivos, programaQueEdito, planQueEdito,
   repertorioVisible, resumenDelPlan, semanaNueva, siguienteNumFase, siguienteNumSemana, tipoDePlan, normalizar, claveDeRegistro, vistaPreviaDelPlan,
   type Miembro, type Plan, type Programa, type SesionEntrada, asiLoVera, traeEditorNuevo, CAMPOS_DE_EDITOR,
 } from './plan.ts'
 import { anotarDia, equiposMasUsados, exigirRespuestas, lineasDeRevision, nuevaRevision, parecidosA, type Revision } from './preguntas.ts'
-import { cursorDe, estadoDe, registrosDe, ubicarDia, ubicarEnTodos } from './atleta.ts'
+import { cambiosDelPrograma, comoMovida, cursorDe, diasDe, estadoDe, loQueSeFue, registrosDe, ubicarDia, ubicarEnTodos } from './atleta.ts'
 import { disciplinaDesdeTexto, nombreDeDisciplina, primerMedioDe, repertorioConFicha, tieneVideo } from './comunes.ts'
 import { cursorAlDia, dondeVa, estaEnPausa, historialDePeso, moverPlanA, reparaCursor, pausarPlan, reanudarPlan } from './app/training-utils.js'
 import { gruposConPropios } from './app/muscles.js'
@@ -438,16 +438,16 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
       .sort(([, a]: any, [, b]: any) => String(b.completedAt ?? '').localeCompare(String(a.completedAt ?? '')))
       .slice(0, 5)
       .map(([llave, s]: any) => ({ ...diaDeLlave(pr.plan, llave), hecha_el: s.completedAt ?? null, ...(s.notes ? { notas: s.notes } : {}) }))
-    const resumenDe = (pr: Programa) => (pr.plan ? resumenDelPlan(pr.plan, cursorDe(estado, pr), hoy.date) : null)
+    const resumenDe = (pr: Programa) => (pr.plan ? resumenDelPlan(pr.plan, cursorDe(estado, pr), hoy.date, cambiosDelPrograma(estado, pr)) : null)
     /* La sesión de HOY completa (la misma cuenta que ver_dia_de_atleta sin argumentos), para no tener que
        pedirla aparte: ejercicio por ejercicio y con lo que ya anotó. Sin sesión hoy, lo dice. */
     const hoyDe = (pr: Programa) => {
       if (!pr.plan) return null
       try {
-        const u = ubicarDia(pr.plan, cursorDe(estado, pr), {})
-        if (!u.entradas.length) return { dia: NOMBRE_DIA[u.dia], mensaje: 'Hoy no le toca sesión.' }
+        const u = ubicarDia(pr.plan, cursorDe(estado, pr), {}, diasDe(estado, pr))
+        if (!u.sesiones.length) return { dia: NOMBRE_DIA[u.dia], mensaje: 'Hoy no le toca sesión.', ...loQueSeFue(u) }
         const registros = registrosDe(estado, pr)
-        return u.entradas.map((i) => describirDia(u.fase, u.semana, i, registros[idDeSesion(pr.plan, u.fase, u.semana, i, u.fecha.date)]))
+        return u.sesiones.map((s) => ({ ...comoMovida(s), ...describirDia(s.fase, s.semana, s.i, registros[s.id]) }))
       } catch (e) {
         if (e instanceof Aviso) return null
         throw e
@@ -511,7 +511,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     const hoy = fechaDelAtleta()
     const resumenCompleto = (pr: Programa) => ({
       ...(rotular ? { de: pr.de } : {}),
-      ...resumenDelPlan(pr.plan, cursorDe(estado, pr), hoy.date),
+      ...resumenDelPlan(pr.plan, cursorDe(estado, pr), hoy.date, cambiosDelPrograma(estado, pr)),
       semanas_por_fase: fasesDe(pr.plan).map((f) => ({
         fase: f.name,
         semanas: (f.weekData ?? []).map((w: any) => ({
@@ -546,7 +546,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('ver_dia_de_atleta', {
     title: 'Ver el día de un atleta',
-    description: 'La sesión de un atleta en un día, con lo que anotó (pesos y lo que hizo) y si la marcó como hecha. Sin fecha ni día, la de HOY con la misma cuenta que su app. Si el atleta tiene un equipo de profesionales (su coach y otros, como un fisio), trae las sesiones de todos, cada una con de quién es; con "de", solo las de uno.',
+    description: 'La sesión de un atleta en un día, con lo que anotó (pesos y lo que hizo) y si la marcó como hecha. Sin fecha ni día, la de HOY con la misma cuenta que su app. Si el atleta tiene un equipo de profesionales (su coach y otros, como un fisio), trae las sesiones de todos, cada una con de quién es; con "de", solo las de uno. Si el atleta pasó una sesión a otro día («Cambiar de día» en su app), sale en su día nuevo con "movida" (de qué día era), y el día que dejó lo dice en "cambiadas_de_dia".',
     inputSchema: {
       atleta: ATLETA,
       fecha: z.string().optional().describe('AAAA-MM-DD'),
@@ -561,16 +561,16 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     const { programas, elegidos, estado, rotular } = await programasDeAtleta(quien, persona, de)
     if (!programas.length) throw new Aviso(`${nombreDe(persona)} ${p('todavía no tiene plan')}. Puedes crearle uno con crear_plan.`)
     const ubicados = ubicarEnTodos(elegidos, estado, args)
-    const conSesion = ubicados.filter((x) => x.u.entradas.length)
+    const conSesion = ubicados.filter((x) => x.u.sesiones.length)
     const { u: primero } = ubicados[0]
     if (!conSesion.length) {
-      return respuesta({ atleta: nombreDe(persona), fecha: primero.fecha.texto, mensaje: `Ese día (${NOMBRE_DIA[primero.dia]}) no tiene sesión.` })
+      return respuesta({ atleta: nombreDe(persona), fecha: primero.fecha.texto, mensaje: `Ese día (${NOMBRE_DIA[primero.dia]}) no tiene sesión.`, ...loQueSeFue({ seFueron: ubicados.flatMap((x) => x.u.seFueron) }) })
     }
     return respuesta({
       atleta: nombreDe(persona),
       fecha: primero.fecha.texto,
-      sesiones: conSesion.flatMap(({ pr, u, registros }) => u.entradas.map((i) => {
-        const d = describirDia(u.fase, u.semana, i, registros[idDeSesion(pr.plan, u.fase, u.semana, i, u.fecha.date)])
+      sesiones: conSesion.flatMap(({ pr, u, registros }) => u.sesiones.map((s) => {
+        const d = { ...comoMovida(s), ...describirDia(s.fase, s.semana, s.i, registros[s.id]) }
         return rotular ? { de: pr.de, ...d } : d
       })),
     })
