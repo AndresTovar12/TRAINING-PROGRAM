@@ -44,11 +44,12 @@ function textoDeFecha(fecha = new Date()) {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
-/** El marco azul de la tarjeta de hoy (también lo usa «Entrenar» de quien no tiene plan, `HeroDeEntrenar`, y su «Tu plan», `TarjetaTuPlan`, que va sin fecha: `conFecha={false}`). */
-export function Marco({ etiqueta, punto = '#FFB547', fecha, conFecha = true, children, estilo }) {
+/** El marco azul de la tarjeta de hoy (también lo usa «Entrenar» de quien no tiene plan, `HeroDeEntrenar`, y su «Tu plan», `TarjetaTuPlan`, que va sin fecha: `conFecha={false}`).
+    `cargaDestino`: es la primera tarjeta azul de Home y hacia ella se encoge la pantalla de carga (`lib/cargaDeArranque.js`). */
+export function Marco({ etiqueta, punto = '#FFB547', fecha, conFecha = true, cargaDestino = false, children, estilo }) {
   // Sin `etiqueta` (la tarjeta de hoy) no hay franja de arriba: ni la pastilla ni la fecha.
   return (
-    <article style={{
+    <article data-carga-destino={cargaDestino ? '' : undefined} style={{
       position: 'relative', overflow: 'hidden', borderRadius: 26, padding: '18px 18px 18px', color: '#fff', fontFamily: FONT,
       background: `radial-gradient(circle at 70% 18%, rgba(160,120,255,0.38), transparent 46%), ${UI.azul}`, boxShadow: UI.azulSombra, ...estilo,
     }}
@@ -132,7 +133,7 @@ const Raya = () => <i aria-hidden="true" style={{ display: 'block', height: 1, b
  *
  * Cada sesión: [ícono + nombre] en una fila y, DEBAJO, su botón de ancho completo. El nombre nunca comparte renglón con un botón.
  */
-export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAbrir, cuando, estilo }) {
+export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAbrir, cuando, estilo, cargaDestino }) {
   const [abierta, setAbierta] = useState(false);
   // «Entrenas con» (3 dic 2026, `EntrenasCon`): junto a «Empezar», en cada workout sin hacer, si hay un Apple Watch emparejado.
   const conReloj = useRelojEmparejado();
@@ -149,7 +150,7 @@ export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAb
   const nombres = sesiones.map((s) => s.nombre ?? '').filter(Boolean).join(', ');
   const otroDia = cuando?.hoy === false;
   return (
-    <Marco etiqueta={otroDia ? etiquetaDeHoy(sesiones.length, todas, cuando) : null} punto={todas ? '#7CF0C5' : '#FFB547'} fecha={cuando?.fecha} estilo={estilo}>
+    <Marco cargaDestino={cargaDestino} etiqueta={otroDia ? etiquetaDeHoy(sesiones.length, todas, cuando) : null} punto={todas ? '#7CF0C5' : '#FFB547'} fecha={cuando?.fecha} estilo={estilo}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: otroDia ? 18 : 0 }}>
         {visibles.map((s, i) => (
           <Fragment key={i}>
@@ -202,7 +203,7 @@ export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAb
  * Cada fila es un botón entero. Arriba una franja con [ícono · quién la puso · el play redondo] y DEBAJO el nombre con todo el ancho de la fila:
  * antes el nombre compartía renglón con el ícono y el play y quedaba en una columna de ~110 px.
  */
-export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, estilo, cambiarDeDia = null, reprogramadoDe = null }) {
+export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, estilo, cambiarDeDia = null, reprogramadoDe = null, cargaDestino }) {
   const [abierta, setAbierta] = useState(false);
   const conReloj = useRelojEmparejado();
   const filas = entradas.flatMap((e) => e.partes.map((p) => ({ e, p })));
@@ -211,7 +212,7 @@ export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, es
   const faltan = filas.length - VISIBLES;
   const otroDia = cuando?.hoy === false;
   return (
-    <Marco etiqueta={otroDia ? etiquetaDeHoy(filas.length, todas, cuando) : null} punto={todas ? '#7CF0C5' : '#FFB547'} fecha={cuando?.fecha} estilo={estilo}>
+    <Marco cargaDestino={cargaDestino} etiqueta={otroDia ? etiquetaDeHoy(filas.length, todas, cuando) : null} punto={todas ? '#7CF0C5' : '#FFB547'} fecha={cuando?.fecha} estilo={estilo}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: otroDia ? 16 : 0 }}>
         {visibles.map(({ e, p }) => {
           const autor = conAutor ? etiquetaDePrograma(e.programa) : null;
@@ -269,9 +270,9 @@ const TITULO_EN_CALMA = { tamanos: [26, 22, 19, 17], umbrales: [20, 34, 52] };
  * Hoy no entrena: la misma tarjeta, en calma. Dice qué sigue y lleva a su plan.
  * `siguiente`: «Sigue: viernes · Lower Strength», o null (entonces sale `vacia`).
  */
-export function HoyDescansas({ titulo, siguiente, vacia, boton, onVerPlan, cuando, estilo }) {
+export function HoyDescansas({ titulo, siguiente, vacia, boton, onVerPlan, cuando, estilo, cargaDestino }) {
   return (
-    <Marco etiqueta="Descanso" punto="#9DB4FF" fecha={cuando?.fecha} estilo={estilo}>
+    <Marco cargaDestino={cargaDestino} etiqueta="Descanso" punto="#9DB4FF" fecha={cuando?.fecha} estilo={estilo}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 18 }}>
         <span aria-hidden="true" style={{ width: 58, height: 58, borderRadius: 18, display: 'grid', placeItems: 'center', background: 'rgba(255,255,255,0.14)', border: 'none', flexShrink: 0 }}>
           <Moon size={26} />
@@ -292,9 +293,9 @@ export function HoyDescansas({ titulo, siguiente, vacia, boton, onVerPlan, cuand
  * El plan está en pausa (lo pausó el atleta o su coach): hoy no toca nada de él. Dice dónde se quedó y deja reanudar.
  * `onReanudar` va solo si quien mira puede (un coach que mira la app de su atleta no lo reanuda por él).
  */
-export function HoyEnPausa({ texto, onReanudar, cuando, estilo, etiqueta }) {
+export function HoyEnPausa({ texto, onReanudar, cuando, estilo, etiqueta, cargaDestino }) {
   return (
-    <Marco etiqueta="Plan en pausa" punto="#FFD27A" fecha={cuando?.fecha} estilo={estilo}>
+    <Marco cargaDestino={cargaDestino} etiqueta="Plan en pausa" punto="#FFD27A" fecha={cuando?.fecha} estilo={estilo}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 18 }}>
         <span aria-hidden="true" style={{ width: 58, height: 58, borderRadius: 18, display: 'grid', placeItems: 'center', background: 'rgba(255,255,255,0.14)', border: 'none', flexShrink: 0 }}>
           <Pause size={26} />

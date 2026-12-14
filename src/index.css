@@ -189,6 +189,7 @@ html {
   --capa-pantalla: 6000;
   --capa-lista: 7000;
   --capa-aviso: 9000;
+  --capa-carga: 9500;
 }
 html.teclado-abierto {
   --zona-abajo: 0px;
