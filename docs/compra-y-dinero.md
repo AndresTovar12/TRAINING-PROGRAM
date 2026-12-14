@@ -47,3 +47,16 @@ atletas_del_coach), `2026-11-26-mis-planes.sql` (mis_planes_comprados, mis_pagos
 
 ## Pruebas
 `scripts/prueba-entrada.mjs`, `prueba-dinero.mjs` (también SPEI), `prueba-reclamo.mjs`, `prueba-apple.mjs`, dentro de `npm run pruebas`.
+
+## Guardar un plan comprado (13 dic 2026)
+
+Un pago único terminado se quedaba en su última semana para siempre y no había cómo quitarlo. Canvas «Tu programa · rediseño», pizarra «El arreglo, en dibujos».
+
+- **Dónde:** Mi perfil → Mis planes → la hoja del plan → «Guardar» (`MisCompras.jsx`). El plan del coach y lo del equipo no se pueden guardar.
+- **Qué hace:** deja de salir en Home, Entrenar, el reloj, «Tu programa» y los avisos de «Tu membresía venció». En Mis planes sigue, y dice «Guardado». Lo que anotó no se borra y su historial conserva nombre y página.
+- **Membresía que se sigue cobrando:** antes pregunta «¿Guardar <nombre>? · Se sigue cobrando cada mes.», con «Cancelar membresía» debajo. La de Apple no se cancela desde aquí: la hoja dice cómo hacerlo en el iPhone.
+- **Cómo regresa:** «Volver a empezar» (pone el marcador donde empieza esta vez, no en la última semana) o «Poner en mi semana» (donde iba; es la única forma para una membresía). También sola, si vuelve a pagar una que ya estaba vencida.
+- **Base:** `compras.guardada_en` + `guarda_compra(compra, guardar)`, solo el dueño; disparador `compras_a_la_vista`. SQL en `docs/sql/2026-12-13-guardar-compra.sql`.
+- **App:** `leeMisCompras` trae `guardada_en`; `PlanContext` da `programas` (sin lo guardado, lo que usan todas las pantallas) y `conGuardados` (todos, SOLO para el historial).
+
+Pruebas: `scripts/prueba-guardar-compra.sql` y `scripts/prueba-programas-sin-coach.mjs`.

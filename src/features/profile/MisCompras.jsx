@@ -3,9 +3,11 @@ import { FileText, Info, Loader2, RotateCcw, ShoppingBag, Smartphone } from 'luc
 import { leeAjuste, restauraComprasDeApple } from '@/lib/compraApi';
 import { supabase } from '@/lib/supabase';
 import { cancelaMembresia } from '@/lib/miDineroApi';
+import { guardaCompra } from '@/lib/comprasApi';
 import { enLaApp } from '@/lib/nativo';
 import { avanceDelPlan, diaLargo, hoyLocal } from '@/lib/entradaAlPlan';
 import { usePlanOpcional } from '@/contexts/PlanContext';
+import { useStorageOpcional } from '@/contexts/AppStateContext';
 import { useConfirmacion } from '@/components/Confirmacion';
 import { useAviso } from '@/components/AvisoPasajero';
 import HojaFlotante from '@/components/HojaFlotante';
@@ -18,7 +20,9 @@ import { FONT, KP } from '@/lib/theme';
    Ahora · Tuyos para siempre (pago único: es suyo en la versión que compró; «Volver a empezar») · Mientras pagues (membresías) · Con tu coach · Pagos.
    En la APP no se dice «web», «tarjeta» ni «Visa»: solo «con Apple» si se compró con Apple. Una membresía comprada en la web se cancela aquí («Cancelar membresía»);
    una de Apple, en Ajustes del iPhone (se dice en texto, sin liga). «Volver a empezar» usa la misma pantalla de «¿Cuándo empiezas?»; si hay otro programa en curso,
-   los dos siguen activos. */
+   los dos siguen activos.
+   «Guardar» (13 dic 2026) quita un plan comprado de Home, Entrenar, el reloj y «Tu programa», sin borrar nada y sin cancelar el cobro (`guarda_compra`). Aquí sigue, dice «Guardado» y
+   se regresa con «Volver a empezar» o, donde iba, con «Poner en mi semana» (una membresía no tiene «Volver a empezar»). */
 
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -37,6 +41,8 @@ function HojaDePlan({ c, otroEnCurso, onCerrar, onCambio }) {
   const [error, setError] = useState('');
   const [empezar, setEmpezar] = useState(!!c.empezar);
   const membresia = c.tipo === 'membresia';
+  const guardado = !!c.guardada_en;
+  const [, ponMarcador] = useStorageOpcional(`wr:cursor@compra:${c.compra_id}`, null);
   const hasta = c.periodo_hasta ? diaLargo(c.periodo_hasta.slice(0, 10)).replace(/^[a-záéíóúñ]+ /, '') : null;
   const fechaHasta = c.periodo_hasta ? `${new Date(c.periodo_hasta).getDate()} de ${MESES_CORTOS[new Date(c.periodo_hasta).getMonth()]}` : null;
 
@@ -46,11 +52,29 @@ function HojaDePlan({ c, otroEnCurso, onCerrar, onCambio }) {
     setBusy(true); setError('');
     try { await cancelaMembresia(c.compra_id); await onCambio(); onCerrar(); } catch (e) { setError(e.message); setBusy(false); }
   }
+  async function guarda() {
+    const seCobra = membresia && ['activa', 'gracia'].includes(c.estado) && !c.cancelada_en;
+    if (!guardado && seCobra) {
+      const r = await pregunta({ titulo: `¿Guardar ${c.titulo}?`, detalle: 'Se sigue cobrando cada mes.', confirmar: 'Guardar', enlace: 'Cancelar membresía' });
+      // La de Apple se cancela en el iPhone: esta hoja, que queda a la vista, dice cómo.
+      if (r === 'enlace') { if (c.canal !== 'apple') await cancela(); return; }
+      if (!r) return;
+    }
+    setBusy(true); setError('');
+    try { await guardaCompra(c.compra_id, !guardado); await onCambio(); onCerrar(); } catch (e) { setError(e.message); setBusy(false); }
+  }
+  /* Volver a empezar: el marcador del plan seguía en la semana donde se quedó (la última, si ya lo había terminado); se pone donde empieza esta vez. */
+  async function deNuevo() {
+    const compras = await onCambio();
+    const inicio = compras?.find((x) => x.compra_id === c.compra_id)?.programa?.cursorInicial;
+    if (inicio) ponMarcador({ ...inicio, motivo: 'de-nuevo' });
+    onCerrar();
+  }
 
   if (empezar) {
     return (
       <HojaFlotante titulo="Volver a empezar" subtitulo={`${c.titulo}, tu versión del ${diaMes(c.version_fecha)}.`} onCerrar={onCerrar} ancho={480}>
-        <CuandoEmpiezas compraId={c.compra_id} alListo={async () => { await onCambio(); onCerrar(); }} />
+        <CuandoEmpiezas compraId={c.compra_id} alListo={deNuevo} />
         <p style={{ margin: '12px 6px 0', fontSize: 14.5, fontWeight: 500, color: KP.ink2, textAlign: 'center' }}>
           {otroEnCurso ? `${otroEnCurso} sigue igual en «Ahora». ` : ''}Lo que hiciste la vez pasada se queda.
         </p>
@@ -88,6 +112,12 @@ function HojaDePlan({ c, otroEnCurso, onCerrar, onCambio }) {
           </>
         )}
         {!membresia && ['activa', 'gracia'].includes(c.estado) && <Boton ancho onClick={() => setEmpezar(true)}>Volver a empezar</Boton>}
+        <div>
+          <Boton tipo="secundario" ancho cargando={busy} onClick={guarda}>{guardado ? 'Poner en mi semana' : 'Guardar'}</Boton>
+          <p style={{ margin: '10px 6px 0', textAlign: 'center', fontSize: 14.5, color: KP.ink2 }}>
+            {guardado ? 'Está guardado: no sale en tu semana.' : `Guardar lo quita de tu semana. ${membresia ? 'Aquí sigue.' : 'Sigue siendo tuyo aquí.'}`}
+          </p>
+        </div>
         {error && <Aviso tono="malo" role="alert">{error}</Aviso>}
       </div>
     </HojaFlotante>
@@ -122,7 +152,7 @@ function HojaDeHistorial({ pagos, app, onCerrar }) {
 
 export default function MisCompras({ onContinuar }) {
   const { avisa } = useAviso();
-  const { programas = [] } = usePlanOpcional() ?? {};
+  const { programas = [], reintentaCompras } = usePlanOpcional() ?? {};
   const app = enLaApp();
   const hoy = hoyLocal();
   const [lista, setLista] = useState(undefined);
@@ -148,16 +178,19 @@ export default function MisCompras({ onContinuar }) {
     } catch (e) { setError(e.message || 'No se pudieron leer tus planes.'); setLista([]); }
   }, []);
   useEffect(() => { lee(); }, [lee]);
+  // Algo cambió: esta lista y, enseguida, Home y Entrenar (sin cerrar la app).
+  const alCambiar = useCallback(async () => (await Promise.all([lee(), reintentaCompras?.()]))[1], [lee, reintentaCompras]);
 
   if (lista === undefined) return <div style={{ display: 'grid', placeItems: 'center', padding: 30 }}><Loader2 size={22} className="spin" color={KP.ink2} /></div>;
   const conAvance = lista.map((c) => ({ ...c, avance: avanceDelPlan({ inicio: c.inicio, total: c.total, semanaEntrada: c.semana_entrada, tipo: c.tipo, kind: c.kind }, hoy) }));
   const vivos = conAvance.filter((c) => ['activa', 'gracia'].includes(c.estado));
   const unicos = conAvance.filter((c) => c.tipo !== 'membresia' && ['activa', 'gracia'].includes(c.estado));
   const membresias = conAvance.filter((c) => c.tipo === 'membresia' && ['activa', 'gracia', 'vencida'].includes(c.estado));
-  const ahora = vivos.find((c) => c.avance.estado === 'en_curso' && c.tipo !== 'membresia') ?? vivos.find((c) => c.avance.estado === 'en_curso');
+  const aLaVista = vivos.filter((c) => !c.guardada_en);
+  const ahora = aLaVista.find((c) => c.avance.estado === 'en_curso' && c.tipo !== 'membresia') ?? aLaVista.find((c) => c.avance.estado === 'en_curso');
   const delCoach = programas.filter((p) => !p.comprado);
   const otroEnCurso = (c) => (ahora && ahora.compra_id !== c.compra_id ? ahora.titulo : null);
-  const lineaDeUnico = (c) => (c.avance.estado === 'terminado' ? `Terminado el ${diaMes(c.avance.fin)}` : c.avance.estado === 'por_empezar' ? `Empieza el ${diaLargo(c.avance.empieza ?? hoy)}` : `En curso · semana ${c.avance.semana} de ${c.avance.total}`);
+  const lineaDeUnico = (c) => (c.guardada_en ? 'Guardado' : c.avance.estado === 'terminado' ? `Terminado el ${diaMes(c.avance.fin)}` : c.avance.estado === 'por_empezar' ? `Empieza el ${diaLargo(c.avance.empieza ?? hoy)}` : `En curso · semana ${c.avance.semana} de ${c.avance.total}`);
 
   return (
     <>
@@ -194,7 +227,7 @@ export default function MisCompras({ onContinuar }) {
           {membresias.map((c) => (
             <Fila key={c.compra_id} izquierda={<Foto src={c.foto} />} texto={c.titulo} onClick={() => setAbierta(c)}
               detalle={<>{c.coach?.nombre} · {pesos(c.precio)} al mes<br />
-                {c.estado === 'vencida' ? <b style={{ color: KP.ink2 }}>Vencida</b> : c.cancelada_en ? <><b style={{ color: KP.amber }}>Cancelada</b> · la tienes hasta el {c.periodo_hasta ? diaMes(c.periodo_hasta) : 'fin del periodo'}</> : <><b style={{ color: KP.mint }}>Activa</b>{c.periodo_hasta ? ` · se renueva el ${diaMes(c.periodo_hasta)}` : ''}</>}
+                {c.guardada_en ? 'Guardada · ' : ''}{c.estado === 'vencida' ? <b style={{ color: KP.ink2 }}>Vencida</b> : c.cancelada_en ? <><b style={{ color: KP.amber }}>Cancelada</b> · la tienes hasta el {c.periodo_hasta ? diaMes(c.periodo_hasta) : 'fin del periodo'}</> : <><b style={{ color: KP.mint }}>Activa</b>{c.periodo_hasta ? ` · se renueva el ${diaMes(c.periodo_hasta)}` : ''}</>}
                 {c.canal === 'apple' ? <><br />{conApple}</> : null}</>} />
           ))}
         </Grupo>
@@ -220,7 +253,7 @@ export default function MisCompras({ onContinuar }) {
         </Grupo>
       )}
 
-      {abierta && <HojaDePlan c={abierta} otroEnCurso={otroEnCurso(abierta)} onCerrar={() => setAbierta(null)} onCambio={lee} key={abierta.compra_id + (abierta.empezar ? 'e' : '')} />}
+      {abierta && <HojaDePlan c={abierta} otroEnCurso={otroEnCurso(abierta)} onCerrar={() => setAbierta(null)} onCambio={alCambiar} key={abierta.compra_id + (abierta.empezar ? 'e' : '')} />}
       {verHistorial && <HojaDeHistorial pagos={pagos} app={app} onCerrar={() => setVerHistorial(false)} />}
     </>
   );

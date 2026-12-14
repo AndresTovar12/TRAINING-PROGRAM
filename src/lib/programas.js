@@ -217,6 +217,21 @@ export const esProgramaFantasma = (data) => data?.kind === 'weekly' && !tieneSes
 export const normalizaDia = (dia) => CLAVE_DE_DIA[dia] ?? dia;
 const claveDelDia = (day) => normalizaDia(day?.day);
 
+/**
+ * EL PROGRAMA BASE: el que abren «Home» y «Entrenar», con lo de los demás adentro. Es el del coach. Sin coach (13 dic 2026: un atleta con dos
+ * planes comprados solo veía uno), el primero que sí tiene algo que hacer; si ninguno tiene, el primero de la lista.
+ */
+export function programaBase(programas) {
+  const lista = programas ?? [];
+  return lista.find((p) => p.esPrincipal) ?? lista.find((p) => p.conSesiones && !p.altaEn && !p.sobre) ?? lista.find((p) => p.hasPlan) ?? lista[0] ?? null;
+}
+
+/**
+ * «Programas aparte» de la hoja «Tu programa»: todos los demás, menos el que está abierto (`abierto`: su id) y lo pegado, que ya sale en los días del
+ * coach. Uno sin sesiones solo cuenta si lo compró (vencido o en preparación). Van en el orden de `programas`: coach, equipo y comprados por fecha de compra.
+ */
+export const programasAparte = (programas, abierto) => (programas ?? []).filter((p) => !p.sobre && p.id !== abierto && (p.conSesiones || p.comprado));
+
 /** Quién es el autor de un programa, como llave de un filtro. El coach sin cuenta a mano es `coach`. */
 export const autorDe = (programa) => programa?.profesionalId ?? 'coach';
 
@@ -301,7 +316,7 @@ export function entradasDeHoy(programas, store, hoy = new Date()) {
  * en el orden de los programas (el del coach principal primero).
  *
  * Cada programa se ubica por su propio puntero, salvo con `vista` —{ faseId,
- * semana }—: entonces se enseña ESA semana de la línea del coach (y lo pegado a
+ * semana }—: entonces se enseña ESA semana de la línea del coach, o del programa base si no hay coach (y lo pegado a
  * ella, que tiene las mismas semanas). Los programas aparte van en su propia
  * línea de tiempo y solo salen cuando se mira la semana en que va el atleta, o con
  * `conAparte` (la tira de «Entrenar», 12 dic 2026): ahí `hoy` es un día de la semana que
@@ -312,14 +327,14 @@ export function entradasDeHoy(programas, store, hoy = new Date()) {
  */
 export function semanaUnificada(programas, store, { vista = null, hoy = new Date(), conAparte = false } = {}) {
   const dias = diasDeEstaSemana(hoy).map((d) => ({ ...d, fuentes: [] }));
-  const principal = (programas ?? []).find((p) => p.esPrincipal) ?? null;
+  const principal = programaBase(programas);
   const cursorCoach = principal ? cursorDePrograma(principal, store, hoy) : null;
   const esSemanaActual = !vista
     || (!!cursorCoach && cursorCoach.phaseId === vista.faseId && cursorCoach.weekNum === vista.semana)
     || principal?.kind === 'weekly';
   (programas ?? []).forEach((programa) => {
     if (!programa?.hasPlan || programa.altaEn) return;
-    const delCoach = programa.esPrincipal || !!programa.sigueA;
+    const delCoach = programa === principal || !!programa.sigueA;
     let phase = null;
     let week = null;
     if (vista && delCoach) {
