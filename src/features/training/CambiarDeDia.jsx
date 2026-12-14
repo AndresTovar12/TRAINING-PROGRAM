@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { HojaDeAbajo, FilaDeHoja } from '@/components/ui';
+import { Boton, HojaDeAbajo, FilaDeHoja } from '@/components/ui';
 import CarruselDeSemanas from '@/components/CarruselDeSemanas';
 import { useAviso } from '@/components/AvisoPasajero';
 import { useAppState } from '@/contexts/AppStateContext';
@@ -20,7 +20,7 @@ import { DENTRO } from '@/lib/capas';
 import { FONT, KP, LT, NUM_STYLE, tipoDeSesion } from '@/lib/theme';
 
 /* «CAMBIAR DE DÍA» (14 dic 2026, diseño https://claude.ai/artifact/JAKCM1LML16THWtVD1i5vp, tablero 3.3): la MISMA hoja en Home, Entrenar y Tu calendario. Mueve un solo
-   entreno; qué se puede y qué se guarda está en `lib/cambiosDeDia.js` y `lib/programas.js`. El proveedor va una vez, en `TrainingApp`, y quien quiera el enlace pregunta
+   entreno: se elige el día en la tira y se confirma con el botón; qué se puede y qué se guarda está en `lib/cambiosDeDia.js` y `lib/programas.js`. El proveedor va una vez, en `TrainingApp`, y quien quiera el enlace pregunta
    `puede(programa, id, dia)` y abre con `abre(...)`. */
 
 const Ctx = createContext(null);
@@ -105,6 +105,8 @@ function HojaCambiarDeDia({ programa, id, conAbrir, programas, store, setStore, 
   const lunes = lunesDe(hoyTexto);
   const paginas = movimiento ? diasEntre(lunes, lunesDe(movimiento.hasta)) / 7 + 1 : 0;
   const [pagina, setPagina] = useState(() => (movimiento ? Math.max(0, diasEntre(lunes, lunesDe(movimiento.ahora)) / 7) : 0));
+  // El día elegido en la tira (14 dic 2026, segunda vuelta): tocar un día solo lo elige; se mueve con el botón de abajo.
+  const [elegido, setElegido] = useState(null);
   if (!sesion) return null;
 
   const ahora = movimiento?.ahora ?? (guardado && guardado.de === sesion.dia ? guardado.a : sesion.dia);
@@ -112,24 +114,27 @@ function HojaCambiarDeDia({ programa, id, conAbrir, programas, store, setStore, 
   const quien = nombreCorto(duenoDelPrograma(programa, coach)?.full_name) || (programa.comprado ? programa.title : `tu ${rolDelPrograma(programa)}`);
   const detalle = `De ${quien} · ${diaYNumero(ahora)}${ahora !== sesion.dia ? ` · era el ${diaYNumero(sesion.dia)}` : ''}`;
 
+  // Elegir su día original es regresarla: el botón y el aviso lo dicen así.
+  const deVuelta = (dia) => dia === sesion.dia;
   const pasaA = (dia) => {
     const cambio = cambioPara(movimiento, dia);
     if (cambio === undefined) return;
     setStore((e) => conCambioDeDia(e, programa, id, cambio));
     alCerrar();
-    avisa(`Movido al ${diaConMes(dia)}`, { accion: { texto: 'Deshacer', alTocar: () => setStore((e) => conCambioDeDia(e, programa, id, guardado)) } });
+    avisa(`${deVuelta(dia) ? 'De vuelta' : 'Movido'} al ${diaConMes(dia)}`, { accion: { texto: 'Deshacer', alTocar: () => setStore((e) => conCambioDeDia(e, programa, id, guardado)) } });
   };
 
   // Una semana de la tira (`n`: 0 = esta): cada día con cuántos OTROS entrenos trae, de todos los programas.
   const semana = (n) => semanaUnificada(programas, store, { hoy: aFecha(sumaDias(lunes, 7 * n)), calendario: true }).map((d) => {
     const suyo = d.fecha === ahora;
+    const puesto = elegido ? d.fecha === elegido : suyo;
     const otros = d.fuentes.filter((f) => !f.descanso && !(f.programa.id === programa.id && f.id === id)).length;
     const fuera = !suyo && (d.fecha < movimiento.desde || d.fecha > movimiento.hasta);
     return (
       <BotonDeDia
-        key={d.fecha} corto={d.clave} numero={d.numero} puesto={suyo} esHoy={d.fecha === hoyTexto && !suyo} deshabilitado={fuera} inerte={suyo}
-        puntos={Array.from({ length: Math.min(otros, 3) }, () => (fuera ? '#C2C7D0' : null))} onClick={() => pasaA(d.fecha)}
-        etiqueta={`${diaConMes(d.fecha)}${d.fecha === hoyTexto ? ', hoy' : ''}${suyo ? ': donde está' : ''}${otros ? `, ${otros} ${otros === 1 ? 'entreno' : 'entrenos'} más` : ''}`}
+        key={d.fecha} corto={d.clave} numero={d.numero} puesto={puesto} esHoy={d.fecha === hoyTexto && !puesto} deshabilitado={fuera}
+        puntos={Array.from({ length: Math.min(otros, 3) }, () => (fuera ? '#C2C7D0' : null))} onClick={() => setElegido(suyo ? null : d.fecha)}
+        etiqueta={`${diaConMes(d.fecha)}${d.fecha === hoyTexto ? ', hoy' : ''}${suyo ? ': donde está' : ''}${d.fecha === elegido ? ': elegido' : ''}${otros ? `, ${otros} ${otros === 1 ? 'entreno' : 'entrenos'} más` : ''}`}
       />
     );
   });
@@ -159,6 +164,9 @@ function HojaCambiarDeDia({ programa, id, conAbrir, programas, store, setStore, 
             />
           </div>
           <p style={{ margin: '0 2px', fontSize: 13, fontWeight: 500, color: LT.text2 }}>Solo cambia este entreno. Tu plan sigue igual.</p>
+          <Boton tipo={elegido ? 'principal' : 'secundario'} ancho deshabilitado={!elegido} onClick={() => pasaA(elegido)} estilo={{ marginTop: 14, height: 52 }}>
+            {!elegido ? 'Elige un día' : `${deVuelta(elegido) ? 'Regresar' : 'Mover'} al ${diaConMes(elegido)}`}
+          </Boton>
         </>
       )}
       {registrosDe(programa, store)[id]?.completed && <p style={{ margin: '14px 2px 0', fontSize: 13.5, fontWeight: 500, color: LT.text2 }}>Ya la hiciste. No se puede cambiar de día.</p>}
