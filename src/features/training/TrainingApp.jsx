@@ -20,7 +20,6 @@ import {
   esDescanso, diasDeEstaSemana, dondeVa, semanasPorDelante, reanudarPlan, semanaGlobal, semanasDelPlan, diasDeLaSemana, claveDeDia,
 } from '@/lib/training-utils';
 import HojaFlotante from '@/components/HojaFlotante';
-import NavegadorDelPlan from '@/components/NavegadorDelPlan';
 import { aKilos, desdeKilos, etiquetaUnidad } from '@/lib/unidades';
 import { maximoParaHome, useUnRM } from '@/lib/unRM';
 import { portadaParaAtleta, videosParaAtleta } from '@/lib/videos';
@@ -44,7 +43,8 @@ import { HoyTeToca, HoyTeTocaEquipo, HoyDescansas, HoyEnPausa } from '@/features
 import { RelojEnHome } from '@/features/reloj/TarjetasDelReloj';
 import { EntrenoEnElReloj, PlanAlReloj } from '@/features/reloj/RelojSinTelefono';
 import { textoDeSemana } from '@/lib/vaEn';
-import { useMoverMiPlan, ReglasDeMiPlan, ControlesDeMiPlan, MoverAquiAtleta, AvisoDelCoach } from '@/features/training/MoverMiPlan';
+import AvisoDelCoach from '@/features/training/AvisoDelCoach';
+import TuPrograma from '@/features/training/programa/TuPrograma';
 import { Cuadrito, FranjaDeSalud } from '@/features/training/home/Cuadros';
 import Saludo from '@/features/training/home/Saludo';
 import TeEstaArmando from '@/features/training/home/TeEstaArmando';
@@ -746,120 +746,6 @@ const SetGroup = ({
 
 
 /**
- * El programa completo, abierto encima de la pantalla.
- *
- * POR QUÉ REEMPLAZÓ A TRES PANTALLAS. Andrés, 17 sep 2026: "me disgusta
- * bastante este proceso de navegar entre las fases y entre las semanas". Eran
- * tres niveles para llegar a un sitio que la app ya sabe cuál es. Eligió la
- * maqueta A el 18 sep, y el 24 sep dijo que es "mi forma favorita de ver
- * cualquier plan".
- *
- * Desde el 24 sep esto es solo la caja (`HojaFlotante`: card en compu,
- * pantalla completa en el teléfono) con el navegador compartido dentro
- * (`NavegadorDelPlan`), que es la misma pieza que usa el coach. Así ver un
- * plan es igual en cualquier parte de la app.
- *
- * `aqui` es donde va el atleta DE VERDAD y `viendo` lo que tiene abierto.
- * Antes la hoja recibía la fase de lo que se miraba y la llamaba "aquí vas":
- * en cuanto uno abría otro día, la marca se iba detrás de él.
- */
-const HojaDelPrograma = ({
-  sessionsData, aqui, viendo, onIr, onCerrar, pegadasDe, alTocarPegada, aparte = [], onAbrirAparte, mp = null,
-}) => {
-  const { phases: PLAN, planMeta, kind, estructura } = usePlan();
-  // Las tres reglas de «mover mi plan», una sola vez (se aceptan con «Entendido» y no vuelven).
-  const [avisosVistos, setAvisosVistos] = useStorage('ui:avisos-vistos', {});
-  const idDeSesion = useIdDeSesion();
-
-  const semanasTotales = PLAN.reduce((s, f) => s + (f.weekData?.length || 0), 0);
-  const iAqui = PLAN.findIndex((f) => f.id === aqui?.faseId);
-  const semanasHasta = iAqui < 0 ? null
-    : PLAN.slice(0, iAqui).reduce((s, f) => s + (f.weekData?.length || 0), 0)
-      + Math.max(1, (PLAN[iAqui].weekData ?? []).findIndex((w) => w.num === aqui.semana) + 1);
-
-  return (
-    <HojaFlotante
-      titulo={planMeta?.title || 'Tu programa'}
-      subtitulo={kind === 'weekly'
-        ? 'Una rutina que se repite cada semana'
-        // En "varias semanas" no se cuentan fases: no se ven.
-        : [estructura === 'semanas' ? null : pluralS(PLAN.length, 'fase'), pluralS(semanasTotales, 'semana'),
-          semanasHasta ? `vas en la ${semanasHasta}` : null]
-          .filter(Boolean).join(' · ')}
-      onCerrar={onCerrar}
-    >
-      {mp && (
-        <ReglasDeMiPlan
-          aceptada={!!avisosVistos['plan:reglas-del-atleta']}
-          onEntendido={() => setAvisosVistos((prev) => ({ ...prev, 'plan:reglas-del-atleta': new Date().toISOString() }))}
-        />
-      )}
-      <ControlesDeMiPlan mp={mp} />
-      <NavegadorDelPlan
-        fases={PLAN}
-        kind={kind}
-        estructura={estructura}
-        aqui={aqui}
-        viendo={viendo}
-        // Una semana que la ventana del plan comprado aún no abre (`bloqueada`) no ofrece «Mover mi plan aquí»: si no, quien compró un mes se podía mover a la semana 40 y vaciar la ventana.
-        pieDeSemana={mp ? (f, semana) => (semana.bloqueada ? null : (
-          <MoverAquiAtleta mp={mp} faseId={f.id} semana={semana.num} numero={estructura === 'semanas' ? semanaGlobal(PLAN, f.id, semana.num) : semana.num} />
-        )) : undefined}
-        // Se abre en lo que se está mirando, con las dos marcas a la vista:
-        // "AQUÍ VAS" en tu día y "VIENDO" en el otro.
-        abrirEn={viendo ?? aqui}
-        hecha={(faseId, semana, dia) => !!sessionsData[idDeSesion(faseId, semana, dia)]?.completed}
-        alTocarDia={onIr}
-        // Lo que otros le pegaron al programa, dentro de su día y con su etiqueta.
-        pegadasDe={pegadasDe}
-        alTocarPegada={alTocarPegada}
-      />
-
-      {/* PROGRAMAS APARTE: todos los demás (el del coach si se está viendo otro, los que un
-          profesional armó por su cuenta y los comprados). Tienen sus propias fases y semanas, así
-          que se abren por separado. Uno comprado sin nada que abrir (vencido, en preparación) lo dice. */}
-      {aparte.length > 0 && (
-        <div style={{ marginTop: 22 }}>
-          <div style={{ fontSize: 16, fontWeight: 700, color: LT.text, margin: '0 4px 9px' }}>Programas aparte</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {aparte.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                disabled={!p.hasPlan}
-                onClick={() => onAbrirAparte?.(p)}
-                className="kp-press"
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', cursor: p.hasPlan ? 'pointer' : 'default',
-                  fontFamily: FONT, background: LT.surface, borderRadius: 14, padding: '12px 14px',
-                  border: 'none', boxShadow: UI.sombraGrupo,
-                }}
-              >
-                <span aria-hidden="true" style={{ width: 5, alignSelf: 'stretch', borderRadius: 5, background: p.color ?? LT.blue, flexShrink: 0 }} />
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <EtiquetaDeAutor programa={p} tamano={11.5} />
-                  <span style={{ display: 'block', fontSize: 15.5, fontWeight: 800, color: LT.text, marginTop: 2, overflowWrap: 'anywhere' }}>
-                    {p.title}
-                  </span>
-                  <span style={{ display: 'block', fontSize: 12, color: LT.text2, marginTop: 2 }}>
-                    {!p.hasPlan ? (p.compra?.estado === 'por_armar' ? 'En preparación' : 'Vencido') : p.kind === 'weekly'
-                      ? 'Rutina semanal'
-                      : [p.estructura === 'semanas' ? null : pluralS(p.phases.length, 'fase'), pluralS(semanasDelPlan(p.phases), 'semana')]
-                        .filter(Boolean).join(' · ')}
-                    {p.altaEn ? ' · te dio de alta' : ''}
-                  </span>
-                </span>
-                {p.hasPlan && <ChevronRight size={17} color={LT.text3} style={{ flexShrink: 0 }} />}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-    </HojaFlotante>
-  );
-};
-
-/**
  * Cuántas tarjetas de sesión dibuja una entrada en «Plan» con equipo: una si trae ejercicios
  * o notas de sesión, ninguna si es un descanso.
  */
@@ -1520,7 +1406,7 @@ const PlanUnificado = ({
   );
 };
 
-/* «Cambiar día» (la hoja «¿Qué sesión haces hoy?») se quitó el 16 oct 2026: mezclaba «hoy hago otra» con «me muevo de semana». Ahora son «Agregar a hoy» y «Mover mi plan» (ver `MoverMiPlan.jsx`). */
+/* «Cambiar día» (la hoja «¿Qué sesión haces hoy?») se quitó el 16 oct 2026: mezclaba «hoy hago otra» con «me muevo de semana». Mover el plan vive en «Ajustar» (`programa/AjustarPlan.jsx`) y pasar un entreno a otro día, en «Cambiar de día» (`CambiarDeDia.jsx`). */
 
 const HomeView = ({
   sessionsData, wellness, reloj, oneRMs = {}, fechasRM = {}, onGoTab, onAbrirHoja, onVerPrograma, cursor,
@@ -2296,6 +2182,7 @@ export default function TrainingApp() {
   // Lo que dejó el reloj (reposo, HRV, sueño): se lee una vez y lo usan la tarjeta de Home y la hoja de Salud.
   const reloj = useRecuperacionReciente();
   const [programaAbierto, setProgramaAbierto] = useState(false);
+  const cierraPrograma = useCallback(() => setProgramaAbierto(false), []);
   // Hoy (con la app abierta pasa la medianoche: lo que se cuenta con la fecha de hoy se vuelve a contar).
   const hoy = useDiaDeHoy();
   /* El marcador del plan: dónde va, al día con el calendario, y guardado cuando la app lo mueve sola (ver `useMarcadorAlDia`). Un plan comprado empieza
@@ -2331,9 +2218,6 @@ export default function TrainingApp() {
   const miDia = useMemo(() => (programaActivo ? sesionesDeHoy(programaActivo, store, hoy)[0] : null), [programaActivo, store, hoy]);
   const activeSessionId = miDia?.id;
 
-  // Dónde va el atleta, para marcarlo en la hoja. La misma función que usa su
-  // coach al ver su plan: una sola cuenta, dos pantallas que no se contradicen.
-  const aqui = useMemo(() => dondeVa(PLAN, kind, cursor), [PLAN, kind, cursor]);
   const [diaVisto, setDiaVisto] = useState(null);
   /* Cambiar de programa: se elige el activo y la vista se pone de una vez (con
      la semana y el día a abrir, o en blanco para que caiga en la semana donde
@@ -2357,20 +2241,8 @@ export default function TrainingApp() {
     }));
   }, [setSessionsData]);
 
-  /* MOVER, PAUSAR Y SUMAR A HOY (16 oct 2026, ver `MoverMiPlan.jsx`). Reemplaza a «Cambiar día» y «Hacer este día», que mezclaban
-     «hoy hago otra cosa» con «me muevo de semana». Mover y pausar viven en la hoja «Vas en» (`mp`); «Agregar a hoy» suma una sesión de otro
-     día a lo de hoy sin tocar dónde vas. */
-  /* Al mover el plan, «Entrenar» se va con él: si la vista se quedara en la semana de antes, enseñaría la semana vieja y sin las sesiones
-     que el fisio o la compra tienen en la nueva. Se pone en la semana a la que se movió. */
-  const moverElPuntero = useCallback((nuevo) => {
-    setCursor(nuevo);
-    const r = resolveCursor(PLAN, nuevo);
-    if (r && (nuevo.phaseId !== cursor?.phaseId || nuevo.weekNum !== cursor?.weekNum)) {
-      setView({ level: 'week', phase: r.phase, week: r.week });
-      setDiaVisto(null);
-    }
-  }, [setCursor, PLAN, cursor?.phaseId, cursor?.weekNum]);
-  const mp = useMoverMiPlan({ plan: { phases: PLAN, kind, estructura }, cursor, setCursor: moverElPuntero, soloLectura: !!soloLectura || !!programaActivo?.sobre });
+  /* Mover y pausar el plan viven en «Ajustar», dentro de cada programa (`programa/AjustarPlan.jsx`, 14 dic 2026): cada uno con su propio puntero. Al moverse el que se mira,
+     «Entrenar» se va con él (ver `marcaVista`, arriba). */
   const textoDeDonde = cursor && PLAN?.length ? textoDeSemana({ phases: PLAN, kind, estructura }, cursor.phaseId, cursor.weekNum) : '';
   // Los avisos que su coach (o su fisio) dejó al mover o pausar un programa: uno por programa, cada uno en el puntero del suyo.
   const avisosDeProgramas = useMemo(() => programas
@@ -2384,7 +2256,6 @@ export default function TrainingApp() {
     void aviso;
     return { ...prev, [clave]: resto };
   }), [setStore]);
-  const reanudaMiPlan = useCallback(() => mp?.reanudar(), [mp]);
   // Los otros programas (el del fisio, uno comprado) que están en pausa mientras el que mira el atleta no lo está: Home los avisa uno por uno, cada uno con su «Reanudar».
   const pausadosAparte = useMemo(() => programas
     .filter((p) => p.hasPlan && !p.altaEn && !p.sigueA && !p.sobre && p.id !== programaActivo?.id)
@@ -2406,7 +2277,7 @@ export default function TrainingApp() {
   const reanudaPrograma = useCallback((programa) => setStore((prev) => {
     const clave = claveDeCursor(programa);
     const actual = cursorDePrograma(programa, prev);
-    return actual ? { ...prev, [clave]: reanudarPlan(actual) } : prev;
+    return actual ? { ...prev, [clave]: { ...reanudarPlan(actual), motivo: 'atleta' } } : prev;
   }), [setStore]);
 
   /* Tocar "Plan" te deja en TU semana, no en la lista de las 9 fases.
@@ -2439,6 +2310,12 @@ export default function TrainingApp() {
      `dia`: en qué fecha está (`AAAA-MM-DD`). `sesion`: `{ phase, week, idx }`. Lo del programa base y lo pegado se abre en su semana, con lo de todos; lo de otro programa, también
      si es de esta semana en adelante; una semana suya que ya pasó no sale en la de todos, así que se abre ese programa aparte. */
   const irALaSesion = (programa, dia, sesion) => {
+    cierraPrograma();
+    if (!dia) { // lo que sigue de un plan en pausa no tiene fecha: se abre esa semana suya
+      setFiltro(null); setTab('plan');
+      cambiarPrograma(programa.id === base?.id ? null : (programa.sigueA?.id ?? programa.id), { level: 'week', phase: sesion.phase, week: sesion.week, dia: normalizaDia(sesion.day?.day) });
+      return;
+    }
     const clave = weekdayToday(aFecha(dia));
     const n = paginaDeFecha(aFecha(dia), hoy);
     const deLaBase = !programa || programa.id === base?.id || programa.sigueA?.id === base?.id;
@@ -2498,28 +2375,6 @@ export default function TrainingApp() {
   const resumenDe = useCallback((fecha) => resumenDeLaSemana(semanaUnificada(enPantalla, store, { hoy: fecha }), filtroVigente), [enPantalla, store, filtroVigente]);
   const resumen = useMemo(() => resumenDe(hoy), [resumenDe, hoy]);
   const altasDeEquipo = useMemo(() => programas.filter((p) => altaReciente(p.altaEn)), [programas]);
-
-  // Los demás programas (el del fisio, los comprados; el del coach si se está viendo otro): se abren aparte desde la hoja.
-  const aparte = useMemo(
-    () => programasAparte(programas, programaActivo?.id),
-    [programas, programaActivo?.id],
-  );
-  // Lo que otros le pegaron a una semana del programa, para enseñarlo dentro de su día en la hoja.
-  const pegadasDe = useCallback((fase, semana) => programas
-    .filter((p) => p.sobre && !p.altaEn)
-    .flatMap((p) => {
-      const f = p.phases.find((x) => x.id === fase.id);
-      const w = f?.weekData?.find((x) => x.num === semana.num);
-      if (!w) return [];
-      const registros = registrosDe(p, store);
-      return (w.days ?? []).map((day, idx) => ({
-        dia: day.day,
-        day,
-        etiqueta: etiquetaDePrograma(p),
-        color: p.color,
-        hecha: !!registros[sessionIdFor(p.kind, f.id, w.num, idx)]?.completed,
-      }));
-    }), [programas, store]);
 
   /* La semana que se mira en «Plan» con equipo, en el idioma de `semanaUnificada`:
      la fase y la semana del coach, y el día de la semana (por nombre, no por
@@ -2587,7 +2442,7 @@ export default function TrainingApp() {
       onAbrirHoja={setHoja}
       onVerPrograma={() => setProgramaAbierto(true)}
       cursor={cursor}
-      onReanudar={reanudaMiPlan}
+      onReanudar={() => reanudaPrograma(programaActivo)}
       pausadosAparte={pausadosAparte} onReanudarPrograma={reanudaPrograma} semanasDelEquipo={semanasDelEquipo}
       avisosDelCoach={avisosDeProgramas}
       onAceptarAviso={aceptaAvisoDelCoach}
@@ -2737,34 +2592,7 @@ export default function TrainingApp() {
           <OneRMView oneRMs={oneRMs} ponRM={ponRM} enHoja />
         </HojaFlotante>
       )}
-      {programaAbierto && hasPlan && (
-        <HojaDelPrograma
-          sessionsData={sessionsData}
-          mp={mp}
-          aqui={aqui}
-          viendo={tab === 'plan' && view.week ? { faseId: view.phase?.id, semana: view.week.num, dia: diaVisto } : null}
-          onIr={(fase, semana, dayIdx) => {
-            setTab('plan');
-            setFiltro(null);   // un día del coach no se vería si el filtro dejara solo a otra persona
-            setView((v) => ({ level: 'week', phase: fase, week: semana, dayIdx, salto: (v.salto ?? 0) + 1 }));
-            setProgramaAbierto(false);
-          }}
-          onCerrar={() => setProgramaAbierto(false)}
-          pegadasDe={programaActivo?.esPrincipal ? pegadasDe : undefined}
-          alTocarPegada={(fase, semana, pegada) => {
-            setTab('plan');
-            setFiltro(null);
-            setView((v) => ({ level: 'week', phase: fase, week: semana, dia: pegada.dia, salto: (v.salto ?? 0) + 1 }));
-            setProgramaAbierto(false);
-          }}
-          aparte={aparte}
-          onAbrirAparte={(p) => {
-            setProgramaAbierto(false);
-            setTab('plan');
-            cambiarPrograma(p.id);
-          }}
-        />
-      )}
+      {programaAbierto && <TuPrograma abierto={base?.id} hoy={hoy} alCerrar={cierraPrograma} alIr={irALaSesion} />}
     </div>
     </CambiarDeDiaProvider>
     </BarraDeLaApp.Provider>

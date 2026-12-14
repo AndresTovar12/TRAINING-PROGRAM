@@ -295,3 +295,13 @@ fijado a un commit:
 
 Supabase baja ese código al desplegar, así que un commit nuevo no cambia nada
 hasta volver a desplegar con su número.
+
+## Entrenos cambiados de día (14 dic 2026)
+
+El atleta puede pasar un entreno a otro día («Cambiar de día» en su app; `wr:dias`, ver `src/lib/cambiosDeDia.js`). `ubicarDia` ya lo cuenta:
+
+- `ver_dia_de_atleta`, `ver_atleta`, `ver_mi_dia`: sale en su día nuevo con `movida` («movida por el atleta, era el martes 8»). El día que dejó lo dice en `cambiadas_de_dia`.
+- `ver_mi_semana`: cada día con `movida` si se pasó a otro.
+- `anotar_entrenamiento`: lo de ese día se guarda en la llave de la sesión, no en la del día.
+
+Prueba: `scripts/prueba-mcp-dias.ts`.
