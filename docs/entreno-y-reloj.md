@@ -407,7 +407,28 @@ Canvas «Entrenos y métricas · propuesta», pizarra «Estás viendo…», opci
 Home y Entrenar abren un programa con lo de los demás adentro. Era siempre el del coach; sin coach, la app abría el primero de la lista sola y los otros comprados no salían en Entrenar ni en «Tu programa».
 
 - **`programaBase`** (`lib/programas.js`): el del coach; sin coach, el primero que sí tiene sesiones (uno vencido no estorba). `TrainingApp` pregunta `enBase`, ya no `esPrincipal`.
-- **«Programas aparte»** (`programasAparte`): todos los demás, menos el abierto y lo pegado. Orden fijo: coach, equipo, comprados por fecha de compra. Viendo uno aparte, el del coach también sale en la lista.
+- **«Programas aparte»** (`programasAparte`; desde el 14 dic son la lista «Tus programas»): todos los demás, menos el abierto y lo pegado. Orden fijo: coach, equipo, comprados por fecha de compra. Viendo uno aparte, el del coach también sale en la lista.
 - **Uno comprado sin nada que abrir** sale y dice «Vencido» o «En preparación», sin flecha.
 
 Prueba: `scripts/prueba-programas-sin-coach.mjs`.
+
+## «Cambiar de día»: un entreno pasa a otro día (14 dic 2026)
+
+Diseño: https://claude.ai/artifact/JAKCM1LML16THWtVD1i5vp. El atleta mueve UN entreno. No mueve el plan ni lo de otros programas.
+
+- **Qué se guarda:** `wr:dias` (o `wr:dias@<clave>`), `{ [llave de la sesión]: { de, a } }`. Lo pegado usa su llave estable. Lo anotado sigue en `wr:sessions` bajo la llave de siempre.
+- **Cuándo vale:** solo si `de` sigue siendo el día que le toca según el puntero. Si el plan se mueve, se pausa o se edita (atleta, coach o IA), el cambio deja de contar solo. La app del atleta además lo borra (`diasPorQuitar`), para que no reviva.
+- **Límites** (`movimientoDe`): sin empezar y sin hacer; nunca a un día que ya pasó; hasta el final del plan o la última semana abierta de uno comprado; una rutina que se repite, solo dentro de su semana.
+- **Quién lo lee:** todo sale de `lib/cambiosDeDia.js`. En la app, por `sesionesDeHoy` y `semanaUnificada` (Home, Entrenar, Tu calendario, el plan que se manda al reloj). En la ficha del coach, por `semanaDelAtleta` y `calendarioDelPlan` (parámetro `cambios`). En el conector, por `ubicarDia`.
+- **Home y Entrenar con un solo programa** ya no llevan su propia cuenta: usan las mismas funciones que con equipo.
+- **La hoja** es una (`CambiarDeDia.jsx`); el enlace sale en Home, en Entrenar y al tocar un entreno en Tu calendario.
+- Pruebas: `prueba-cambiar-de-dia.mjs` y `prueba-mcp-dias.ts`.
+
+## «Tus programas» y «Tu calendario» (14 dic 2026)
+
+Reemplazan a la hoja «Tu programa» con sus «Programas aparte». Viven en `features/training/programa/`; lo puro, en `lib/tuPrograma.js` (`prueba-tu-programa.mjs`).
+
+- **Lista** (`TuPrograma`): con 2 o más programas. Arriba, la semana de todos sumada. Con uno solo entra directo.
+- **Dentro de uno:** navegar es solo mirar. Mover, pausar, guardar y cancelar viven en «Ajustar» (`AjustarPlan`), que actúa solo sobre ese programa y su propio puntero.
+- **Tu calendario:** cada programa sale solo en las semanas que de verdad tiene (`semanaUnificada` con `calendario: true`). Las que la ventana de uno comprado no abre salen con candado y su fecha (`abreEl`).
+- El plan no guarda fechas. El pasado se cuenta hacia atrás desde donde va hoy: si movió el plan, las semanas de antes salen recorridas. Lo hecho no cambia.
