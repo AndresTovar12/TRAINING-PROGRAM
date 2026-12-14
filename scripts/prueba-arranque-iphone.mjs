@@ -9,6 +9,8 @@
      1. Preferences contesta (como en el iPhone): entra sin esperar ningún tope, lee la copia del perfil en el teléfono y la deja escrita.
      2. Preferences no contesta nunca: a los 3 s se sigue sin copia y entra igual.
      3. Ni Preferences ni el servidor contestan: a los 15 s «Cargando tu perfil…» ofrece «Reintentar» y «Salir», y «Salir» saca de la cuenta.
+     4. La pantalla azul del arranque (`src/lib/cargaDeArranque.js`, 14 dic 2026): el iPhone quita su imagen con la azul ya pintada, la azul se encoge en la
+        tarjeta de hoy y se va; sin tarjeta se desvanece, y con «reducir movimiento» no se mueve.
 
    Uso: node scripts/prueba-arranque-iphone.mjs   (levanta Vite en el puerto 5197 y lo apaga al final; pesado: no correr con otra prueba a la vez) */
 import { webkit, devices } from 'playwright';
@@ -101,6 +103,7 @@ const PUENTE = ({ preferencias, llave, s }) => {
     ],
     nativeCallback() { return Promise.resolve(`cb${n.llamadas.length}`); },
     nativePromise(plugin, metodo, o = {}) {
+      if (plugin === 'SplashScreen' && metodo === 'hide') (window.__hides ??= []).push({ o, capa: !!document.getElementById('carga-azul'), letra: document.fonts.check("800 54px 'Bricolage Grotesque'") });
       n.llamadas.push({ q: `${plugin}.${metodo}`, clave: o?.key ?? null, valor: o?.value ?? null });
       if (plugin === 'Preferences') {
         console.log(`[puente] ${plugin}.${metodo} ${o?.key ?? ''}`);
@@ -122,6 +125,20 @@ const PUENTE = ({ preferencias, llave, s }) => {
   };
 };
 
+/* Anota, cuadro por cuadro, cómo va la pantalla azul y dónde está la tarjeta de hoy. */
+const MIRA_LA_CAPA = () => {
+  window.__capa = [];
+  const mira = () => {
+    const el = document.getElementById('carga-azul');
+    if (el) {
+      const e = getComputedStyle(el); const r = document.querySelector('[data-carga-destino]')?.getBoundingClientRect();
+      window.__capa.push({ t: performance.now(), clip: e.clipPath, ancho: el.getBoundingClientRect().width, op: Number(e.opacity), escala: e.transform, tarjeta: r ? [r.top, 390 - r.right, 664 - r.bottom, r.left] : null });
+    } else if (window.__capa.length) { window.__seFue ??= performance.now(); return; }
+    requestAnimationFrame(mira);
+  };
+  requestAnimationFrame(mira);
+};
+
 /* ---------------- Vite y WebKit ---------------- */
 const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--port', String(PUERTO), '--strictPort'], { stdio: ['ignore', 'pipe', 'pipe'] });
 const cierraVite = () => { try { vite.kill(); } catch { /* ya */ } };
@@ -134,14 +151,16 @@ await new Promise((listo, falla) => {
 const navegador = await webkit.launch();
 
 /** Abre la app con la sesión ya guardada. Devuelve la página, el servidor falso y la línea de tiempo de la consola (ms desde que se abrió). */
-async function abre({ preferencias, perfilCuelga = false }) {
+async function abre({ preferencias, perfilCuelga = false, reducido = false, antes = null }) {
   const srv = servidor({ perfilCuelga });
-  const contexto = await navegador.newContext({ ...devices['iPhone 13'], locale: 'es-MX', timezoneId: 'America/Mexico_City', serviceWorkers: 'block' });
+  const contexto = await navegador.newContext({ ...devices['iPhone 13'], locale: 'es-MX', timezoneId: 'America/Mexico_City', serviceWorkers: 'block', reducedMotion: reducido ? 'reduce' : 'no-preference' });
   await contexto.route(`${SUPABASE}/**`, srv.atiende);
   // Nada de afuera (fuentes, videos, el canal en vivo de Supabase): la prueba no depende de internet de verdad.
   await contexto.route(/^https?:\/\/(?!localhost)/, (r) => (r.request().url().startsWith(SUPABASE) ? r.fallback() : r.abort()));
   await contexto.routeWebSocket(/^wss?:\/\/(?!localhost)/, (ws) => ws.close());
   await contexto.addInitScript(PUENTE, { preferencias, llave: LLAVE_SESION, s: sesion() });
+  await contexto.addInitScript(MIRA_LA_CAPA);
+  if (antes) await contexto.addInitScript(antes);
   const pagina = await contexto.newPage();
   const linea = [];
   const inicio = Date.now();
@@ -210,6 +229,9 @@ try {
     assert.ok(await esperaTexto(a, /Cargando tu perfil/, 30000) != null, 'no salió «Cargando tu perfil…»');
     const lee = cuando(a, LEE_LA_COPIA);
     assert.ok(lee != null, 'nunca le pidió al teléfono la copia del perfil');
+    assert.equal(await a.pagina.evaluate(() => [document.querySelector('[data-carga-texto]')?.textContent, performance.now() > 4000].join()), 'Cargando tu perfil…,true', 'el letrero debía salir a los 4 s, debajo de la marca');
+    await espera(400);
+    await a.pagina.screenshot({ path: `${CAPTURAS}/carga-con-letrero.png` });
     await espera(Math.max(0, a.inicio + lee + 13500 - Date.now()));
     assert.ok(!BOTONES.test(await texto(a.pagina)), 'los botones salieron antes de los 15 s');
     const t = await esperaTexto(a, BOTONES, 6000);
@@ -226,6 +248,53 @@ try {
     assert.ok(fuera, '«Salir» no quitó la sesión del teléfono');
     assert.ok(!/Cargando tu perfil|Reintentar/.test(await texto(a.pagina)), '«Salir» dejó la pantalla de carga');
     paso('«Salir» saca de la cuenta aunque Preferences no conteste');
+    await a.contexto.close();
+  }
+  console.log('4. La pantalla azul del arranque');
+  const seVa = async (a) => {
+    const fin = Date.now() + 30000;
+    while (Date.now() < fin && !(await a.pagina.evaluate(() => window.__seFue))) await espera(100);
+    await espera(100);
+    const r = await a.pagina.evaluate(() => ({
+      cuadros: window.__capa, seFue: window.__seFue, hides: window.__hides ?? [], queda: !!document.getElementById('carga-azul'),
+      destinos: document.querySelectorAll('[data-carga-destino]').length, ancho: innerWidth, alto: innerHeight,
+      toca: document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('#root') != null,
+    }));
+    assert.ok(r.seFue && !r.queda, 'la pantalla azul no se fue');
+    assert.ok(r.toca, 'algo del arranque quedó tapando los toques');
+    return r;
+  };
+  {
+    const a = await abre({ preferencias: 'contesta' });
+    const r = await seVa(a);
+    assert.ok(r.hides.length >= 1 && r.hides[0].o.fadeOutDuration === 0 && r.hides[0].capa && r.hides[0].letra, `el iPhone quitó su imagen sin la azul pintada: ${JSON.stringify(r.hides[0])}`);
+    paso('el iPhone quita su imagen, sin fade, con la azul y su letra ya puestas');
+    assert.ok(r.cuadros.every((c) => c.ancho === r.ancho), 'la capa cambió de ancho a media salida: no cae justo en la tarjeta');
+    assert.equal(r.destinos, 1, 'debe haber una sola tarjeta marcada');
+    const ultimo = r.cuadros.filter((c) => c.clip !== 'none').at(-1);
+    // WebKit abrevia: `inset(187px 18px 262px round 26px)` (la izquierda es igual a la derecha).
+    const [arriba, derecha, abajo, izquierda = derecha] = ultimo.clip.split(' round')[0].match(/-?[\d.]+(?=px)/g).map(Number);
+    const t = ultimo.tarjeta;
+    assert.ok(Math.abs(arriba - t[0]) < 1 && Math.abs(derecha - (r.ancho - 390 + t[1])) < 1 && Math.abs(abajo - (r.alto - 664 + t[2])) < 1 && Math.abs(izquierda - t[3]) < 1, `terminó en ${ultimo.clip} y la tarjeta está en ${t}`);
+    assert.match(ultimo.clip, /round 26px/);
+    const moviendose = r.cuadros.filter((c) => c.clip !== 'none');
+    paso(`se encoge justo hasta la tarjeta de hoy (${ultimo.clip}) en ${Math.round(r.seFue - moviendose[0].t)} ms, y se quita`);
+    await a.pagina.screenshot({ path: `${CAPTURAS}/carga-al-final.png` });
+    await a.contexto.close();
+  }
+  {
+    const a = await abre({ preferencias: 'contesta', reducido: true });
+    const r = await seVa(a);
+    assert.ok(r.cuadros.every((c) => c.clip === 'none' && c.escala === 'none'), 'con «reducir movimiento» se movió');
+    paso('con «reducir movimiento» solo se desvanece');
+    await a.contexto.close();
+  }
+  {
+    // Sin sesión: la puerta. No hay tarjeta azul.
+    const a = await abre({ preferencias: 'contesta', antes: `localStorage.removeItem(${JSON.stringify(LLAVE_SESION)})` });
+    const r = await seVa(a);
+    assert.ok(r.destinos === 0 && r.cuadros.every((c) => c.clip === 'none') && r.cuadros.some((c) => c.escala !== 'none'), 'sin tarjeta debía desvanecerse');
+    paso('sin tarjeta azul (entrar) se desvanece');
     await a.contexto.close();
   }
 } catch (e) {

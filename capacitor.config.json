@@ -8,8 +8,8 @@
   },
   "plugins": {
     "SplashScreen": {
-      "launchAutoHide": true,
-      "backgroundColor": "#F2F3F7"
+      "launchAutoHide": false,
+      "backgroundColor": "#1733B8"
     },
     "Keyboard": {
       "resize": "native"
