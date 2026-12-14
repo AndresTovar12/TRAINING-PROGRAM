@@ -116,6 +116,13 @@ prueba('una rutina que se repite: solo dentro de su semana', () => {
   assert.equal(puede(rutina, {}, 'wk-2026-W50-d1', el(13)).ahora, '2026-12-12');
 });
 
+console.log('La marca');
+prueba('«Reprogramado – sáb 19», igual en toda la app', () => {
+  assert.equal(C.textoReprogramado('2026-12-19'), 'Reprogramado – sáb 19');
+  assert.equal(C.textoReprogramado('2026-12-14'), 'Reprogramado – lun 14');
+  assert.equal(C.textoReprogramado('2026-12-09'), 'Reprogramado – mié 9');
+});
+
 console.log('Regresarla, Deshacer y descartar');
 prueba('a su día original: se borra el cambio', () => assert.deepEqual(mueve(movida, coach, TEC, '2026-12-12')['wr:dias'], {}));
 prueba('moverla otra vez conserva su día original', () => assert.deepEqual(mueve(movida, coach, TEC, '2026-12-17')['wr:dias'], { [TEC]: { de: '2026-12-12', a: '2026-12-17' } }));
