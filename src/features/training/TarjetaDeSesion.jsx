@@ -1,4 +1,5 @@
 import { Check, ChevronDown } from 'lucide-react';
+import { IconoCambiarDeDia } from '@/features/training/CambiarDeDia';
 import { BotonMasDeLaSesion } from '@/features/training/BotonDelEntreno';
 import { FONT, NUM_STYLE, LT, KP } from '@/lib/theme';
 import { EtiquetaDeAutor } from '@/features/training/EquipoDelAtleta';
@@ -29,8 +30,11 @@ import { EtiquetaDeAutor } from '@/features/training/EquipoDelAtleta';
  * «Plan» con equipo, TODAS las sesiones del día: la del fisio es una
  * tarjeta más al lado de las del coach, y `autor` (el programa de quien la puso) le
  * agrega su etiqueta chica.
+ *
+ * `reprogramado` (14 dic 2026): el atleta la cambió de día. Una franja fina arriba de todo, dentro de la tarjeta: «Reprogramado – sáb 19» (`texto`).
+ * Tocarla abre su hoja de «Cambiar de día» (`onTocar`; sin él solo se lee).
  */
-const TarjetaDeSesion = ({ aspecto, hecha, abierta, onAlternar, onMenu = null, nombre, detalle, autor, children }) => {
+const TarjetaDeSesion = ({ aspecto, hecha, abierta, onAlternar, onMenu = null, nombre, detalle, autor, reprogramado = null, children }) => {
   const { Icono, color, fondo, tinta } = aspecto;
   // Con el color del tipo (el 99 % de los casos). Terminada, o con un color que no se puede aclarar, la tarjeta es blanca.
   const conTinte = !hecha && !!fondo;
@@ -42,6 +46,20 @@ const TarjetaDeSesion = ({ aspecto, hecha, abierta, onAlternar, onMenu = null, n
       background: conTinte ? `${fondo}, ${LT.surface}` : LT.surface,
       outline: 'none',
     }}>
+      {reprogramado && (() => {
+        const Franja = reprogramado.onTocar ? 'button' : 'div';
+        return (
+          <Franja
+            type={reprogramado.onTocar ? 'button' : undefined} onClick={reprogramado.onTocar} aria-label={reprogramado.onTocar ? `${reprogramado.texto}. Cambiar de día` : undefined}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 7, width: '100%', minHeight: 36, padding: '9px 16px', border: 'none', boxShadow: 'inset 0 -1px 0 rgba(17,19,24,0.06)',
+              background: 'transparent', textAlign: 'left', fontFamily: FONT, fontSize: 12.5, fontWeight: 700, color: '#5B616E', cursor: reprogramado.onTocar ? 'pointer' : 'default', touchAction: 'manipulation', ...NUM_STYLE,
+            }}
+          >
+            <span aria-hidden="true" style={{ display: 'grid', color: KP.blue }}><IconoCambiarDeDia size={14} /></span>{reprogramado.texto}
+          </Franja>
+        );
+      })()}
       {/* Solo el ENCABEZADO se pinta de verde al terminar: si se pintara toda
           la tarjeta, la lista de ejercicios de adentro quedaría sobre verde. */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 16px', background: hecha ? KP.mintSoft : 'transparent' }}>
