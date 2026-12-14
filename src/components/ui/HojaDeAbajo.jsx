@@ -41,10 +41,10 @@ export default function HojaDeAbajo({ titulo, detalle, cerrar = 'Cerrar', onCerr
           <h2 style={{ margin: 0, fontSize: 21, fontWeight: 800, letterSpacing: -0.3, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{titulo}</h2>
           {detalle && <p style={{ margin: '3px 0 0', fontSize: 13.5, fontWeight: 500, color: LT.text2 }}>{detalle}</p>}
         </div>
-        <div style={{ overflowY: 'auto', overscrollBehavior: 'contain', minHeight: 0, padding: '0 18px' }}>{children}</div>
+        <div style={{ overflowY: 'auto', overscrollBehavior: 'contain', minHeight: 0, padding: '0 18px 12px' }}>{children}</div>
         <button
           type="button" onClick={onCerrar}
-          style={{ flexShrink: 0, height: 48, margin: '8px 18px 0', border: 'none', background: 'transparent', color: LT.text2, fontFamily: FONT, fontSize: 15.5, fontWeight: 700, cursor: 'pointer', touchAction: 'manipulation' }}
+          style={{ flexShrink: 0, height: 48, margin: '0 18px', border: 'none', background: 'transparent', color: LT.text2, fontFamily: FONT, fontSize: 15.5, fontWeight: 700, cursor: 'pointer', touchAction: 'manipulation' }}
         >
           {cerrar}
         </button>
