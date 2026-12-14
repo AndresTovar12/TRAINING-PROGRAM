@@ -11,6 +11,7 @@ import { useStorageOpcional } from '@/contexts/AppStateContext';
 import { useConfirmacion } from '@/components/Confirmacion';
 import { useAviso } from '@/components/AvisoPasajero';
 import HojaFlotante from '@/components/HojaFlotante';
+import FotoDePlan from '@/components/FotoDePlan';
 import { Avatar, Boton, Fila, Grupo, TarjetaHeroe, BotonEnAzul } from '@/components/ui';
 import { Aviso } from '@/features/profile/piezas';
 import CuandoEmpiezas from '@/features/tienda/CuandoEmpiezas';
@@ -29,10 +30,6 @@ const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', '
 const diaMes = (iso) => { const d = new Date(iso); return `${d.getDate()} ${MESES_CORTOS[d.getMonth()]}`; };
 const pesos = (n) => `$${Number(n ?? 0).toLocaleString('es-MX')}`;
 const conApple = <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Smartphone size={14} /> con Apple</span>;
-
-function Foto({ src }) {
-  return <span style={{ width: 52, height: 52, borderRadius: 15, overflow: 'hidden', background: KP.blueSoft, flexShrink: 0, display: 'block' }}>{src && <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}</span>;
-}
 
 /** La hoja de un plan: su versión, y según el caso, volver a empezar o la membresía. */
 function HojaDePlan({ c, otroEnCurso, onCerrar, onCambio }) {
@@ -139,7 +136,7 @@ function HojaDeHistorial({ pagos, app, onCerrar }) {
         {porMes.map((g, i) => (
           <Grupo key={i} titulo={g.mes} accion={<b style={{ fontSize: 16 }}>{pesos(g.lista.reduce((s, p) => s + Number(p.monto), 0))}</b>} pie={i === 0 && app && hayApple ? 'Los recibos de Apple te llegan de Apple a tu correo.' : undefined}>
             {g.lista.map((p, j) => (
-              <Fila key={j} izquierda={<Foto src={p.foto} />} texto={p.titulo}
+              <Fila key={j} izquierda={<FotoDePlan src={p.foto} />} texto={p.titulo}
                 detalle={<>{diaMes(p.fecha)} · {que[p.que] ?? ''}{p.canal === 'apple' ? <> · {conApple}</> : null}</>}
                 valor={pesos(p.monto)} valorTono="neutro" />
             ))}
@@ -216,7 +213,7 @@ export default function MisCompras({ onContinuar }) {
       {unicos.length > 0 && (
         <Grupo titulo="Tuyos para siempre" pie="Los compraste una vez. Son tuyos y los puedes repetir cuando quieras.">
           {unicos.map((c) => (
-            <Fila key={c.compra_id} izquierda={<Foto src={c.foto} />} texto={c.titulo} detalle={<>{c.coach?.nombre}<br />{lineaDeUnico(c)}{c.canal === 'apple' && app ? <> · {conApple}</> : null}</>}
+            <Fila key={c.compra_id} izquierda={<FotoDePlan src={c.foto} />} texto={c.titulo} detalle={<>{c.coach?.nombre}<br />{lineaDeUnico(c)}{c.canal === 'apple' && app ? <> · {conApple}</> : null}</>}
               derecha={c.avance.estado === 'terminado' ? <Boton tipo="texto" chico onClick={(e) => { e.stopPropagation(); setAbierta({ ...c, empezar: true }); }}>Volver a empezar</Boton> : undefined}
               onClick={() => setAbierta(c)} />
           ))}
@@ -225,7 +222,7 @@ export default function MisCompras({ onContinuar }) {
       {membresias.length > 0 && (
         <Grupo titulo="Mientras pagues" pie="Si cancelas, la tienes hasta el fin de lo que pagaste.">
           {membresias.map((c) => (
-            <Fila key={c.compra_id} izquierda={<Foto src={c.foto} />} texto={c.titulo} onClick={() => setAbierta(c)}
+            <Fila key={c.compra_id} izquierda={<FotoDePlan src={c.foto} />} texto={c.titulo} onClick={() => setAbierta(c)}
               detalle={<>{c.coach?.nombre} · {pesos(c.precio)} al mes<br />
                 {c.guardada_en ? 'Guardada · ' : ''}{c.estado === 'vencida' ? <b style={{ color: KP.ink2 }}>Vencida</b> : c.cancelada_en ? <><b style={{ color: KP.amber }}>Cancelada</b> · la tienes hasta el {c.periodo_hasta ? diaMes(c.periodo_hasta) : 'fin del periodo'}</> : <><b style={{ color: KP.mint }}>Activa</b>{c.periodo_hasta ? ` · se renueva el ${diaMes(c.periodo_hasta)}` : ''}</>}
                 {c.canal === 'apple' ? <><br />{conApple}</> : null}</>} />

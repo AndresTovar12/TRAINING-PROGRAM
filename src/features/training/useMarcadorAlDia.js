@@ -41,7 +41,7 @@ export function useMarcadorAlDia({ PLAN, planLoading, kind, estructura, clave, b
     if (!cursor || planLoading || !PLAN?.length) return;
     /* SIN CONEXIÓN (1 nov 2026): con la copia del teléfono (abrió sin señal) el marcador NO se guarda solo. Saldría de una copia que puede tener días y, al
        volver la señal, pisaría el que su coach movió mientras tanto (el marcador va entero). Lo que se ve sí está al día: `cursor` ya cuenta el calendario.
-       En cuanto se relee la base, esto corre con el marcador de verdad. Moverlo a mano (`MoverMiPlan`) sí se guarda: es lo que la persona quiso.
+       En cuanto se relee la base, esto corre con el marcador de verdad. Moverlo a mano (`AjustarPlan`) sí se guarda: es lo que la persona quiso.
        Y (2 nov 2026) tampoco antes de cargar el estado: ahí `useStorage` da null y esto sacaría «no hay marcador → Fase 1 · Semana 1». `confirmado` ya lo
        exige (ver `AppStateContext`). */
     if (!confirmado) return;
