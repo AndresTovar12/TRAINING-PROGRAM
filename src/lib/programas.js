@@ -1,8 +1,10 @@
 import {
   cursorAlDia, reparaCursor, resolveCursor, sessionForToday, sessionIdFor,
-  esDescanso, diasDeEstaSemana, isoWeekKey, selloDelPlan, semanasEnOrden, semanasEntre, sessionId,
+  claveDeDia, esDescanso, diasDeEstaSemana, isoWeekKey, selloDelPlan, semanasEnOrden, semanasEntre, sessionId,
 } from '@/lib/training-utils';
 import { minutosDelNombre, sesionQueRepite, sesionesDelTitulo, sinDuracion, textoDeSesiones } from '@/lib/sesiones';
+import { cambiosDeDia, cambiosDelDia, cambiosQueYaNoValen, diaConMes, lineaDelPlan, lunesDePosicion, movimientoDe, posicionEnFecha } from '@/lib/cambiosDeDia';
+import { lunesDe, sumaDias } from '@/lib/metricas/forma';
 import { esDeSalud } from '@/lib/palabras';
 import { LT, oficioCorto } from '@/lib/theme';
 
@@ -99,6 +101,54 @@ export function cursorDePrograma(programa, store, hoy = new Date()) {
   return cursorAlDia(programa.phases, puntoDePartida(programa, store).cursor, hoy);
 }
 
+/* ---- «CAMBIAR DE DÍA» (14 dic 2026; la cuenta está en `lib/cambiosDeDia.js`) ---- */
+
+/** La llave donde viven los cambios de día de un programa: `wr:dias` o `wr:dias@<clave>`. */
+export const claveDeDias = (programa) => claveDeRegistro('wr:dias', programa);
+
+/** Un programa como lo pide `lib/cambiosDeDia.js`. Lo pegado se cuenta con el puntero del coach. */
+export const planConSuPuntero = (programa, store) => ({
+  phases: programa?.phases ?? [], kind: programa?.kind, cursor: programa?.phases?.length ? puntoDePartida(programa.sigueA ?? programa, store).cursor : null,
+});
+
+// Lo guardado con llaves de posición (en lo pegado se traduce desde las estables, como sus registros).
+const diasGuardados = (programa, store) => {
+  const guardado = store?.[claveDeDias(programa)];
+  return guardado && programa?.vistaDeRegistros ? programa.vistaDeRegistros(guardado) : guardado;
+};
+
+/** Los cambios de día que valen en un programa: `Map(llave de posición → { id, phase, week, idx, day, de, a })`. */
+export function cambiosDePrograma(programa, store) {
+  const guardado = diasGuardados(programa, store);
+  return guardado ? cambiosDeDia(planConSuPuntero(programa, store), guardado) : new Map();
+}
+
+/** A qué días se puede pasar una sesión (`movimientoDe`), o `null` si no se puede. `dia`: el día en que se está viendo; si no es donde va de verdad, tampoco. */
+export function movimientoDeSesion(programa, store, id, { hoy = new Date(), dia = null } = {}) {
+  if (!programa?.hasPlan || programa.altaEn || programa.esDemo) return null;
+  const m = movimientoDe(planConSuPuntero(programa, store), diasGuardados(programa, store), id, { registro: registrosDe(programa, store)[id], hoy: claveDeDia(hoy) });
+  return m && (!dia || m.ahora === dia) ? m : null;
+}
+
+/** Guarda el cambio de día de una sesión. `cambio`: `{ de, a }`, o `null` para dejarla en el suyo. Devuelve el estado nuevo: es para `setStore`. */
+export function conCambioDeDia(estado, programa, id, cambio) {
+  const clave = claveDeDias(programa);
+  const llave = programa?.llaveEstable ? programa.llaveEstable(id) : id;
+  const dias = { ...(estado?.[clave] ?? {}) };
+  if (cambio) dias[llave] = cambio; else delete dias[llave];
+  return { ...estado, [clave]: dias };
+}
+
+/** Los cambios que ya no valen porque el plan se movió, se pausó o cambió: `[{ clave, llaves }]`. La app los quita para que no revivan si el plan regresa a donde estaba. */
+export function diasPorQuitar(programas, store) {
+  return (programas ?? []).filter((p) => p?.hasPlan && p.conSesiones && !p.esDemo).flatMap((p) => {
+    const guardado = diasGuardados(p, store);
+    if (!guardado || !Object.keys(guardado).length) return [];
+    const llaves = cambiosQueYaNoValen(planConSuPuntero(p, store), guardado, registrosDe(p, store)).map((id) => (p.llaveEstable ? p.llaveEstable(id) : id));
+    return llaves.length ? [{ clave: claveDeDias(p), llaves }] : [];
+  });
+}
+
 /**
  * Los programas que el atleta ya ve pero cuyas semanas todavía no se cuentan desde ninguna fecha: `[{ clave, visto, cursor }]` por guardar (ver
  * `useArranqueDeProgramas`). `visto`: lo que había en esa clave. El del fisio o uno comprado se hacen desde «Entrenar», junto a lo del coach; antes el
@@ -181,6 +231,12 @@ export const rolDeProfesion = (profesion) => (esDeSalud(profesion) ? 'fisio' : '
 
 /** De quién es el programa, en una palabra. */
 export const rolDelPrograma = (programa) => rolDeProfesion(programa?.profesional?.profesion);
+
+/**
+ * Quién armó un programa: `{ full_name, avatar_url, … }` o `null`. El del coach principal no trae sus datos cuando no hay equipo (la app no pide los nombres): entonces se usa
+ * `coach`, el de `usePalabras()`.
+ */
+export const duenoDelPrograma = (programa, coach = null) => (programa?.profesional?.full_name ? programa.profesional : programa?.esPrincipal ? coach ?? programa.profesional ?? null : programa?.profesional ?? null);
 
 /** El aviso al coach principal: «Laura ahora también va con Juan, fisioterapeuta.» */
 export function textoDeAviso({ atleta, profesional, oficio }) {
@@ -274,8 +330,17 @@ export function sesionesDeHoy(programa, store, hoy = new Date()) {
     programa, phase: s.phase, week: s.week, dayIdx: s.dayIdx, day: s.day, id: s.id,
     hecha: s.hecha, titulo: s.titulo, ejercicios: s.ejercicios, minutos: s.minutos,
     partes: partesDelDia(s, registros[s.id]),
+    ...(s.era ? { era: s.era } : null),
   });
-  return sesionesDelDia(programa, store, hoy, registros, comoEntrada);
+  // Las que el atleta pasó a otro día no salen hoy, y las que pasó a hoy van al final (`era`: el día que les tocaba).
+  const { salen, llegan } = cambiosDelDia(cambiosDePrograma(programa, store), claveDeDia(hoy));
+  return [
+    ...sesionesDelDia(programa, store, hoy, registros, comoEntrada).filter((e) => !salen.has(e.id)),
+    ...llegan.map((c) => {
+      const sesion = { phase: c.phase, week: c.week, dayIdx: c.idx, day: c.day };
+      return comoEntrada({ ...sesion, id: c.id, era: c.de, hecha: !!registros[c.id]?.completed, titulo: textoDeSesiones(sesionesDelTitulo(c.day)) || c.day.day, ...datosDeSesion(sesion) });
+    }),
+  ];
 }
 
 // Las sesiones que toca hoy según el calendario.
@@ -324,9 +389,17 @@ export function entradasDeHoy(programas, store, hoy = new Date()) {
  *
  * Un descanso solo se cuenta si no hay otra sesión ese día: «Descanso» al lado
  * de la sesión del fisio sería una contradicción.
+ *
+ * LO QUE EL ATLETA CAMBIÓ DE DÍA (14 dic 2026, `lib/cambiosDeDia.js`) sale en su día nuevo, al final, con `era` (el que le tocaba), aunque venga de otra semana. El día de donde
+ * se fue lo dice en `seFueron` ([{ programa, id, day, a }]). Cada día trae también su `fecha` (`AAAA-MM-DD`).
+ *
+ * `calendario` («Tu calendario»): cada programa sale solo en las semanas que de verdad tiene, antes y después de hoy: sin repetir la última cuando ya se acabó. La semana que la
+ * ventana de uno comprado aún no abre no trae sesiones: el resultado lleva `cerrados` ([{ programa, abre }], ver `abreEl`).
  */
-export function semanaUnificada(programas, store, { vista = null, hoy = new Date(), conAparte = false } = {}) {
-  const dias = diasDeEstaSemana(hoy).map((d) => ({ ...d, fuentes: [] }));
+export function semanaUnificada(programas, store, { vista = null, hoy = new Date(), conAparte = false, calendario = false } = {}) {
+  const lunes = lunesDe(claveDeDia(hoy));
+  const dias = diasDeEstaSemana(hoy).map((d, i) => ({ ...d, fecha: sumaDias(lunes, i), fuentes: [], seFueron: [] }));
+  dias.cerrados = [];
   const principal = programaBase(programas);
   const cursorCoach = principal ? cursorDePrograma(principal, store, hoy) : null;
   const esSemanaActual = !vista
@@ -335,21 +408,31 @@ export function semanaUnificada(programas, store, { vista = null, hoy = new Date
   (programas ?? []).forEach((programa) => {
     if (!programa?.hasPlan || programa.altaEn) return;
     const delCoach = programa === principal || !!programa.sigueA;
+    const cambios = cambiosDePrograma(programa, store);
     let phase = null;
     let week = null;
-    if (vista && delCoach) {
+    if (calendario) {
+      const s = semanaDelProgramaEn(programa, store, lunes);
+      if (s?.week.bloqueada) { if (!programa.sobre) dias.cerrados.push({ programa, abre: abreEl(programa, store, s.pos) }); } else if (s) ({ phase, week } = s);
+    } else if (vista && delCoach) {
       phase = (programa.phases ?? []).find((f) => f.id === vista.faseId) ?? null;
       week = phase?.weekData?.find((w) => w.num === vista.semana) ?? null;
     }
-    if (!week && (!vista || esSemanaActual || (conAparte && !delCoach))) {
+    if (!calendario && !week && (!vista || esSemanaActual || (conAparte && !delCoach))) {
       ({ phase, week } = ubicacion(programa, cursorDePrograma(programa, store, hoy)));
     }
-    if (!week) return;
     const registros = registrosDe(programa, store);
+    cambios.forEach((c) => {
+      const d = dias.find((x) => x.fecha === c.a);
+      if (d) d.llegan = [...(d.llegan ?? []), { programa, phase: c.phase, week: c.week, idx: c.idx, day: c.day, id: c.id, hecha: !!registros[c.id]?.completed, descanso: false, era: c.de }];
+    });
+    if (!week) return;
     (week.days ?? []).forEach((day, idx) => {
       const d = dias.find((x) => x.clave === claveDelDia(day));
       if (!d) return;
       const id = sessionIdFor(programa.kind, phase.id, week.num, idx, hoy);
+      const cambio = cambios.get(id);
+      if (cambio && cambio.de === d.fecha) { d.seFueron.push({ programa, id, day, a: cambio.a }); return; }
       d.fuentes.push({
         programa, phase, week, idx, day, id,
         hecha: !!registros[id]?.completed,
@@ -358,10 +441,47 @@ export function semanaUnificada(programas, store, { vista = null, hoy = new Date
     });
   });
   dias.forEach((d) => {
+    if (d.llegan) { d.fuentes = [...d.fuentes, ...d.llegan]; delete d.llegan; }
     if (d.fuentes.some((f) => !f.descanso)) d.fuentes = d.fuentes.filter((f) => !f.descanso);
   });
   return dias;
 }
+
+/** Qué semana de un programa cae en la semana de `dia` (`AAAA-MM-DD`): `{ phase, week, pos, total }`, o `null` si ahí todavía no empezaba, ya se acabó o está en pausa y aún no llega. */
+export function semanaDelProgramaEn(programa, store, dia) {
+  const linea = programa?.hasPlan ? lineaDelPlan(planConSuPuntero(programa, store)) : null;
+  if (!linea) return null;
+  const pos = posicionEnFecha(linea, dia);
+  const s = linea.semanas[pos];
+  // En pausa el plan no avanza: lo que sigue no tiene fecha.
+  return s && !(linea.pausa && pos > linea.pos) ? { ...s, pos, total: linea.semanas.length } : null;
+}
+
+/** Desde qué lunes y hasta cuál tienen semanas estos programas: `{ desde, hasta }`. Una rutina que se repite o uno en pausa cuentan la de hoy. */
+export function limitesDelCalendario(programas, store, hoy = new Date()) {
+  const actual = lunesDe(claveDeDia(hoy));
+  return (programas ?? []).filter((p) => p?.hasPlan && !p.altaEn && !p.sobre).reduce(({ desde, hasta }, p) => {
+    const linea = lineaDelPlan(planConSuPuntero(p, store));
+    if (!linea || linea.semanal) return { desde, hasta };
+    const primero = lunesDePosicion(linea, 0);
+    const ultimo = lunesDePosicion(linea, linea.pausa ? linea.pos : linea.semanas.length - 1);
+    return { desde: primero < desde ? primero : desde, hasta: ultimo > hasta ? ultimo : hasta };
+  }, { desde: actual, hasta: actual });
+}
+
+/**
+ * Qué día se abre una semana que la ventana del plan comprado tiene cerrada (`AAAA-MM-DD`, un lunes). El servidor abre hasta `ventanaSemanas` después de la semana en que va la compra,
+ * contada desde que empezó (`lib/ventana.js`): la semana `pos` se abre cuando faltan esas para llegar a ella.
+ */
+export function abreEl(programa, store, pos) {
+  const ventana = Math.max(1, Number(programa?.compra?.ventanaSemanas) || 4);
+  if (programa?.compra?.inicio) return sumaDias(lunesDe(String(programa.compra.inicio).slice(0, 10)), 7 * (pos - ventana));
+  const linea = lineaDelPlan(planConSuPuntero(programa, store));
+  return linea && !linea.semanal ? lunesDePosicion(linea, pos - ventana) : null;
+}
+
+/** Lo que se dice en un día que se quedó vacío: ["“Técnica de carrera” pasó al martes 15 dic"]. `seFueron`: lo de `semanaUnificada`. */
+export const lineasDeLoQueSeFue = (seFueron) => (seFueron ?? []).map((x) => `“${sinDuracion(x.day?.name || '') || 'Tu entreno'}” pasó al ${diaConMes(x.a)}`);
 
 /**
  * El resumen de la semana para la tarjeta «Tu semana» de «Hoy», con lo de todos
@@ -380,6 +500,8 @@ export function resumenDeLaSemana(dias, filtro = null) {
       sesiones: reales.length,
       name: reales.map((f) => textoDeSesiones(sesionesDelTitulo(f.day))).filter(Boolean).join(' + ') || null,
       dayIdx: reales[0]?.idx ?? null,
+      // Lo que el atleta pasó de este día a otro (para decirlo si se quedó vacío).
+      seFueron: (d.seFueron ?? []).filter((x) => !filtro || autorDe(x.programa) === filtro),
     };
   });
   const hoy = days.findIndex((d) => d.isToday);

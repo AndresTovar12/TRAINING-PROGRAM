@@ -6,6 +6,8 @@ import { analisisDeFuerza } from '@/lib/metricas/fuerza';
 import { lecturaParaElAtleta, lunesDe, sumaDias } from '@/lib/metricas/forma';
 import { comoEntreno } from '@/lib/metricas/porSerie';
 import { calendarioDelPlan, entrenosPorDia } from '@/lib/semanasDelPlan';
+import { cambiosDeDia } from '@/lib/cambiosDeDia';
+import { reparaCursor } from '@/lib/training-utils';
 import { usePlanOpcional } from '@/contexts/PlanContext';
 import { DENTRO } from '@/lib/capas';
 import Entrenos from './Entrenos';
@@ -112,11 +114,17 @@ function Contenido({ atleta, esAtleta, abrirEn, onCerrar, planDelCoach, enPagina
   );
   const programa = plan.programas.find((p) => p.clave === plan.clave) ?? null;
   // Sin lo que marcó en la app no se sabe qué hizo del plan: no se arma (si no, todo saldría como saltado).
-  const calendario = useMemo(() => (!programa || !m.deLaApp ? null : calendarioDelPlan({
-    fases: programa.phases, kind: programa.kind, estructura: programa.estructura, creado: programa.creado, hoy: m.hoy, sesiones: m.deLaApp[almacen] ?? {},
+  const calendario = useMemo(() => {
+    if (!programa || !m.deLaApp) return null;
     // Lo pegado al programa del coach no tiene puntero propio: sigue al del coach.
-    cursor: m.deLaApp[plan.clave && !String(plan.clave).endsWith(':sobre') ? `wr:cursor@${plan.clave}` : 'wr:cursor'] ?? null,
-  })), [programa, m.deLaApp, m.hoy, almacen, plan.clave]);
+    const cursor = m.deLaApp[plan.clave && !String(plan.clave).endsWith(':sobre') ? `wr:cursor@${plan.clave}` : 'wr:cursor'] ?? null;
+    // Lo que el atleta pasó a otro día («Cambiar de día», 14 dic 2026): cuenta en su día nuevo y en el viejo no sale como saltada.
+    const guardados = m.deLaApp[plan.clave ? `wr:dias@${plan.clave}` : 'wr:dias'];
+    const cambios = cambiosDeDia({ phases: programa.phases, kind: programa.kind, cursor: reparaCursor(programa.phases, cursor).cursor }, programa.vistaDeRegistros ? programa.vistaDeRegistros(guardados) : guardados);
+    return calendarioDelPlan({
+      fases: programa.phases, kind: programa.kind, estructura: programa.estructura, creado: programa.creado, hoy: m.hoy, sesiones: m.deLaApp[almacen] ?? {}, cursor, cambios,
+    });
+  }, [programa, m.deLaApp, m.hoy, almacen, plan.clave]);
 
   // `abrirEn: { sesion }`: en cuanto carga, la semana y el día en que hizo esa sesión del plan (o, si no está registrada, el día que le tocaba esta semana).
   const [buscaSesion, setBuscaSesion] = useState(abrirEn?.sesion ?? null);

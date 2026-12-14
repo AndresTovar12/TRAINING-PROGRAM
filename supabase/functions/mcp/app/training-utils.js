@@ -538,6 +538,15 @@ const diasDeEstaSemana = (hoy = new Date()) => {
 
 const LLAVE_SEMANAL = /^wk-(\d{4}-W\d{2})-d(\d+)$/;
 
+/** Dónde vive una sesión por su llave: `{ phaseId, weekNum, dayIdx }`, `{ semanal: true, semanaIso, dayIdx }` o `null`. Un `#2` al final (una vez anterior que se hizo) no cuenta. */
+const lugarDeSesion = (id) => {
+  const llave = String(id ?? '').split('#')[0];
+  const semanal = /^wk-(.+)-d(\d+)$/.exec(llave);
+  if (semanal) return { semanal: true, semanaIso: semanal[1], dayIdx: Number(semanal[2]) };
+  const m = /^(.+)-w(\d+)-d(\d+)$/.exec(llave);
+  return m ? { phaseId: m[1], weekNum: Number(m[2]), dayIdx: Number(m[3]) } : null;
+};
+
 /**
  * Cada vez que el atleta anotó peso en un ejercicio, de la más vieja a la más
  * nueva, con el `orden` de la sesión en el tiempo.
@@ -869,9 +878,10 @@ const semanaGlobal = (plan, faseId, semanaNum) => {
  * La semana de un atleta vista por su coach (ficha del atleta, reestructura visual 16 oct 2026): dónde va y, día por día, qué le toca
  * y cómo va: 'hecha' (todas las sesiones de ese día marcadas), 'saltada' (día pasado con sesión sin marcar), 'hoy', 'viene' (día que
  * todavía no llega), 'descanso' (el coach puso OFF) o 'nada'. Cuenta también las hechas, las que tocan y las saltadas.
- * `sesiones` es el mapa `wr:sessions` del atleta; `puntero`, su `wr:cursor`. Puro: se prueba sin abrir la app.
+ * `sesiones` es el mapa `wr:sessions` del atleta; `puntero`, su `wr:cursor`. `cambios`: las sesiones que el atleta pasó a otro día (`cambiosDeDia` de `lib/cambiosDeDia.js`): cuentan
+ * en su día nuevo, y en el viejo ya no salen como saltadas. Puro: se prueba sin abrir la app.
  */
-const semanaDelAtleta = (plan, kind, puntero, sesiones = {}, hoy = new Date()) => {
+const semanaDelAtleta = (plan, kind, puntero, sesiones = {}, hoy = new Date(), cambios = new Map()) => {
   if (!plan?.length) return null;
   const base = isValidCursor(plan, puntero) ? puntero : defaultCursor(plan);
   const cursor = cursorAlDia(plan, base, hoy);
@@ -882,10 +892,13 @@ const semanaDelAtleta = (plan, kind, puntero, sesiones = {}, hoy = new Date()) =
   const lunes = new Date(hoy); lunes.setHours(12, 0, 0, 0); lunes.setDate(lunes.getDate() - posHoy);
   const dias = orden.map((clave, pos) => {
     const todas = items.filter(({ day }) => day.day === clave || (clave === 'Mié' && day.day === 'Mie') || (clave === 'Sáb' && day.day === 'Sab'));
-    const reales = todas.filter(({ day }) => !esDescanso(day));
     const fecha = new Date(lunes); fecha.setDate(lunes.getDate() + pos);
+    const dia = claveDeDia(fecha);
+    const reales = todas.filter(({ day }) => !esDescanso(day)).map(({ day, dayIdx }) => ({ day, id: sessionIdFor(kind, phase.id, week.num, dayIdx, fecha) }))
+      .filter(({ id }) => cambios.get(id)?.de !== dia);
+    cambios.forEach((c) => { if (c.a === dia) reales.push({ day: c.day, id: c.id, era: c.de }); });
     // Las sesiones hechas de ese día (su llave en `wr:sessions`): con ellas la ficha del coach abre directo su entreno en las métricas.
-    const idsHechos = reales.map(({ dayIdx }) => sessionIdFor(kind, phase.id, week.num, dayIdx, fecha)).filter((id) => !!sesiones?.[id]?.completed);
+    const idsHechos = reales.map(({ id }) => id).filter((id) => !!sesiones?.[id]?.completed);
     const hechas = idsHechos.length;
     let estado = 'nada';
     if (reales.length) {
@@ -893,10 +906,12 @@ const semanaDelAtleta = (plan, kind, puntero, sesiones = {}, hoy = new Date()) =
       else if (pos < posHoy) estado = 'saltada';
       else if (pos === posHoy) estado = 'hoy';
       else estado = 'viene';
-    } else if (todas.length) estado = 'descanso';
+    } else if (todas.some(({ day }) => esDescanso(day))) estado = 'descanso';
     return {
       clave, esHoy: pos === posHoy, estado, sesiones: reales.length, hechas, idsHechos,
       nombre: reales.map(({ day }) => sinDuracion(day.name || '')).filter(Boolean).join(' + ') || null,
+      // De qué día venían las que el atleta pasó a este (`AAAA-MM-DD`).
+      movidas: reales.filter((r) => r.era).map((r) => r.era),
     };
   });
   const faseIdx = plan.findIndex((f) => f.id === phase.id);
@@ -970,7 +985,7 @@ const reparaCursor = (planCrudo, guardado, { base = null } = {}) => {
 };
 
 export {
-  diasDeLaSemana, diaQueAbre,
+  diasDeLaSemana, diaQueAbre, lugarDeSesion, lunesDeSemanaIso,
   selloDelPlan, tieneSelloDe, reparaCursor,
   ESTRUCTURAS, estructuraDelPlan, kindDeEstructura, semanasDelPlan, semanaGlobal,
   sessionId, calc1RM, today, greeting, isLoadedExercise, isValidCursor,
