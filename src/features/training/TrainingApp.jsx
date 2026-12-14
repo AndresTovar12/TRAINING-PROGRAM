@@ -27,6 +27,7 @@ import { useAppState, useStorage } from '@/contexts/AppStateContext';
 import { useMarcadorAlDia } from '@/features/training/useMarcadorAlDia';
 import { useArranqueDeProgramas } from '@/features/training/useArranqueDeProgramas';
 import { useDiaDeHoy } from '@/lib/useDiaDeHoy';
+import { useEsperaDeArranque } from '@/lib/useEsperaDeArranque';
 import { pideAbrirEntreno, hayEntrenoPendiente } from '@/lib/entrenoPendiente';
 import { preparaAudio } from '@/lib/pitidos';
 import { altaReciente } from '@/lib/comoVa';
@@ -1429,6 +1430,7 @@ const HomeView = ({
      lo suyo). Hasta que cargue lo guardado no se enseña ninguno: uno ya aceptado saldría
      un instante y se iría. Un coach que mira la app del atleta no acepta nada por él. */
   const { loaded: estadoListo } = useAppState();
+  useEsperaDeArranque('Cargando…', { activa: !estadoListo, tope: 6000 }); // sin lo guardado, la tarjeta de hoy todavía puede cambiar
   const [avisosVistos, setAvisosVistos] = useStorage('ui:avisos-vistos', {});
   const aceptaAviso = (clave) => setAvisosVistos((prev) => ({ ...prev, [clave]: new Date().toISOString() }));
   const displayName = profile?.full_name || profile?.username || 'Atleta';
@@ -1562,8 +1564,10 @@ const HomeView = ({
   const etiquetaDeFase = kind === 'weekly' ? 'Tu rutina' : deCorrido ? 'Tu programa' : `Fase ${faseDeHoy?.num ?? ''}`;
   const conLibre = !soloLectura && atletaId && !demoActiva;
 
+  const laDelDiaEsPrimera = !enPausa && pausadosAparte.length === 0;
   const descanso = (
     <HoyDescansas
+      cargaDestino={laDelDiaEsPrimera}
       /* Si el coach puso descanso, se dice descanso: "no tienes rutina asignada" suena a que algo falta, y no falta nada. */
       titulo={esHoyVista
         ? (week.days[pos]?.descanso ? 'Hoy descansas' : 'Hoy no te toca entrenar')
@@ -1632,21 +1636,24 @@ const HomeView = ({
           {/* CON EQUIPO la sesión de hoy es UNA tarjeta con lo de todos, cada cosa con el nombre de quien la puso
               (Andrés, 1 oct 2026). Sin equipo, la de un programa. */}
           {hayEquipo && <FiltroDeAutor autores={autores} filtro={filtro} onFiltro={onFiltro} />}
-          {enPausa && <HoyEnPausa texto={textoDeDonde} onReanudar={soloLectura ? undefined : onReanudar} cuando={cuando} />}
-          {pausadosAparte.map(({ programa, texto }) => (
+          {/* `cargaDestino`: hacia la PRIMERA tarjeta azul se encoge la pantalla de carga al abrir la app (`lib/cargaDeArranque.js`). */}
+          {enPausa && <HoyEnPausa cargaDestino texto={textoDeDonde} onReanudar={soloLectura ? undefined : onReanudar} cuando={cuando} />}
+          {pausadosAparte.map(({ programa, texto }, i) => (
             <HoyEnPausa
-              key={programa.id} texto={texto} etiqueta={etiquetaDePrograma(programa)} cuando={cuando}
+              key={programa.id} cargaDestino={!enPausa && i === 0} texto={texto} etiqueta={etiquetaDePrograma(programa)} cuando={cuando}
               onReanudar={soloLectura ? undefined : () => onReanudarPrograma(programa)}
             />
           ))}
           {hayEquipo ? (
             entradasVista.length > 0 ? (
               <HoyTeTocaEquipo
+                cargaDestino={laDelDiaEsPrimera}
                 entradas={entradasVista} onAbrir={abreEntrada} conAutor={conAutor} cuando={cuando} cambiarDeDia={cambioDe} reprogramadoDe={reprogramadoDe}
               />
             ) : (enPausa ? null : descanso)
           ) : enPausa ? null : sesionesDeLaTarjeta.length > 0 ? (
             <HoyTeToca
+              cargaDestino={laDelDiaEsPrimera}
               sesiones={sesionesDeLaTarjeta}
               completada={cursorCompleted} enMarcha={entrenoEnMarcha}
               onAbrir={abrirLaDeHoy}
@@ -1966,7 +1973,10 @@ const BarraLateralDelAtleta = ({ active, onChange, conExplorar = true, onRegistr
 };
 
 // Cargando el plan: skeleton dentro del mismo shell
-const PlanLoadingState = () => (
+const PlanLoadingState = () => {
+  // Al abrir la app, la pantalla azul espera al plan para salir hacia la tarjeta de hoy; si tarda, deja ver esto.
+  useEsperaDeArranque('Cargando…', { tope: 6000 });
+  return (
   <div style={{ padding: '28px 20px 120px', maxWidth: 560, margin: '0 auto' }}>
     {[0, 1, 2].map((i) => (
       <div key={i} style={{
@@ -1979,7 +1989,8 @@ const PlanLoadingState = () => (
       </div>
     ))}
   </div>
-);
+  );
+};
 
 // Sin plan asignado: misma interfaz, mensaje claro; wellness y 1RM siguen disponibles.
 // Si ya tiene entrenador, se le dice por su nombre (Andrés, 8 oct 2026, maqueta del inicio); si no, dónde ponerle el código.

@@ -13,7 +13,7 @@ for (const [nombre, valor] of Object.entries(CAPA)) {
   assert.equal(delCss[nombre], valor, `--capa-${nombre} en index.css (${delCss[nombre]}) no es ${valor} como en capas.js`);
 }
 assert.equal(Object.keys(delCss).length, Object.keys(CAPA).length, 'index.css tiene capas que capas.js no tiene');
-const orden = ['pagina', 'subpagina', 'barra', 'franja', 'ventana', 'pantalla', 'lista', 'aviso'];
+const orden = ['pagina', 'subpagina', 'barra', 'franja', 'ventana', 'pantalla', 'lista', 'aviso', 'carga'];
 assert.deepEqual(Object.keys(CAPA), orden, 'las capas cambiaron de nombre o de orden');
 orden.reduce((antes, n) => { assert.ok(CAPA[n] > antes, `«${n}» debe ir encima de la anterior`); return CAPA[n]; }, -Infinity);
 

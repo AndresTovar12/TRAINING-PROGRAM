@@ -3,7 +3,7 @@
    Qué hace al abrir la app (una sola vez, desde `main.jsx`):
      1. Barra de estado (hora, batería) con letras oscuras sobre la app clara.
      2. Teclado: sin la barra gris de «anterior / siguiente» que tapa campos.
-     3. Quita la pantalla de arranque en cuanto la web está lista.
+     3. Quita la imagen de arranque en cuanto la pantalla azul de la web, que es idéntica, ya está pintada (`cargaDeArranque.js`).
      4. Cambia el GPS del navegador por el del teléfono, que SÍ sigue midiendo con la pantalla bloqueada (`usaFuenteDeUbicacion`).
      5. Los links de invitación y los QR (`https://app.traininglabapp.com/?invitacion=…`, `?unirse=…`) abren la app y la dejan en esa pantalla.
    Cada paso va en su propio `try`: si un plugin falla, la app sigue abriendo igual que la web. */
@@ -11,6 +11,7 @@
 import { Capacitor } from '@capacitor/core';
 import { usaFuenteDeUbicacion } from './ubicacion.js';
 import { carreraNativaDisponible, cierraCarreraNativa } from './carreraNativa.js';
+import { cargaPintada, esperaLaCarga } from './cargaDeArranque.js';
 
 export const enLaApp = () => Capacitor.isNativePlatform();
 
@@ -194,8 +195,15 @@ export async function iniciaNativo() {
     const { App } = await import('@capacitor/app');
     await App.addListener('appUrlOpen', (e) => alLink(e?.url ?? ''));
   }, () => { /* sin links que abran la app */ });
+  /* La imagen de arranque del iPhone ya no se quita sola (`launchAutoHide: false`): se quita aquí, cuando debajo ya está pintada la misma pantalla en la web.
+     Sin fade: son idénticas. Se repite porque el plugin ignora `hide()` si la imagen todavía no termina de ponerse, y entonces se quedaría para siempre. */
+  const sueltaLaCarga = esperaLaCarga(); // la salida no empieza hasta que se ve la web
+  setTimeout(sueltaLaCarga, 1500);
   aparte(async () => {
-    const { SplashScreen } = await import('@capacitor/splash-screen');
-    await SplashScreen.hide();
-  }, () => { /* igual */ });
+    const [{ SplashScreen }] = await Promise.all([import('@capacitor/splash-screen'), cargaPintada()]);
+    const quita = () => SplashScreen.hide({ fadeOutDuration: 0 }).catch(() => {});
+    for (const ms of [250, 1000, 3000]) setTimeout(quita, ms);
+    await quita();
+    sueltaLaCarga();
+  }, sueltaLaCarga);
 }

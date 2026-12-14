@@ -30,6 +30,8 @@ export const CAPA = {
   lista: 7000,
   /** Errores y confirmaciones: lo último que se ve, encima de todo. */
   aviso: 9000,
+  /** La pantalla azul del arranque (`index.html`): tapa todo hasta que la primera pantalla está lista, y se quita. */
+  carga: 9500,
 };
 
 /** Las capas que acepta `PantallaCompleta` y `Fijo` (`capa="ventana"`). */

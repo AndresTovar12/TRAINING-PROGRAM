@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback, lazy, Suspense } from 'react';
 import { ChevronRight, Dumbbell, Loader2, Lock, LogOut, Sparkles, UserCog, RefreshCw } from 'lucide-react';
 import { useNewVersion } from '@/lib/useNewVersion';
+import { useEsperaDeArranque } from '@/lib/useEsperaDeArranque';
 import { useAuth } from '@/contexts/AuthContext';
 import { enLaApp } from '@/lib/nativo';
 import { hayPrimeraDescarga, olvidaPrimeraDescarga } from '@/lib/primeraDescarga';
@@ -41,7 +42,11 @@ const Catalogo = lazy(() => import('@/features/catalogo/Catalogo'));
 import { FONT, KP, UI, oficioCorto } from '@/lib/theme';
 import { Fijo } from '@/components/PantallaCompleta';
 
+/* Al abrir la app no se dibuja: la pantalla azul del arranque la tapa y lleva su letrero si tarda (`lib/cargaDeArranque.js`, 14 dic 2026). Con la app ya
+   abierta (se entró a la cuenta, bajó una pantalla) es esta. */
 function Splash({ label = 'Cargando…' }) {
+  const enArranque = useEsperaDeArranque(label);
+  if (enArranque) return null;
   return (
     <div
       style={{

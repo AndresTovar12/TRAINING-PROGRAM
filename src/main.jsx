@@ -7,6 +7,7 @@ import { MensajesProvider } from '@/contexts/MensajesContext'
 import { ConfirmacionProvider } from '@/components/Confirmacion'
 import { AvisoProvider } from '@/components/AvisoPasajero'
 import { iniciaNativo } from '@/lib/nativo'
+import { iniciaCarga } from '@/lib/cargaDeArranque'
 import { iniciaSinZoomAlEscribir } from '@/lib/sinZoomAlEscribir'
 import { iniciaTeclado } from '@/lib/teclado'
 import { iniciaFranjaDeLaHora } from '@/lib/franjaDeLaHora'
@@ -49,3 +50,6 @@ createRoot(document.getElementById('root')).render(
     </LimiteDeError>
   </StrictMode>,
 )
+
+// La pantalla azul del arranque (va en index.html) sale en cuanto la primera pantalla está lista.
+iniciaCarga()
