@@ -24,7 +24,7 @@ const programas = [principal, delFisio];
 {
   assert.deepEqual(lugarDeSesion('fase-de-fuerza-w3-d1'), { phaseId: 'fase-de-fuerza', weekNum: 3, dayIdx: 1 }, 'una fase con guiones en su id');
   assert.deepEqual(lugarDeSesion('fase-de-fuerza-w3-d1#2'), { phaseId: 'fase-de-fuerza', weekNum: 3, dayIdx: 1 }, 'una vez anterior vive en el mismo lugar');
-  assert.deepEqual(lugarDeSesion('wk-2026-W44-d4'), { semanal: true, dayIdx: 4 });
+  assert.deepEqual(lugarDeSesion('wk-2026-W44-d4'), { semanal: true, semanaIso: '2026-W44', dayIdx: 4 });
   assert.equal(lugarDeSesion('cualquier-cosa'), null);
   assert.equal(programaDelAlmacen(programas, 'wr:sessions'), principal);
   assert.equal(programaDelAlmacen(programas, 'wr:sessions@fisio-9'), delFisio);

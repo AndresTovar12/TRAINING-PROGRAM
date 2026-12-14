@@ -416,6 +416,7 @@ export function PlanProvider({ children }) {
         compra: {
           id: c.compra_id, estado: c.estado, tipo: c.tipo, inicio: c.inicio, periodoHasta: c.periodo_hasta, graciaHasta: c.gracia_hasta, entregaLimite: c.entrega_limite,
           chat: !!c.chat, tecnica: !!c.tecnica, ventanaSemanas: c.ventana_semanas ?? null, resumen: c.programa?.resumen ?? null,
+          precio: c.precio ?? null, canal: c.canal ?? null, canceladaEn: c.cancelada_en ?? null,
         },
         profesionalId: duenoId,
         profesional: v ? { id: v.id, full_name: v.nombre, username: v.usuario, profesion: v.profesion, avatar_url: v.foto } : null,

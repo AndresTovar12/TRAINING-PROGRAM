@@ -10,18 +10,21 @@ import { supabase } from '@/lib/supabase';
 export async function leeMisCompras() {
   /* Antes de despertar a la función (que tarda lo suyo la primera vez), se pregunta a la base —rápido— si esta persona tiene alguna compra viva. Casi nadie la tiene todavía:
      que todos abran la app esperando a una función que va a contestar «nada» no vale la pena.
-     De paso se sabe cuáles guardó (`guardada_en`, 13 dic 2026): esas no salen en su semana. */
+     De paso se sabe cuáles guardó (`guardada_en`, 13 dic 2026): esas no salen en su semana. Y, para «Tus programas» (14 dic 2026), lo que paga, por dónde y si ya la canceló. */
   const { data: sesion } = await supabase.auth.getSession();
   const uid = sesion?.session?.user?.id;
   if (!uid) return [];
-  const { data: vivas, error: errVivas } = await supabase.from('compras').select('id, guardada_en')
+  const { data: vivas, error: errVivas } = await supabase.from('compras').select('id, guardada_en, cancelada_en, canal, precio_mxn')
     .eq('atleta_id', uid).in('estado', ['activa', 'gracia', 'vencida', 'por_armar']);
   if (errVivas) throw errVivas;
   if (!vivas?.length) return [];
   const { data, error } = await supabase.functions.invoke('programa-comprado', { body: {} });
   if (error) throw error;
-  const guardadas = new Map(vivas.map((c) => [c.id, c.guardada_en ?? null]));
-  return (Array.isArray(data?.compras) ? data.compras : []).map((c) => ({ ...c, guardada_en: guardadas.get(c.compra_id) ?? null }));
+  const deLaBase = new Map(vivas.map((c) => [c.id, c]));
+  return (Array.isArray(data?.compras) ? data.compras : []).map((c) => {
+    const b = deLaBase.get(c.compra_id);
+    return { ...c, guardada_en: b?.guardada_en ?? null, cancelada_en: b?.cancelada_en ?? null, canal: b?.canal ?? null, precio: b?.precio_mxn ?? null };
+  });
 }
 
 /** Guarda una compra (deja de salir en Home, Entrenar, el reloj y «Tu programa») o la regresa. Solo la suya: lo cuida la base (`guarda_compra`). */
