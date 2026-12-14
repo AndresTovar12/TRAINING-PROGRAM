@@ -24,7 +24,9 @@ import { useRelojEnCurso } from '@/lib/relojApple';
 import { EntrenoEnElReloj } from '@/features/reloj/RelojSinTelefono';
 import { idDeSesionDelReloj } from '@/lib/relojSinTelefono';
 import { tecnicaCon } from '@/lib/incluye';
+import { sinDuracion } from '@/lib/sesiones';
 import { useIncluyeDelAtleta } from '@/lib/useIncluyeDelAtleta';
+import { EnlaceCambiarDeDia, useCambiarDeDia } from '@/features/training/CambiarDeDia';
 
 /**
  * Si el entreno falla por un dato que nadie previó, NO se lleva la pantalla del día: se cierra y la lista de ejercicios de siempre sigue ahí.
@@ -116,10 +118,11 @@ export function MarcarComoHecha({ alMarcar }) {
  * Ya NO hay ✕ (23 oct 2026, PDF «Botones de interacción en el entreno»: quitaba el botón para siempre y nada lo explicaba). Los botones no salen si no hay nada que entrenar (un descanso), ni cuando alguien
  * mira el plan de otra persona en solo lectura (ahí, si está hecha, solo la pastilla). `menuEnLaFila`: sin tarjeta, el «···» va junto a la pastilla. `activo`: `CuerpoDelDia` se dibuja varias veces en
  * un día con equipo, pero solo la pieza de las sesiones lleva los botones (y recoge el «Empezar» de Home).
+ * `diaQueSeVe` (`AAAA-MM-DD`): la fecha del día abierto, para «Cambiar de día» (14 dic 2026): debajo de «Iniciar entreno», solo con la sesión sin empezar.
  *
  * Es el único sitio que habla con los contextos de la app (el plan, el perfil de quien se mira, las palabras): `EntrenoDelDia` recibe todo por propiedades, para poder probarse solo.
  */
-export function useBotonesDeLaSesion({ dia, ejercicios, aspecto = null, registro, onRegistro, onFormato, sesionId, oneRMs, autor = null, activo = true, menuEnLaFila = false }) {
+export function useBotonesDeLaSesion({ dia, ejercicios, aspecto = null, registro, onRegistro, onFormato, sesionId, oneRMs, autor = null, activo = true, menuEnLaFila = false, diaQueSeVe = null }) {
   const { resolveExercise, medias, programaActivo, claveDe } = usePlan();
   const { perfil, soloLectura, userId } = usePerfilDeLaVista();
   const { salud, coach } = usePalabras();
@@ -244,6 +247,12 @@ export function useBotonesDeLaSesion({ dia, ejercicios, aspecto = null, registro
   const conMenu = conBotones && (estado === 'curso' || estado === 'hecha');
   const abreMenu = () => setMenu(true);
 
+  // «Cambiar de día»: pasa esta sesión a otro día, sin mover el plan. Sin empezar y sin un entreno corriendo en el reloj.
+  const cambiarDeDia = useCambiarDeDia();
+  const nombreDeLaSesion = sinDuracion(dia?.name || '');
+  const enlaceDeDia = conBotones && estado === 'sin' && !enElReloj && programaActivo && cambiarDeDia?.puede(programaActivo, sesionId, diaQueSeVe)
+    ? <EnlaceCambiarDeDia nombre={nombreDeLaSesion} onClick={() => cambiarDeDia.abre({ programa: programaActivo, id: sesionId })} /> : null;
+
   const palabras = palabrasDelEntreno(salud);
   let boton = null;
   if (estado === 'hecha') {
@@ -301,8 +310,12 @@ export function useBotonesDeLaSesion({ dia, ejercicios, aspecto = null, registro
             </span>
           )}
         </button>
+        {enlaceDeDia && <div style={{ display: 'flex', margin: '-6px 0 -4px' }}>{enlaceDeDia}</div>}
       </div>
     );
+  } else if (enlaceDeDia) {
+    // Una sesión sin nada que guiar (solo «Marcar como hecha») también se puede cambiar de día.
+    boton = <div style={{ display: 'flex', margin: '-6px 0 8px' }}>{enlaceDeDia}</div>;
   }
 
   // La nota, en una línea gris dentro de la tarjeta (dos renglones como mucho). Con botones se toca para editarla.
