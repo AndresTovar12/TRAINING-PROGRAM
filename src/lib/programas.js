@@ -3,7 +3,7 @@ import {
   claveDeDia, esDescanso, diasDeEstaSemana, isoWeekKey, selloDelPlan, semanasEnOrden, semanasEntre, sessionId,
 } from '@/lib/training-utils';
 import { minutosDelNombre, sesionQueRepite, sesionesDelTitulo, sinDuracion, textoDeSesiones } from '@/lib/sesiones';
-import { cambiosDeDia, cambiosDelDia, cambiosQueYaNoValen, diaConMes, lineaDelPlan, lunesDePosicion, movimientoDe, posicionEnFecha } from '@/lib/cambiosDeDia';
+import { cambiosDeDia, cambiosDelDia, cambiosQueYaNoValen, lineaDelPlan, lunesDePosicion, movimientoDe, posicionEnFecha } from '@/lib/cambiosDeDia';
 import { lunesDe, sumaDias } from '@/lib/metricas/forma';
 import { esDeSalud } from '@/lib/palabras';
 import { LT, oficioCorto } from '@/lib/theme';
@@ -391,7 +391,7 @@ export function entradasDeHoy(programas, store, hoy = new Date()) {
  * de la sesión del fisio sería una contradicción.
  *
  * LO QUE EL ATLETA CAMBIÓ DE DÍA (14 dic 2026, `lib/cambiosDeDia.js`) sale en su día nuevo, al final, con `era` (el que le tocaba), aunque venga de otra semana. El día de donde
- * se fue lo dice en `seFueron` ([{ programa, id, day, a }]). Cada día trae también su `fecha` (`AAAA-MM-DD`).
+ * se fue lo dice en `seFueron` ([{ programa, id, day, a }]; solo lo enseña «Tu calendario»). Cada día trae también su `fecha` (`AAAA-MM-DD`).
  *
  * `calendario` («Tu calendario»): cada programa sale solo en las semanas que de verdad tiene, antes y después de hoy: sin repetir la última cuando ya se acabó. La semana que la
  * ventana de uno comprado aún no abre no trae sesiones: el resultado lleva `cerrados` ([{ programa, abre }], ver `abreEl`).
@@ -480,8 +480,6 @@ export function abreEl(programa, store, pos) {
   return linea && !linea.semanal ? lunesDePosicion(linea, pos - ventana) : null;
 }
 
-/** Lo que se dice en un día que se quedó vacío: ["“Técnica de carrera” pasó al martes 15 dic"]. `seFueron`: lo de `semanaUnificada`. */
-export const lineasDeLoQueSeFue = (seFueron) => (seFueron ?? []).map((x) => `“${sinDuracion(x.day?.name || '') || 'Tu entreno'}” pasó al ${diaConMes(x.a)}`);
 
 /**
  * El resumen de la semana para la tarjeta «Tu semana» de «Hoy», con lo de todos
@@ -500,8 +498,6 @@ export function resumenDeLaSemana(dias, filtro = null) {
       sesiones: reales.length,
       name: reales.map((f) => textoDeSesiones(sesionesDelTitulo(f.day))).filter(Boolean).join(' + ') || null,
       dayIdx: reales[0]?.idx ?? null,
-      // Lo que el atleta pasó de este día a otro (para decirlo si se quedó vacío).
-      seFueron: (d.seFueron ?? []).filter((x) => !filtro || autorDe(x.programa) === filtro),
     };
   });
   const hoy = days.findIndex((d) => d.isToday);

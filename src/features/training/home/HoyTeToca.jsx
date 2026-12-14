@@ -7,7 +7,7 @@ import { aspectoDelTipo } from '@/lib/aspectoDelTipo';
 import { etiquetaDePrograma } from '@/lib/programas';
 import { useRelojEmparejado } from '@/lib/entrenasCon';
 import EntrenasCon from '@/features/training/home/EntrenasCon';
-import { EnlaceCambiarDeDia } from '@/features/training/CambiarDeDia';
+import { EnlaceCambiarDeDia, IconoCambiarDeDia } from '@/features/training/CambiarDeDia';
 
 /**
  * La tarjeta azul «Hoy te toca» de Home (reestructura visual, 15 oct 2026). Sustituye al «cartel» del 9 oct
@@ -80,34 +80,6 @@ function IconoDeSesion({ day, hecha = false, chico = false }) {
   );
 }
 
-/**
- * «● Cancha · 4 ejercicios · 60 min»: el punto va del color del tipo. Cada pedazo corto («4 ejercicios») es una unidad que no se parte; el punto viaja pegado
- * a la primera unidad y el «·» a la última de su pedazo, así ningún renglón empieza con «·» ni se queda con el punto solo.
- */
-function Meta({ color, partes }) {
-  if (!partes.length) return null;
-  const unidades = partes.flatMap((parte, i) => {
-    const texto = String(parte);
-    const separador = i < partes.length - 1 ? ' ·' : '';
-    if (texto.length <= 20) return [texto + separador];
-    const palabras = texto.split(/\s+/);
-    return palabras.map((w, j) => w + (j === palabras.length - 1 ? separador : ''));
-  });
-  return (
-    <span className="texto-largo" style={{ display: 'block', fontSize: 14, fontWeight: 600, lineHeight: 1.4, opacity: 0.88, marginTop: 3, ...NUM_STYLE }}>
-      {unidades.map((u, i) => (
-        <Fragment key={i}>
-          {i > 0 && ' '}
-          <span style={{ whiteSpace: u.length <= 24 ? 'nowrap' : 'normal' }}>
-            {i === 0 && color && <i aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: color, marginRight: 6, verticalAlign: 'middle' }} />}
-            {u}
-          </span>
-        </Fragment>
-      ))}
-    </span>
-  );
-}
-
 export const botonBlanco = {
   flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 54, borderRadius: 18, border: 'none',
   background: '#fff', color: '#1E40E0', fontFamily: FONT, fontSize: 17, fontWeight: 800, cursor: 'pointer', boxShadow: '0 10px 22px rgba(4,12,70,0.28)',
@@ -131,6 +103,22 @@ function BotonDeMas({ abierta, faltan, onClick }) {
   );
 }
 
+/** «Reprogramado – sáb 19» debajo del nombre (14 dic 2026): el atleta la cambió de día. `onClick`: abre su hoja de «Cambiar de día» (sin él solo se lee). */
+function Reprogramado({ texto, onClick, estilo }) {
+  const Caja = onClick ? 'button' : 'span';
+  return (
+    <Caja
+      type={onClick ? 'button' : undefined} onClick={onClick} aria-label={onClick ? `${texto}. Cambiar de día` : undefined} className={onClick ? 'kp-press' : undefined}
+      style={{
+        display: 'flex', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: onClick ? 28 : undefined, padding: 0, border: 'none', background: 'transparent',
+        fontFamily: FONT, fontSize: 13, fontWeight: 700, color: '#FFC58A', cursor: onClick ? 'pointer' : 'default', touchAction: 'manipulation', ...NUM_STYLE, ...estilo,
+      }}
+    >
+      <IconoCambiarDeDia size={14} />{texto}
+    </Caja>
+  );
+}
+
 /** Una raya fina entre sesiones. */
 const Raya = () => <i aria-hidden="true" style={{ display: 'block', height: 1, background: 'rgba(255,255,255,0.16)' }} />;
 
@@ -140,7 +128,9 @@ const Raya = () => <i aria-hidden="true" style={{ display: 'block', height: 1, b
  *
  * `onCambiarDeDia` (de cada sesión, 14 dic 2026): el enlace «Cambiar de día» debajo de SUS botones; sin él no sale (empezada, hecha o sin a dónde moverla). La tarjeta crece hacia abajo.
  *
- * Cada sesión: [ícono + nombre + meta] en una fila y, DEBAJO, su botón de ancho completo. El nombre nunca comparte renglón con un botón.
+ * Sin la línea «● Cancha · 60 min» bajo el nombre (14 dic 2026, decisión de Andrés): el tipo ya lo dice el ícono.
+ *
+ * Cada sesión: [ícono + nombre] en una fila y, DEBAJO, su botón de ancho completo. El nombre nunca comparte renglón con un botón.
  */
 export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAbrir, cuando, estilo }) {
   const [abierta, setAbierta] = useState(false);
@@ -169,7 +159,7 @@ export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAb
                 <IconoDeSesion day={s.day} hecha={cadaUna ? s.hecha : completada} chico={visibles.length > 1} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <NombreDeSesion texto={s.nombre} desde={bajar} lineas={lineas} />
-                  <Meta color={aspectoDelTipo(s.day).color} partes={s.meta ?? []} />
+                  {s.reprogramado && <Reprogramado {...s.reprogramado} estilo={{ marginTop: 6 }} />}
                 </div>
               </div>
               {cadaUna && (
@@ -207,11 +197,12 @@ export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAb
  * quien la puso (Andrés, 1 oct 2026: «el programa es un todo; la autoría es etiqueta»).
  * `entradas`: las de `entradasDeHoy` ({ programa, day, dayIdx, partes: [{ nombre, ejercicios, minutos, hecha }] }).
  * `cambiarDeDia(entrada)`: devuelve qué hace el enlace «Cambiar de día» de esa entrada, o `null` si no lleva.
+ * `reprogramadoDe(entrada)`: su marca «Reprogramado – sáb 19» (`{ texto, onClick }`) o `null`. Va justo debajo de su fila: la fila entera ya es un botón.
  *
  * Cada fila es un botón entero. Arriba una franja con [ícono · quién la puso · el play redondo] y DEBAJO el nombre con todo el ancho de la fila:
  * antes el nombre compartía renglón con el ícono y el play y quedaba en una columna de ~110 px.
  */
-export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, estilo, cambiarDeDia = null }) {
+export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, estilo, cambiarDeDia = null, reprogramadoDe = null }) {
   const [abierta, setAbierta] = useState(false);
   const conReloj = useRelojEmparejado();
   const filas = entradas.flatMap((e) => e.partes.map((p) => ({ e, p })));
@@ -223,7 +214,6 @@ export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, es
     <Marco etiqueta={otroDia ? etiquetaDeHoy(filas.length, todas, cuando) : null} punto={todas ? '#7CF0C5' : '#FFB547'} fecha={cuando?.fecha} estilo={estilo}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: otroDia ? 16 : 0 }}>
         {visibles.map(({ e, p }) => {
-          const meta = [p.minutos || null].filter(Boolean);
           const autor = conAutor ? etiquetaDePrograma(e.programa) : null;
           const alCambiar = p.hecha ? null : cambiarDeDia?.(e);
           return (
@@ -256,12 +246,12 @@ export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, es
               </span>
               <span style={{ display: 'block', width: '100%', minWidth: 0 }}>
                 <NombreDeSesion texto={p.nombre} en="span" tamanos={[21, 19, 18, 17]} umbrales={[24, 44, 70]} desde={visibles.length >= 3 ? 1 : 0} lineas={visibles.length >= 3 ? 2 : 3} />
-                <Meta color={null} partes={meta} />
               </span>
             </button>
             {/* «Entrenas con», a un lado de la fila (la fila entera ya es un botón: no puede llevar otro adentro). */}
             {conReloj && !p.hecha && e.id && <EntrenasCon sesionId={e.id} nombre={p.nombre} unSolo={filas.length === 1} radio={20} />}
             </div>
+            {reprogramadoDe?.(e) && <Reprogramado {...reprogramadoDe(e)} estilo={{ margin: '8px 0 0 12px' }} />}
             {alCambiar && <EnlaceCambiarDeDia blanco nombre={p.nombre} onClick={alCambiar} />}
             </div>
           );
@@ -278,9 +268,8 @@ const TITULO_EN_CALMA = { tamanos: [26, 22, 19, 17], umbrales: [20, 34, 52] };
 /**
  * Hoy no entrena: la misma tarjeta, en calma. Dice qué sigue y lleva a su plan.
  * `siguiente`: «Sigue: viernes · Lower Strength», o null (entonces sale `vacia`).
- * `seFueron`: renglones de lo que el atleta pasó de este día a otro («“Técnica de carrera” pasó al martes 15 dic»); van en lugar de los otros.
  */
-export function HoyDescansas({ titulo, siguiente, vacia, boton, onVerPlan, cuando, estilo, seFueron = [] }) {
+export function HoyDescansas({ titulo, siguiente, vacia, boton, onVerPlan, cuando, estilo }) {
   return (
     <Marco etiqueta="Descanso" punto="#9DB4FF" fecha={cuando?.fecha} estilo={estilo}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 18 }}>
@@ -289,10 +278,7 @@ export function HoyDescansas({ titulo, siguiente, vacia, boton, onVerPlan, cuand
         </span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <NombreDeSesion texto={titulo} {...TITULO_EN_CALMA} />
-          {seFueron.map((linea) => (
-            <span key={linea} className="texto-largo" style={{ display: 'block', fontSize: 14, fontWeight: 600, lineHeight: 1.4, opacity: 0.85, marginTop: 3 }}>{linea}</span>
-          ))}
-          {!seFueron.length && (siguiente ?? vacia) && <span className="texto-largo" style={{ display: 'block', fontSize: 14, fontWeight: 600, lineHeight: 1.4, opacity: 0.85, marginTop: 3 }}>{pegaSeparadores(siguiente ?? vacia)}</span>}
+          {(siguiente ?? vacia) && <span className="texto-largo" style={{ display: 'block', fontSize: 14, fontWeight: 600, lineHeight: 1.4, opacity: 0.85, marginTop: 3 }}>{pegaSeparadores(siguiente ?? vacia)}</span>}
         </div>
       </div>
       <button type="button" className="kp-press" onClick={onVerPlan} style={{ ...botonBlanco, width: '100%', marginTop: 20 }}>

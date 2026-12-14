@@ -5,7 +5,7 @@ import HojaFlotante from '@/components/HojaFlotante';
 import { useAppState } from '@/contexts/AppStateContext';
 import { usePalabras } from '@/contexts/PalabrasContext';
 import { useCambiarDeDia } from '@/features/training/CambiarDeDia';
-import { DeQuien, DiaDeLaSemana, RenglonCerrado, RenglonDeSesion } from '@/features/training/programa/RenglonDeSesion';
+import { DeQuien, DiaDeLaSemana, RenglonCerrado, RenglonDeSesion, RenglonQueSeFue } from '@/features/training/programa/RenglonDeSesion';
 import { aFecha, diaConMes, fechaCorta, fechasDeSemana } from '@/lib/cambiosDeDia';
 import { diasEntre, lunesDe, sumaDias } from '@/lib/metricas/forma';
 import { duenoDelPrograma, limitesDelCalendario, nombreCorto, rolDelPrograma, semanaUnificada } from '@/lib/programas';
@@ -15,7 +15,7 @@ import { mandaSesiones } from '@/lib/tuPrograma';
 import { FONT, KP, LT, NUM_STYLE, UI } from '@/lib/theme';
 
 /* «TU CALENDARIO» (14 dic 2026, tableros 3.1 y 3.2): todos los entrenos de todos los programas, por semana o por mes, del primer inicio al último final. Tocar uno abre la hoja
-   «Cambiar de día», con «Abrir entreno». Quien no puede cambiar nada (su coach mirando la app) va directo al entreno. */
+   «Cambiar de día», con «Abrir entreno». Es el único lugar que enseña, tenue y en su día de antes, lo que el atleta pasó a otro día (segunda vuelta). Quien no puede cambiar nada (su coach mirando la app) va directo al entreno. */
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const LARGOS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
@@ -72,13 +72,14 @@ export default function TuCalendario({ programas, hoy, alCerrar, atras, alIr }) 
       autor={conAutor ? <DeQuien nombre={nombreCorto(duenoDelPrograma(f.programa, coach)?.full_name) || rolDelPrograma(f.programa)} color={f.programa.color ?? LT.blue} /> : null}
     />
   );
+  const seFue = (x) => <RenglonQueSeFue key={`${x.programa.id}-${x.id}`} day={x.day} a={x.a} onClick={cambiarDeDia ? () => cambiarDeDia.abre({ programa: x.programa, id: x.id, conAbrir: true }) : undefined} />;
   const cerrado = (c, primero) => <RenglonCerrado key={c.programa.id} titulo={c.programa.title} texto={`Se abre el ${fechaCorta(c.abre)}`} primero={primero} />;
   const caja = { background: UI.tarjeta, borderRadius: UI.rGrupo, boxShadow: UI.sombraGrupo, overflow: 'hidden' };
 
   let cuerpo;
   if (vista === 'semana') {
     const { dias, cerrados } = laSemana;
-    const conSesion = dias.filter((d) => d.fuentes.length);
+    const conSesion = dias.filter((d) => d.fuentes.length || d.seFueron.length);
     cuerpo = (
       <>
         <div style={{ ...caja, display: 'flex', alignItems: 'center', padding: 4 }}>
@@ -90,7 +91,7 @@ export default function TuCalendario({ programas, hoy, alCerrar, atras, alIr }) 
           <Flecha icono={ChevronRight} etiqueta="Semana siguiente" onClick={() => setLunes(sumaDias(lunes, 7))} apagada={lunes >= hasta} />
         </div>
         <div key={lunes} className="animate-fade-in" style={{ ...caja, padding: '4px 16px' }}>
-          {conSesion.map((d, i) => <DiaDeLaSemana key={d.clave} clave={d.clave} numero={d.numero} esHoy={d.fecha === hoyTexto} primero={i === 0}>{d.fuentes.map((f) => renglon(f, d.fecha))}</DiaDeLaSemana>)}
+          {conSesion.map((d, i) => <DiaDeLaSemana key={d.clave} clave={d.clave} numero={d.numero} esHoy={d.fecha === hoyTexto} primero={i === 0}>{d.fuentes.map((f) => renglon(f, d.fecha))}{d.seFueron.map(seFue)}</DiaDeLaSemana>)}
           {cerrados.map((c, i) => cerrado(c, !conSesion.length && i === 0))}
           {!conSesion.length && !cerrados.length && <p style={{ margin: 0, padding: '14px 0', fontSize: 15, fontWeight: 500, color: LT.text2 }}>Sin sesiones esta semana</p>}
         </div>
@@ -99,6 +100,7 @@ export default function TuCalendario({ programas, hoy, alCerrar, atras, alIr }) 
   } else {
     const [anio, nMes] = mes.split('-').map(Number);
     const delDia = laSemana.dias.find((d) => d.fecha === elegido)?.fuentes ?? [];
+    const seFueronDelDia = laSemana.dias.find((d) => d.fecha === elegido)?.seFueron ?? [];
     const k = diasEntre(lunesDe(elegido), elegido);
     const titulo = `${LARGOS[k]} ${Number(elegido.slice(8))} de ${MESES[Number(elegido.slice(5, 7)) - 1].toLowerCase()}`;
     cuerpo = (
@@ -141,8 +143,9 @@ export default function TuCalendario({ programas, hoy, alCerrar, atras, alIr }) 
           <h3 aria-live="polite" style={{ margin: '6px 4px 8px', fontSize: 16, fontWeight: 700, color: KP.ink }}>{elegido === hoyTexto ? `Hoy, ${titulo}` : titulo.charAt(0).toUpperCase() + titulo.slice(1)}</h3>
           <div style={{ ...caja, padding: '0 16px' }}>
             {delDia.map((f, i) => <div key={`${f.programa.id}-${f.id}`} style={{ padding: '7px 0', boxShadow: i ? 'inset 0 1px 0 #F0F1F4' : 'none' }}>{renglon(f, elegido)}</div>)}
-            {laSemana.cerrados.map((c, i) => cerrado(c, !delDia.length && i === 0))}
-            {!delDia.length && !laSemana.cerrados.length && <p style={{ margin: 0, padding: '15px 0', fontSize: 15, fontWeight: 500, color: LT.text2 }}>Sin sesiones este día</p>}
+            {seFueronDelDia.map((x, i) => <div key={`${x.programa.id}-${x.id}`} style={{ padding: '7px 0', boxShadow: i || delDia.length ? 'inset 0 1px 0 #F0F1F4' : 'none' }}>{seFue(x)}</div>)}
+            {laSemana.cerrados.map((c, i) => cerrado(c, !delDia.length && !seFueronDelDia.length && i === 0))}
+            {!delDia.length && !seFueronDelDia.length && !laSemana.cerrados.length && <p style={{ margin: 0, padding: '15px 0', fontSize: 15, fontWeight: 500, color: LT.text2 }}>Sin sesiones este día</p>}
           </div>
         </div>
       </>
