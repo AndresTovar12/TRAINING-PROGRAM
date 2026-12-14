@@ -49,7 +49,7 @@ export default function PaginaDeSesionGlobal({ alVerEnElPlan }) {
     return () => window.removeEventListener(AVISO_ABRE_SESION, alPedir);
   }, []);
   const estado = useEstadoOpcional();
-  const { programas } = usePlan();
+  const { conGuardados: programas } = usePlan(); // también lo de un plan comprado que ya guardó
   const { perfil, userId, soloLectura } = usePerfilDeLaVista();
   const registro = pedido ? registroDe(estado, pedido.almacen, pedido.id) : null;
   const programa = useMemo(() => (pedido ? programaDelAlmacen(programas, pedido.almacen) : null), [pedido, programas]);
@@ -74,7 +74,7 @@ export default function PaginaDeSesionGlobal({ alVerEnElPlan }) {
       atletaId={userId} almacen={pedido.almacen} registro={registro} sesionId={pedido.id} nombre={nombre} dia={dia} tipo={tipo} color={color}
       coachId={programa?.profesionalId ?? null} unidadPeso={perfil?.unidad_peso || 'kg'}
       recien={!!pedido.recien} conStickers={!!pedido.stickers} alCerrar={cerrar} puedeBorrar={!soloLectura}
-      alVerEnElPlan={lugar && alVerEnElPlan ? () => { cerrar(); alVerEnElPlan(programa, lugar); } : null}
+      alVerEnElPlan={lugar && alVerEnElPlan && !programa.guardado ? () => { cerrar(); alVerEnElPlan(programa, lugar); } : null}
     />
   );
   return programa ? <ComoPrograma programa={programa}>{pagina}</ComoPrograma> : pagina;

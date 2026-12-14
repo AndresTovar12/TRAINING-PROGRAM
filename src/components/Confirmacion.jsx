@@ -22,6 +22,9 @@ import PantallaCompleta from '@/components/PantallaCompleta';
  *
  * Devuelve `true` si la persona confirma y `false` si cancela, cierra con
  * Escape o toca fuera. Nunca lanza.
+ *
+ * Con `enlace` (un texto) no lleva «Cancelar»: el botón va a todo lo ancho, el
+ * enlace debajo, y tocarlo devuelve 'enlace'. Se cierra con Escape o tocando fuera.
  */
 
 const Ctx = createContext(null);
@@ -48,6 +51,7 @@ export function ConfirmacionProvider({ children }) {
         confirmar: texto.confirmar || 'Sí, continuar',
         cancelar: texto.cancelar || 'Cancelar',
         peligro: !!texto.peligro,
+        enlace: texto.enlace || '',
       });
     });
   }, []);
@@ -117,8 +121,8 @@ export function ConfirmacionProvider({ children }) {
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 9 }}>
-              <button
+            <div style={{ display: 'flex', gap: 9, flexDirection: abierta.enlace ? 'column' : 'row' }}>
+              {!abierta.enlace && <button
                 type="button"
                 onClick={() => cierra(false)}
                 className="kp-press"
@@ -129,7 +133,7 @@ export function ConfirmacionProvider({ children }) {
                 }}
               >
                 {abierta.cancelar}
-              </button>
+              </button>}
               <button
                 ref={botonRef}
                 type="button"
@@ -143,6 +147,16 @@ export function ConfirmacionProvider({ children }) {
               >
                 {abierta.confirmar}
               </button>
+              {abierta.enlace && (
+                <button
+                  type="button"
+                  onClick={() => cierra('enlace')}
+                  className="kp-press"
+                  style={{ minHeight: 44, border: 'none', background: 'none', cursor: 'pointer', color: KP.blue, fontFamily: FONT, fontSize: 14.5, fontWeight: 700 }}
+                >
+                  {abierta.enlace}
+                </button>
+              )}
             </div>
           </div>
         </PantallaCompleta>
