@@ -80,34 +80,6 @@ function IconoDeSesion({ day, hecha = false, chico = false }) {
   );
 }
 
-/**
- * «● Cancha · 4 ejercicios · 60 min»: el punto va del color del tipo. Cada pedazo corto («4 ejercicios») es una unidad que no se parte; el punto viaja pegado
- * a la primera unidad y el «·» a la última de su pedazo, así ningún renglón empieza con «·» ni se queda con el punto solo.
- */
-function Meta({ color, partes }) {
-  if (!partes.length) return null;
-  const unidades = partes.flatMap((parte, i) => {
-    const texto = String(parte);
-    const separador = i < partes.length - 1 ? ' ·' : '';
-    if (texto.length <= 20) return [texto + separador];
-    const palabras = texto.split(/\s+/);
-    return palabras.map((w, j) => w + (j === palabras.length - 1 ? separador : ''));
-  });
-  return (
-    <span className="texto-largo" style={{ display: 'block', fontSize: 14, fontWeight: 600, lineHeight: 1.4, opacity: 0.88, marginTop: 3, ...NUM_STYLE }}>
-      {unidades.map((u, i) => (
-        <Fragment key={i}>
-          {i > 0 && ' '}
-          <span style={{ whiteSpace: u.length <= 24 ? 'nowrap' : 'normal' }}>
-            {i === 0 && color && <i aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: color, marginRight: 6, verticalAlign: 'middle' }} />}
-            {u}
-          </span>
-        </Fragment>
-      ))}
-    </span>
-  );
-}
-
 export const botonBlanco = {
   flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 54, borderRadius: 18, border: 'none',
   background: '#fff', color: '#1E40E0', fontFamily: FONT, fontSize: 17, fontWeight: 800, cursor: 'pointer', boxShadow: '0 10px 22px rgba(4,12,70,0.28)',
@@ -156,7 +128,9 @@ const Raya = () => <i aria-hidden="true" style={{ display: 'block', height: 1, b
  *
  * `onCambiarDeDia` (de cada sesión, 14 dic 2026): el enlace «Cambiar de día» debajo de SUS botones; sin él no sale (empezada, hecha o sin a dónde moverla). La tarjeta crece hacia abajo.
  *
- * Cada sesión: [ícono + nombre + meta] en una fila y, DEBAJO, su botón de ancho completo. El nombre nunca comparte renglón con un botón.
+ * Sin la línea «● Cancha · 60 min» bajo el nombre (14 dic 2026, decisión de Andrés): el tipo ya lo dice el ícono.
+ *
+ * Cada sesión: [ícono + nombre] en una fila y, DEBAJO, su botón de ancho completo. El nombre nunca comparte renglón con un botón.
  */
 export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAbrir, cuando, estilo }) {
   const [abierta, setAbierta] = useState(false);
@@ -185,7 +159,6 @@ export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAb
                 <IconoDeSesion day={s.day} hecha={cadaUna ? s.hecha : completada} chico={visibles.length > 1} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <NombreDeSesion texto={s.nombre} desde={bajar} lineas={lineas} />
-                  <Meta color={aspectoDelTipo(s.day).color} partes={s.meta ?? []} />
                   {s.reprogramado && <Reprogramado {...s.reprogramado} estilo={{ marginTop: 6 }} />}
                 </div>
               </div>
@@ -241,7 +214,6 @@ export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, es
     <Marco etiqueta={otroDia ? etiquetaDeHoy(filas.length, todas, cuando) : null} punto={todas ? '#7CF0C5' : '#FFB547'} fecha={cuando?.fecha} estilo={estilo}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: otroDia ? 16 : 0 }}>
         {visibles.map(({ e, p }) => {
-          const meta = [p.minutos || null].filter(Boolean);
           const autor = conAutor ? etiquetaDePrograma(e.programa) : null;
           const alCambiar = p.hecha ? null : cambiarDeDia?.(e);
           return (
@@ -274,7 +246,6 @@ export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, es
               </span>
               <span style={{ display: 'block', width: '100%', minWidth: 0 }}>
                 <NombreDeSesion texto={p.nombre} en="span" tamanos={[21, 19, 18, 17]} umbrales={[24, 44, 70]} desde={visibles.length >= 3 ? 1 : 0} lineas={visibles.length >= 3 ? 2 : 3} />
-                <Meta color={null} partes={meta} />
               </span>
             </button>
             {/* «Entrenas con», a un lado de la fila (la fila entera ya es un botón: no puede llevar otro adentro). */}
