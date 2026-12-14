@@ -1,4 +1,4 @@
-import { Check, Lock } from 'lucide-react';
+import { Check, CornerUpRight, Lock } from 'lucide-react';
 import { aspectoDelTipo } from '@/lib/aspectoDelTipo';
 import { diaConMes, textoReprogramado } from '@/lib/cambiosDeDia';
 import { sinDuracion } from '@/lib/sesiones';
@@ -34,6 +34,27 @@ export function RenglonDeSesion({ fuente, pasada = false, autor = null, fecha = 
       {autor}
       {fuente.hecha && <span title="Hecha" style={{ ...redonda, background: KP.mint, color: '#fff' }}><Check size={12} strokeWidth={3.4} aria-hidden="true" /></span>}
       {sinHacer && <span title="Sin hacer" style={{ ...redonda, border: '2px solid #D5D9E2' }} /> /* estilo-ok: el aro de «pasó sin hacerse» (diseño aprobado) */}
+    </Caja>
+  );
+}
+
+/** Lo que el atleta pasó de este día a otro (solo en «Tu calendario»): tenue, con la flecha que sale y, debajo, «Reprogramado – mar 15». Tocarlo abre su hoja. */
+export function RenglonQueSeFue({ day, a, onClick }) {
+  const nombre = nombreDeLaSesion(day);
+  const Caja = onClick ? 'button' : 'div';
+  return (
+    <Caja
+      type={onClick ? 'button' : undefined} onClick={onClick} className={onClick ? 'kp-press' : undefined} aria-label={onClick ? `${nombre}: pasó al ${diaConMes(a)}` : undefined}
+      style={{
+        display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 36, padding: 0, border: 'none', background: 'transparent', textAlign: 'left', fontFamily: FONT,
+        cursor: onClick ? 'pointer' : 'default', touchAction: 'manipulation',
+      }}
+    >
+      <span aria-hidden="true" style={{ display: 'grid', flexShrink: 0, color: '#B4BAC6' }}><CornerUpRight size={18} strokeWidth={2.2} /></span>
+      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+        <span style={{ fontSize: 15, fontWeight: 500, color: KP.ink3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nombre}</span>
+        <span style={{ fontSize: 12.5, fontWeight: 700, color: '#5B616E', marginTop: 2, ...NUM_STYLE }}>{textoReprogramado(a)}</span>
+      </span>
     </Caja>
   );
 }

@@ -59,10 +59,10 @@ prueba('Home: hoy ya no sale, y sale el martes 15 junto a lo de ese día', () =>
   assert.deepEqual(deHoy([coach, fisio], movida, hoy), ['Control 1']);
   assert.deepEqual(deHoy([coach, fisio], movida, el(15)), ['Velocidad 3', 'Técnica 2']);
 });
-prueba('Home: la tira cuenta una menos hoy y el día dice a dónde se fue', () => {
+prueba('Home: la tira cuenta una menos hoy; a dónde se fue solo lo sabe el calendario', () => {
   const r = P.resumenDeLaSemana(P.semanaUnificada([coach], movida, { hoy }));
   assert.deepEqual(r.days.map((d) => d.sesiones), [1, 1, 0, 0, 0, 0, 0]);
-  assert.deepEqual(r.days[5].seFueron.map((x) => [x.day.name, x.a]), [['Técnica 2', '2026-12-15']]);
+  assert.deepEqual(P.semanaUnificada([coach], movida, { hoy })[5].seFueron.map((x) => [x.day.name, x.a]), [['Técnica 2', '2026-12-15']]);
   assert.equal(C.diaConMes('2026-12-15'), 'martes 15 dic');
   assert.deepEqual(P.resumenDeLaSemana(P.semanaUnificada([coach], movida, { hoy: el(19) })).days.map((d) => d.sesiones), [1, 2, 0, 0, 0, 1, 0]);
 });
