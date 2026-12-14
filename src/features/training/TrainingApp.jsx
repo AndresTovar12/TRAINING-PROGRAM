@@ -66,7 +66,7 @@ import {
   normalizaDia, resumenDeLaSemana, semanaUnificada, claveDeCursor, cursorDePrograma, programaBase, programasAparte,
   cambiosDePrograma, lineasDeLoQueSeFue, planConSuPuntero, sesionesDeHoy,
 } from '@/lib/programas';
-import { aFecha, lineaDelPlan, sesionEnElPlan } from '@/lib/cambiosDeDia';
+import { aFecha, lineaDelPlan, sesionEnElPlan, textoReprogramado } from '@/lib/cambiosDeDia';
 import { CambiarDeDiaProvider, useCambiarDeDia } from '@/features/training/CambiarDeDia';
 import FichaEjercicio from '@/features/training/FichaEjercicio';
 import TarjetaDeSesion from '@/features/training/TarjetaDeSesion';
@@ -775,8 +775,11 @@ const tarjetasDelDia = (day) => {
  */
 const CuerpoDelDia = ({
   phase, week, dayIdx: selectedIdx, sessionsData, updateSession, oneRMs,
-  partes, entarjetas = false, abiertasPorDefecto, autor = null, fecha, diaQueSeVe = null,
+  partes, entarjetas = false, abiertasPorDefecto, autor = null, fecha, diaQueSeVe = null, era = null,
 }) => {
+  // Reprogramada (`era`: el día que le tocaba): la tarjeta lo dice arriba, y tocarlo abre su hoja de «Cambiar de día».
+  const { programaActivo } = usePlan();
+  const cambiarDeDia = useCambiarDeDia();
   const { t } = usePalabras();
   const idDeSesion = useIdDeSesion(fecha);
   const phaseColor = phase.color || LT.blue;
@@ -852,6 +855,7 @@ const CuerpoDelDia = ({
         onAlternar={() => setOpenBlocks((p) => ({ ...p, dia: !(p.dia ?? abiertaSola) }))}
         onMenu={control.conMenu ? control.abreMenu : null}
         nombre={nombre} detalle={detalle} autor={autor}
+        reprogramado={era ? { texto: textoReprogramado(era), onTocar: cambiarDeDia && programaActivo ? () => cambiarDeDia.abre({ programa: programaActivo, id: selectedId }) : null } : null}
       >
         {cuerpo}
         {control.puedeMarcarHecha && <MarcarComoHecha alMarcar={control.marcarComoHecha} />}
@@ -1174,7 +1178,7 @@ const WeekDetail = ({
               día, «Tus notas» y el porqué científico— UNA sola vez y hasta abajo: igual que `PlanUnificado`. */}
           {fuentes.map((f) => (
             <CuerpoDelDia
-              key={`s-${f.id}`} phase={f.phase} week={f.week} dayIdx={f.idx} diaQueSeVe={dia.fecha}
+              key={`s-${f.id}`} phase={f.phase} week={f.week} dayIdx={f.idx} diaQueSeVe={dia.fecha} era={f.era}
               sessionsData={sessionsData} updateSession={updateSession} oneRMs={oneRMs}
               partes={['sesiones']} entarjetas abiertasPorDefecto={false}
             />
@@ -1191,7 +1195,7 @@ const WeekDetail = ({
         /* UNA sola sesión también va en tarjeta (3 dic 2026, «Despliegue de rutinas»): el mismo look que con dos, pero ABIERTA para que
            «Iniciar entreno» siga a un toque. Las notas del día salen una vez, fuera y abajo (ver `CuerpoDelDia`). */
         <CuerpoDelDia
-          key={`${llave}-${fuentes[0].id}`} phase={fuentes[0].phase} week={fuentes[0].week} dayIdx={fuentes[0].idx} diaQueSeVe={dia.fecha}
+          key={`${llave}-${fuentes[0].id}`} phase={fuentes[0].phase} week={fuentes[0].week} dayIdx={fuentes[0].idx} diaQueSeVe={dia.fecha} era={fuentes[0].era}
           sessionsData={sessionsData} updateSession={updateSession} oneRMs={oneRMs}
           entarjetas abiertasPorDefecto
         />
@@ -1240,6 +1244,7 @@ const WeekDetail = ({
  * sesiones de todos van juntas, y lo demás sale una sola vez, hasta abajo.
  */
 const FuenteDelDia = ({ fuente, store, setStore, oneRMs, partes, autor, abiertas, fecha, diaQueSeVe }) => {
+  // `fuente.era`: el atleta la cambió de día (ver `CuerpoDelDia`).
   const { programa, phase, week, idx } = fuente;
   const sessionsData = useMemo(() => registrosDe(programa, store), [programa, store]);
   const updateSession = useCallback(
@@ -1250,7 +1255,7 @@ const FuenteDelDia = ({ fuente, store, setStore, oneRMs, partes, autor, abiertas
     <CuerpoDelDia
       phase={phase} week={week} dayIdx={idx}
       sessionsData={sessionsData} updateSession={updateSession} oneRMs={oneRMs}
-      partes={partes} entarjetas abiertasPorDefecto={abiertas} autor={autor} fecha={fecha} diaQueSeVe={diaQueSeVe}
+      partes={partes} entarjetas abiertasPorDefecto={abiertas} autor={autor} fecha={fecha} diaQueSeVe={diaQueSeVe} era={fuente.era}
     />
   );
   return (
@@ -1535,6 +1540,8 @@ const HomeView = ({
   const abreEntrada = (e) => onAbrirEntrada(e, esHoyVista ? null : fechaVista);
   // «Cambiar de día» debajo de los botones de cada sesión: qué hace, o `null` si no se puede (empezada, hecha, solo lectura o sin a dónde moverla).
   const cambioDe = (e) => (cambiarDeDia?.puede(e.programa, e.id, claveDeDia(fechaVista)) ? () => cambiarDeDia.abre({ programa: e.programa, id: e.id }) : null);
+  // La marca de una que el atleta cambió de día: «Reprogramado – sáb 19». Tocarla abre su hoja.
+  const reprogramadoDe = (e) => (e.era ? { texto: textoReprogramado(e.era), onClick: cambiarDeDia ? () => cambiarDeDia.abre({ programa: e.programa, id: e.id }) : null } : null);
   const sesionesDeLaTarjeta = next
     ? (entradasDelDia.length > 1
       ? entradasDelDia.map((h, i) => {
@@ -1545,10 +1552,10 @@ const HomeView = ({
           meta: [tipoDeSesion(h.day).label, minutosDelNombre(h.day.name || '') || null].filter(Boolean),
           hecha: h.hecha,
           enMarcha: !h.hecha && Object.keys(reg?.entreno?.hechos ?? {}).length > 0,
-          onAbrir: () => abreEntrada(h), onCambiarDeDia: cambioDe(h),
+          onAbrir: () => abreEntrada(h), onCambiarDeDia: cambioDe(h), reprogramado: reprogramadoDe(h),
         };
       })
-      : [{ id: next.id, day: next.day, nombre: sessionTitle, meta: [tipoHoy, ...metaDelCartel.map((m) => m.texto).filter((x) => x !== tipoHoy)], onCambiarDeDia: cambioDe(next) }])
+      : [{ id: next.id, day: next.day, nombre: sessionTitle, meta: [tipoHoy, ...metaDelCartel.map((m) => m.texto).filter((x) => x !== tipoHoy)], onCambiarDeDia: cambioDe(next), reprogramado: reprogramadoDe(next) }])
     : [];
   const abrirLaDeHoy = next ? () => abreEntrada(next) : undefined;
   // Un entreno guiado a medias (tiene pasos hechos y la sesión no está terminada): la tarjeta dice «Seguir», no «Empezar».
@@ -1640,7 +1647,7 @@ const HomeView = ({
           {hayEquipo ? (
             entradasVista.length > 0 ? (
               <HoyTeTocaEquipo
-                entradas={entradasVista} onAbrir={abreEntrada} conAutor={conAutor} cuando={cuando} cambiarDeDia={cambioDe}
+                entradas={entradasVista} onAbrir={abreEntrada} conAutor={conAutor} cuando={cuando} cambiarDeDia={cambioDe} reprogramadoDe={reprogramadoDe}
               />
             ) : (enPausa ? null : descanso)
           ) : enPausa ? null : sesionesDeLaTarjeta.length > 0 ? (

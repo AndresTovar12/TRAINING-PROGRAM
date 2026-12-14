@@ -7,7 +7,7 @@ import { aspectoDelTipo } from '@/lib/aspectoDelTipo';
 import { etiquetaDePrograma } from '@/lib/programas';
 import { useRelojEmparejado } from '@/lib/entrenasCon';
 import EntrenasCon from '@/features/training/home/EntrenasCon';
-import { EnlaceCambiarDeDia } from '@/features/training/CambiarDeDia';
+import { EnlaceCambiarDeDia, IconoCambiarDeDia } from '@/features/training/CambiarDeDia';
 
 /**
  * La tarjeta azul «Hoy te toca» de Home (reestructura visual, 15 oct 2026). Sustituye al «cartel» del 9 oct
@@ -131,6 +131,22 @@ function BotonDeMas({ abierta, faltan, onClick }) {
   );
 }
 
+/** «Reprogramado – sáb 19» debajo del nombre (14 dic 2026): el atleta la cambió de día. `onClick`: abre su hoja de «Cambiar de día» (sin él solo se lee). */
+function Reprogramado({ texto, onClick, estilo }) {
+  const Caja = onClick ? 'button' : 'span';
+  return (
+    <Caja
+      type={onClick ? 'button' : undefined} onClick={onClick} aria-label={onClick ? `${texto}. Cambiar de día` : undefined} className={onClick ? 'kp-press' : undefined}
+      style={{
+        display: 'flex', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: onClick ? 28 : undefined, padding: 0, border: 'none', background: 'transparent',
+        fontFamily: FONT, fontSize: 13, fontWeight: 700, color: '#FFC58A', cursor: onClick ? 'pointer' : 'default', touchAction: 'manipulation', ...NUM_STYLE, ...estilo,
+      }}
+    >
+      <IconoCambiarDeDia size={14} />{texto}
+    </Caja>
+  );
+}
+
 /** Una raya fina entre sesiones. */
 const Raya = () => <i aria-hidden="true" style={{ display: 'block', height: 1, background: 'rgba(255,255,255,0.16)' }} />;
 
@@ -170,6 +186,7 @@ export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAb
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <NombreDeSesion texto={s.nombre} desde={bajar} lineas={lineas} />
                   <Meta color={aspectoDelTipo(s.day).color} partes={s.meta ?? []} />
+                  {s.reprogramado && <Reprogramado {...s.reprogramado} estilo={{ marginTop: 6 }} />}
                 </div>
               </div>
               {cadaUna && (
@@ -207,11 +224,12 @@ export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAb
  * quien la puso (Andrés, 1 oct 2026: «el programa es un todo; la autoría es etiqueta»).
  * `entradas`: las de `entradasDeHoy` ({ programa, day, dayIdx, partes: [{ nombre, ejercicios, minutos, hecha }] }).
  * `cambiarDeDia(entrada)`: devuelve qué hace el enlace «Cambiar de día» de esa entrada, o `null` si no lleva.
+ * `reprogramadoDe(entrada)`: su marca «Reprogramado – sáb 19» (`{ texto, onClick }`) o `null`. Va justo debajo de su fila: la fila entera ya es un botón.
  *
  * Cada fila es un botón entero. Arriba una franja con [ícono · quién la puso · el play redondo] y DEBAJO el nombre con todo el ancho de la fila:
  * antes el nombre compartía renglón con el ícono y el play y quedaba en una columna de ~110 px.
  */
-export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, estilo, cambiarDeDia = null }) {
+export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, estilo, cambiarDeDia = null, reprogramadoDe = null }) {
   const [abierta, setAbierta] = useState(false);
   const conReloj = useRelojEmparejado();
   const filas = entradas.flatMap((e) => e.partes.map((p) => ({ e, p })));
@@ -262,6 +280,7 @@ export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, es
             {/* «Entrenas con», a un lado de la fila (la fila entera ya es un botón: no puede llevar otro adentro). */}
             {conReloj && !p.hecha && e.id && <EntrenasCon sesionId={e.id} nombre={p.nombre} unSolo={filas.length === 1} radio={20} />}
             </div>
+            {reprogramadoDe?.(e) && <Reprogramado {...reprogramadoDe(e)} estilo={{ margin: '8px 0 0 12px' }} />}
             {alCambiar && <EnlaceCambiarDeDia blanco nombre={p.nombre} onClick={alCambiar} />}
             </div>
           );
