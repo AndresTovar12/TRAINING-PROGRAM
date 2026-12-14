@@ -25,10 +25,26 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap"
     />
-    <!-- Bricolage Grotesque (los stickers) no se pide a Google: va en public/fonts y la declara features/stickers/stickers.css, así entra en el PNG y sirve sin internet. -->
+    <!-- Bricolage Grotesque (la pantalla de carga, los stickers) no se pide a Google: va en public/fonts y la declara src/index.css, así entra en el PNG y sirve
+         sin internet. Se baja desde ya porque es la letra de lo primero que se ve. -->
+    <link rel="preload" href="/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin />
     <title>Training Lab</title>
+    <!-- LA PANTALLA DE CARGA (14 dic 2026): va aquí, y no en React, para que se pinte en el primer cuadro. La quita `src/lib/cargaDeArranque.js`, que explica
+         todo. El fondo es el de la tarjeta azul de Home (`Marco` y `UI.azul`); si se cambia algo de aquí, hay que volver a generar la imagen de arranque del
+         iPhone: `node scripts/genera-splash.mjs`. En el teléfono la letra va en `vh` (54 px en uno de 390×844): así crece igual que esa imagen, que iOS estira
+         al alto de la pantalla, y no brinca al pasar de una a otra. `width: 100vw`: cuando Home aparece sale la barra de desplazamiento y, sin eso, la capa
+         se angosta a media salida y no cae justo en la tarjeta. -->
+    <style>
+      #carga-azul { position: fixed; inset: 0; width: 100vw; z-index: 9500; display: grid; place-items: center; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; background: radial-gradient(circle at 70% 18%, rgba(160,120,255,0.38), transparent 46%), linear-gradient(140deg, #2448E8 0%, #1733B8 48%, #0D1A66 100%); }
+      #carga-azul [data-carga-letras] { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; font: 800 54px/0.9 'Bricolage Grotesque', Inter, -apple-system, system-ui, sans-serif; font-variation-settings: 'opsz' 96; letter-spacing: -0.04em; color: #fff; }
+      #carga-azul b { font-weight: 800; }
+      #carga-azul i { font-style: normal; font-weight: 500; letter-spacing: -0.02em; color: #9DB4FF; }
+      #carga-azul [data-carga-texto] { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 22px; white-space: nowrap; font: 600 14px/1.4 Inter, -apple-system, system-ui, sans-serif; font-variation-settings: normal; letter-spacing: 0; color: rgba(255,255,255,0.7); opacity: 0; transition: opacity 200ms ease-out; }
+      @media (max-width: 500px) and (orientation: portrait) { #carga-azul [data-carga-letras] { font-size: 6.398vh; } }
+    </style>
   </head>
   <body>
+    <div id="carga-azul" role="status"><div data-carga-letras><b>Training</b><i>Lab</i><span data-carga-texto></span></div></div>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
