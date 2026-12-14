@@ -401,3 +401,13 @@ Canvas «Entrenos y métricas · propuesta», pizarra «Estás viendo…», opci
 - **Escondido** usa `visibility`: sin toques ni foco. Animación en `.tl-hoy` (`index.css`); con «reducir movimiento», solo se funde.
 - **Durante una demo**, en el teléfono, no sale: ahí flota «Salir de la demo».
 - **La fecha** de arriba del título en Entrenar es lo único que dice qué día se ve (`textoDelDia`). «Semana 4» se cuenta desde el principio del plan, como «vas en la 3» de la hoja del programa. Con equipo, el título ya no repite «Hoy ·».
+
+## El programa base: un atleta sin coach con varios planes (13 dic 2026)
+
+Home y Entrenar abren un programa con lo de los demás adentro. Era siempre el del coach; sin coach, la app abría el primero de la lista sola y los otros comprados no salían en Entrenar ni en «Tu programa».
+
+- **`programaBase`** (`lib/programas.js`): el del coach; sin coach, el primero que sí tiene sesiones (uno vencido no estorba). `TrainingApp` pregunta `enBase`, ya no `esPrincipal`.
+- **«Programas aparte»** (`programasAparte`): todos los demás, menos el abierto y lo pegado. Orden fijo: coach, equipo, comprados por fecha de compra. Viendo uno aparte, el del coach también sale en la lista.
+- **Uno comprado sin nada que abrir** sale y dice «Vencido» o «En preparación», sin flecha.
+
+Prueba: `scripts/prueba-programas-sin-coach.mjs`.

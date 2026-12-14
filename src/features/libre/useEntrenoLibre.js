@@ -300,7 +300,7 @@ export function useCronometroLibre(userId) {
 /** Las sesiones del plan que terminó quien entró (fase 6): se leen de lo guardado en la cuenta, no de la base. Fuera de la app del atleta, ninguna. */
 export function useSesionesDelPlan() {
   const estado = useEstadoOpcional();
-  const programas = usePlanOpcional()?.programas;
+  const programas = usePlanOpcional()?.conGuardados;
   return useMemo(() => (estado ? sesionesDelPlan(estado, programas ?? []) : []), [estado, programas]);
 }
 
