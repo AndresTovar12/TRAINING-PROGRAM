@@ -124,6 +124,21 @@ prueba('«Reprogramado – sáb 19», igual en toda la app', () => {
 });
 
 console.log('Regresarla, Deshacer y descartar');
+prueba('«Regresar al…»: solo si su día no ha pasado', () => {
+  const m = P.movimientoDeSesion(coach, movida, TEC, { hoy });
+  assert.ok(m.de >= m.desde && m.de <= m.hasta, 'el sábado 12 es hoy: se puede regresar');
+  assert.equal(C.cambioPara(m, m.de), null, 'regresar quita el cambio');
+  const otra = mueve(base, coach, 'fuerza-w2-d1', '2026-12-15');
+  const n = P.movimientoDeSesion(coach, otra, 'fuerza-w2-d1', { hoy });
+  assert.ok(n.de < n.desde, 'el martes 8 ya pasó: no se ofrece');
+  assert.equal(C.cambioPara(n, n.de), undefined, 'y aunque se pidiera, no se puede');
+});
+prueba('lo que se fue no sale en Home ni en Entrenar: solo el calendario lo trae', () => {
+  const r = P.resumenDeLaSemana(P.semanaUnificada([coach], movida, { hoy }));
+  assert.equal(r.days[5].seFueron, undefined, 'la tira y la tarjeta de Home no lo traen');
+  assert.deepEqual(P.entradasDeHoy([coach], movida, hoy), [], 'hoy no queda nada que decir');
+  assert.equal(P.semanaUnificada([coach], movida, { hoy, calendario: true })[5].seFueron.length, 1, 'el calendario sí');
+});
 prueba('a su día original: se borra el cambio', () => assert.deepEqual(mueve(movida, coach, TEC, '2026-12-12')['wr:dias'], {}));
 prueba('moverla otra vez conserva su día original', () => assert.deepEqual(mueve(movida, coach, TEC, '2026-12-17')['wr:dias'], { [TEC]: { de: '2026-12-12', a: '2026-12-17' } }));
 prueba('Deshacer: vuelve a lo de antes, haya o no otro cambio', () => {
