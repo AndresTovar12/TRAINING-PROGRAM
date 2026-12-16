@@ -657,6 +657,40 @@ export function iniciaEntreno(entreno, ahora, plan = null) {
   return aGuardar({ ...av, inicio: av.inicio ?? ahora });
 }
 
+/* EL TIEMPO EMPIEZA AL ENTRAR AL PRIMER PASO (16 dic 2026). Antes `inicio` se ponía hasta el primer «Listo» y el recorrido grababa desde que se abría la pantalla:
+   abrir, caminar y salir dejaba una línea en un entreno de gym. Ahora `inicio` se pone al entrar al primer paso (sin «Antes de empezar» ni la hoja «Fin de cada
+   tramo» a la vista) y al salir sin haber hecho nada se quita, junto con la línea. Pruebas: `scripts/prueba-recorrido.mjs`. */
+
+/** ¿Nada hecho todavía? Sin pasos hechos, saltados ni con su cronómetro corriendo. `relojAMedias`: un reloj de bloque quedó a medias (eso sí es avance). */
+export function sinAvance(entreno, { relojAMedias = false } = {}) {
+  const av = leeAvance(entreno);
+  return !relojAMedias && !Object.keys(av.hechos).length && !Object.keys(av.saltados).length && !Object.keys(av.empezados).length;
+}
+
+/**
+ * Entró al primer paso (una vez por apertura): sin `inicio`, o con un `inicio` que quedó de una vez que la app se cerró sola sin avance, `inicio` = ahora.
+ * Con avance no cambia nada: el tiempo sigue desde cuando empezó.
+ */
+export function alEntrarAlPrimerPaso(entreno, ahora, plan = null, { relojAMedias = false } = {}) {
+  const av = conNombre(leeAvance(entreno), plan);
+  if (av.inicio !== null && !sinAvance(entreno, { relojAMedias })) return entreno;
+  return aGuardar({ ...av, inicio: ahora });
+}
+
+/**
+ * Al salir sin terminar: qué se guarda. Sin avance, el entreno queda sin `inicio`, sin línea, se borra la copia del recorrido de este teléfono y no hay aviso
+ * (no pasó nada). Con avance, como siempre: la línea se pasa a la sesión y se avisa que se guardó si ya hizo algún paso.
+ * `ruta`: la línea que dio el recorrido (o `null`). Devuelve `{ entreno, ruta, borraCopia, aviso }`; `entreno` es `undefined` si no cambia.
+ */
+export function salidaDelEntreno(entreno, { ruta = null, relojAMedias = false } = {}) {
+  if (sinAvance(entreno, { relojAMedias })) {
+    const av = leeAvance(entreno);
+    return { entreno: aGuardar({ ...av, inicio: null }), ruta: null, borraCopia: true, aviso: false };
+  }
+  const av = leeAvance(entreno);
+  return { entreno: undefined, ruta, borraCopia: false, aviso: Object.keys(av.hechos).length + Object.keys(av.saltados).length > 0 };
+}
+
 // El paso al que se refiere una acción: el que se pidió por su clave, o el actual. `i` es su lugar; -1 si no existe.
 function objetivoDe(plan, av, clave) {
   const pasos = plan?.pasos ?? [];
