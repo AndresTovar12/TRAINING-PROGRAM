@@ -8,12 +8,15 @@
      5. Los links de invitación y los QR (`https://app.traininglabapp.com/?invitacion=…`, `?unirse=…`) abren la app y la dejan en esa pantalla.
    Cada paso va en su propio `try`: si un plugin falla, la app sigue abriendo igual que la web. */
 
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { usaFuenteDeUbicacion } from './ubicacion.js';
 import { carreraNativaDisponible, cierraCarreraNativa } from './carreraNativa.js';
 import { cargaPintada, esperaLaCarga } from './cargaDeArranque.js';
 
 export const enLaApp = () => Capacitor.isNativePlatform();
+
+/** La imagen de arranque que pone `MainViewController.swift` (ver `iniciaNativo`). */
+const ImagenDeArranque = registerPlugin('ImagenDeArranque');
 
 /* El GPS del teléfono, COMPARTIDO.
    El plugin nativo solo atiende UNA escucha a la vez, pero en la app la piden varias pantallas (la señal de «antes de salir», la ruta del entreno, cada sprint, el mapa). Con una escucha
@@ -195,13 +198,16 @@ export async function iniciaNativo() {
     const { App } = await import('@capacitor/app');
     await App.addListener('appUrlOpen', (e) => alLink(e?.url ?? ''));
   }, () => { /* sin links que abran la app */ });
-  /* La imagen de arranque del iPhone ya no se quita sola (`launchAutoHide: false`): se quita aquí, cuando debajo ya está pintada la misma pantalla en la web.
-     Sin fade: son idénticas. Se repite porque el plugin ignora `hide()` si la imagen todavía no termina de ponerse, y entonces se quedaría para siempre. */
+  /* La imagen de arranque del iPhone (FALLA 1, 16 dic 2026): la pone `MainViewController.swift` desde el primer cuadro y se quita aquí, sin animación,
+     cuando debajo ya está pintada la misma pantalla en la web, más 100 ms (son idénticas: esperar no se nota). Ya no es la del plugin
+     `@capacitor/splash-screen` (`launchShowDuration: 0`): ponía la suya tarde y por un momento se veía la web gris. Se repite por si una llamada no llega;
+     si nada llega, la imagen se quita sola a los 10 s. */
   const sueltaLaCarga = esperaLaCarga(); // la salida no empieza hasta que se ve la web
   setTimeout(sueltaLaCarga, 1500);
   aparte(async () => {
-    const [{ SplashScreen }] = await Promise.all([import('@capacitor/splash-screen'), cargaPintada()]);
-    const quita = () => SplashScreen.hide({ fadeOutDuration: 0 }).catch(() => {});
+    await cargaPintada();
+    await new Promise((r) => { setTimeout(r, 100); });
+    const quita = () => ImagenDeArranque.quita().catch(() => {});
     for (const ms of [250, 1000, 3000]) setTimeout(quita, ms);
     await quita();
     sueltaLaCarga();
