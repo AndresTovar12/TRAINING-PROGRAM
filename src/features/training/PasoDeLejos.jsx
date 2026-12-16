@@ -112,7 +112,7 @@ export function PasoDeLejos({ paso, video, sigue, nota, descanso = null, tecnica
         </div>
         {esUltimo && onTerminar && !esperaEmpezar ? (
           // «Terminar» es verde en todas las pantallas claras, como la bandera de Gym (revisión de estilo, 23 nov 2026); aquí ancho, por el teléfono en el piso.
-          <BotonDeMantener onTermina={onTerminar} texto="Mantén para terminar" fondo={LT.mint} relleno="#0B3D24" alto={96} radio={28} tamano={22} sombra="none" />
+          <BotonDeMantener onTermina={onTerminar} texto="Mantén para finalizar" fondo={LT.mint} relleno="#0B3D24" alto={96} radio={28} tamano={22} sombra="none" />
         ) : (
           <button type="button" onClick={toca} className="kp-press"
             style={{ width: '100%', minHeight: 96, borderRadius: 28, border: 'none', background: c, color: '#fff', fontFamily: FONT, fontSize: 30, fontWeight: 800, cursor: 'pointer', touchAction: 'manipulation', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>

@@ -21,7 +21,7 @@ export function comoEntreno(s) {
   const inicio = new Date(s.inicio);
   return {
     id: `sesion:${s.id}`, origen: 'app', deporte: 'fuerza', titulo: s.nombre || 'Entreno guiado', dispositivo: 'App de entreno', sesionId: s.id,
-    inicio: inicio.toISOString(), desfase_min: -inicio.getTimezoneOffset(), duracion_s: Math.max(0, Math.round((s.fin - s.inicio) / 1000)),
+    inicio: inicio.toISOString(), desfase_min: -inicio.getTimezoneOffset(), duracion_s: duracionDelTramoS(s),
   };
 }
 
@@ -45,7 +45,7 @@ const hay = (v) => v !== undefined && v !== null && String(v).trim() !== '';
 /* ------------------------------------------------------------------ */
 
 /**
- * Cuándo empezó y terminó lo hecho en una sesión (`{ inicio, fin }` en milisegundos), o `null` si no hay nada hecho: un entreno que se abrió y se cerró sin
+ * Cuándo empezó y terminó lo hecho en una sesión (`{ inicio, fin, pausa }` en milisegundos; `pausa`: lo que estuvo en pausa), o `null` si no hay nada hecho: un entreno que se abrió y se cerró sin
  * tocar un paso, o una sesión que solo tiene lo que el atleta escribió a mano en la pantalla de Entrenar. Cuenta lo que hizo el entreno guiado (`entreno`) y
  * lo que corrió un reloj de Set (`formatos[...].ventanas`).
  */
@@ -68,8 +68,12 @@ export function tramoDeLaSesion(registro) {
   if (marcas === 0 && relojes === 0) return null;
   const inicio = finito(e.inicio) ? Math.min(e.inicio, ...horas) : Math.min(...horas);
   const fin = Math.max(finito(e.fin) ? e.fin : inicio, ...horas);
-  return { inicio, fin };
+  // Lo que estuvo en pausa el entreno completo (16 dic 2026, `pausaEntreno`): no cuenta en lo que duró (ver `duracionDelTramoS`).
+  return { inicio, fin, pausa: finito(e.msEnPausa) && e.msEnPausa > 0 ? e.msEnPausa : 0 };
 }
+
+/** Lo que duró un tramo de sesión (`tramoDeLaSesion`), en segundos y sin sus pausas. */
+export const duracionDelTramoS = (t) => Math.max(0, Math.round((t.fin - t.inicio - (finito(t.pausa) ? t.pausa : 0)) / 1000));
 
 /**
  * Todas las sesiones con algo hecho en el entreno guiado, de la cuenta de un atleta (`user_app_state.data`): `[{ id, almacen, nombre, registro, inicio, fin }]`,

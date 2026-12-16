@@ -11,6 +11,7 @@
    Las fechas son `AAAA-MM-DD` y las semanas se nombran por su lunes. Puro: se prueba con `scripts/prueba-semanas-del-plan.mjs`. No importa nada de la app (`@/`). */
 import { cursorAlDia, defaultCursor, esDescanso, expandeMicrociclos, isValidCursor, sessionIdFor, sinDuracion } from './training-utils.js';
 import { lugarDeSesion } from './entrenosDelPlan.js';
+import { avanceSinTerminar } from './entreno.js';
 import { diaLocal, diasEntre, lunesDe, sumaDias } from './metricas/forma.js';
 
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -46,7 +47,8 @@ export function lunesDeSemanaIso(clave) {
  * Devuelve `null` sin plan, o `{ semana(lunes) }`: `{ lunes, estado, etiqueta, etiquetaLarga, dias }`.
  *   `estado`: 'plan' (se sabe qué semana era) · 'antes' (antes del plan) · 'pausa' (el plan estaba en pausa) · 'futura' · 'despues' (ya no hay más plan) · 'sinDato'.
  *   `dias`: 7 (de lunes a domingo), `{ dia, sesiones: [{ id, nombre, estado, hechaEl }], nombre, estado }`; `estado` del día y de cada sesión:
- *   'hecha' · 'saltada' · 'hoy' · 'viene' · 'pausa' · 'libre' (no le tocaba nada).
+ *   'hecha' · 'saltada' · 'hoy' · 'viene' · 'pausa' · 'libre' (no le tocaba nada). Con avance sin finalizar (16 dic 2026, `avanceSinTerminar`): un día que ya pasó es
+ *   'sinTerminar' y hoy 'enCurso', con `series` (`{ hechas, total }`): nunca 'saltada'.
  */
 export function calendarioDelPlan({ fases, kind = 'periodized', estructura = 'fases', cursor = null, sesiones = {}, hoy, creado = null, cambios = new Map() }) {
   const plan = expandeMicrociclos(fases ?? []) ?? [];
@@ -128,8 +130,10 @@ export function calendarioDelPlan({ fases, kind = 'periodized', estructura = 'fa
           const cuando = diasHecha(registro);
           const deEstaSemana = cuando.find((d) => lunesDe(d) === lunes) ?? null;
           const hecha = lunes === lunesDeHoy || semanal || (veces.get(pos) ?? 1) < 2 ? !!registro?.completed || cuando.length > 0 : !!deEstaSemana;
-          const estado = hecha ? 'hecha' : enPausa ? 'pausa' : dia < hoy ? 'saltada' : dia === hoy ? 'hoy' : 'viene';
-          return { id, nombre: sinDuracion(day.name || '') || 'Sesión', estado, hechaEl: hecha ? deEstaSemana ?? cuando[0] ?? null : null, ...(era ? { era } : null) };
+          // Lo anotado sin finalizar solo cuenta en la semana en que se hizo (la de hoy, o una rutina que se repite: la misma llave toda la semana).
+          const series = !hecha && (lunes === lunesDeHoy || !semanal) ? avanceSinTerminar(day, registro) : null;
+          const estado = hecha ? 'hecha' : series && dia < hoy ? 'sinTerminar' : series && dia === hoy ? 'enCurso' : enPausa ? 'pausa' : dia < hoy ? 'saltada' : dia === hoy ? 'hoy' : 'viene';
+          return { id, nombre: sinDuracion(day.name || '') || 'Sesión', estado, hechaEl: hecha ? deEstaSemana ?? cuando[0] ?? null : null, ...(era ? { era } : null), ...(series ? { series } : null) };
         });
       const estado = !tocan.length ? 'libre' : tocan.every((s) => s.estado === 'hecha') ? 'hecha' : tocan.find((s) => s.estado !== 'hecha').estado;
       return { dia, sesiones: tocan, nombre: tocan.map((s) => s.nombre).join(' + ') || null, estado };

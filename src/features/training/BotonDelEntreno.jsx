@@ -206,20 +206,7 @@ export function useBotonesDeLaSesion({ dia, ejercicios, aspecto = null, registro
 
   /* Las acciones del «···». Cada una escribe en la sesión al instante. La copia del recorrido de este teléfono se borra al terminar o dejar en blanco: si no, al volver a hacer la sesión
      (misma llave) la línea de la vez anterior reaparecería y se mezclaría con la nueva. */
-  const terminarAhora = () => {
-    borraRecorrido(sesionId);
-    onRegistro((prev) => terminaSesion(prev, Date.now()));
-    // Igual que el final del entreno guiado: la página del workout, con su celebración.
-    abreSesionHecha({ almacen: claveDe ? claveDe('wr:sessions') : 'wr:sessions', id: sesionId, recien: true });
-  };
-  const empezarDeNuevo = async () => {
-    const llevas = vista && vista.total > 0 ? `: ${vista.hechos} de ${vista.total} series` : '';
-    const si = await pregunta({ titulo: '¿Empezar de nuevo?', detalle: `Se borra lo que llevas de esta sesión${llevas}.`, confirmar: 'Empezar de nuevo', peligro: true });
-    if (!si) return;
-    borraRecorrido(sesionId);
-    // No se guarda en `anteriores`: nunca se terminó.
-    onRegistro((prev) => sesionEnBlanco(prev, { archiva: false }));
-  };
+  // «Terminar ahora» y «Empezar de nuevo» viven en la bandera de la cápsula (`CapsulaDelEntreno`, 16 dic 2026).
   const hacerlaOtraVez = () => {
     borraRecorrido(sesionId);
     onRegistro((prev) => sesionEnBlanco(prev));
@@ -242,8 +229,10 @@ export function useBotonesDeLaSesion({ dia, ejercicios, aspecto = null, registro
   };
 
   const accionDeNota = { texto: nota ? 'Editar tu nota' : 'Agregar una nota', onClick: () => setNotaAbierta(true) };
+  /* En curso (16 dic 2026): «Terminar ahora» y «Empezar de nuevo» se fueron a la bandera de la cápsula del entreno (`CapsulaDelEntreno`: «Finalizar y guardar» y
+     «Descartar entreno»). Aquí queda la nota. Hecha, el «···» sigue igual. */
   const acciones = estado === 'curso'
-    ? [{ texto: 'Terminar ahora', onClick: terminarAhora }, accionDeNota, { texto: 'Empezar de nuevo', onClick: empezarDeNuevo, peligro: true }]
+    ? [accionDeNota]
     : [{ texto: 'Ver tu entreno', onClick: verTuEntreno }, accionDeNota, { texto: 'Hacerla otra vez', onClick: hacerlaOtraVez }, { texto: 'Marcar como no hecha', onClick: marcarComoNoHecha, peligro: true }];
   const conMenu = conBotones && (estado === 'curso' || estado === 'hecha');
   const abreMenu = () => setMenu(true);
@@ -304,11 +293,10 @@ export function useBotonesDeLaSesion({ dia, ejercicios, aspecto = null, registro
           }}
         >
           <Play size={18} fill="#fff" />
-          {estado === 'curso' ? palabras.continuar : palabras.iniciar}
-          {estado === 'curso' && (
-            <span style={{ fontSize: 13.5, fontWeight: 800, opacity: 0.85, ...NUM_STYLE }}>
-              {`· ${[tiempoTotal(vista.transcurrido), plan.total > 0 ? `${Math.min(vista.hechos, plan.total)} de ${plan.total}` : null].filter(Boolean).join(' · ')}`}
-            </span>
+          {/* «Seguir con la guía · 14:32» (16 dic 2026): «Iniciar entreno» no dejaba claro si solo abría o si ya arrancaba; en curso se dice que se SIGUE con la guía. */}
+          {estado === 'curso' ? palabras.seguirGuia : palabras.iniciar}
+          {estado === 'curso' && tiempoTotal(vista.transcurrido) && (
+            <span style={{ fontSize: 13.5, fontWeight: 800, opacity: 0.85, ...NUM_STYLE }}>{`· ${tiempoTotal(vista.transcurrido)}`}</span>
           )}
         </button>
         {enlaceDeDia && <div style={{ display: 'flex', margin: '-6px 0 -4px' }}>{enlaceDeDia}</div>}
@@ -360,7 +348,7 @@ export function useBotonesDeLaSesion({ dia, ejercicios, aspecto = null, registro
     </>
   );
 
-  return { estado, boton, conMenu, abreMenu, hojas, puedeMarcarHecha: !!activo && !soloLectura && estado === 'sin', marcarComoHecha };
+  return { estado, boton, conMenu, abreMenu, hojas, puedeMarcarHecha: !!activo && !soloLectura && estado === 'sin', marcarComoHecha, plan: hayQueEntrenar ? plan : null, conBotones };
 }
 
 /** La hoja para escribir la nota de ESTE workout (desde el «···» de su tarjeta o tocando su línea). Se guarda con «Guardar»; vacía, la nota se quita. */

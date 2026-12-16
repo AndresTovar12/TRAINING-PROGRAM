@@ -20,7 +20,6 @@ import { accionesGuardadasDelReloj, confirmaAccionesDelReloj, enviaAlReloj, escu
 import { aplicaLoDelReloj, colaDelReloj, descansoAlReloj, leeToqueDelReloj, listoEnElReloj, pasaSoloPorTiempo, ultimaMarcada } from '@/lib/relojGuiado';
 import { preparaAudio, pitido } from '@/lib/pitidos';
 import { isLoadedExercise, sinDuracion } from '@/lib/training-utils';
-import { cargaPorPorcentaje } from '@/lib/cargaPorcentaje';
 import { aKilos, desdeKilos, etiquetaUnidad } from '@/lib/unidades';
 import { FORMATOS, textoDeResultado, tramosDeTrabajo, vistaDe } from '@/lib/formatos';
 import { anotadoEnVuelta } from '@/lib/porVuelta';
@@ -33,7 +32,7 @@ import { AMBOS, SOLO_TELEFONO, entrenasCon, useRelojEmparejado } from '@/lib/ent
 import { AUTOMATICO, MANUAL, esTramoLargo, finDeTramoDeLaSesion, finDeTramoGuardado, finDelTramo, guardaFinDeTramo, opcionesDeLaHoja, pastillaDelTramo } from '@/lib/finDeTramo';
 import HojaDeOpciones from '@/components/ui/HojaDeOpciones';
 import {
-  cuentaDe, cuentaDelLimite, empiezaPaso, pausaPaso, esElUltimoPaso, iniciaEntreno, alEntrarAlPrimerPaso, salidaDelEntreno, sinAvance, marcaListo, masDescanso as sumaDescanso, pausaDescanso, pasosDeLaSesion, quitaCronometro, saltaPaso, terminaEntreno, vistaDelEntreno, vuelveAtras,
+  cuentaDe, cuentaDelLimite, empiezaPaso, pausaPaso, esElUltimoPaso, iniciaEntreno, alEntrarAlPrimerPaso, pausaEntreno, reanudaEntreno, entrenoEnPausa, salidaDelEntreno, sinAvance, marcaListo, masDescanso as sumaDescanso, pausaDescanso, pasosDeLaSesion, quitaCronometro, saltaPaso, terminaEntreno, vistaDelEntreno, vuelveAtras,
 } from '@/lib/entreno';
 import { useAviso } from '@/components/AvisoPasajero';
 import {
@@ -48,6 +47,7 @@ import TarjetaDeVideo from '@/features/training/TarjetaDeVideo';
 import PasoConGps from '@/features/training/PasoConGps';
 import PasoPorTiempo from '@/features/training/PasoPorTiempo';
 import { useRecorrido } from '@/features/training/useRecorrido';
+import { kilosDelPaso as kilosDelPlan } from '@/lib/fichaDeSeries';
 import { cantidadEnUnidad, esPasoConGps, METROS_PARA_GPS, metrosDelPaso, pedidoEnUnaLinea } from '@/lib/recorrido';
 import { fuenteDeUbicacion } from '@/lib/ubicacion';
 import { claseDe } from '@/lib/clases';
@@ -186,14 +186,15 @@ export default function EntrenoDelDia({
   const vista = vistaDelEntreno(plan, entreno, ahora);
   // El entreno está en curso: tiene `inicio` (se pone al entrar al primer paso, ver abajo) y no está completo. Solo así escucha el GPS.
   const hayEntreno = !!entreno?.inicio && !vista.completo;
-  const recorrido = useRecorrido({ sesionId, rutaGuardada: registro?.ruta, conCardio, activo: hayEntreno });
+  // En pausa el recorrido no graba puntos (16 dic 2026).
+  const recorrido = useRecorrido({ sesionId, rutaGuardada: registro?.ruta, conCardio, activo: hayEntreno && !vista.enPausa });
   // La escucha que deja el GPS prendido en una sesión con tramos de 200 m o más (ver `sesionConGps`).
   useEffect(() => {
-    if (!sesionConGps || !hayEntreno) return undefined;
+    if (!sesionConGps || !hayEntreno || vista.enPausa) return undefined;
     const fuente = fuenteDeUbicacion();
     if (!fuente.disponible()) return undefined;
     return fuente.sigue(() => {}, () => {}, { enCurso: true }); // entreno en curso: el GPS sigue con la app en el fondo (10 dic 2026)
-  }, [sesionConGps, hayEntreno]);
+  }, [sesionConGps, hayEntreno, vista.enPausa]);
   const enfocado = enfoque ? plan.pasos.find((p) => p.clave === enfoque && p.tipo !== 'descanso') : null;
   const paso = enfocado && vista.estados[enfocado.i] !== 'hecho' ? enfocado : vista.actual;
   const enDescanso = !!paso && paso.tipo === 'descanso';
@@ -282,21 +283,8 @@ export default function EntrenoDelDia({
   const exDe = useCallback((p) => (p && p.idx !== undefined ? dia.exercises[p.idx] : null), [dia]);
 
   // Los kilos del plan para ese paso, en la unidad del atleta: de su 1RM (si el plan dice «78 %») o un peso fijo. Los pacientes no tienen 1RM.
-  const kilosDe = useCallback((p) => {
-    if (!p || p.tipo !== 'ejercicio' || !p.meta) return null;
-    const unidad = etiquetaUnidad(unidadDePeso);
-    if (p.meta.tipo === 'kg' && p.meta.min > 0) {
-      const valor = unidadDePeso === 'lb' ? Math.round(desdeKilos(p.meta.min, 'lb') / 5) * 5 : p.meta.min;
-      return { valor, numero: valor, unidad, aprox: false, kg: String(p.meta.min) };
-    }
-    if (p.meta.tipo === 'pct' && !salud) {
-      const c = cargaPorPorcentaje({ ...exDe(p), intensity: p.meta.texto }, oneRMs, unidadDePeso);
-      if (c && !c.falta) {
-        return { valor: c.desde === c.hasta ? c.desde : `${c.desde}–${c.hasta}`, numero: c.desde, unidad, aprox: true, kg: String(aKilos(c.desde, unidadDePeso)) };
-      }
-    }
-    return null;
-  }, [exDe, oneRMs, salud, unidadDePeso]);
+  // Los kilos de un paso: la misma cuenta que la ficha del ejercicio (`kilosDelPaso`, `lib/fichaDeSeries.js`).
+  const kilosDe = useCallback((p) => kilosDelPlan(p, exDe(p), { oneRMs, salud, unidad: unidadDePeso }), [exDe, oneRMs, salud, unidadDePeso]);
 
   const conPeso = (p) => !!exDe(p) && isLoadedExercise(exDe(p));
   // Los kilos de un paso como los quiere la tarjeta y el aviso (`{ valor, unidad, aprox, kg }`), o `null`. Un paso de la lista no lleva kilos.
@@ -355,13 +343,16 @@ export default function EntrenoDelDia({
       return;
     }
     const nombre = nombreDelEntreno;
+    /* LA PAUSA DEL ENTRENO (16 dic 2026): el reloj y la pantalla bloqueada cuentan el tiempo del entreno desde el inicio corrido por lo que duraron las pausas;
+       en pausa se quedan quietos en ámbar con «En pausa» (como un descanso en pausa: `tipo: 'pausa'` con `fijoS`). */
+    const inicioVivo = entreno.inicio + (Number(entreno.msEnPausa) || 0);
     let datos = null;
     let tarjeta = null;
     if (enDescanso) {
       // EN PAUSA (3 dic 2026): el reloj también se queda quieto, en ámbar y con lo que faltaba. Antes, sin hora de fin, recibía la hora de inicio del entreno
       // y se ponía a contar hacia arriba el tiempo total, en verde y diciendo «Descanso».
       // 11 dic 2026: al reloj, un descanso con tiempo lleva SIEMPRE su hora de fin, aunque ya venció (`descansoAlReloj`). La tarjeta de abajo no cambia.
-      datos = descansoAlReloj(vista.descanso, { nombre, siguiente: siguienteNombre, inicioEntreno: entreno.inicio });
+      datos = descansoAlReloj(vista.descanso, { nombre, siguiente: siguienteNombre, inicioEntreno: inicioVivo });
       const d = vista.descanso;
       const anterior = plan.pasos.slice(0, d.paso.i).reverse().find((p) => p.tipo === 'ejercicio' || p.tipo === 'reloj') ?? null;
       tarjeta = tarjetaDeDescanso(plan, d.paso, {
@@ -374,7 +365,7 @@ export default function EntrenoDelDia({
       const titulo = paso.tramos > 1 ? `Tramo ${paso.tramo} de ${paso.tramos}` : paso.sprints > 1 ? `${paso.pieza === 'int:series' ? 'Serie' : 'Sprint'} ${paso.sprint} de ${paso.sprints}` : (paso.nombreDeLaPieza ?? nombreDePaso);
       datos = {
         nombre, tipo: esPasoConGps(paso) ? 'cardio' : 'trabajo', titulo, detalle: [paso.texto?.split(' · ')[0], paso.meta?.texto].filter(Boolean).join(' · '),
-        ...(finDeLaCuenta ? { finMs: finDeLaCuenta } : { inicioMs: entreno.inicio }),
+        ...(finDeLaCuenta ? { finMs: finDeLaCuenta } : { inicioMs: inicioVivo }),
       };
       tarjeta = tarjetaDeSerie(plan, paso, { kilos: null, conPeso: true, ultimo: ultimoAhora, cuenta: finDeLaCuenta ? { desde: cuenta.desde, fin: finDeLaCuenta } : null });
       if (paso.tramos > 1 || paso.sprints > 1) {
@@ -389,7 +380,7 @@ export default function EntrenoDelDia({
     } else if (paso.tipo === 'ejercicio') {
       datos = {
         nombre, tipo: 'trabajo', titulo: nombreDePaso, detalle: serieTexto,
-        ...(finDeLaCuenta ? { finMs: finDeLaCuenta } : { inicioMs: entreno.inicio }),
+        ...(finDeLaCuenta ? { finMs: finDeLaCuenta } : { inicioMs: inicioVivo }),
       };
       tarjeta = tarjetaDeSerie(plan, paso, {
         kilos: kilosDe(paso), conPeso: conPeso(paso), ultimo: ultimoAhora, cuenta: finDeLaCuenta ? { desde: cuenta.desde, fin: finDeLaCuenta } : null,
@@ -398,6 +389,9 @@ export default function EntrenoDelDia({
     if (!datos) return;
     // Un paso con tiempo en pausa (una plancha de 60 s): igual que el descanso, el reloj se queda quieto con lo que faltaba.
     if (!enDescanso && cuenta?.pausado) datos = { ...datos, tipo: 'pausa', detalle: datos.detalle ? `En pausa · ${datos.detalle}` : 'En pausa', finMs: undefined, inicioMs: undefined, fijoS: Math.max(0, cuenta.restan) };
+    // El entreno completo en pausa (un paso sin cuenta): quieto, con el tiempo del entreno donde se quedó. Sin la tarjeta de la serie, que seguiría contando.
+    if (vista.enPausa && datos.tipo !== 'pausa') datos = { ...datos, tipo: 'pausa', detalle: datos.detalle ? `En pausa · ${datos.detalle}` : 'En pausa', finMs: undefined, inicioMs: undefined, fijoS: Math.round((vista.transcurrido ?? 0) / 1000) };
+    if (vista.enPausa) tarjeta = null;
     // El reloj recibe lo de siempre, más el deporte (para medir el pulso con el tipo de entreno correcto).
     // La interactiva: el reloj enseña el tramo (tiempo contra la meta, la barra y lo que falta), no el reloj del entreno.
     if (tramoDelReloj && !enDescanso) datos = { ...datos, tipo: 'tramo', tramo: tramoDelReloj, finMs: undefined, inicioMs: undefined };
@@ -408,7 +402,7 @@ export default function EntrenoDelDia({
     claveDelReloj.current = pasoDelReloj?.clave ?? null;
     const quieto = datos.tipo === 'pausa';
     const alReloj = conElReloj && pasoDelReloj ? {
-      clave: pasoDelReloj.clave, inicioEntrenoMs: entreno.inicio,
+      clave: pasoDelReloj.clave, inicioEntrenoMs: inicioVivo,
       // Cómo conoce el reloj esta sesión: si el iPhone se va, la sigue él solo, en este mismo paso (11 dic 2026).
       ...(idDelReloj ? { sesion: idDelReloj, ...ultimaMarcada(plan, entreno) } : null),
       cola: JSON.stringify(colaDelReloj(plan, pasoDelReloj.i, { kilosDe: kilosParaAviso, conPesoDe: conPeso })),
@@ -421,17 +415,17 @@ export default function EntrenoDelDia({
       const texto = JSON.stringify(alRelojAhora);
       if (texto !== ultimoAlReloj.current) { ultimoAlReloj.current = texto; enviaAlReloj(alRelojAhora); }
     }
-    if (tarjeta && tarjeta.estado === 'serie' && !tarjeta.finMs) tarjeta.inicioMs = entreno.inicio; // la isla chica cuenta el tiempo del entreno
+    if (tarjeta && tarjeta.estado === 'serie' && !tarjeta.finMs) tarjeta.inicioMs = inicioVivo; // la isla chica cuenta el tiempo del entreno
     const iActual = enDescanso ? vista.descanso.paso.i : paso.i;
     const hechas = plan.pasos.filter((p) => p.tipo === 'ejercicio' && vista.estados[p.i] === 'hecho').length;
     const cola = tarjeta && Number.isInteger(iActual)
       ? colaDeLaTarjeta(plan, iActual, { kilosDe: kilosParaAviso, conPesoDe: conPeso, nombre, hechas })
-        .map((t) => (t.estado === 'serie' && !t.finMs ? { ...t, inicioMs: entreno.inicio } : t))
+        .map((t) => (t.estado === 'serie' && !t.finMs ? { ...t, inicioMs: inicioVivo } : t))
       : null;
-    muestraEnPantallaBloqueada(tarjeta ? { ...datos, ...tarjeta, cola, inicioEntrenoMs: entreno.inicio, sesion: String(sesionId ?? '') } : datos);
+    muestraEnPantallaBloqueada(tarjeta ? { ...datos, ...tarjeta, cola, inicioEntrenoMs: inicioVivo, sesion: String(sesionId ?? '') } : datos);
     // Solo cuando cambia algo de lo que se ve; el resto (el entreno entero, el plan) cambia en cada tic y no debe mandar una actualización por segundo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hayEntreno, enDescanso, claveDePaso, nombreDePaso, serieTexto, siguienteNombre, finDelDescanso, finDeLaCuenta, ultimoAhora, cuerpoDescanso, enPausaAhora, botonDelReloj, tramoDelReloj, datosDelSet]);
+  }, [hayEntreno, enDescanso, claveDePaso, nombreDePaso, serieTexto, siguienteNombre, finDelDescanso, finDeLaCuenta, ultimoAhora, cuerpoDescanso, enPausaAhora, botonDelReloj, tramoDelReloj, datosDelSet, vista.enPausa]);
   // Al terminar, la del final la deja `terminarSesion`; aquí solo se quita al cerrar sin terminar.
   // Solo cuando el entreno DEJA de estar en marcha (se deshizo); al abrirlo sin empezar, el reloj ya está abierto con el primer paso y no se cierra.
   const habiaEntreno = useRef(hayEntreno);
@@ -586,6 +580,15 @@ export default function EntrenoDelDia({
     return (p.vueltas > 1 ? anotadoEnVuelta(exData, p.vuelta - 1) : exData) ?? {};
   };
 
+  /* LA PAUSA DEL ENTRENO COMPLETO (16 dic 2026, `pausaEntreno` en `lib/entreno.js`): desde la cápsula «En curso» o la barra de «Tu entreno». Marcar un paso, saltarlo
+     o arrancar su cronómetro estando en pausa la quita: si ya está entrenando, el tiempo vuelve a correr. */
+  const sigueSiPausado = (e, t) => reanudaEntreno(plan, e, t);
+  const alternaPausa = () => {
+    vibra('listo');
+    const t = Date.now();
+    setAhora(t);
+    escribe((prev) => ({ ...prev, entreno: (entrenoEnPausa(prev?.entreno) ? reanudaEntreno : pausaEntreno)(plan, prev?.entreno, t) }));
+  };
   const listo = (real) => {
     vibra('listo');
     const t = Date.now();
@@ -610,7 +613,7 @@ export default function EntrenoDelDia({
       if (Object.keys(extra).length) real = { ...(real ?? {}), ...extra };
     }
     escribe((prev) => {
-      const siguiente = { ...prev, entreno: marcaListo(plan, prev?.entreno, t, real, clave) };
+      const siguiente = { ...prev, entreno: marcaListo(plan, sigueSiPausado(prev?.entreno, t), t, real, clave) };
       if (objetivo.tipo !== 'ejercicio' || objetivo.idx === undefined) return siguiente;
       const dato = exDataTrasListo({
         paso: objetivo, exData: prev?.exercises?.[objetivo.idx], kgPlaneados: kilos?.kg ?? null, conPeso: !!ex && isLoadedExercise(ex), real,
@@ -626,7 +629,7 @@ export default function EntrenoDelDia({
     const t = Date.now();
     setAhora(t);
     const clave = enfocado && paso === enfocado ? enfocado.clave : undefined;
-    escribe((prev) => ({ ...prev, entreno: saltaPaso(plan, prev?.entreno, t, clave) }));
+    escribe((prev) => ({ ...prev, entreno: saltaPaso(plan, sigueSiPausado(prev?.entreno, t), t, clave) }));
     setEnfoque(null);
     setLlegando(true);
     setAvanzo(true);
@@ -740,7 +743,7 @@ export default function EntrenoDelDia({
     setAhora(t);
     preparaAudio();
     const clave = enfocado && paso === enfocado ? enfocado.clave : undefined;
-    escribe((prev) => ({ ...prev, entreno: empiezaPaso(plan, prev?.entreno, t, clave) }));
+    escribe((prev) => ({ ...prev, entreno: empiezaPaso(plan, sigueSiPausado(prev?.entreno, t), t, clave) }));
   };
   const detenerCronometro = () => {
     // Si lo detuvo, no vuelve a arrancar solo (ver «POR TIEMPO, PASA SOLO»).
@@ -764,8 +767,9 @@ export default function EntrenoDelDia({
     // La tarjeta del final en la pantalla bloqueada (situación 14): «52 min · 18 series», unos minutos, y se quita sola.
     const series = plan.pasos.filter((p) => p.tipo === 'ejercicio' && vista.estados[p.i] === 'hecho').length
       + (conElActual && paso?.tipo === 'ejercicio' && vista.estados[paso.i] !== 'hecho' ? 1 : 0);
-    const inicio = entreno?.inicio ?? t;
-    terminaConResumen({ nombre: nombreDelEntreno, tipo: 'trabajo', titulo: nombreDelEntreno, detalle: '', ...tarjetaDeTerminado(nombreDelEntreno, { minutos: Math.round((t - inicio) / 60000), series }) });
+    // Lo que duró, sin las pausas (y cerrando la que esté abierta, como `terminaEntreno`).
+    const duro = vistaDelEntreno(plan, terminaEntreno(entreno, t), t).transcurrido ?? 0;
+    terminaConResumen({ nombre: nombreDelEntreno, tipo: 'trabajo', titulo: nombreDelEntreno, detalle: '', ...tarjetaDeTerminado(nombreDelEntreno, { minutos: Math.round(duro / 60000), series }) });
     const ruta = recorrido.ruta();
     recorrido.limpia();
     escribe((prev) => ({
@@ -1210,6 +1214,7 @@ export default function EntrenoDelDia({
           onTerminar={() => terminarSesion()}
           onSalir={cerrar}
           onCerrar={() => setHoja(null)}
+          onPausa={alternaPausa} enPausa={vista.enPausa}
         />
       )}
       {hoja === 'cambiar' && cambiar && (

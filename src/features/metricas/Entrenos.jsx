@@ -36,7 +36,9 @@ const PARA = {
     sinPlan: 'No registraste entrenos este día.', deQuien: (rol) => `De tu ${rol}`, comprado: 'De un plan que compraste',
   },
 };
-const NOMBRE_DEL_ESTADO = { hecha: 'hecha', saltada: 'saltada', hoy: 'toca hoy', viene: 'por hacer', pausa: 'plan en pausa' };
+const NOMBRE_DEL_ESTADO = { hecha: 'hecha', saltada: 'saltada', hoy: 'toca hoy', viene: 'por hacer', pausa: 'plan en pausa', sinTerminar: 'sin terminar', enCurso: 'en curso' };
+// «Sin terminar · 7 de 18 series» / «En curso · …» (16 dic 2026): lo anotado sin finalizar. Nunca «Saltada».
+const textoAMedias = (s) => `${s.estado === 'enCurso' ? 'En curso' : 'Sin terminar'}${s.series?.total ? ` · ${s.series.hechas} de ${s.series.total} series` : ''}`;
 
 const punto = (color, clave) => <span key={clave} style={{ width: 8, height: 8, borderRadius: 4, background: color, flexShrink: 0 }} />;
 const redonda = (fondo, Icono) => (
@@ -74,6 +76,7 @@ function DiasDeLaSemana({ lunes, semana, porDia, hoy, elegido, alElegir, textos,
               <span className="tl-dia-marcas" style={{ display: 'flex', alignItems: 'center', gap: 5, minHeight: 20, marginTop: 'auto' }}>
                 {d?.estado === 'hecha' && redonda(KP.mint, Check)}
                 {d?.estado === 'saltada' && redonda(KP.amber, X)}
+                {d?.estado === 'sinTerminar' && <span style={{ fontSize: 11.5, fontWeight: 800, color: '#A15C00', background: '#FFF1DB', borderRadius: 7, padding: '2px 6px', ...NUM_STYLE }}>{d.sesiones?.find((s) => s.series)?.series ? `${d.sesiones.find((s) => s.series).series.hechas}/${d.sesiones.find((s) => s.series).series.total}` : 'A medias'}</span>}
                 {dia === hoy && <span style={{ fontSize: 12, fontWeight: 800, color: KP.blueDk, background: '#E3E9FE', borderRadius: 7, padding: '2px 7px' }}>Hoy</span>}
                 {recorridas + fuera + sinSaber > 0 && (
                   <span style={{ display: 'flex', gap: 'inherit' }}>
@@ -180,6 +183,7 @@ export default function Entrenos({ lugar, ponLugar, calendario, porDia, plan, ho
       return { clave: s.id, titulo: s.nombre, tono: 'hecha', etiqueta: 'Hecha', texto: `${textos.delPlan} · ${otro && otro !== dia ? `${textos.hizoEl} ${fecha(otro)}` : textos.aMano}` };
     }
     const delPlan = s.era ? `${textos.delPlan} · ${textos.movio} ${diaYNumero(s.era)}` : textos.delPlan;
+    if (s.estado === 'sinTerminar' || s.estado === 'enCurso') return { clave: s.id, titulo: s.nombre, texto: `${delPlan} · ${textoAMedias(s)}`, tono: s.estado === 'enCurso' ? 'hoy' : 'nada', etiqueta: s.estado === 'enCurso' ? 'En curso' : 'Sin terminar' };
     if (registrada === dia) return { clave: s.id, titulo: s.nombre, texto: delPlan, tono: 'nada', etiqueta: 'Sin terminar' };
     const [tono, etiqueta] = { saltada: ['saltada', textos.salto], hoy: ['hoy', textos.hoy], pausa: ['nada', 'En pausa'] }[s.estado] ?? ['nada', 'Por hacer'];
     return { clave: s.id, titulo: s.nombre, texto: delPlan, tono, etiqueta };

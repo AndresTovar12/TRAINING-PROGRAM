@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import {
   MAX_PASOS, FORMATO_DE_LAPSOS, rondasDelSet, deporteDelTipo, pasosDeLaSesion, leeAvance, iniciaEntreno, marcaListo, saltaPaso, vuelveAtras, masDescanso, pausaDescanso,
-  terminaEntreno, reabreEntreno, ocultaEntreno, reiniciaSiTerminado, vistaDelEntreno, empiezaPaso, quitaCronometro, cuentaDe,
+  terminaEntreno, reabreEntreno, ocultaEntreno, reiniciaSiTerminado, vistaDelEntreno, empiezaPaso, quitaCronometro, cuentaDe, pausaEntreno, reanudaEntreno, entrenoEnPausa,
 } from '../src/lib/entreno.js';
 import { ponFormato } from '../src/lib/formatos.js';
 import { parcheDeLapsos } from '../src/lib/lapsos.js';
@@ -488,7 +488,7 @@ const lower = {
 
 /* ---- Lo que llega de la base puede venir roto ---- */
 {
-  const vacio = { nombre: null, inicio: null, fin: null, oculto: false, hechos: {}, saltados: {}, extra: {}, empezados: {}, pausas: {} };
+  const vacio = { nombre: null, inicio: null, fin: null, oculto: false, hechos: {}, saltados: {}, extra: {}, empezados: {}, pausas: {}, enPausaDesde: null, msEnPausa: 0 };
   for (const basura of [undefined, null, 'x', 7, [], { hechos: [] }, { hechos: 'a', saltados: 5, inicio: 'ayer', extra: { a: -1, b: 'x', c: 0 } }]) {
     assert.deepEqual(leeAvance(basura), vacio);
   }
@@ -674,6 +674,53 @@ const lower = {
   // El nombre que viene roto de la base se limpia.
   assert.equal(leeAvance({ nombre: 7 }).nombre, null);
   assert.equal(leeAvance({ nombre: '  Fuerza  ' }).nombre, 'Fuerza');
+}
+
+// LA PAUSA DEL ENTRENO COMPLETO (16 dic 2026): el tiempo no cuenta las pausas; el descanso y la cuenta de un paso se pausan con él.
+{
+  const plan = pasosDeLaSesion(lower);
+  const M = 60000;
+  let e = iniciaEntreno(undefined, 0, plan);
+  assert.equal(pausaEntreno(plan, undefined, 0), undefined, 'sin empezar no se pausa');
+  e = pausaEntreno(plan, e, 10 * M);
+  assert.equal(entrenoEnPausa(e), true);
+  assert.equal(e.enPausaDesde, 10 * M);
+  assert.equal(pausaEntreno(plan, e, 11 * M), e, 'pausar otra vez no cambia nada');
+  assert.equal(vistaDelEntreno(plan, e, 25 * M).transcurrido, 10 * M, 'en pausa el tiempo se queda donde iba');
+  assert.equal(vistaDelEntreno(plan, e, 25 * M).enPausa, true);
+  e = reanudaEntreno(plan, e, 25 * M);
+  assert.equal(entrenoEnPausa(e), false);
+  assert.equal(e.enPausaDesde, undefined, 'al reanudar se borra la hora de la pausa');
+  assert.equal(e.msEnPausa, 15 * M, 'y se suma a msEnPausa');
+  assert.equal(vistaDelEntreno(plan, e, 30 * M).transcurrido, 15 * M, '30 min menos 15 de pausa');
+  assert.equal(reanudaEntreno(plan, e, 31 * M), e, 'reanudar sin pausa no cambia nada');
+  // El borrado viaja como { "__borrar": true } en el parche (objetos por llave, como todo el contrato).
+  const enPausa = pausaEntreno(plan, e, 40 * M);
+  const parche = diferencia({ entreno: enPausa }, { entreno: reanudaEntreno(plan, enPausa, 41 * M) });
+  assert.deepEqual(parche.entreno.enPausaDesde, BORRAR);
+  assert.equal(parche.entreno.msEnPausa, 16 * M);
+  // Finalizar en pausa cierra la pausa primero: lo que duró no cuenta.
+  const fin = terminaEntreno(pausaEntreno(plan, e, 50 * M), 60 * M);
+  assert.equal(fin.enPausaDesde, undefined);
+  assert.equal(fin.fin, 60 * M);
+  assert.equal(vistaDelEntreno(plan, fin, 90 * M).transcurrido, 60 * M - 15 * M - 10 * M, 'terminado: fin − inicio − las pausas');
+  // Un descanso que corre se pausa con el entreno y al reanudar termina tantos segundos después.
+  let d = marcaListo(plan, iniciaEntreno(undefined, 0, plan), 1000);
+  const antes = vistaDelEntreno(plan, d, 2000).descanso;
+  assert.ok(antes && !antes.pausado && antes.fin);
+  d = pausaEntreno(plan, d, 2000);
+  assert.equal(vistaDelEntreno(plan, d, 9000).descanso.pausado, true, 'el descanso se pausa con el entreno');
+  d = reanudaEntreno(plan, d, 62000);
+  const despues = vistaDelEntreno(plan, d, 62000).descanso;
+  assert.equal(despues.pausado, false);
+  assert.equal(despues.fin, antes.fin + 60000, 'el descanso termina 60 s después');
+  // La cuenta de un paso que corre se pausa con el entreno y sigue donde iba.
+  const conTiempo = pasosDeLaSesion({ day: 'Lun', name: 'S', cat: 'gym', exercises: [ex('Plancha', { sets: '1', reps: '45', unidad: 'seg' })] });
+  let c = empiezaPaso(conTiempo, iniciaEntreno(undefined, 0, conTiempo), 0);
+  c = pausaEntreno(conTiempo, c, 10000);
+  assert.equal(cuentaDe(conTiempo.pasos[0], c, 30000).restan, 35, 'en pausa la cuenta no baja');
+  c = reanudaEntreno(conTiempo, c, 30000);
+  assert.equal(cuentaDe(conTiempo.pasos[0], c, 30000).restan, 35, 'al reanudar sigue donde iba');
 }
 
 console.log('prueba-entreno: todo bien');

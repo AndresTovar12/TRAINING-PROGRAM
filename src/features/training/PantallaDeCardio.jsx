@@ -159,7 +159,7 @@ export function BotonOscuro({ children, onClick, azul = false, ancho = false, la
 /** El botón enorme de lo que solo el atleta sabe («Listo», «Llegué», «Ya voy en la bici»). En el último paso se mantiene para terminar. */
 export function BotonGrande({ texto, ayuda, onClick, esUltimo = false, onTerminar }) {
   if (esUltimo) {
-    return <BotonDeMantener onTermina={onTerminar} texto="Mantén para terminar" fondo="#1B2C7A" relleno={AZUL} alto={120} radio={28} tamano={22} sombra="none" />;
+    return <BotonDeMantener onTermina={onTerminar} texto="Mantén para finalizar" fondo="#1B2C7A" relleno={AZUL} alto={120} radio={28} tamano={22} sombra="none" />;
   }
   return (
     <button type="button" onClick={onClick} className="kp-press"
@@ -543,7 +543,7 @@ export function HojaDePausa({ titulo, tiempo, seguir = 'Seguir', onSeguir, opcio
         {o.onSaltar && fila(<ChevronRight size={19} />, o.saltarTexto ?? 'Saltar', o.onSaltar)}
         {o.onQuitarTiempo && fila(<Timer size={19} />, 'Quitar el tiempo', o.onQuitarTiempo)}
         {o.onSonido && fila(o.sonido ? <Volume2 size={19} /> : <VolumeX size={19} />, 'Sonido y voz', o.onSonido, o.sonido ? 'Encendido' : 'Apagado')}
-        {o.onTerminar && fila(<X size={19} />, 'Terminar entreno', o.onTerminar, null, true)}
+        {o.onTerminar && fila(<X size={19} />, 'Finalizar entreno', o.onTerminar, null, true)}
       </div>
     </div>
   );
