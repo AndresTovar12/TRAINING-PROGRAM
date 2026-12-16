@@ -106,7 +106,8 @@ export function MarcarComoHecha({ alMarcar }) {
 /**
  * LOS BOTONES DE LA SESIÓN DEL DÍA (29 oct 2026, prototipo de caminos, grupo «La sesión del día»). Un solo botón grande por ESTADO de ESA sesión (cada sesión del día tiene el suyo):
  *   · sin empezar  «Iniciar entreno» (azul), abre el MODO ENTRENO. Debajo de la lista, «Marcar como hecha» (`MarcarComoHecha`) para quien entrena sin la app.
- *   · en curso     «Continuar · 14:32 · 3 de 12» (azul igual: tiempo vivo y pasos hechos). «En curso» empieza con el primer «Listo», no al abrir: abrir y cerrar sin hacer nada no cuenta.
+ *   · en curso     «Continuar · 14:32 · 3 de 12» (azul igual: tiempo vivo y pasos hechos). «Continuar» sale solo con avance (un paso hecho o saltado). El tiempo empieza al entrar al primer paso (16 dic 2026,
+ *                  `alEntrarAlPrimerPaso`); salir sin hacer nada quita ese inicio (`salidaDelEntreno`): abrir y cerrar no cuenta.
  *   · hecha        la pastilla «✓ Hecha · 8:55 a. m.» y «Ver tu entreno» (blanco, dos renglones), que abre la página del entreno. Ya no hay bloque verde, «Stickers» ni «Deshacer» a la vista:
  *                  compartir vive en la página.
  * Lo que BORRA o reinicia no se toca por error: vive en el «···» (solo en curso o hecha) y pregunta solo lo que borra. En curso: «Terminar ahora» y «Empezar de nuevo». Hecha: «Ver tu entreno»,

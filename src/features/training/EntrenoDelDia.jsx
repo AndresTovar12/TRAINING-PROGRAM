@@ -33,7 +33,7 @@ import { AMBOS, SOLO_TELEFONO, entrenasCon, useRelojEmparejado } from '@/lib/ent
 import { AUTOMATICO, MANUAL, esTramoLargo, finDeTramoDeLaSesion, finDeTramoGuardado, finDelTramo, guardaFinDeTramo, opcionesDeLaHoja, pastillaDelTramo } from '@/lib/finDeTramo';
 import HojaDeOpciones from '@/components/ui/HojaDeOpciones';
 import {
-  cuentaDe, cuentaDelLimite, empiezaPaso, pausaPaso, esElUltimoPaso, iniciaEntreno, marcaListo, masDescanso as sumaDescanso, pausaDescanso, pasosDeLaSesion, quitaCronometro, saltaPaso, terminaEntreno, vistaDelEntreno, vuelveAtras,
+  cuentaDe, cuentaDelLimite, empiezaPaso, pausaPaso, esElUltimoPaso, iniciaEntreno, alEntrarAlPrimerPaso, salidaDelEntreno, sinAvance, marcaListo, masDescanso as sumaDescanso, pausaDescanso, pasosDeLaSesion, quitaCronometro, saltaPaso, terminaEntreno, vistaDelEntreno, vuelveAtras,
 } from '@/lib/entreno';
 import { useAviso } from '@/components/AvisoPasajero';
 import {
@@ -148,22 +148,18 @@ export default function EntrenoDelDia({
   // GPS cuando pidió anotarlo a mano (arranca ahí).
   // ¿La sesión trae cardio (de cualquier tipo)? Decide si una línea de menos de 200 m se guarda (ver `rutaDelEntreno`).
   const conCardio = useMemo(() => !!DEPORTES[plan.deporte]?.distancia || plan.pasos.some((p) => p.tipo === 'ejercicio' && (p.deLaLista || p.termina?.por === 'distancia')), [plan]);
-  const recorrido = useRecorrido({ sesionId, rutaGuardada: registro?.ruta, conCardio });
   const [cerradoGps, setCerradoGps] = useState(null);
   const [sinGps, setSinGps] = useState(() => { try { return JSON.parse(window.localStorage.getItem(LLAVE_SIN_GPS) ?? '{}') ?? {}; } catch { return {}; } });
   const [medidoGps, setMedidoGps] = useState(null);
   /* EL GPS VIVO TODO EL ENTRENO (auditoría del GPS, 27 oct 2026): si la sesión tiene pasos de 200 m o más o lapsos por distancia, se queda una escucha
-     abierta mientras el entreno está abierto. Así el teléfono no apaga el GPS en los descansos ni entre un sprint y otro, y cada uno arranca con señal.
+     abierta mientras el entreno está en curso (`hayEntreno`, 16 dic 2026; antes desde que se abría). Así el teléfono no apaga el GPS en los descansos ni entre un sprint y otro, y cada uno arranca con señal.
      Los puntos de esta escucha no se usan. */
+  /* ¿Nada hecho todavía? (16 dic 2026, `sinAvance` en `lib/entreno.js`): además de los pasos, un reloj de bloque que quedó a medias cuenta como avance. */
+  const relojesAMedias = () => plan.pasos.some((p) => p.tipo === 'reloj' && relojAMedias(`${userId}:${sesionId}:${p.claveFormato}`));
+  const sinAvanceAqui = (e) => sinAvance(e, { relojAMedias: relojesAMedias() });
   const sesionConGps = useMemo(() => plan.pasos.some((p) => esPasoConGps(p)
     || (p.tipo === 'reloj' && p.deLapsos && (p.tramos ?? []).some((t) => t.tipo === 'trabajo' && t.seg == null && Number(t.metros) >= METROS_PARA_GPS))
     || (p.tipo === 'reloj' && (p.miembros ?? []).some((m) => Number(m?.metros) >= METROS_PARA_GPS))), [plan]);
-  useEffect(() => {
-    if (!sesionConGps) return undefined;
-    const fuente = fuenteDeUbicacion();
-    if (!fuente.disponible()) return undefined;
-    return fuente.sigue(() => {}, () => {}, { enCurso: true }); // entreno en curso: el GPS sigue con la app en el fondo (10 dic 2026)
-  }, [sesionConGps]);
   /* FIN DE CADA TRAMO (3 dic 2026, `lib/finDeTramo.js`): reemplaza «¿Llevas el teléfono contigo?» y «Tu teléfono no se está moviendo» (regla 13).
      Una sesión con tramos de 200 m o más pregunta UNA vez, al empezar, si cada tramo termina Manual («Llegué») o Automático. Se recuerda en el teléfono;
      se cambia con la pastilla de arriba. Las líneas grises dependen de con qué entrena (`entrenasCon`). */
@@ -181,13 +177,23 @@ export default function EntrenoDelDia({
   const [finElegido, setFinElegido] = useState(finDeTramoGuardado);
   const elegido = finElegido ?? MANUAL;
   // La hoja: 'inicio' (la primera vez, con «Iniciar entreno») o 'cambiar' (desde la pastilla, con «Listo»). `marcado`: lo que lleva marcado mientras elige.
-  const [hojaFin, setHojaFin] = useState(() => (finSesion.pregunta && finDeTramoGuardado() === null && !entreno?.inicio ? 'inicio' : null));
+  const [hojaFin, setHojaFin] = useState(() => (finSesion.pregunta && finDeTramoGuardado() === null && sinAvanceAqui(entreno) ? 'inicio' : null));
   const [marcado, setMarcado] = useState(elegido);
   const abreHojaFin = () => { setMarcado(elegido); setHojaFin('cambiar'); };
   const eligeFin = () => { guardaFinDeTramo(marcado); setFinElegido(marcado); setHojaFin(null); };
-  const [antes, setAntes] = useState(() => (notasDeLaSesion.length > 0 || !!claseDeLaSesion) && !(entreno?.inicio) && Object.keys(entreno?.hechos ?? {}).length === 0 && Object.keys(entreno?.saltados ?? {}).length === 0);
+  const [antes, setAntes] = useState(() => (notasDeLaSesion.length > 0 || !!claseDeLaSesion) && sinAvanceAqui(entreno));
 
   const vista = vistaDelEntreno(plan, entreno, ahora);
+  // El entreno está en curso: tiene `inicio` (se pone al entrar al primer paso, ver abajo) y no está completo. Solo así escucha el GPS.
+  const hayEntreno = !!entreno?.inicio && !vista.completo;
+  const recorrido = useRecorrido({ sesionId, rutaGuardada: registro?.ruta, conCardio, activo: hayEntreno });
+  // La escucha que deja el GPS prendido en una sesión con tramos de 200 m o más (ver `sesionConGps`).
+  useEffect(() => {
+    if (!sesionConGps || !hayEntreno) return undefined;
+    const fuente = fuenteDeUbicacion();
+    if (!fuente.disponible()) return undefined;
+    return fuente.sigue(() => {}, () => {}, { enCurso: true }); // entreno en curso: el GPS sigue con la app en el fondo (10 dic 2026)
+  }, [sesionConGps, hayEntreno]);
   const enfocado = enfoque ? plan.pasos.find((p) => p.clave === enfoque && p.tipo !== 'descanso') : null;
   const paso = enfocado && vista.estados[enfocado.i] !== 'hecho' ? enfocado : vista.actual;
   const enDescanso = !!paso && paso.tipo === 'descanso';
@@ -316,7 +322,6 @@ export default function EntrenoDelDia({
      descanso, naranja vencido, gris al final) y, junto, la COLA de los próximos pasos para que «✓», «+15» y «›» funcionen con el teléfono bloqueado sin despertar la
      página (ver `TarjetaNativa` en EntrenoLiveActivity.swift). Se actualiza solo al cambiar de paso o de descanso; los tiempos son horas y el teléfono los cuenta.
      Al cerrar el entreno se quita; al terminarlo, se queda unos minutos la del final (ver `terminarSesion`). El reloj recibe lo de siempre. */
-  const hayEntreno = !!entreno?.inicio && !vista.completo;
   const enPausaAhora = enDescanso ? !!vista.descanso?.pausado : !!cuenta?.pausado;
   const nombreDePaso = paso?.nombre ?? '';
   const claveDePaso = paso?.clave ?? '';
@@ -560,6 +565,19 @@ export default function EntrenoDelDia({
 
   /* ---------- Las acciones: cada una escribe en el registro al instante ---------- */
   const escribe = (cambio) => onRegistro(cambio);
+  /* EL TIEMPO EMPIEZA AL ENTRAR AL PRIMER PASO (16 dic 2026, `alEntrarAlPrimerPaso`): una vez por apertura, cuando ya no se ve «Antes de empezar» ni la hoja
+     «Fin de cada tramo» del inicio. Sin `inicio`, o con uno que quedó sin avance (la app se cerró sola), `inicio` = ahora. Con eso arranca el GPS (`hayEntreno`). */
+  const entroAlPaso = useRef(false);
+  const completa = vista.completo || !!registro?.completed;
+  useEffect(() => {
+    if (entroAlPaso.current || antes || hojaFin === 'inicio' || completa) return;
+    entroAlPaso.current = true;
+    const t = Date.now();
+    const aMedias = relojesAMedias();
+    // Con avance no cambia nada: ni se escribe.
+    if (alEntrarAlPrimerPaso(entreno, t, plan, { relojAMedias: aMedias }) === entreno) return;
+    escribe((prev) => ({ ...prev, entreno: alEntrarAlPrimerPaso(prev?.entreno, t, plan, { relojAMedias: aMedias }) }));
+  });
 
   // Lo que ya quedó anotado de un paso (de esta vuelta): `{ repsHechas, weight }`, o `{}`.
   const guardadoDe = (p) => {
@@ -767,11 +785,17 @@ export default function EntrenoDelDia({
   useEffect(() => { if (yaCompleto) terminarSesion(); });  // `terminarSesion` se cuida sola de correr una vez
   // El último paso: marca «Listo» (con lo real que haya) y termina.
   const terminarManteniendo = (real) => { listo(real); terminarSesion({ conElActual: true }); };
-  // Salir sin terminar: la línea del recorrido también se pasa a la sesión (así no depende solo de este teléfono).
+  /* Salir sin terminar: la línea del recorrido también se pasa a la sesión (así no depende solo de este teléfono). Sin avance (16 dic 2026, `salidaDelEntreno`):
+     no pasó nada: se quita `inicio`, no se guarda línea, se borra la copia del recorrido de este teléfono y no hay aviso. La tarjeta de la pantalla bloqueada y
+     el reloj se quitan al cerrar la pantalla (el efecto que corre al desmontar, junto al de `habiaEntreno`). */
   const cerrar = () => {
-    const ruta = recorrido.ruta();
-    if (ruta) escribe((prev) => ({ ...prev, ruta }));
-    if (vista.hechos + vista.saltados > 0) avisa('Tu avance se guardó. Sigue cuando quieras.');
+    const aMedias = relojesAMedias();
+    const salida = salidaDelEntreno(entreno, { ruta: recorrido.ruta(), relojAMedias: aMedias });
+    if (salida.borraCopia) {
+      recorrido.limpia();
+      escribe((prev) => (sinAvance(prev?.entreno, { relojAMedias: aMedias }) ? { ...prev, entreno: salidaDelEntreno(prev?.entreno).entreno } : prev));
+    } else if (salida.ruta) escribe((prev) => ({ ...prev, ruta: salida.ruta }));
+    if (salida.aviso) avisa('Tu avance se guardó. Sigue cuando quieras.');
     alCerrar();
   };
   // La cámara de «grabar técnica» (también en la web): sale si la función está prendida y hay a quién mandársela (quien puso el ejercicio); apagada, solo explica que viene.
