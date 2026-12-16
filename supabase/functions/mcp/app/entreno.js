@@ -598,6 +598,8 @@ export function leeAvance(entreno) {
   return {
     nombre: nombre || null, inicio: hora(e.inicio), fin: hora(e.fin), oculto: e.oculto === true, hechos: marcas(e.hechos), saltados: marcas(e.saltados), extra, empezados, pausas,
     enPausaDesde: hora(e.enPausaDesde), msEnPausa,
+    // La última señal de vida (17 dic 2026, ver `ultimaActividad`) y si la sesión se cerró sola por abandonada (`cierreSolo`).
+    senal: hora(e.senal), cerradaSola: e.cerradaSola === true,
   };
 }
 
@@ -615,6 +617,8 @@ const aGuardar = (av) => ({
   ...(Object.keys(av.pausas ?? {}).length ? { pausas: av.pausas } : null),
   ...(av.enPausaDesde != null ? { enPausaDesde: av.enPausaDesde } : null),
   ...(av.msEnPausa > 0 ? { msEnPausa: av.msEnPausa } : null),
+  ...(av.senal != null ? { senal: av.senal } : null),
+  ...(av.cerradaSola ? { cerradaSola: true } : null),
 });
 
 const nombreCorto = (p) => String(p.nombre ?? '').slice(0, 40);
@@ -738,7 +742,7 @@ export function marcaListo(plan, entreno, ahora, real, clave) {
   delete saltados[o.paso.clave];
   delete empezados[o.paso.clave];
   const hechos = sinDescansosSueltos(av, { ...av.hechos, [o.paso.clave]: dato }, o, ahora);
-  return aGuardar({ ...av, inicio, hechos, saltados, empezados });
+  return aGuardar({ ...av, inicio, hechos, saltados, empezados, senal: ahora });
 }
 
 /** «Saltar» el paso actual (o el que se pidió con `clave`): queda saltado; un descanso que se salta cuenta como terminado. Lo ya hecho no se salta. */
@@ -747,12 +751,12 @@ export function saltaPaso(plan, entreno, ahora, clave) {
   const inicio = av.inicio ?? ahora;
   const o = objetivoDe(plan, av, clave);
   if (!o.paso) return aGuardar({ ...av, inicio });
-  if (o.paso.tipo === 'descanso') return aGuardar({ ...av, inicio, hechos: { ...av.hechos, [o.paso.clave]: marcaDeDescanso(o.paso, ahora) } });
+  if (o.paso.tipo === 'descanso') return aGuardar({ ...av, inicio, hechos: { ...av.hechos, [o.paso.clave]: marcaDeDescanso(o.paso, ahora) }, senal: ahora });
   if (av.hechos[o.paso.clave]) return aGuardar({ ...av, inicio });
   const empezados = { ...av.empezados };
   delete empezados[o.paso.clave];
   const hechos = sinDescansosSueltos(av, av.hechos, o, ahora);
-  return aGuardar({ ...av, inicio, hechos, saltados: { ...av.saltados, [o.paso.clave]: { t: ahora, n: nombreCorto(o.paso), ...conSet(o.paso) } }, empezados });
+  return aGuardar({ ...av, inicio, hechos, saltados: { ...av.saltados, [o.paso.clave]: { t: ahora, n: nombreCorto(o.paso), ...conSet(o.paso) } }, empezados, senal: ahora });
 }
 
 /**
@@ -910,7 +914,7 @@ export function pausaEntreno(plan, entreno, ahora) {
   const { actual } = posicionDe(plan, av);
   if (actual?.tipo === 'descanso' && actual.seg !== null && pausas[actual.clave] === undefined) pausas[actual.clave] = ahora;
   Object.keys(av.empezados).forEach((k) => { if (pausas[k] === undefined) pausas[k] = ahora; });
-  return aGuardar({ ...av, pausas, enPausaDesde: ahora });
+  return aGuardar({ ...av, pausas, enPausaDesde: ahora, senal: ahora });
 }
 
 /** Reanuda el entreno: la pausa se suma a `msEnPausa`, y el descanso y las cuentas que estaban en pausa siguen donde iban. Sin pausa, no cambia nada. */
@@ -926,7 +930,7 @@ export function reanudaEntreno(plan, entreno, ahora) {
     if (empezados[k] !== undefined) empezados[k] += duro; // la cuenta de un paso: su arranque se corre (como `pausaPaso`)
     else extra[k] = (extra[k] ?? 0) + Math.round(duro / 1000); // un descanso: se alarga (como `pausaDescanso`)
   });
-  return aGuardar({ ...cierraPausa(av, ahora), pausas, extra, empezados });
+  return aGuardar({ ...cierraPausa(av, ahora), pausas, extra, empezados, senal: ahora });
 }
 
 /**
@@ -1097,3 +1101,64 @@ export function avanceSinTerminar(day, registro) {
   const v = vistaDelEntreno(plan, registro.entreno, Date.now());
   return v.hechos + v.saltados > 0 ? { hechas: v.hechos, total: v.total } : null;
 }
+
+/* UNA SESIÓN QUE QUEDÓ A MEDIAS (17 dic 2026). La cápsula del entreno en curso sacaba una sesión del 23 nov que nunca se terminó, y su tiempo salía «0:00».
+   Ahora cuenta la ÚLTIMA ACTIVIDAD (`ultimaActividad`): la hora más reciente entre `inicio`, `senal` (la última señal de vida: marcar o saltar, pausar o reanudar,
+   y cada 5 min con el GPS avanzando, un reloj corriendo o el Apple Watch midiendo: `latidoDelEntreno`), las marcas y `enPausaDesde`.
+     · 6 h sin actividad: la cápsula ya no la enseña (`lib/entrenoEnCurso.js`), y finalizarla a mano la fecha en su última actividad (`finalizaAMano`).
+     · 12 h sin actividad: se cierra sola al abrir la app (`cierreSolo`): con avance, terminada en su última actividad y con `cerradaSola`; sin avance, sin `inicio`.
+   Pruebas: `scripts/prueba-ficha-de-series.mjs`. */
+export const SIN_ACTIVIDAD_SE_ESCONDE = 6 * 3600 * 1000;
+export const SIN_ACTIVIDAD_SE_CIERRA = 12 * 3600 * 1000;
+export const CADA_LATIDO = 5 * 60 * 1000;
+
+/** La hora de la última actividad de un entreno, o `null` si no tiene ninguna. */
+export function ultimaActividad(entreno) {
+  const av = leeAvance(entreno);
+  const horas = [av.inicio, av.senal, av.enPausaDesde, ...Object.values(av.hechos).map((m) => m.t), ...Object.values(av.saltados).map((m) => m.t)]
+    .filter((h) => Number.isFinite(h));
+  return horas.length ? Math.max(...horas) : null;
+}
+
+/** Una señal de vida (el GPS avanza, un reloj corre, el Apple Watch mide): como mucho una escritura cada 5 min. Devuelve el mismo `entreno` si no toca. */
+export function latidoDelEntreno(entreno, ahora) {
+  const av = leeAvance(entreno);
+  if (av.inicio === null || av.fin !== null) return entreno;
+  if (av.senal !== null && ahora - av.senal < CADA_LATIDO) return entreno;
+  return aGuardar({ ...av, senal: ahora });
+}
+
+/** La hora con que se finaliza a mano: ahora, o la última actividad si pasaron más de 6 h sin ella (finalizar ayer una sesión no la vuelve de hoy). */
+export function fechaDelFinal(registro, ahora) {
+  const u = ultimaActividad(registro?.entreno);
+  return u !== null && ahora - u > SIN_ACTIVIDAD_SE_ESCONDE ? u : ahora;
+}
+
+/** «Finalizar y guardar» (la bandera de la cápsula, el «···» de la sesión, la guía): `terminaSesion` con la hora de `fechaDelFinal`. */
+export const finalizaAMano = (registro, ahora, opciones) => terminaSesion(registro, fechaDelFinal(registro, ahora), opciones);
+
+/**
+ * Al abrir la app: ¿esta sesión quedó abandonada (12 h sin actividad) y se cierra sola? `{ registro, borraCopia }` o `null`. Con avance, como `terminaSesion` pero
+ * con `fin` y `completedAt` en su última actividad (cuenta para la semana de esa fecha, no la de hoy) y `entreno.cerradaSola`; `ruta`: la que quedó en el teléfono.
+ * Sin avance, solo se quita `inicio` (como `salidaDelEntreno`). Sin celebración ni página.
+ */
+export function cierreSolo(registro, ahora, { ruta = null } = {}) {
+  const e = registro?.entreno;
+  const av = leeAvance(e);
+  if (av.inicio === null || av.fin !== null || registro?.completed) return null;
+  const u = ultimaActividad(e);
+  if (u === null || ahora - u <= SIN_ACTIVIDAD_SE_CIERRA) return null;
+  if (sinAvance(e)) return { registro: { ...registro, entreno: salidaDelEntreno(e).entreno }, borraCopia: true };
+  const terminada = terminaSesion(registro, u, { ruta });
+  return { registro: { ...terminada, entreno: aGuardar({ ...leeAvance(terminada.entreno), cerradaSola: true }) }, borraCopia: true };
+}
+
+/** Las series de una sesión, hecha o no: `{ hechas, total }` (como «7 de 18»), o `null` sin entreno guiado. */
+export function seriesDeLaSesion(day, registro) {
+  if (!registro?.entreno) return null;
+  let plan;
+  try { plan = pasosDeLaSesion(day); } catch { return null; }
+  const v = vistaDelEntreno(plan, registro.entreno, Date.now());
+  return { hechas: v.hechos, total: v.total };
+}
+

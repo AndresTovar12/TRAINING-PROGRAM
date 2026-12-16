@@ -177,6 +177,10 @@ export default function Entrenos({ lugar, ponLugar, calendario, porDia, plan, ho
 
   const avisos = (d?.sesiones ?? []).map((s) => {
     const registrada = diaDeCadaSesion.get(s.id);
+    if (s.estado === 'hecha' && s.cerradaSola) {
+      // Se cerró sola por abandonada (17 dic 2026): se dice aunque su entreno salga en la lista.
+      return { clave: s.id, titulo: s.nombre, tono: 'hecha', etiqueta: 'Hecha', texto: `${textos.delPlan}${s.series?.total ? ` · ${s.series.hechas} de ${s.series.total}` : ''} · se cerró sola` };
+    }
     if (s.estado === 'hecha') {
       if (registrada === dia || entrenos.some((e) => e.delPlan && e.sesion.id.split('#')[0] === s.id)) return null;
       const otro = registrada ?? s.hechaEl;

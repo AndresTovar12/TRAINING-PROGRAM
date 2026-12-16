@@ -45,7 +45,7 @@ const marcaDe = (av, paso) => {
 };
 
 /**
- * Las filas de la ficha: `[{ paso, clave, rotulo, n, hecha, cambiada, texto, reps, kg }]`. `texto`: lo planeado («8 reps · 95 lb») o, si la serie se marcó con otros
+ * Las filas de la ficha: `[{ paso, clave, rotulo, n, hecha, cambiada, texto, planeado, reps, kg }]`. `planeado`: lo que pide el plan, siempre. `texto`: lo planeado («8 reps · 95 lb») o, si la serie se marcó con otros
  * valores, lo que hizo. `reps`/`kg`: lo que tiene la fila para empezar a cambiarla (`kg` en kilos, como texto). `kilosDe(paso)`: los de `kilosDelPaso`.
  */
 export function filasDeLaFicha({ plan, idx, entreno, kilosDe = () => null, unidad = 'kg' }) {
@@ -63,7 +63,7 @@ export function filasDeLaFicha({ plan, idx, entreno, kilosDe = () => null, unida
       texto = [reps ? `${reps} ${unidadReps}` : null, kg ? `${desdeKilos(Number(kg), unidad)} ${u}` : null].filter(Boolean).join(' · ');
     }
     // estilo-ok: el rótulo «SERIE 1» / «VUELTA 1» va en mayúsculas, como en el prototipo del 16 dic 2026
-    return { paso, clave: paso.clave, rotulo: porVueltas(paso) ? 'VUELTA' : 'SERIE', n: paso.vuelta, hecha: !!marca, cambiada, texto, reps: reps ?? '', kg: kg ?? '' };
+    return { paso, clave: paso.clave, rotulo: porVueltas(paso) ? 'VUELTA' : 'SERIE', n: paso.vuelta, hecha: !!marca, cambiada, texto, planeado: textoDeLoPlaneado(paso, kilos), reps: reps ?? '', kg: kg ?? '' };
   });
 }
 
