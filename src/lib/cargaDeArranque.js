@@ -36,7 +36,44 @@ export function buscaDestino(doc = document, win = window) {
   return { top: r.top, left: r.left, right: r.right, bottom: r.bottom };
 }
 
-/** Las animaciones de la salida: qué se mueve (`capa` o `letras`), sus cuadros y sus tiempos. `rect` es el de `buscaDestino`. */
+/** El fondo de la tarjeta azul (`Marco` en HoyTeToca.jsx): `scripts/prueba-carga-de-arranque.mjs` revisa que sean iguales. */
+// estilo-ok: es el degradado de `UI.azul`, escrito entero porque aquí va con el círculo de `Marco`
+export const FONDO_DE_MARCO = 'radial-gradient(circle at 70% 18%, rgba(160,120,255,0.38), transparent 46%), linear-gradient(140deg, #2448E8 0%, #1733B8 48%, #0D1A66 100%)';
+
+/**
+ * LA SALIDA SIN REPINTAR (FALLA 2, 16 dic 2026). En el build 191 la capa se encogía animando `clip-path` sobre la pantalla completa: eso corre en el hilo
+ * principal, donde Home termina de cargar, y repinta los dos degradados en cada cuadro. En la grabación de Andrés la orilla se movía a ~30 cuadros por
+ * segundo, se detenía 50 ms a la mitad, y al llegar el azul no era el de la tarjeta.
+ *
+ * Ahora se encoge una «caja» del tamaño exacto de la tarjeta, con su mismo fondo, que empieza agrandada (`cubre`) hasta tapar la pantalla. Dentro lleva la
+ * «pantalla»: el fondo de la pantalla completa encogido para caber en la caja, que se desvanece mientras la caja se encoge. Solo se anima `transform` y
+ * `opacity`, que el iPhone mueve sin repintar. `rect`: el de `buscaDestino`. `W`, `H`: el tamaño de la capa.
+ */
+export function geometria(rect, W, H) {
+  const w = rect.right - rect.left; const h = rect.bottom - rect.top;
+  const k = 2 * (1 - Math.SQRT1_2) * RADIO; // cuánto pasarse para que las esquinas redondas queden fuera de la pantalla
+  const sx = (W / (w - k)) * 1.01; const sy = (H / (h - k)) * 1.01;
+  const dx = W / 2 - (rect.left + w / 2); const dy = H / 2 - (rect.top + h / 2);
+  const Wc = w * sx; const Hc = h * sy; const offX = (Wc - W) / 2; const offY = (Hc - H) / 2;
+  const R = Math.hypot(0.7 * W, 0.82 * H); // el radio que sale de «circle at 70% 18%» (hasta la esquina más lejana)
+  const a = (140 * Math.PI) / 180; const largo = (x, y) => x * Math.abs(Math.sin(a)) + y * Math.abs(Math.cos(a));
+  const Ls = largo(W, H); const d0 = (largo(Wc, Hc) - Ls) / 2;
+  return {
+    caja: { left: `${rect.left}px`, top: `${rect.top}px`, width: `${w}px`, height: `${h}px` },
+    cubre: `translate(${dx}px,${dy}px) scale(${sx},${sy})`,
+    pantalla: {
+      width: `${Wc}px`, height: `${Hc}px`, transform: `scale(${1 / sx},${1 / sy})`,
+      borderRadius: `${RADIO * sx}px / ${RADIO * sy}px`,
+      // estilo-ok: el mismo degradado de la capa (`index.html`), medido en píxeles para la caja agrandada
+      background: `radial-gradient(circle ${R}px at ${offX + 0.7 * W}px ${offY + 0.18 * H}px, rgba(160,120,255,0.38), transparent 46%), linear-gradient(140deg, #2448E8 ${d0}px, #1733B8 ${d0 + 0.48 * Ls}px, #0D1A66 ${d0 + Ls}px)`,
+    },
+  };
+}
+
+/**
+ * Las animaciones de la salida: qué se mueve (`capa`, `letras`, y con destino `caja` y `pantalla`), sus cuadros y sus tiempos. Con destino trae también
+ * `piezas` (la geometría de la caja). `rect` es el de `buscaDestino`.
+ */
 export function salidaDeLaCarga({ rect, ancho, alto, reducido }) {
   if (reducido) return [{ que: 'capa', cuadros: [{ opacity: 1 }, { opacity: 0 }], tiempo: { duration: 200, easing: 'linear' } }];
   if (!rect) {
@@ -44,15 +81,31 @@ export function salidaDeLaCarga({ rect, ancho, alto, reducido }) {
       que: 'capa', cuadros: [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.04)' }], tiempo: { duration: 300, easing: SUAVE },
     }];
   }
-  const inset = [rect.top, ancho - rect.right, alto - rect.bottom, rect.left].map((n) => `${Math.round(n * 100) / 100}px`).join(' ');
-  return [
+  const g = geometria(rect, ancho, alto);
+  const encoge = { delay: 120, duration: 700, easing: ENCOGE };
+  const pasos = [
     { que: 'letras', cuadros: [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.96)' }], tiempo: { duration: 200, easing: SUAVE } },
-    {
-      que: 'capa', cuadros: [{ clipPath: 'inset(0px 0px 0px 0px round 0px)' }, { clipPath: `inset(${inset} round ${RADIO}px)` }],
-      tiempo: { delay: 120, duration: 700, easing: ENCOGE },
-    },
-    { que: 'capa', cuadros: [{ opacity: 1 }, { opacity: 0 }], tiempo: { delay: 820, duration: 250, easing: 'ease-out' } },
+    { que: 'caja', cuadros: [{ transform: g.cubre }, { transform: 'translate(0px,0px) scale(1,1)' }], tiempo: encoge },
+    { que: 'pantalla', cuadros: [{ opacity: 1 }, { opacity: 0 }], tiempo: encoge },
+    { que: 'capa', cuadros: [{ opacity: 1 }, { opacity: 0 }], tiempo: { delay: 820, duration: 150, easing: 'ease-out' } },
   ];
+  pasos.piezas = g;
+  return pasos;
+}
+
+/** Pone la caja y la pantalla dentro de la capa, en el mismo cuadro en que la capa se vuelve transparente (ver `geometria`). */
+function montaLaCaja(capa, letras, g) {
+  const caja = document.createElement('div');
+  Object.assign(caja.style, {
+    position: 'absolute', ...g.caja, borderRadius: `${RADIO}px`, background: FONDO_DE_MARCO, transformOrigin: '50% 50%', willChange: 'transform', transform: g.cubre,
+  });
+  const pantalla = document.createElement('div');
+  Object.assign(pantalla.style, { position: 'absolute', left: '0px', top: '0px', transformOrigin: '0 0', willChange: 'opacity', ...g.pantalla });
+  caja.appendChild(pantalla);
+  capa.insertBefore(caja, letras);
+  letras.style.zIndex = '1';
+  capa.style.background = 'transparent';
+  return { caja, pantalla };
 }
 
 let fase = 'puesta'; // 'puesta' | 'saliendo' | 'fuera'
@@ -132,8 +185,9 @@ async function sal(rect) {
     const pasos = salidaDeLaCarga({ rect, ancho: capa.clientWidth, alto: capa.clientHeight, reducido });
     const total = Math.max(...pasos.map((p) => (p.tiempo.delay ?? 0) + p.tiempo.duration));
     try {
+      const piezas = { capa, letras, ...(pasos.piezas ? montaLaCaja(capa, letras, pasos.piezas) : {}) };
       // `forwards` y no `both`: la opacidad del final no debe mandar antes de su turno.
-      const todas = pasos.map((p) => (p.que === 'letras' ? letras : capa).animate(p.cuadros, { fill: 'forwards', ...p.tiempo }).finished);
+      const todas = pasos.map((p) => piezas[p.que].animate(p.cuadros, { fill: 'forwards', ...p.tiempo }).finished);
       await Promise.race([Promise.all(todas), dentroDe(total + 400)]);
     } catch { /* si el navegador no pudo animarla, solo se quita */ }
   }
