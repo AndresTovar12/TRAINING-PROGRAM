@@ -46,7 +46,7 @@ function useEncimaDeLaBarra() {
   return alto ? `${Math.round(alto) + 12}px` : RESPALDO;
 }
 
-/* Mientras se ve la cápsula, los avisos pasajeros («Tu avance se guardó») suben arriba de ella: antes salían encima y la tapaban (17 dic 2026). Lo leen en
+/* Mientras se ve la cápsula, los avisos pasajeros (uno de «Deshacer», uno de error) suben arriba de ella: antes salían encima y la tapaban (17 dic 2026). Lo leen en
    `AvisoPasajero` con `--sube-aviso`. */
 function SubeLosAvisos({ encima }) {
   useEffect(() => {
