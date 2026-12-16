@@ -9,6 +9,7 @@
   "plugins": {
     "SplashScreen": {
       "launchAutoHide": false,
+      "launchShowDuration": 0,
       "backgroundColor": "#1733B8"
     },
     "Keyboard": {

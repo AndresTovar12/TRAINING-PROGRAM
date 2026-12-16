@@ -10,7 +10,8 @@
      2. Preferences no contesta nunca: a los 3 s se sigue sin copia y entra igual.
      3. Ni Preferences ni el servidor contestan: a los 15 s «Cargando tu perfil…» ofrece «Reintentar» y «Salir», y «Salir» saca de la cuenta.
      4. La pantalla azul del arranque (`src/lib/cargaDeArranque.js`, 14 dic 2026): el iPhone quita su imagen con la azul ya pintada, la azul se encoge en la
-        tarjeta de hoy y se va; sin tarjeta se desvanece, y con «reducir movimiento» no se mueve.
+        tarjeta de hoy y se va; sin tarjeta se desvanece, y con «reducir movimiento» no se mueve. Con las animaciones en pausa (FALLA 2, 16 dic 2026): a los
+        0 ms la pantalla es la de antes de salir y a los 820 ms la tarjeta se ve igual que sin la capa.
 
    Uso: node scripts/prueba-arranque-iphone.mjs   (levanta Vite en el puerto 5197 y lo apaga al final; pesado: no correr con otra prueba a la vez) */
 import { webkit, devices } from 'playwright';
@@ -98,12 +99,13 @@ const PUENTE = ({ preferencias, llave, s }) => {
       { name: 'StatusBar', methods: metodos(['setStyle', 'setBackgroundColor', 'show', 'hide', 'getInfo', 'setOverlaysWebView']) },
       { name: 'Keyboard', methods: metodos(['show', 'hide', 'setAccessoryBarVisible', 'setScroll', 'setStyle', 'setResizeMode', 'getResizeMode']) },
       { name: 'SplashScreen', methods: metodos(['show', 'hide']) },
+      { name: 'ImagenDeArranque', methods: metodos(['quita']) },
       { name: 'EntrenoWatch', methods: metodos(['estado', 'envia', 'termina', 'mandaPlan', 'pendientes', 'confirma', 'avisaSubido']) },
       { name: 'NativeMap', methods: metodos(['dispatchMapEvent']) }, // el código del mapa se baja al abrir y se pone a escuchar
     ],
     nativeCallback() { return Promise.resolve(`cb${n.llamadas.length}`); },
     nativePromise(plugin, metodo, o = {}) {
-      if (plugin === 'SplashScreen' && metodo === 'hide') (window.__hides ??= []).push({ o, capa: !!document.getElementById('carga-azul'), letra: document.fonts.check("800 54px 'Bricolage Grotesque'") });
+      if (plugin === 'ImagenDeArranque' && metodo === 'quita') (window.__hides ??= []).push({ o, capa: !!document.getElementById('carga-azul'), letra: document.fonts.check("800 54px 'Bricolage Grotesque'") });
       n.llamadas.push({ q: `${plugin}.${metodo}`, clave: o?.key ?? null, valor: o?.value ?? null });
       if (plugin === 'Preferences') {
         console.log(`[puente] ${plugin}.${metodo} ${o?.key ?? ''}`);
@@ -132,7 +134,9 @@ const MIRA_LA_CAPA = () => {
     const el = document.getElementById('carga-azul');
     if (el) {
       const e = getComputedStyle(el); const r = document.querySelector('[data-carga-destino]')?.getBoundingClientRect();
-      window.__capa.push({ t: performance.now(), clip: e.clipPath, ancho: el.getBoundingClientRect().width, op: Number(e.opacity), escala: e.transform, tarjeta: r ? [r.top, 390 - r.right, 664 - r.bottom, r.left] : null });
+      const caja = el.querySelector(':scope > div:not([data-carga-letras])')?.getBoundingClientRect();
+      const lados = (x) => (x ? [x.left, x.top, x.right, x.bottom] : null);
+      window.__capa.push({ t: performance.now(), clip: e.clipPath, ancho: el.getBoundingClientRect().width, op: Number(e.opacity), escala: e.transform, tarjeta: lados(r), caja: lados(caja) });
     } else if (window.__capa.length) { window.__seFue ??= performance.now(); return; }
     requestAnimationFrame(mira);
   };
@@ -246,7 +250,9 @@ try {
       if (!fuera) await espera(200);
     }
     assert.ok(fuera, '«Salir» no quitó la sesión del teléfono');
-    assert.ok(!/Cargando tu perfil|Reintentar/.test(await texto(a.pagina)), '«Salir» dejó la pantalla de carga');
+    // La pantalla azul sale con un fade de 300 ms al aparecer «Reintentar»: se espera a que se quite antes de leer.
+    for (let i = 0; i < 20 && await a.pagina.evaluate(() => !!document.getElementById('carga-azul')); i += 1) await espera(100);
+    { const tx = await texto(a.pagina); assert.ok(!/Cargando tu perfil|Reintentar/.test(tx), `«Salir» dejó la pantalla de carga: ${tx.replace(/\s+/g, ' ').slice(0, 160)} · capa: ${await a.pagina.evaluate(() => !!document.getElementById('carga-azul'))}`); }
     paso('«Salir» saca de la cuenta aunque Preferences no conteste');
     await a.contexto.close();
   }
@@ -267,19 +273,57 @@ try {
   {
     const a = await abre({ preferencias: 'contesta' });
     const r = await seVa(a);
-    assert.ok(r.hides.length >= 1 && r.hides[0].o.fadeOutDuration === 0 && r.hides[0].capa && r.hides[0].letra, `el iPhone quitó su imagen sin la azul pintada: ${JSON.stringify(r.hides[0])}`);
-    paso('el iPhone quita su imagen, sin fade, con la azul y su letra ya puestas');
+    assert.ok(r.hides.length >= 1 && r.hides[0].capa && r.hides[0].letra, `el iPhone quitó su imagen sin la azul pintada: ${JSON.stringify(r.hides[0])}`);
+    paso('el iPhone quita su imagen de arranque con la azul y su letra ya puestas');
     assert.ok(r.cuadros.every((c) => c.ancho === r.ancho), 'la capa cambió de ancho a media salida: no cae justo en la tarjeta');
     assert.equal(r.destinos, 1, 'debe haber una sola tarjeta marcada');
-    const ultimo = r.cuadros.filter((c) => c.clip !== 'none').at(-1);
-    // WebKit abrevia: `inset(187px 18px 262px round 26px)` (la izquierda es igual a la derecha).
-    const [arriba, derecha, abajo, izquierda = derecha] = ultimo.clip.split(' round')[0].match(/-?[\d.]+(?=px)/g).map(Number);
-    const t = ultimo.tarjeta;
-    assert.ok(Math.abs(arriba - t[0]) < 1 && Math.abs(derecha - (r.ancho - 390 + t[1])) < 1 && Math.abs(abajo - (r.alto - 664 + t[2])) < 1 && Math.abs(izquierda - t[3]) < 1, `terminó en ${ultimo.clip} y la tarjeta está en ${t}`);
-    assert.match(ultimo.clip, /round 26px/);
-    const moviendose = r.cuadros.filter((c) => c.clip !== 'none');
-    paso(`se encoge justo hasta la tarjeta de hoy (${ultimo.clip}) en ${Math.round(r.seFue - moviendose[0].t)} ms, y se quita`);
+    assert.ok(r.cuadros.every((c) => c.clip === 'none'), 'se animó clip-path');
+    const conCaja = r.cuadros.filter((c) => c.caja);
+    const ultimo = conCaja.at(-1);
+    assert.ok(ultimo.caja.every((v, i) => Math.abs(v - ultimo.tarjeta[i]) < 0.5), `la caja terminó en ${ultimo.caja} y la tarjeta está en ${ultimo.tarjeta}`);
+    paso(`se encoge justo hasta la tarjeta de hoy en ${Math.round(r.seFue - conCaja[0].t)} ms, sin clip-path, y se quita`);
     await a.pagina.screenshot({ path: `${CAPTURAS}/carga-al-final.png` });
+    await a.contexto.close();
+  }
+  {
+    // Las animaciones de la capa en pausa: se ponen a mano en 0 y en 820 ms y se compara contra la pantalla sin caja y la tarjeta sin capa.
+    const a = await abre({ preferencias: 'contesta', antes: () => {
+      const de = Element.prototype.animate; window.__an = [];
+      Element.prototype.animate = function (c, o) { const x = de.call(this, c, o); if (this.closest?.('#carga-azul')) { x.pause(); window.__an.push(x); return { finished: new Promise(() => {}) }; } return x; };
+      // El tope que la quita aunque la animación no termine: aquí la capa se queda hasta que la prueba la quite.
+      const quita = Element.prototype.remove; Element.prototype.remove = function () { if (this.id !== 'carga-azul' || window.__yaSePuede) quita.call(this); };
+    } });
+    const fin = Date.now() + 30000;
+    while (Date.now() < fin && (await a.pagina.evaluate(() => window.__an.length)) < 4) await espera(50);
+    const en = async (ms) => { await a.pagina.evaluate((ms) => window.__an.forEach((x) => { x.currentTime = ms; }), ms); await espera(250); return a.pagina.screenshot(); };
+    const compara = (x, y, rect) => a.pagina.evaluate(async ([x, y, rect]) => {
+      const lee = async (b) => { const i = new Image(); i.src = `data:image/png;base64,${b}`; await i.decode(); const k = document.createElement('canvas'); k.width = i.width; k.height = i.height; k.getContext('2d').drawImage(i, 0, 0); return k.getContext('2d').getImageData(0, 0, i.width, i.height); };
+      const [p, q] = [await lee(x), await lee(y)]; const e = p.width / innerWidth;
+      // Sin las orillas (2 pt): ahí el antialias de la esquina varía un poco.
+      const [x0, y0, x1, y1] = rect ? [rect[0] + 2, rect[1] + 2, rect[2] - 2, rect[3] - 2].map((v) => Math.round(v * e)) : [0, 0, p.width, p.height];
+      let peor = 0; let suma = 0; let n = 0;
+      for (let yy = y0; yy < y1; yy += 2) for (let xx = x0; xx < x1; xx += 2) { const i = (yy * p.width + xx) * 4; const d = Math.max(...[0, 1, 2].map((c) => Math.abs(p.data[i + c] - q.data[i + c]))); peor = Math.max(peor, d); suma += d; n += 1; }
+      return { peor, promedio: suma / n };
+    }, [x.toString('base64'), y.toString('base64'), rect]);
+    const al0 = await en(0);
+    await a.pagina.evaluate(() => { const c = document.getElementById('carga-azul'); c.style.background = ''; c.querySelector(':scope > div:not([data-carga-letras])').style.visibility = 'hidden'; });
+    await espera(250);
+    const antes = await a.pagina.screenshot();
+    const d0 = await compara(al0, antes, null);
+    assert.ok(d0.promedio < 1.5 && d0.peor <= 12, `a los 0 ms la pantalla cambió: ${JSON.stringify(d0)}`);
+    await a.pagina.evaluate(() => { const c = document.getElementById('carga-azul'); c.style.background = 'transparent'; c.querySelector(':scope > div:not([data-carga-letras])').style.visibility = ''; });
+    const al820 = await en(820);
+    const rect = await a.pagina.evaluate(() => { const r = document.querySelector('[data-carga-destino]').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
+    await a.pagina.evaluate(() => { window.__an.forEach((x) => x.cancel()); window.__yaSePuede = true; document.getElementById('carga-azul').remove(); });
+    await espera(250);
+    const sinCapa = await a.pagina.screenshot();
+    const d820 = await compara(al820, sinCapa, rect);
+    // La caja solo trae el fondo de la tarjeta; lo de adentro (nombre, «Empezar») lo tapa. Se compara la orilla derecha (donde Andrés midió 182 contra 146):
+    // 14 pt de ancho, sin las esquinas redondas. Ahí la tarjeta no lleva nada encima (su relleno es de 18).
+    const fondo = await compara(al820, sinCapa, [rect[2] - 14, rect[1] + 30, rect[2], rect[3] - 30]);
+    // WebKit le pone grano a los degradados (±3 por punto): se acepta hasta 6 de 255 en un punto y 1.5 de promedio. En el build 191 la diferencia era de 36.
+    assert.ok(fondo.peor <= 6 && fondo.promedio <= 1.5, `a los 820 ms el azul de la caja no es el de la tarjeta: ${JSON.stringify(fondo)}`);
+    paso(`en pausa: a los 0 ms igual que antes de salir (promedio ${d0.promedio.toFixed(2)}, peor ${d0.peor}); a los 820 ms el azul es el de la tarjeta (peor ${fondo.peor} de 255, promedio ${fondo.promedio.toFixed(2)})`);
     await a.contexto.close();
   }
   {
