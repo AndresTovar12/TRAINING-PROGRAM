@@ -1,7 +1,7 @@
 /* Pruebas de «Por serie»: `node scripts/prueba-metricas-porserie.mjs`. Sin base de datos ni red: sesiones y series inventadas. */
 import assert from 'node:assert/strict';
 import {
-  TEXTO_DE_FUENTE, filasPorSerie, pulsoEnVentana, sesionesGuiadas, tramoDeLaSesion, uneConActividades,
+  TEXTO_DE_FUENTE, duracionDelTramoS, filasPorSerie, pulsoEnVentana, sesionesGuiadas, tramoDeLaSesion, uneConActividades,
 } from '../src/lib/metricas/porSerie.js';
 import { formatoNuevo, expande, limpiaResultado } from '../src/lib/formatos.js';
 import { nuevoReloj, inicia, listo, termina, sugerido } from '../src/lib/relojDeFormato.js';
@@ -16,10 +16,14 @@ const en = (s) => T0 + s * SEG;
   assert.equal(tramoDeLaSesion({ exercises: { 0: { weight: '100' } } }), null, 'solo lo escrito a mano en Entrenar no es un entreno guiado');
   assert.equal(tramoDeLaSesion({ entreno: { v: 1, inicio: en(0), hechos: {}, saltados: {} } }), null, 'abrir el entreno y cerrarlo sin tocar un paso no es un entreno');
   const t = tramoDeLaSesion({ entreno: { inicio: en(0), hechos: { '0.1.0': { t: en(40), n: 'A' }, 'd.0.1.0': { t: en(100) } }, saltados: { '0.2.0': { t: en(110), n: 'A' } } } });
-  assert.deepEqual(t, { inicio: en(0), fin: en(110) }, 'sin `fin` termina en la última marca');
-  assert.deepEqual(tramoDeLaSesion({ entreno: { inicio: en(0), fin: en(500), hechos: { a: { t: en(40) } } } }), { inicio: en(0), fin: en(500) });
+  assert.deepEqual(t, { inicio: en(0), fin: en(110), pausa: 0 }, 'sin `fin` termina en la última marca');
+  assert.deepEqual(tramoDeLaSesion({ entreno: { inicio: en(0), fin: en(500), hechos: { a: { t: en(40) } } } }), { inicio: en(0), fin: en(500), pausa: 0 });
   // Un reloj de Set sin entreno guiado (la pantalla de Entrenar) también deja ventanas.
-  assert.deepEqual(tramoDeLaSesion({ formatos: { 3: { ventanas: [[en(10), en(40)], [en(40), en(70)]] } } }), { inicio: en(10), fin: en(70) });
+  assert.deepEqual(tramoDeLaSesion({ formatos: { 3: { ventanas: [[en(10), en(40)], [en(40), en(70)]] } } }), { inicio: en(10), fin: en(70), pausa: 0 });
+  // La pausa del entreno (16 dic 2026): viaja en el tramo y no cuenta en lo que duró.
+  const conPausa = tramoDeLaSesion({ entreno: { inicio: en(0), fin: en(600), msEnPausa: 120000, hechos: { a: { t: en(40) } } } });
+  assert.equal(conPausa.pausa, 120000);
+  assert.equal(duracionDelTramoS(conPausa), 480, '600 s menos 120 s de pausa');
 
   const estado = {
     'wr:sessions': {

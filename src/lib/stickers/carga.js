@@ -9,7 +9,7 @@
 import { supabase } from '@/lib/supabase';
 import { getAthleteState } from '@/lib/api';
 import { getActividad, getSeries, listActividades } from '@/lib/metricasApi';
-import { sesionesGuiadas, tramoDeLaSesion, uneConActividades } from '@/lib/metricas/porSerie';
+import { duracionDelTramoS, sesionesGuiadas, tramoDeLaSesion, uneConActividades } from '@/lib/metricas/porSerie';
 import { actividadDeEntreno } from '@/lib/actividades';
 import { entrenoAMano, entrenoDeActividad, entrenoDeSesion } from '@/lib/stickers/ficha';
 
@@ -46,7 +46,7 @@ export async function cargaSesionHecha({ atletaId, registro, sesionId, nombre, d
       if (fila) return { entreno: entrenoDeActividad({ fila, series, registro, tipo, nombre, plan: true, coach, unidadPeso, programadas, record }), fila, series };
     }
   } catch { /* sin el reloj: con lo guiado */ }
-  return { entreno: entrenoDeSesion({ registro, inicioMs: tramo.inicio, finMs: tramo.fin, tipo, nombre, plan: true, coach, unidadPeso, id: sesionId, programadas, record }), fila: null, series: null };
+  return { entreno: entrenoDeSesion({ registro, inicioMs: tramo.inicio, finMs: tramo.fin, pausaMs: tramo.pausa, tipo, nombre, plan: true, coach, unidadPeso, id: sesionId, programadas, record }), fila: null, series: null };
 }
 
 /** El «@usuario» de un coach, o `null` (sin coach, sin permiso para leerlo o sin red). */
@@ -98,7 +98,7 @@ export async function cargaHistorial({ atletaId, inicioMs = Date.now(), propias 
       };
     });
     const deSesion = sueltas.map((s) => ({
-      id: s.id, inicioMs: s.inicio, desfaseMin: null, duracionS: Math.round((s.fin - s.inicio) / 1000), distanciaM: 0,
+      id: s.id, inicioMs: s.inicio, desfaseMin: null, duracionS: duracionDelTramoS(s), distanciaM: 0,
       tipo: tipoDeSesion(s.id) || { nombre: s.nombre || 'Workout', icono: null },
     }));
     return [...deActividad, ...deSesion];

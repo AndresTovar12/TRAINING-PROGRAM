@@ -35,7 +35,7 @@ import { useConfirmacion } from '@/components/Confirmacion';
 import AbreMetricas from '@/features/metricas/AbreMetricas';
 import { useEntrenosDeLaFicha } from '@/features/metricas/useEntrenosDeLaFicha';
 import { useIsDesktop } from '@/lib/useViewport';
-import { T, FONT, KP, UI } from '@/lib/theme';
+import { T, FONT, KP, UI, NUM_STYLE } from '@/lib/theme';
 import { Avatar as Iniciales, Buscador, Fila, Grupo, IconoDeFila, Pastilla } from '@/components/ui';
 import { plural, pluralS } from '@/lib/plural';
 import { esDescanso, dondeVa, sessionIdFor, estructuraDelPlan, semanaDelAtleta, expandeMicrociclos, reparaCursor } from '@/lib/training-utils';
@@ -937,6 +937,9 @@ function SemanaDeLaFicha({ dias, fueraDe, alAbrir }) {
     const fuera = fueraDe(dia);
     const hecha = d.estado === 'hecha';
     const saltada = d.estado === 'saltada';
+    // Lo anotado sin finalizar (16 dic 2026): «Sin terminar · 7 de 18 series» si ya pasó, «En curso · …» hoy. Nunca «Saltada»; se abre como un día hecho.
+    const aMedias = d.estado === 'sinTerminar' || d.estado === 'enCurso';
+    const textoAMedias = aMedias ? `${d.estado === 'enCurso' ? 'En curso' : 'Sin terminar'}${d.series?.total ? ` · ${d.series.hechas} de ${d.series.total} series` : ''}` : '';
     const contenido = (
       <>
         <span style={{ width: 34, fontSize: 13.5, fontWeight: 600, color: d.esHoy ? KP.blue : KP.ink3, flexShrink: 0 }}>{d.clave}</span>
@@ -956,13 +959,14 @@ function SemanaDeLaFicha({ dias, fueraDe, alAbrir }) {
           </span>
         )}
         {(saltada || d.estado === 'hoy') && <span style={{ fontSize: 13.5, fontWeight: 700, color: saltada ? KP.danger : KP.blue, flexShrink: 0 }}>{saltada ? 'Saltada' : 'Hoy'}</span>}
+        {aMedias && <span style={{ fontSize: 13, fontWeight: 700, color: d.estado === 'enCurso' ? KP.blue : '#A15C00', flexShrink: 0, ...NUM_STYLE }}>{textoAMedias}</span>}
       </>
     );
-    if (!hecha && !fuera) return <div key={d.clave} className="ui-fila" style={{ display: 'flex', alignItems: 'center', gap: 14, minHeight: 54, padding: '8px 16px' }}>{contenido}</div>;
+    if (!hecha && !fuera && !aMedias) return <div key={d.clave} className="ui-fila" style={{ display: 'flex', alignItems: 'center', gap: 14, minHeight: 54, padding: '8px 16px' }}>{contenido}</div>;
     return (
       <button
         key={d.clave} type="button" className="ui-fila" onClick={() => alAbrir({ dia })}
-        aria-label={`Ver los entrenos del ${d.clave}${d.nombre ? `, ${d.nombre}` : ''}${hecha ? ', hecha' : saltada ? ', saltada' : ''}${fuera ? `, ${fuera} fuera de su plan` : ''}`}
+        aria-label={`Ver los entrenos del ${d.clave}${d.nombre ? `, ${d.nombre}` : ''}${hecha ? ', hecha' : saltada ? ', saltada' : aMedias ? `, ${textoAMedias}` : ''}${fuera ? `, ${fuera} fuera de su plan` : ''}`}
         style={{ display: 'flex', alignItems: 'center', gap: 14, minHeight: 56, padding: '8px 14px 8px 16px', width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'left', fontFamily: FONT, touchAction: 'manipulation' }}
       >
         {contenido}

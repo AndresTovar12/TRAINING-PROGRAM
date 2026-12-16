@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { capaEncimaDe, CapaDeAfuera, DENTRO } from '@/lib/capas';
 import { useCuerpoQuieto } from '@/lib/useCuerpoQuieto';
+import { abrePantalla } from '@/lib/pantallasEncima';
 
 /* LA PIEZA «PANTALLA COMPLETA» (errores visuales, 3 dic 2026).
 
@@ -93,6 +94,8 @@ export default function PantallaCompleta({
   altoVisible = false, quieta = false, enPortal = false, as: Etiqueta = 'div', style, children, ...resto
 }) {
   useCuerpoQuieto(quieta);
+  // Cuenta como pantalla encima mientras está abierta (`lib/pantallasEncima.js`): la cápsula del entreno se quita.
+  useEffect(() => abrePantalla(), []);
   // Por lo menos un piso arriba de la ventana que la abre (aunque las dos sean «ventana»): no depende del orden en el <body>.
   const numero = capaEncimaDe(capa, useContext(CapaDeAfuera));
   const conPiezas = encabezado !== undefined || pie !== undefined;
