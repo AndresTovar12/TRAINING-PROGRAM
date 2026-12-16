@@ -97,6 +97,9 @@ import { avanceDelEjercicio } from '@/lib/fichaDeSeries';
 import CapsulaDelEntreno, { ALTO_DE_LA_CAPSULA } from '@/features/training/CapsulaDelEntreno';
 import { elEntrenoEnCurso } from '@/lib/entrenoEnCurso';
 import { diaDeLaSesion } from '@/lib/entrenosDelPlan';
+import { cierreSolo, pasosDeLaSesion } from '@/lib/entreno';
+import { borraRecorrido, rutaDelTelefono } from '@/features/training/useRecorrido';
+import { sesionConCardio } from '@/lib/recorrido';
 import { lapsosDe, comoEjercicio, tramosDeLapsos, hayLapsos } from '@/lib/lapsos';
 import RelojDelBloque from '@/features/training/RelojDelBloque';
 import ResultadoDelBloque from '@/features/training/ResultadoDelBloque';
@@ -2212,6 +2215,25 @@ export default function TrainingApp() {
   // De quién es esta app: de quien entró, o del atleta que su coach está viendo.
   // Cada uno tiene su propio lugar guardado (ver `lugar.js`).
   const { userId: quien, soloLectura: miraAjeno } = usePerfilDeLaVista();
+  /* LAS SESIONES ABANDONADAS SE CIERRAN SOLAS (17 dic 2026, `cierreSolo` en `lib/entreno.js`): al abrir la app, una vez con lo guardado ya confirmado, cada sesión
+     con 12 h sin actividad. Con avance queda hecha en la hora de su última actividad, con `cerradaSola` y la línea que haya en este teléfono; sin avance, solo
+     se le quita `inicio`. Sin celebración ni página. Solo la app del propio atleta escribe (nunca la que mira su coach). */
+  const { confirmado: estadoConfirmado } = useAppState();
+  const yaCerroSolas = useRef(false);
+  useEffect(() => {
+    if (yaCerroSolas.current || !estadoConfirmado || miraAjeno || soloLectura || planLoading) return;
+    yaCerroSolas.current = true;
+    const t = Date.now();
+    programas.forEach((programa) => {
+      Object.entries(registrosDe(programa, store) ?? {}).forEach(([id, registro]) => {
+        if (!cierreSolo(registro, t)) return;
+        const conCardio = (() => { try { const lugar = diaDeLaSesion(programa, id); return lugar ? sesionConCardio(pasosDeLaSesion(lugar.dia)) : false; } catch { return false; } })();
+        const ruta = rutaDelTelefono(id, { conCardio });
+        escribeRegistro(setStore, programa, id, (prev) => cierreSolo(prev, t, { ruta })?.registro ?? prev);
+        borraRecorrido(id);
+      });
+    });
+  }, [estadoConfirmado, miraAjeno, soloLectura, planLoading, programas, store, setStore]);
   const { salud } = usePalabras();
   const [tab, setTab] = useLugar(`app.${quien}.tab`, 'home', (t) => PESTANAS.includes(t));
   const { profile: miPerfil } = useAuth();

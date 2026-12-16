@@ -27,12 +27,11 @@ import { textoDeHecho } from '@/lib/medidas';
 import { palabrasDelEntreno } from '@/lib/entrenoPalabras';
 import { FUNCIONES } from '@/lib/funciones';
 import { relojAMedias } from '@/lib/relojGuardado';
-import { DEPORTES } from '@/lib/metricas/deportes';
 import { AMBOS, SOLO_TELEFONO, entrenasCon, useRelojEmparejado } from '@/lib/entrenasCon';
 import { AUTOMATICO, MANUAL, esTramoLargo, finDeTramoDeLaSesion, finDeTramoGuardado, finDelTramo, guardaFinDeTramo, opcionesDeLaHoja, pastillaDelTramo } from '@/lib/finDeTramo';
 import HojaDeOpciones from '@/components/ui/HojaDeOpciones';
 import {
-  cuentaDe, cuentaDelLimite, empiezaPaso, pausaPaso, esElUltimoPaso, iniciaEntreno, alEntrarAlPrimerPaso, pausaEntreno, reanudaEntreno, entrenoEnPausa, salidaDelEntreno, sinAvance, marcaListo, masDescanso as sumaDescanso, pausaDescanso, pasosDeLaSesion, quitaCronometro, saltaPaso, terminaEntreno, vistaDelEntreno, vuelveAtras,
+  cuentaDe, cuentaDelLimite, empiezaPaso, pausaPaso, esElUltimoPaso, iniciaEntreno, alEntrarAlPrimerPaso, pausaEntreno, reanudaEntreno, entrenoEnPausa, latidoDelEntreno, fechaDelFinal, salidaDelEntreno, sinAvance, marcaListo, masDescanso as sumaDescanso, pausaDescanso, pasosDeLaSesion, quitaCronometro, saltaPaso, terminaEntreno, vistaDelEntreno, vuelveAtras,
 } from '@/lib/entreno';
 import { useAviso } from '@/components/AvisoPasajero';
 import {
@@ -48,7 +47,7 @@ import PasoConGps from '@/features/training/PasoConGps';
 import PasoPorTiempo from '@/features/training/PasoPorTiempo';
 import { useRecorrido } from '@/features/training/useRecorrido';
 import { kilosDelPaso as kilosDelPlan } from '@/lib/fichaDeSeries';
-import { cantidadEnUnidad, esPasoConGps, METROS_PARA_GPS, metrosDelPaso, pedidoEnUnaLinea } from '@/lib/recorrido';
+import { cantidadEnUnidad, esPasoConGps, METROS_PARA_GPS, metrosDelPaso, pedidoEnUnaLinea, sesionConCardio } from '@/lib/recorrido';
 import { fuenteDeUbicacion } from '@/lib/ubicacion';
 import { claseDe } from '@/lib/clases';
 import PantallaCompleta from '@/components/PantallaCompleta';
@@ -147,7 +146,7 @@ export default function EntrenoDelDia({
   // que cerró el mapa (se ve el paso normal); `sinGps`: los ejercicios para los que eligió «Sin GPS» (se recuerda en este teléfono); `medidoGps`: lo que midió el
   // GPS cuando pidió anotarlo a mano (arranca ahí).
   // ¿La sesión trae cardio (de cualquier tipo)? Decide si una línea de menos de 200 m se guarda (ver `rutaDelEntreno`).
-  const conCardio = useMemo(() => !!DEPORTES[plan.deporte]?.distancia || plan.pasos.some((p) => p.tipo === 'ejercicio' && (p.deLaLista || p.termina?.por === 'distancia')), [plan]);
+  const conCardio = useMemo(() => sesionConCardio(plan), [plan]);
   const [cerradoGps, setCerradoGps] = useState(null);
   const [sinGps, setSinGps] = useState(() => { try { return JSON.parse(window.localStorage.getItem(LLAVE_SIN_GPS) ?? '{}') ?? {}; } catch { return {}; } });
   const [medidoGps, setMedidoGps] = useState(null);
@@ -187,7 +186,18 @@ export default function EntrenoDelDia({
   // El entreno está en curso: tiene `inicio` (se pone al entrar al primer paso, ver abajo) y no está completo. Solo así escucha el GPS.
   const hayEntreno = !!entreno?.inicio && !vista.completo;
   // En pausa el recorrido no graba puntos (16 dic 2026).
-  const recorrido = useRecorrido({ sesionId, rutaGuardada: registro?.ruta, conCardio, activo: hayEntreno && !vista.enPausa });
+  /* LA SEÑAL DE VIDA (17 dic 2026, `latidoDelEntreno`): el GPS avanzando, un reloj corriendo o el Apple Watch midiendo dicen que el entreno sigue vivo, aunque
+     no se marque nada en horas (un Ironman). Como mucho una escritura cada 5 min. Sin señal, a las 6 h la cápsula ya no lo enseña y a las 12 h se cierra solo. */
+  const entrenoVivo = useRef(entreno);
+  entrenoVivo.current = entreno;
+  const escribeVivo = useRef(onRegistro);
+  escribeVivo.current = onRegistro;
+  const latido = useCallback(() => {
+    const t = Date.now();
+    if (latidoDelEntreno(entrenoVivo.current, t) === entrenoVivo.current) return;
+    escribeVivo.current((prev) => ({ ...prev, entreno: latidoDelEntreno(prev?.entreno, t) }));
+  }, []);
+  const recorrido = useRecorrido({ sesionId, rutaGuardada: registro?.ruta, conCardio, activo: hayEntreno && !vista.enPausa, alPunto: latido });
   // La escucha que deja el GPS prendido en una sesión con tramos de 200 m o más (ver `sesionConGps`).
   useEffect(() => {
     if (!sesionConGps || !hayEntreno || vista.enPausa) return undefined;
@@ -301,6 +311,16 @@ export default function EntrenoDelDia({
     return () => { quitaAviso(AVISO_DE_DESCANSO); };
   }, [finDelDescanso, tituloDescanso, cuerpoDescanso]);
   const finDeLaCuenta = cuenta && !cuenta.vencido ? cuenta.fin : null;
+  // Un reloj corriendo (la cuenta de un paso, el reloj de un Set o un paso con GPS en pantalla) también es señal de vida: un latido por minuto, que `latido` deja en
+  // una escritura cada 5 min. Sin nada corriendo no cuenta: la guía abierta sola no mantiene vivo un entreno abandonado.
+  const midiendo = hayEntreno && !vista.enPausa && !!paso && (!!finDeLaCuenta || esPasoConGps(paso)
+    || (paso.tipo === 'reloj' && relojAMedias(`${userId}:${sesionId}:${paso.claveFormato}`)));
+  useEffect(() => {
+    if (!midiendo) return undefined;
+    latido();
+    const id = setInterval(latido, 60000);
+    return () => clearInterval(id);
+  }, [midiendo, latido]);
   useEffect(() => {
     if (!finDeLaCuenta) { quitaAviso(AVISO_DE_CRONOMETRO); return undefined; }
     avisaCuandoTermine({ id: AVISO_DE_CRONOMETRO, fin: finDeLaCuenta });
@@ -669,9 +689,10 @@ export default function EntrenoDelDia({
       ponteAlDia.current?.();
     },
     // Si el reloj vuelve a mandar datos, se regresa a «Teléfono y reloj» (auditoría del 4 dic).
-    alPulso: (b) => { noticiaDelReloj.current = Date.now(); setRelojApagado(false); setPulsoDelReloj(b); },
-    alMetros: (m) => { noticiaDelReloj.current = Date.now(); setRelojApagado(false); setMetrosDelReloj(m); },
-  }), []);
+    // El reloj midiendo también es señal de vida del entreno (`latido`).
+    alPulso: (b) => { noticiaDelReloj.current = Date.now(); setRelojApagado(false); setPulsoDelReloj(b); latido(); },
+    alMetros: (m) => { noticiaDelReloj.current = Date.now(); setRelojApagado(false); setMetrosDelReloj(m); latido(); },
+  }), [latido]);
   /* Solo cuenta con la app a la vista: mientras el teléfono duerme no llega nada y no es que el reloj se apagó. Al volver, se le dan otros 30 s. */
   useEffect(() => {
     if (!eligioReloj || relojApagado) return undefined;
@@ -767,17 +788,18 @@ export default function EntrenoDelDia({
     // La tarjeta del final en la pantalla bloqueada (situación 14): «52 min · 18 series», unos minutos, y se quita sola.
     const series = plan.pasos.filter((p) => p.tipo === 'ejercicio' && vista.estados[p.i] === 'hecho').length
       + (conElActual && paso?.tipo === 'ejercicio' && vista.estados[paso.i] !== 'hecho' ? 1 : 0);
-    // Lo que duró, sin las pausas (y cerrando la que esté abierta, como `terminaEntreno`).
-    const duro = vistaDelEntreno(plan, terminaEntreno(entreno, t), t).transcurrido ?? 0;
+    // Lo que duró, sin las pausas (y cerrando la que esté abierta, como `terminaEntreno`). Sin actividad en más de 6 h, termina en su última actividad (`fechaDelFinal`).
+    const cuando = fechaDelFinal(registro, t);
+    const duro = vistaDelEntreno(plan, terminaEntreno(entreno, cuando), cuando).transcurrido ?? 0;
     terminaConResumen({ nombre: nombreDelEntreno, tipo: 'trabajo', titulo: nombreDelEntreno, detalle: '', ...tarjetaDeTerminado(nombreDelEntreno, { minutos: Math.round(duro / 60000), series }) });
     const ruta = recorrido.ruta();
     recorrido.limpia();
     escribe((prev) => ({
       ...prev,
       ...(ruta ? { ruta } : null),
-      entreno: terminaEntreno(prev?.entreno, t),
+      entreno: terminaEntreno(prev?.entreno, cuando),
       completed: true,
-      completedAt: prev?.completed && prev?.completedAt ? prev.completedAt : new Date(t).toISOString(),
+      completedAt: prev?.completed && prev?.completedAt ? prev.completedAt : new Date(cuando).toISOString(),
     }));
     alCerrar();
     // Fase 6 (29 oct 2026): «Terminar» ya no regresa al plan, lleva a la página de este workout con «Tus stickers están listos».

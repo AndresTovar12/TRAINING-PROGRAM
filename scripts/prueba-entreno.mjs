@@ -488,7 +488,7 @@ const lower = {
 
 /* ---- Lo que llega de la base puede venir roto ---- */
 {
-  const vacio = { nombre: null, inicio: null, fin: null, oculto: false, hechos: {}, saltados: {}, extra: {}, empezados: {}, pausas: {}, enPausaDesde: null, msEnPausa: 0 };
+  const vacio = { nombre: null, inicio: null, fin: null, oculto: false, hechos: {}, saltados: {}, extra: {}, empezados: {}, pausas: {}, enPausaDesde: null, msEnPausa: 0, senal: null, cerradaSola: false };
   for (const basura of [undefined, null, 'x', 7, [], { hechos: [] }, { hechos: 'a', saltados: 5, inicio: 'ayer', extra: { a: -1, b: 'x', c: 0 } }]) {
     assert.deepEqual(leeAvance(basura), vacio);
   }
@@ -550,8 +550,8 @@ const lower = {
   const plan = pasosDeLaSesion(lower);
   const a = iniciaEntreno(undefined, 100, plan);
   const b = marcaListo(plan, a, 200);
-  // Un «Listo» solo manda ESA llave: no el avance entero.
-  assert.deepEqual(diferencia(a, b), { hechos: { '0.1.0': { t: 200, n: 'Back Squat', s: 1 } } });
+  // Un «Listo» solo manda ESA llave (y la señal de vida, 17 dic 2026): no el avance entero.
+  assert.deepEqual(diferencia(a, b), { hechos: { '0.1.0': { t: 200, n: 'Back Squat', s: 1 } }, senal: 200 });
   assert.equal(diferencia(b, JSON.parse(JSON.stringify(b))), undefined, 'sin cambios no hay nada que mandar');
   // «Anterior» borra solo lo que quitó.
   const c = vuelveAtras(plan, marcaListo(plan, b, 300)); // se marca el descanso («Seguir») y se regresa: se borran la vuelta 1 y su descanso
