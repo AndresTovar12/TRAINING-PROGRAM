@@ -5,6 +5,7 @@
         card pueda llevar la línea (Andrés: «nada más por mero morbo, mera curiosidad»). La línea va completa (él decidió no recortar el principio ni el final)
         y nada en pantalla avisa que se graba (él decidió quitar la pastilla «guardando tu recorrido»).
    Todo lo de aquí es puro (sin pantalla ni navegador) para poder probarse: `scripts/prueba-recorrido.mjs`. */
+import { agregaPunto, metrosEntrePuntos } from './ubicacion.js';
 
 /** Desde cuántos metros un paso se hace con mapa y GPS. */
 export const METROS_PARA_GPS = 200;
@@ -59,6 +60,43 @@ export function rutaDelEntreno(muestras, { conCardio = false } = {}) {
   if (largoDeMuestras(muestras) >= METROS_PARA_GPS) return ruta;
   // La marca `cardio` le dice a los stickers que esta línea corta (o el puntito) sí va (`rutaDe` en `lib/stickers/ficha.js`).
   return conCardio ? { ...ruta, cardio: true } : null;
+}
+
+/* LOS TRAMOS: NUNCA UNA RECTA ENTRE DOS LUGARES (16 dic 2026). Caminar 60 m en un lugar, salir y reabrir el entreno a 5 km sumaba 5,127 m y dibujaba una recta de
+   5,009 m: los puntos nuevos se pegaban a los viejos. Ahora, en el teléfono, el recorrido va en tramos (`{ tramos: [[muestras], …] }`). Un tramo nuevo empieza
+   si el punto queda a más de `SALTO_M` del lugar REAL de la última muestra y además es el primero desde que se abrió la pantalla, o pasaron más de `SALTO_S`
+   desde la última. A la sesión (`registro.ruta`) va solo el tramo más largo. La regla de los 200 m caminados (ida y vuelta cuenta) no cambia. */
+export const SALTO_M = 200;
+export const SALTO_S = 60;
+const realDe = (x) => (x.r ? { lat: x.r[0], lon: x.r[1] } : x);
+
+/** Los tramos de lo guardado en el teléfono. Una lista suelta (el formato de antes) es un tramo. */
+export function leeTramos(guardado) {
+  if (Array.isArray(guardado)) return guardado.length ? [guardado] : [];
+  return Array.isArray(guardado?.tramos) ? guardado.tramos.filter((t) => Array.isArray(t) && t.length) : [];
+}
+
+/** Suma un punto al tramo actual (con `agregaPunto`), o empieza uno nuevo (ver arriba). Devuelve los mismos `tramos` si el punto no entró. */
+export function agregaAlRecorrido(tramos, punto, t, { recienAbierto = false } = {}) {
+  const actual = tramos[tramos.length - 1] ?? [];
+  const ultima = actual[actual.length - 1];
+  if (ultima && typeof punto?.lat === 'number' && typeof punto?.lon === 'number') {
+    const lejos = metrosEntrePuntos(realDe(ultima), punto) > SALTO_M;
+    if (lejos && (recienAbierto || Math.floor(t) - ultima.t > SALTO_S)) {
+      const nuevo = agregaPunto([], punto, t); // como primer punto: exige la precisión de arranque
+      return nuevo.length ? [...tramos, nuevo] : tramos;
+    }
+  }
+  const nuevas = agregaPunto(actual, punto, t);
+  if (nuevas === actual) return tramos;
+  return tramos.length ? [...tramos.slice(0, -1), nuevas] : [nuevas];
+}
+
+/** El tramo que se guarda: el más largo en metros caminados (si empatan, el último). */
+export function tramoPrincipal(tramos) {
+  let mejor = null; let largo = -1;
+  for (const tr of tramos ?? []) { const m = largoDeMuestras(tr); if (m >= largo) { mejor = tr; largo = m; } }
+  return mejor ?? [];
 }
 
 /** La ruta guardada, en muestras otra vez (`[{ t, lat, lon }]`), para seguir sumándole puntos si el entreno se retoma. */
