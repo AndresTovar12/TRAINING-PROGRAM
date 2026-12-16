@@ -10,7 +10,7 @@
 import { partesLocales } from './metricas/formato.js';
 import { actividadDeEntreno } from './actividades.js';
 import { pasosDeLaSesion } from './entreno.js';
-import { filasPorSerie, tramoDeLaSesion } from './metricas/porSerie.js';
+import { duracionDelTramoS, filasPorSerie, tramoDeLaSesion } from './metricas/porSerie.js';
 import { seriesHechas } from './entrenosDelPlan.js';
 
 const dos = (n) => String(n).padStart(2, '0');
@@ -330,7 +330,7 @@ export function lineaDeLaSesionHecha(registro) {
   const SIN_REGISTRO = 'La marcaste sin registrar los ejercicios';
   const tramo = tramoDeLaSesion(registro);
   if (!tramo) return SIN_REGISTRO;
-  const seg = Math.round((tramo.fin - tramo.inicio) / 1000);
+  const seg = duracionDelTramoS(tramo);
   const series = seriesHechas(filasPorSerie({ registro }).resumen);
   return [seg >= 60 ? tiempoTotal(seg) : null, series > 0 ? `${series} ${series === 1 ? 'serie' : 'series'}` : null].filter(Boolean).join(' · ') || SIN_REGISTRO;
 }
@@ -381,7 +381,7 @@ export function filtrosDe(entrenos = [], propias = []) {
 /** Lo que duró un entreno de la lista, en segundos (un workout marcado a mano: 0). */
 export function segundosDe(e) {
   if (e?.actividad) return num(e.actividad.duracion_s) ?? 0;
-  if (e?.plan?.s && !e.plan.s.manual) return Math.max(0, Math.round((e.plan.s.fin - e.plan.s.inicio) / 1000));
+  if (e?.plan?.s && !e.plan.s.manual) return duracionDelTramoS(e.plan.s);
   return 0;
 }
 

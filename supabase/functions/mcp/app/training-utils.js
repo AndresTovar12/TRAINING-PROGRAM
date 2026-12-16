@@ -1,6 +1,7 @@
 // Helpers de logica del plan (operan sobre los datos, no los modifican).
 // El plan llega como parametro (array de fases desde la tabla `plans`).
 import { Sunrise, Sun, Moon } from './lucide-vacio.js';
+import { avanceSinTerminar } from './entreno.js';
 
 const sessionId = (phaseId, weekNum, dayIdx) => `${phaseId}-w${weekNum}-d${dayIdx}`;
 const calc1RM = (weight, reps) => {
@@ -878,6 +879,7 @@ const semanaGlobal = (plan, faseId, semanaNum) => {
  * La semana de un atleta vista por su coach (ficha del atleta, reestructura visual 16 oct 2026): dónde va y, día por día, qué le toca
  * y cómo va: 'hecha' (todas las sesiones de ese día marcadas), 'saltada' (día pasado con sesión sin marcar), 'hoy', 'viene' (día que
  * todavía no llega), 'descanso' (el coach puso OFF) o 'nada'. Cuenta también las hechas, las que tocan y las saltadas.
+ * Con avance sin terminar (16 dic 2026, `avanceSinTerminar`): un día que ya pasó es 'sinTerminar' y hoy 'enCurso', con `series` (`{ hechas, total }`); nunca 'saltada'.
  * `sesiones` es el mapa `wr:sessions` del atleta; `puntero`, su `wr:cursor`. `cambios`: las sesiones que el atleta pasó a otro día (`cambiosDeDia` de `lib/cambiosDeDia.js`): cuentan
  * en su día nuevo, y en el viejo ya no salen como saltadas. Puro: se prueba sin abrir la app.
  */
@@ -900,15 +902,20 @@ const semanaDelAtleta = (plan, kind, puntero, sesiones = {}, hoy = new Date(), c
     // Las sesiones hechas de ese día (su llave en `wr:sessions`): con ellas la ficha del coach abre directo su entreno en las métricas.
     const idsHechos = reales.map(({ id }) => id).filter((id) => !!sesiones?.[id]?.completed);
     const hechas = idsHechos.length;
+    // Lo anotado sin finalizar (desde la guía o la ficha): se suma de las sesiones del día que no están hechas.
+    const avances = reales.filter(({ id }) => !sesiones?.[id]?.completed).map(({ day, id }) => avanceSinTerminar(day, sesiones?.[id])).filter(Boolean);
+    const series = avances.length ? avances.reduce((a, x) => ({ hechas: a.hechas + x.hechas, total: a.total + x.total }), { hechas: 0, total: 0 }) : null;
     let estado = 'nada';
     if (reales.length) {
       if (hechas === reales.length) estado = 'hecha';
+      else if (series && pos < posHoy) estado = 'sinTerminar';
+      else if (series && pos === posHoy) estado = 'enCurso';
       else if (pos < posHoy) estado = 'saltada';
       else if (pos === posHoy) estado = 'hoy';
       else estado = 'viene';
     } else if (todas.some(({ day }) => esDescanso(day))) estado = 'descanso';
     return {
-      clave, esHoy: pos === posHoy, estado, sesiones: reales.length, hechas, idsHechos,
+      clave, esHoy: pos === posHoy, estado, sesiones: reales.length, hechas, idsHechos, series,
       nombre: reales.map(({ day }) => sinDuracion(day.name || '')).filter(Boolean).join(' + ') || null,
       // De qué día venían las que el atleta pasó a este (`AAAA-MM-DD`).
       movidas: reales.filter((r) => r.era).map((r) => r.era),

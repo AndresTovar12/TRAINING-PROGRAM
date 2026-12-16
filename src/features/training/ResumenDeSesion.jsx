@@ -5,7 +5,7 @@ import { useStorage } from '@/contexts/AppStateContext';
 import { useConfirmacion } from '@/components/Confirmacion';
 import { borraActividad } from '@/lib/metricasApi';
 import { AVISO_ENTRENO_BORRADO, sinLaSesion } from '@/lib/entrenosDelPlan';
-import { tramoDeLaSesion } from '@/lib/metricas/porSerie';
+import { duracionDelTramoS, tramoDeLaSesion } from '@/lib/metricas/porSerie';
 import { muestrasDeRuta } from '@/lib/recorrido';
 import { desdeKilos, etiquetaUnidad } from '@/lib/unidades';
 import { guiadoDe, rutaDe } from '@/lib/stickers/ficha';
@@ -119,7 +119,7 @@ export default function ResumenDeSesion({ atletaId, almacen = 'wr:sessions', reg
   const marcadaMs = Date.parse(registro?.completedAt);
   const inicio = fila?.inicio ?? (tramo ? tramo.inicio : (Number.isFinite(marcadaMs) ? marcadaMs : null));
   const desfase = fila ? fila.desfase_min : (inicio !== null ? -new Date(inicio).getTimezoneOffset() : 0);
-  const segundos = fila?.duracion_s ?? (tramo ? Math.round((tramo.fin - tramo.inicio) / 1000) : 0);
+  const segundos = fila?.duracion_s ?? (tramo ? duracionDelTramoS(tramo) : 0);
   const unidad = etiquetaUnidad(unidadPeso);
   const kilos = (kg) => pesoTexto(kg, unidadPeso);
   const ejercicios = useMemo(() => (dia ? ejerciciosDeLaSesion(dia, registro, { kilos: (kg) => pesoTexto(kg, unidadPeso) }) : []), [dia, registro, unidadPeso]);

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Bell, BellOff, Check, ChevronLeft, ChevronRight, Flag, List, MapPin, Minus, Pause, Pencil, Play, Plus, Timer, Video, X } from 'lucide-react';
+import { Bell, BellOff, Check, ChevronDown, ChevronLeft, ChevronRight, Flag, List, MapPin, Minus, Pause, Pencil, Play, Plus, Timer, Video, X } from 'lucide-react';
 import { LT, KP, FONT, NUM_STYLE, UI } from '@/lib/theme';
 import { textoDeResultado } from '@/lib/formatos';
 import { relojDe } from '@/lib/entrenoDatos';
@@ -69,7 +69,7 @@ function BotonGrande({ children, onClick, variante = 'azul', disabled = false, c
  * dedo quieto no se vuelva un gesto de la página. `fondo`, `relleno`, `alto`, `radio` y `tamano` (de la letra) lo adaptan a las pantallas oscuras de la carrera; `estilo`, a la fila donde va.
  */
 /* `ms`: cuánto hay que mantenerlo. `vaciaMs`: si se suelta antes, el relleno regresa en ese tiempo (0: de golpe). `texto` puede llevar ícono (un nodo). */
-export function BotonDeMantener({ onTermina, etiqueta = null, texto = 'Mantén para terminar', fondo = '#15171E', relleno = KP.blue, alto = 60, radio = 18, tamano = 18, sombra = '0 10px 24px rgba(17,19,24,0.22)', disabled = false, estilo = null, ms = 900, vaciaMs = 0 }) {
+export function BotonDeMantener({ onTermina, etiqueta = null, texto = 'Mantén para finalizar', fondo = '#15171E', relleno = KP.blue, alto = 60, radio = 18, tamano = 18, sombra = '0 10px 24px rgba(17,19,24,0.22)', disabled = false, estilo = null, ms = 900, vaciaMs = 0 }) {
   const { avisa } = useAviso();
   const [llena, setLlena] = useState(false);
   const reloj = useRef(null);
@@ -97,7 +97,7 @@ export function BotonDeMantener({ onTermina, etiqueta = null, texto = 'Mantén p
     reloj.current = null;
     desde.current = 0;
     setLlena(false);
-    if (duro < 400 && (e.type === 'pointerup' || e.type === 'keyup')) avisa('Mantén presionado para terminar.');
+    if (duro < 400 && (e.type === 'pointerup' || e.type === 'keyup')) avisa('Mantén presionado para finalizar.');
   };
   const tecla = (e) => (e.key === 'Enter' || e.key === ' ') && !e.repeat;
   return (
@@ -184,8 +184,8 @@ export function SerieDelSet({ puntos, rotulo = 'Serie', cuenta = null, color = n
 
 /**
  * La barra de arriba, como «Fuerza» en las capturas de Andrés (reestructura visual): «≡ Workout» en el color del tipo, los segmentos del avance en ese color y el
- * tiempo que llevas. SIN la ✕ (16 oct 2026: «no arreglaste la x como venía en la carpeta»): en la captura no hay una; «Workout» abre «Tu entreno» y ahí están
- * «Seguir», «Terminar entreno» y «Salir y seguir después» (el avance ya está guardado y «Continuar entreno» lo retoma). Sin `tiempo` (todavía no inicia, o pasaron
+ * tiempo que llevas. SIN la ✕ (16 oct 2026: «no arreglaste la x como venía en la carpeta»): en la captura no hay una; «Workout» abre «Tu entreno» y ahí flota
+ * su barra (16 dic 2026): Salir de la guía, Pausar y «Desliza para finalizar» (el avance ya está guardado y «Seguir con la guía» lo retoma). Sin `tiempo` (todavía no inicia, o pasaron
  * muchas horas) no sale el tiempo.
  */
 export function BarraDelEntreno({ segmentos, fondo, palabras, tiempo, onLista, color = LT.blue }) {
@@ -308,7 +308,7 @@ const halo = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? `${c}33` : 'rgba(30,64,22
 function BarraRedonda({ izquierda, segundo, centro, cuarto, derecha, aviso = null, extra = null, terminar = null }) {
   const [llevado, setLlevado] = useState(0); // 0 a 1 mientras se mantiene «Terminar»
   const lugar = (b) => b ?? <span aria-hidden="true" style={{ width: 56, height: 56, flexShrink: 0 }} />;
-  const textoDelAviso = terminar ? (llevado > 0 ? 'Sigue presionando…' : 'Último ejercicio · mantén la bandera para terminar') : aviso;
+  const textoDelAviso = terminar ? (llevado > 0 ? 'Sigue presionando…' : 'Último ejercicio · mantén la bandera para finalizar') : aviso;
   return (
     <div style={{ position: 'relative', flexShrink: 0, padding: '8px 0 calc(12px + var(--zona-abajo))' }}>
       {terminar && <div aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, height: 4, width: `${llevado * 100}%`, background: LT.mint, pointerEvents: 'none' }} />}
@@ -377,12 +377,12 @@ function CentroDeTerminar({ onTermina, alAvanzar }) {
     const duro = performance.now() - corre.current.desde;
     corre.current = null;
     pon(0);
-    if (duro < 400 && (e.type === 'pointerup' || e.type === 'keyup')) avisa('Mantén presionada la bandera para terminar.');
+    if (duro < 400 && (e.type === 'pointerup' || e.type === 'keyup')) avisa('Mantén presionada la bandera para finalizar.');
   };
   const tecla = (e) => (e.key === 'Enter' || e.key === ' ') && !e.repeat;
   return (
     <button
-      type="button" aria-label="Mantén para terminar el entreno" draggable={false}
+      type="button" aria-label="Mantén para finalizar el entreno" draggable={false}
       onPointerDown={empieza} onPointerUp={suelta} onPointerLeave={suelta} onPointerCancel={suelta}
       onKeyDown={(e) => { if (tecla(e)) { e.preventDefault(); empieza(e); } }} onKeyUp={(e) => { if (tecla(e)) suelta(e); }}
       onContextMenu={(e) => e.preventDefault()}
@@ -862,7 +862,7 @@ export function PantallaDeDescanso({ descanso, siguiente, video, sonido, puedeAn
 /* ------------------------------------------------------------------ */
 
 // La hoja que sube desde abajo, como la de «Tu resultado» del reloj.
-export function Hoja({ etiqueta, titulo, subtitulo, icono, conCierre = false, onCerrar, children }) {
+export function Hoja({ etiqueta, titulo, subtitulo, icono, conCierre = false, onCerrar, children, flotante = null }) {
   return (
     <PantallaCompleta capa="ventana" zonas="arriba"
       onMouseDown={onCerrar}
@@ -871,10 +871,12 @@ export function Hoja({ etiqueta, titulo, subtitulo, icono, conCierre = false, on
       <div
         onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label={etiqueta} className="animate-sheet"
         style={{
-          width: '100%', maxWidth: 520, background: UI.fondo, borderRadius: '24px 24px 0 0', fontFamily: FONT, boxSizing: 'border-box',
-          padding: '10px 18px calc(16px + var(--zona-abajo))', maxHeight: '92svh', overflowY: 'auto',
+          position: 'relative', width: '100%', maxWidth: 520, background: UI.fondo, borderRadius: '24px 24px 0 0', fontFamily: FONT, boxSizing: 'border-box',
+          display: 'flex', flexDirection: 'column', maxHeight: '92svh',
         }}
       >
+      {/* Lo que flota (la barra de «Tu entreno») va fuera de lo que se desliza: no se mueve al bajar. La lista lleva colchón abajo para que lo último quede arriba de ella. */}
+      <div style={{ overflowY: 'auto', padding: `10px 18px ${flotante ? 'calc(24px + 60px + 18px + var(--zona-abajo))' : 'calc(16px + var(--zona-abajo))'}`, boxSizing: 'border-box' }}>
         <div aria-hidden="true" style={{ width: 38, height: 4, borderRadius: 2, background: LT.borderHi, margin: '0 auto 14px' }} />
         {icono && (
           <div aria-hidden="true" style={{ width: 52, height: 52, borderRadius: 16, background: LT.blueSoft, color: LT.blue, display: 'grid', placeItems: 'center', marginBottom: 12 }}>
@@ -887,6 +889,8 @@ export function Hoja({ etiqueta, titulo, subtitulo, icono, conCierre = false, on
         </div>
         {subtitulo && <div style={{ fontSize: 14.5, fontWeight: 500, color: LT.text2, margin: '5px 0 0', lineHeight: 1.45 }}>{subtitulo}</div>}
         <div style={{ marginTop: 16 }}>{children}</div>
+      </div>
+      {flotante}
       </div>
     </PantallaCompleta>
   );
@@ -967,9 +971,30 @@ function FilaDeLaLista({ fila, n, miniatura, conLinea, onElegir }) {
  *
  * `tarjetas` viene de `tarjetasDeLaLista`; `miniaturaDe(fila)` dice la foto o el video de ese ejercicio (`{ nodo, conVideo }`) o `null`.
  */
-export function HojaDeLista({ tarjetas, miniaturaDe, palabras, onElegir, onTerminar, onSalir, onCerrar, color = null }) {
+export function HojaDeLista({ tarjetas, miniaturaDe, palabras, onElegir, onTerminar, onSalir, onCerrar, onPausa = null, enPausa = false, color = null }) {
+  /* LA BARRA FLOTANTE (16 dic 2026, rediseño de «Entrenar», cambio 4; prototipo «9 Flotante»): Salir, Pausar y Finalizar estaban al fondo de la lista y había que
+     bajar para verlos. Ahora flotan en una pastilla negra que no se mueve al bajar. La hoja se cierra con la ✕ o tocando fuera. */
+  const barra = (
+    <div style={{
+      position: 'absolute', left: 16, right: 16, bottom: 'calc(24px + var(--zona-abajo))', height: 60, borderRadius: 30, background: '#0E0F13',
+      boxShadow: '0 14px 32px rgba(17,19,24,0.32)', display: 'flex', alignItems: 'center', gap: 4, padding: '0 6px', boxSizing: 'border-box',
+    }}
+    >
+      {onSalir && (
+        <button type="button" onClick={onSalir} aria-label="Salir de la guía" className="kp-press" style={botonDeLaBarra}>
+          <ChevronDown size={22} strokeWidth={2.4} />
+        </button>
+      )}
+      {onPausa && (
+        <button type="button" onClick={onPausa} aria-label={enPausa ? 'Reanudar' : 'Pausar'} aria-pressed={enPausa} className="kp-press" style={botonDeLaBarra}>
+          {enPausa ? <Play size={18} fill="currentColor" /> : <Pause size={18} fill="currentColor" />}
+        </button>
+      )}
+      <DeslizaParaFinalizar onFinaliza={onTerminar} />
+    </div>
+  );
   return (
-    <Hoja etiqueta={palabras.listaTitulo} titulo={palabras.listaTitulo} conCierre onCerrar={onCerrar}>
+    <Hoja etiqueta={palabras.listaTitulo} titulo={palabras.listaTitulo} conCierre onCerrar={onCerrar} flotante={barra}>
       {tarjetas.map((t, ti) => {
         const hechoElReloj = t.reloj && t.filas[0]?.estado === 'hecho';
         const derecha = t.reloj
@@ -1004,16 +1029,68 @@ export function HojaDeLista({ tarjetas, miniaturaDe, palabras, onElegir, onTermi
           </section>
         );
       })}
-      <div style={{ marginTop: 14 }}><BotonGrande onClick={onCerrar}>Seguir</BotonGrande></div>
-      <div style={{ textAlign: 'center', marginTop: 6 }}>
-        <button type="button" onClick={onTerminar} style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: FONT, fontSize: 15.5, fontWeight: 800, color: LT.blue, padding: '10px 14px', touchAction: 'manipulation' }}>{palabras.listaTerminar}</button>
-      </div>
-      {onSalir && (
-        <div style={{ textAlign: 'center' }}>
-          <button type="button" onClick={onSalir} style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: FONT, fontSize: 15, fontWeight: 600, color: LT.text2, padding: '8px 14px', touchAction: 'manipulation' }}>{palabras.listaSalir}</button>
-        </div>
-      )}
     </Hoja>
+  );
+}
+
+const botonDeLaBarra = {
+  width: 46, height: 46, borderRadius: '50%', border: 'none', background: 'transparent', color: '#fff', display: 'grid', placeItems: 'center', flexShrink: 0,
+  cursor: 'pointer', touchAction: 'manipulation',
+};
+
+/**
+ * «Desliza para finalizar» (16 dic 2026): una perilla blanca con la bandera que sigue al dedo 1:1. Soltarla pasando el 85 % finaliza (lo mismo que «Finalizar y
+ * guardar»); si no, regresa en 320 ms. Para VoiceOver y el teclado es un botón «Finalizar el entreno».
+ */
+export function DeslizaParaFinalizar({ onFinaliza }) {
+  const riel = useRef(null);
+  const [x, setX] = useState(0);
+  const [arrastrando, setArrastrando] = useState(false);
+  const inicio = useRef(null);
+  const conDedo = useRef(false);
+  const PERILLA = 40;
+  const recorrido = () => Math.max(1, (riel.current?.clientWidth ?? 200) - PERILLA - 8);
+  const termina = () => { vibra('listo'); onFinaliza?.(); };
+  const baja = (e) => {
+    conDedo.current = true;
+    inicio.current = e.clientX - x;
+    setArrastrando(true);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const mueve = (e) => { if (inicio.current !== null) setX(Math.min(recorrido(), Math.max(0, e.clientX - inicio.current))); };
+  const suelta = () => {
+    if (inicio.current === null) return;
+    inicio.current = null;
+    setArrastrando(false);
+    if (x >= recorrido() * 0.85) { setX(recorrido()); termina(); } else setX(0);
+  };
+  return (
+    <div
+      ref={riel} role="button" tabIndex={0} aria-label="Finalizar el entreno"
+      // VoiceOver «toca dos veces» y el teclado mandan un clic sin arrastrar: eso finaliza. Un dedo que arrastra no.
+      onClick={() => { if (!conDedo.current) termina(); conDedo.current = false; }}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); termina(); } }}
+      style={{ position: 'relative', flex: 1, minWidth: 0, height: 48, borderRadius: 24, background: 'rgba(255,255,255,0.12)', overflow: 'hidden', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none' }}
+    >
+      <div aria-hidden="true" style={{
+        // estilo-ok: el relleno verde detrás de la perilla (prototipo del 16 dic 2026)
+        position: 'absolute', left: 0, top: 0, bottom: 0, width: x + PERILLA + 4, background: 'linear-gradient(90deg, #00A372 0%, #3DDC97 100%)', borderRadius: 24,
+        opacity: x > 0 ? 1 : 0, transition: arrastrando ? 'none' : 'width 320ms cubic-bezier(.32,.72,0,1), opacity 320ms ease',
+      }}
+      />
+      <span aria-hidden="true" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', paddingLeft: PERILLA, fontFamily: FONT, fontSize: 13.5, fontWeight: 700, color: 'rgba(255,255,255,0.75)', pointerEvents: 'none' }}>
+        Desliza para finalizar
+      </span>
+      <span
+        aria-hidden="true" onPointerDown={baja} onPointerMove={mueve} onPointerUp={suelta} onPointerCancel={suelta}
+        style={{
+          position: 'absolute', left: 4, top: 4, width: PERILLA, height: PERILLA, borderRadius: '50%', background: '#fff', color: '#111318', display: 'grid', placeItems: 'center',
+          transform: `translateX(${x}px)`, transition: arrastrando ? 'none' : 'transform 320ms cubic-bezier(.32,.72,0,1)', cursor: 'grab', touchAction: 'none',
+        }}
+      >
+        <Flag size={18} strokeWidth={2.4} />
+      </span>
+    </div>
   );
 }
 

@@ -593,7 +593,12 @@ export function leeAvance(entreno) {
   const pausas = {};
   if (esObjeto(e.pausas)) Object.entries(e.pausas).forEach(([k, v]) => { if (hora(v) !== null) pausas[k] = v; });
   const nombre = typeof e.nombre === 'string' ? e.nombre.trim().slice(0, 60) : '';
-  return { nombre: nombre || null, inicio: hora(e.inicio), fin: hora(e.fin), oculto: e.oculto === true, hechos: marcas(e.hechos), saltados: marcas(e.saltados), extra, empezados, pausas };
+  // La pausa del entreno completo (16 dic 2026, ver `pausaEntreno`): desde cuándo está en pausa y cuánto llevan las pausas que ya terminaron.
+  const msEnPausa = Number.isFinite(e.msEnPausa) && e.msEnPausa > 0 ? Math.round(e.msEnPausa) : 0;
+  return {
+    nombre: nombre || null, inicio: hora(e.inicio), fin: hora(e.fin), oculto: e.oculto === true, hechos: marcas(e.hechos), saltados: marcas(e.saltados), extra, empezados, pausas,
+    enPausaDesde: hora(e.enPausaDesde), msEnPausa,
+  };
 }
 
 // Lo que se guarda en `sesión.entreno`: sin llaves vacías en `null`, que es lo que la base espera.
@@ -608,6 +613,8 @@ const aGuardar = (av) => ({
   extra: av.extra,
   empezados: av.empezados,
   ...(Object.keys(av.pausas ?? {}).length ? { pausas: av.pausas } : null),
+  ...(av.enPausaDesde != null ? { enPausaDesde: av.enPausaDesde } : null),
+  ...(av.msEnPausa > 0 ? { msEnPausa: av.msEnPausa } : null),
 });
 
 const nombreCorto = (p) => String(p.nombre ?? '').slice(0, 40);
@@ -674,7 +681,7 @@ export function sinAvance(entreno, { relojAMedias = false } = {}) {
 export function alEntrarAlPrimerPaso(entreno, ahora, plan = null, { relojAMedias = false } = {}) {
   const av = conNombre(leeAvance(entreno), plan);
   if (av.inicio !== null && !sinAvance(entreno, { relojAMedias })) return entreno;
-  return aGuardar({ ...av, inicio: ahora });
+  return aGuardar({ ...av, inicio: ahora, enPausaDesde: null, msEnPausa: 0 }); // un inicio nuevo no arrastra pausas de antes
 }
 
 /**
@@ -685,7 +692,7 @@ export function alEntrarAlPrimerPaso(entreno, ahora, plan = null, { relojAMedias
 export function salidaDelEntreno(entreno, { ruta = null, relojAMedias = false } = {}) {
   if (sinAvance(entreno, { relojAMedias })) {
     const av = leeAvance(entreno);
-    return { entreno: aGuardar({ ...av, inicio: null }), ruta: null, borraCopia: true, aviso: false };
+    return { entreno: aGuardar({ ...av, inicio: null, enPausaDesde: null, msEnPausa: 0 }), ruta: null, borraCopia: true, aviso: false };
   }
   const av = leeAvance(entreno);
   return { entreno: undefined, ruta, borraCopia: false, aviso: Object.keys(av.hechos).length + Object.keys(av.saltados).length > 0 };
@@ -873,8 +880,53 @@ export function pausaDescanso(plan, entreno, ahora) {
 
 /** El atleta dio por terminado el entreno (aunque falten pasos). */
 export function terminaEntreno(entreno, ahora) {
-  const av = leeAvance(entreno);
+  // Finalizar estando en pausa cierra la pausa primero (su tiempo no cuenta).
+  const av = cierraPausa(leeAvance(entreno), ahora);
   return aGuardar({ ...av, inicio: av.inicio ?? ahora, fin: av.fin ?? ahora });
+}
+
+/* LA PAUSA DEL ENTRENO COMPLETO (16 dic 2026, rediseño de «Entrenar»: la cápsula «En curso» y la barra de «Tu entreno»). Antes solo se pausaba un descanso o la
+   cuenta de un paso (`pausas`, por paso). Ahora el entreno entero: `enPausaDesde` (la hora en que se pausó; sin pausa, no está) y `msEnPausa` (lo que sumaron
+   las pausas ya terminadas). El tiempo del entreno (`transcurrido`) no cuenta las pausas. Al pausar se pausan también el descanso y las cuentas que corren;
+   al reanudar, siguen. Pruebas: `scripts/prueba-entreno.mjs`. */
+
+// Cierra la pausa abierta: su tiempo pasa a `msEnPausa`.
+function cierraPausa(av, ahora) {
+  if (av.enPausaDesde == null) return av;
+  return { ...av, enPausaDesde: null, msEnPausa: (av.msEnPausa ?? 0) + Math.max(0, ahora - av.enPausaDesde) };
+}
+
+/** ¿El entreno está en pausa? */
+export const entrenoEnPausa = (entreno) => leeAvance(entreno).enPausaDesde !== null;
+
+/**
+ * Pausa el entreno (empezado y sin terminar). El descanso que corre y las cuentas de los pasos que corren se pausan también (ver `pausaDescanso` y `pausaPaso`).
+ * Ya en pausa, o sin empezar, o terminado: no cambia nada.
+ */
+export function pausaEntreno(plan, entreno, ahora) {
+  const av = leeAvance(entreno);
+  if (av.inicio === null || av.fin !== null || av.enPausaDesde !== null) return entreno;
+  const pausas = { ...av.pausas };
+  const { actual } = posicionDe(plan, av);
+  if (actual?.tipo === 'descanso' && actual.seg !== null && pausas[actual.clave] === undefined) pausas[actual.clave] = ahora;
+  Object.keys(av.empezados).forEach((k) => { if (pausas[k] === undefined) pausas[k] = ahora; });
+  return aGuardar({ ...av, pausas, enPausaDesde: ahora });
+}
+
+/** Reanuda el entreno: la pausa se suma a `msEnPausa`, y el descanso y las cuentas que estaban en pausa siguen donde iban. Sin pausa, no cambia nada. */
+export function reanudaEntreno(plan, entreno, ahora) {
+  const av = leeAvance(entreno);
+  if (av.enPausaDesde === null) return entreno;
+  const pausas = { ...av.pausas };
+  const extra = { ...av.extra };
+  const empezados = { ...av.empezados };
+  Object.entries(av.pausas).forEach(([k, desde]) => {
+    const duro = Math.max(0, ahora - desde);
+    delete pausas[k];
+    if (empezados[k] !== undefined) empezados[k] += duro; // la cuenta de un paso: su arranque se corre (como `pausaPaso`)
+    else extra[k] = (extra[k] ?? 0) + Math.round(duro / 1000); // un descanso: se alarga (como `pausaDescanso`)
+  });
+  return aGuardar({ ...cierraPausa(av, ahora), pausas, extra, empezados });
 }
 
 /**
@@ -973,7 +1025,8 @@ export function ocultaEntreno(entreno) {
  *   completo      no queda ningún paso (ni opcional)
  *   soloLoOpcional  ya se hizo todo lo que había que hacer y lo que queda es opcional («5-6 veces»)
  *   oculto        el atleta quitó el entreno guiado de esta sesión (ver `ocultaEntreno`)
- *   transcurrido  milisegundos desde que inició hasta ahora (o hasta que terminó); `null` si no ha iniciado
+ *   transcurrido  milisegundos desde que inició hasta ahora (o hasta que terminó), sin las pausas del entreno; `null` si no ha iniciado
+ *   enPausa       el entreno completo está en pausa (`pausaEntreno`)
  *   puedeAnterior hay un ejercicio al cual regresar
  */
 export function vistaDelEntreno(plan, entreno, ahora) {
@@ -1025,7 +1078,22 @@ export function vistaDelEntreno(plan, entreno, ahora) {
     oculto: av.oculto,
     completo: actual === null && pasos.length > 0,
     soloLoOpcional: actual !== null && !faltaAlgoRequerido && pasos.length > 0,
-    transcurrido: av.inicio === null ? null : Math.max(0, (av.fin ?? ahora) - av.inicio),
+    // Sin las pausas del entreno: en pausa, el tiempo se queda donde iba.
+    transcurrido: av.inicio === null ? null : Math.max(0, (av.fin ?? av.enPausaDesde ?? ahora) - av.inicio - av.msEnPausa),
+    enPausa: av.enPausaDesde !== null,
     puedeAnterior: pasos.slice(0, i === -1 ? pasos.length : i).some((p) => p.tipo !== 'descanso'),
   };
+}
+
+/**
+ * EL COACH VE LO ANOTADO AUNQUE NO FINALICE (16 dic 2026, rediseño de «Entrenar», cambio 6). Una sesión con avance (pasos hechos o saltados, desde la guía o la ficha)
+ * y sin `completed`: `{ hechas, total }` (las series del entreno guiado, como «7 de 18 series»), o `null` (sin avance, o ya terminada). Hoy es «En curso»; un día
+ * que ya pasó, «Sin terminar»: nunca «Saltada». No cuenta como hecha. `day`: el día del plan (sus ejercicios).
+ */
+export function avanceSinTerminar(day, registro) {
+  if (!registro?.entreno || registro.completed) return null;
+  let plan;
+  try { plan = pasosDeLaSesion(day); } catch { return null; }
+  const v = vistaDelEntreno(plan, registro.entreno, Date.now());
+  return v.hechos + v.saltados > 0 ? { hechas: v.hechos, total: v.total } : null;
 }

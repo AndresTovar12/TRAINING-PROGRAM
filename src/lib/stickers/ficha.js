@@ -310,7 +310,7 @@ export function entrenoDeActividad({ fila, series = null, muestras = null, regis
 }
 
 /** Una sesión GUIADA del plan sin reloj: lo que la app midió sola (tiempo de la sesión, series, ejercicios y kilos), más su recorrido si lo guardó. */
-export function entrenoDeSesion({ registro, inicioMs, finMs, tipo = null, nombre = null, deporte = 'fuerza', plan = true, coach = null, unidadPeso = 'kg', id = null, historial = null, programadas = null, record = null, guiado }) {
+export function entrenoDeSesion({ registro, inicioMs, finMs, pausaMs = 0, tipo = null, nombre = null, deporte = 'fuerza', plan = true, coach = null, unidadPeso = 'kg', id = null, historial = null, programadas = null, record = null, guiado }) {
   return {
     id,
     programadas,
@@ -318,7 +318,7 @@ export function entrenoDeSesion({ registro, inicioMs, finMs, tipo = null, nombre
     deporte,
     inicioMs,
     desfaseMin: null,
-    duracionS: num(inicioMs) !== null && num(finMs) !== null ? Math.round((finMs - inicioMs) / 1000) : null,
+    duracionS: num(inicioMs) !== null && num(finMs) !== null ? Math.max(0, Math.round((finMs - inicioMs - (num(pausaMs) ?? 0)) / 1000)) : null, // sin las pausas del entreno
     distanciaM: null,
     ruta: registro?.ruta ?? null,
     guiado: guiado !== undefined ? guiado : guiadoDe(registro),

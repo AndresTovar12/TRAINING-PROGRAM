@@ -4,13 +4,15 @@
  * Andrés, 29 sep 2026, sobre el fisio que quiere la app: «que se dé cuenta de que se pensó en él». Un paciente no «entrena»: hace sus
  * ejercicios, y se los cuenta a su fisio, no a su «coach». Solo cambian los textos FIJOS de la pantalla (los de `lib/palabras.js` no
  * cubren «entreno»); lo que escribió una persona —el nombre de un ejercicio, una nota— nunca se toca.
+ * «Finalizar», no «Terminar» (16 dic 2026): «Terminar» se leía como «ir a terminarlo».
  */
 const NORMAL = {
   iniciar: 'Iniciar entreno',
   continuar: 'Continuar',
+  seguirGuia: 'Seguir con la guía',
   salirAria: 'Salir del entreno',
   listaTitulo: 'Tu entreno',
-  listaTerminar: 'Terminar ahora',
+  listaTerminar: 'Finalizar ahora',
   listaSalir: 'Salir',
   tecnicaTitulo: 'Grabar técnica para tu coach',
   tecnicaTexto: 'Muy pronto. Vas a grabar esta serie desde aquí y le llegará a tu coach por mensajes, sin salir del entreno.',
@@ -19,9 +21,10 @@ const NORMAL = {
 const SALUD = {
   iniciar: 'Iniciar ejercicios',
   continuar: 'Continuar',
+  seguirGuia: 'Seguir con la guía',
   salirAria: 'Salir de los ejercicios',
   listaTitulo: 'Tus ejercicios',
-  listaTerminar: 'Terminar ahora',
+  listaTerminar: 'Finalizar ahora',
   listaSalir: 'Salir',
   tecnicaTitulo: 'Grabar técnica para tu fisio',
   tecnicaTexto: 'Muy pronto. Vas a grabar este ejercicio desde aquí y le llegará a tu fisio por mensajes, sin salir de los ejercicios.',

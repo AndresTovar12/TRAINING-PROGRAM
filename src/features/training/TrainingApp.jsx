@@ -93,6 +93,10 @@ import {
 } from '@/lib/formatos';
 import { LEVANTAMIENTOS, cargaPorPorcentaje } from '@/lib/cargaPorcentaje';
 import { vueltasDe, ejercicioDeVuelta, vueltasAnotadas } from '@/lib/porVuelta';
+import { avanceDelEjercicio } from '@/lib/fichaDeSeries';
+import CapsulaDelEntreno, { ALTO_DE_LA_CAPSULA } from '@/features/training/CapsulaDelEntreno';
+import { elEntrenoEnCurso } from '@/lib/entrenoEnCurso';
+import { diaDeLaSesion } from '@/lib/entrenosDelPlan';
 import { lapsosDe, comoEjercicio, tramosDeLapsos, hayLapsos } from '@/lib/lapsos';
 import RelojDelBloque from '@/features/training/RelojDelBloque';
 import ResultadoDelBloque from '@/features/training/ResultadoDelBloque';
@@ -286,7 +290,7 @@ function Chip({ children, fuerte }) {
   );
 }
 
-const ExerciseRow = ({ ex, idx, num, sessionData, sessionKey, sessionsData, phaseColor, onAbrirFicha, oneRMs, sinDescanso = false, momento = null }) => {
+const ExerciseRow = ({ ex, idx, num, sessionData, sessionKey, sessionsData, phaseColor, onAbrirFicha, oneRMs, sinDescanso = false, momento = null, avance = null }) => {
   const { phases: PLAN, resolveExercise, medias, kind } = usePlan();
   const { perfil: profile } = usePerfilDeLaVista();
   const { salud } = usePalabras();
@@ -445,8 +449,18 @@ const ExerciseRow = ({ ex, idx, num, sessionData, sessionKey, sessionsData, phas
                 })}
               </span>
             )}
-            {(chips.length > 0 || kilos) && (
+            {(chips.length > 0 || kilos || avance?.hechas > 0) && (
               <span style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
+                {/* Lo marcado con ✓ en la ficha o en la guía (16 dic 2026, `avanceDelEjercicio`): azul mientras falta, verde completo. */}
+                {avance?.hechas > 0 && (
+                  <span style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 9px', borderRadius: 999, fontSize: 12.5, fontWeight: 800, ...NUM_STYLE,
+                    background: avance.hechas >= avance.total ? KP.mintSoft : LT.blueSoft, color: avance.hechas >= avance.total ? '#047857' : LT.blue,
+                  }}
+                  >
+                    {avance.hechas >= avance.total && <Check size={12} strokeWidth={3} />}{avance.hechas} de {avance.total} {avance.palabra}
+                  </span>
+                )}
                 {chips.map((c) => <Chip key={c}>{c}</Chip>)}
                 {kilos && <Chip fuerte>{kilos}</Chip>}
               </span>
@@ -524,11 +538,19 @@ const SetGroup = ({
   conEntreno = false,
   // El color y el fondo de la sesión, para que el reloj se vea como el del entreno guiado (23 nov 2026).
   aspecto = null,
+  /* LA FICHA ANOTA CADA SERIE CON ✓ (16 dic 2026, `lib/fichaDeSeries.js`): `entreno` = `{ plan, registro, onRegistro, editable }` de la sesión. `fichaPedida`: el
+     ejercicio (su `idx`) cuya ficha pidió abrir el «Sigue: …» de otra ficha, quizá de otro Set; `alPedirFicha(idx)` la pide. */
+  entreno = null, fichaPedida = null, alPedirFicha = null,
 }) => {
   /* La ficha del ejercicio vive AQUI y no en cada fila, porque para decir
      "Guardar y siguiente" hay que saber cual es el siguiente — y una fila solo
      se conoce a si misma. La serie si conoce a todos sus miembros. */
   const [fichaEn, setFichaEn] = useState(null);
+  // Otra ficha pidió abrir un ejercicio de este Set («Sigue: …»): se abre aquí.
+  const pedidaAqui = fichaPedida ? group.exercises?.findIndex?.((e) => e.idx === fichaPedida.idx) ?? -1 : -1;
+  useEffect(() => {
+    if (pedidaAqui >= 0) { setFichaEn(pedidaAqui); alPedirFicha?.(null); }
+  }, [fichaPedida]); // eslint-disable-line react-hooks/exhaustive-deps -- solo cuando llega un pedido nuevo
   const [reloj, setReloj] = useState(false);
   const [anotando, setAnotando] = useState(false);
   const { phases: planCompleto, resolveExercise, medias, kind } = usePlan();
@@ -679,6 +701,7 @@ const SetGroup = ({
               sessionData={sessionData} sessionKey={sessionKey} sessionsData={sessionsData}
               onAbrirFicha={() => setFichaEn(i)} oneRMs={oneRMs} sinDescanso={!!formato}
               momento={momentoDelDescanso(i)}
+              avance={entreno?.plan ? avanceDelEjercicio(entreno.plan, entreno.registro?.entreno, idx) : null}
             />
           </div>
         ))}
@@ -705,6 +728,12 @@ const SetGroup = ({
             posicion={fichaEn + 1}
             total={group.exercises.length}
             onCerrar={() => setFichaEn(null)}
+            entreno={entreno?.plan ? { ...entreno, idx } : null}
+            onIrA={(otro) => {
+              const aqui = group.exercises.findIndex((e) => e.idx === otro);
+              if (aqui >= 0) setFichaEn(aqui);
+              else { setFichaEn(null); alPedirFicha?.({ idx: otro, n: Date.now() }); }
+            }}
             onSiguiente={() => setFichaEn(fichaEn + 1)}
           />
         );
@@ -841,6 +870,12 @@ const CuerpoDelDia = ({
     activo: quiere('sesiones'), menuEnLaFila: !porTarjeta, diaQueSeVe,
   });
   const botonDelEntreno = () => control.boton;
+  /* La ficha de cada ejercicio marca sus series con ✓ en el mismo avance que la guía (16 dic 2026, `lib/fichaDeSeries.js`): el plan de la sesión, lo guardado y cómo
+     escribirlo. Se puede marcar sin empezar (el primer ✓ empieza el entreno) y en curso; hecha o vista por su coach, solo se ve. */
+  const [fichaPedida, setFichaPedida] = useState(null);
+  const entrenoDeLaFicha = control.plan
+    ? { plan: control.plan, registro: sessionData, onRegistro: (cambio) => updateSession(selectedId, cambio), editable: control.conBotones && control.estado !== 'hecha' }
+    : null;
   /* Con equipo, la sesión de un día de UNA sola sesión también es una tarjeta, igual
      a las de un doble: así la del fisio no queda como un bloque distinto al lado de
      las del coach. Sus datos se guardan igual que siempre (por ejercicio y un solo
@@ -940,7 +975,8 @@ const CuerpoDelDia = ({
                     sessionData={ejerciciosAnotados} sessionKey={selectedId}
                     onUpdate={(idx, data) => setExerciseData(idx, data)}
                     oneRMs={oneRMs} sessionsData={sessionsData}
-                    formatos={sessionData.formatos} onFormato={setFormato} conEntreno={!selectedCompleted} aspecto={aspectoDelTipo(selectedDay)} />
+                    formatos={sessionData.formatos} onFormato={setFormato} conEntreno={!selectedCompleted} aspecto={aspectoDelTipo(selectedDay)}
+                    entreno={entrenoDeLaFicha} fichaPedida={fichaPedida} alPedirFicha={setFichaPedida} />
                 );
               })}
             </>
@@ -976,7 +1012,8 @@ const CuerpoDelDia = ({
               sessionData={ejerciciosAnotados} sessionKey={selectedId}
               onUpdate={(idx, data) => setExerciseData(idx, data)}
               oneRMs={oneRMs} sessionsData={sessionsData}
-              formatos={sessionData.formatos} onFormato={setFormato} conEntreno={!selectedCompleted} aspecto={aspectoDelTipo(selectedDay)} />
+              formatos={sessionData.formatos} onFormato={setFormato} conEntreno={!selectedCompleted} aspecto={aspectoDelTipo(selectedDay)}
+              entreno={entrenoDeLaFicha} fichaPedida={fichaPedida} alPedirFicha={setFichaPedida} />
           );
         });
         // Running, Cycling, Swimming, Triatlón (22 nov 2026): la sesión vive en `day.tramos`; antes aquí no salía nada, solo el botón.
@@ -1415,7 +1452,7 @@ const PlanUnificado = ({
 const HomeView = ({
   sessionsData, wellness, reloj, oneRMs = {}, fechasRM = {}, onGoTab, onAbrirHoja, onVerPrograma, cursor,
   onReanudar, semanasDelEquipo = 0, pausadosAparte = [], onReanudarPrograma, avisosDelCoach = [], onAceptarAviso, textoDeDonde = '',
-  hayEquipo = false, conAutor = false, entradas = [], autores = [], filtro = null, onFiltro, onAbrirEntrada, resumen,
+  hayEquipo = false, conAutor = false, entradas = [], autores = [], filtro = null, onFiltro, onAbrirEntrada, onVerEntrada, resumen,
   altasDeEquipo = [], entradasDe, resumenDe,
 }) => {
   // Tablet o más: la tarjeta de hoy a la izquierda y los cuadros a la derecha (reestructura visual, 15 oct 2026).
@@ -1538,6 +1575,9 @@ const HomeView = ({
   // Dar play a una sesión de otro día (o de otra semana) la abre ahí mismo: se hace y se marca en SU día; el plan no se mueve.
   // «Empezar» abre el ENTRENO de esa sesión (si hoy toca otro día, ese día): el botón de la sesión lo recoge al aparecer.
   const abreEntrada = (e) => onAbrirEntrada(e, esHoyVista ? null : fechaVista);
+  // «Ver el entreno» (16 dic 2026): abre el día en Entrenar SIN empezar (no pone `inicio`); «Empezar» sigue abriendo la guía.
+  const verEntrada = (e) => (onVerEntrada ?? onAbrirEntrada)(e, esHoyVista ? null : fechaVista);
+  const cuantosEjercicios = (day) => (day?.exercises ?? []).filter((x) => !x.isNote).length;
   // «Cambiar de día» debajo de los botones de cada sesión: qué hace, o `null` si no se puede (empezada, hecha, solo lectura o sin a dónde moverla).
   const cambioDe = (e) => (cambiarDeDia?.puede(e.programa, e.id, claveDeDia(fechaVista)) ? () => cambiarDeDia.abre({ programa: e.programa, id: e.id }) : null);
   // La marca de una que el atleta cambió de día: «Reprogramado – sáb 19». Tocarla abre su hoja.
@@ -1552,10 +1592,10 @@ const HomeView = ({
           meta: [tipoDeSesion(h.day).label, minutosDelNombre(h.day.name || '') || null].filter(Boolean),
           hecha: h.hecha,
           enMarcha: !h.hecha && Object.keys(reg?.entreno?.hechos ?? {}).length > 0,
-          onAbrir: () => abreEntrada(h), onCambiarDeDia: cambioDe(h), reprogramado: reprogramadoDe(h),
+          onAbrir: () => abreEntrada(h), onVer: () => verEntrada(h), ejercicios: cuantosEjercicios(h.day), onCambiarDeDia: cambioDe(h), reprogramado: reprogramadoDe(h),
         };
       })
-      : [{ id: next.id, day: next.day, nombre: sessionTitle, meta: [tipoHoy, ...metaDelCartel.map((m) => m.texto).filter((x) => x !== tipoHoy)], onCambiarDeDia: cambioDe(next), reprogramado: reprogramadoDe(next) }])
+      : [{ id: next.id, day: next.day, nombre: sessionTitle, meta: [tipoHoy, ...metaDelCartel.map((m) => m.texto).filter((x) => x !== tipoHoy)], onVer: () => verEntrada(next), ejercicios: cuantosEjercicios(next.day), onCambiarDeDia: cambioDe(next), reprogramado: reprogramadoDe(next) }])
     : [];
   const abrirLaDeHoy = next ? () => abreEntrada(next) : undefined;
   // Un entreno guiado a medias (tiene pasos hechos y la sesión no está terminada): la tarjeta dice «Seguir», no «Empezar».
@@ -1647,7 +1687,7 @@ const HomeView = ({
           {hayEquipo ? (
             entradasVista.length > 0 ? (
               <HoyTeTocaEquipo
-                cargaDestino={laDelDiaEsPrimera}
+                cargaDestino={laDelDiaEsPrimera} onVer={verEntrada}
                 entradas={entradasVista} onAbrir={abreEntrada} conAutor={conAutor} cuando={cuando} cambiarDeDia={cambioDe} reprogramadoDe={reprogramadoDe}
               />
             ) : (enPausa ? null : descanso)
@@ -2342,6 +2382,16 @@ export default function TrainingApp() {
   };
   // En qué día está de verdad una sesión del plan: el suyo, o al que el atleta la pasó. `null` si no se puede saber (el plan ya no la trae).
   const diaDe = (programa, id) => cambiosDePrograma(programa, store).get(id)?.a ?? sesionEnElPlan(lineaDelPlan(planConSuPuntero(programa, store)), id)?.dia ?? null;
+  /* La cápsula del entreno en curso (16 dic 2026): tocarla abre la guía de esa sesión en su día, como «Seguir» en Home. */
+  const abreLaGuia = (programa, id) => {
+    preparaAudio();
+    pideAbrirEntreno(id);
+    const lugar = diaDeLaSesion(programa, id);
+    const dia = diaDe(programa, id);
+    if (lugar && dia) irALaSesion(programa, dia, { phase: lugar.fase, week: lugar.semana, idx: lugar.dayIdx, id });
+    else if (lugar) verEnElPlan(programa, lugar);
+  };
+  const conCapsula = !esCompu && !soloLectura && !!elEntrenoEnCurso(programas, store);
   const verEnElPlan = (programa, lugar) => {
     const p = programa ?? base;
     const id = sessionIdFor(p?.kind, lugar.fase.id, lugar.semana.num, lugar.dayIdx, hoy);
@@ -2471,6 +2521,10 @@ export default function TrainingApp() {
       resumenDe={resumenDe}
       altasDeEquipo={altasDeEquipo}
       // Tocar una sesión de hoy abre «Plan» en ese día, con lo de todos. De otra semana (la tira se desliza): en ESA semana.
+      onVerEntrada={(e, fecha) => {
+        setTab('plan');
+        setView((v) => ({ ...(fecha ? vistaEnFecha(fecha) : vistaDelPlan()), dia: weekdayToday(fecha ?? hoy), foco: `${e.programa.id}-${e.id}`, salto: (v.salto ?? 0) + 1 }));
+      }}
       onAbrirEntrada={(e, fecha) => {
         preparaAudio();
         pideAbrirEntreno(e.id); // «Empezar» de esa sesión abre su entreno (si la llave coincide; si no, solo queda el día abierto)
@@ -2567,9 +2621,12 @@ export default function TrainingApp() {
           espacio arriba. Explorar ya lo trae en su propio relleno (`PiezasDeTienda`), así que ahí no se suma. En la web `env()` vale 0 y no cambia nada. */}
       <div style={esCompu ? { maxWidth: 980, margin: '0 auto', width: '100%' } : (tab === 'explore' ? undefined : { paddingTop: 'var(--zona-arriba)' })}>
         {content}
+        {/* Con la cápsula flotando, lo último de la página no queda debajo de ella. */}
+        {conCapsula && <div aria-hidden="true" style={{ height: ALTO_DE_LA_CAPSULA + 12 }} />}
       </div>
       </div>
       <BottomNav active={tab} onChange={vasA} conExplorar={conExplorar} onRegistrar={puedeRegistrar ? () => setRegistrando(true) : null} />
+      {conCapsula && <CapsulaDelEntreno programas={programas} store={store} setStore={setStore} alAbrir={abreLaGuia} />}
       {/* El punto ●: «listo para empezar» con su última actividad (ver `EntrenoLibre`, variante «punto»). */}
       {registrando && puedeRegistrar && <EntrenoLibre userId={user.id} unidadPeso={miPerfil?.unidad_peso || 'kg'} variante="punto" alCerrar={() => { setRegistrando(false); setVecesRegistrado((n) => n + 1); }} />}
       {/* La página de un workout del plan: desde «Tus entrenos», «Ver todos» y al terminarlo (fase 6). */}
