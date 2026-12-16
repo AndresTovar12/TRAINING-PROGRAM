@@ -6,6 +6,7 @@
         y nada en pantalla avisa que se graba (él decidió quitar la pastilla «guardando tu recorrido»).
    Todo lo de aquí es puro (sin pantalla ni navegador) para poder probarse: `scripts/prueba-recorrido.mjs`. */
 import { agregaPunto, metrosEntrePuntos } from './ubicacion.js';
+import { DEPORTES } from './metricas/deportes.js';
 
 /** Desde cuántos metros un paso se hace con mapa y GPS. */
 export const METROS_PARA_GPS = 200;
@@ -69,6 +70,10 @@ export function rutaDelEntreno(muestras, { conCardio = false } = {}) {
 export const SALTO_M = 200;
 export const SALTO_S = 60;
 const realDe = (x) => (x.r ? { lat: x.r[0], lon: x.r[1] } : x);
+
+/** ¿La sesión trae cardio (de cualquier tipo)? Decide si una línea de menos de 200 m se guarda (ver `rutaDelEntreno`). `plan`: el de `pasosDeLaSesion`. */
+export const sesionConCardio = (plan) => !!DEPORTES[plan?.deporte]?.distancia
+  || (plan?.pasos ?? []).some((p) => p.tipo === 'ejercicio' && (p.deLaLista || p.termina?.por === 'distancia'));
 
 /** Los tramos de lo guardado en el teléfono. Una lista suelta (el formato de antes) es un tramo. */
 export function leeTramos(guardado) {

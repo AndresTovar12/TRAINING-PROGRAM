@@ -3,7 +3,7 @@ import { Flag, Pause, Play } from 'lucide-react';
 import { FONT, NUM_STYLE } from '@/lib/theme';
 import { Fijo } from '@/components/PantallaCompleta';
 import { elEntrenoEnCurso } from '@/lib/entrenoEnCurso';
-import { entrenoEnPausa, pasosDeLaSesion, pausaEntreno, reanudaEntreno, sesionEnBlanco, terminaSesion, vistaDelEntreno } from '@/lib/entreno';
+import { entrenoEnPausa, finalizaAMano, pasosDeLaSesion, pausaEntreno, reanudaEntreno, sesionEnBlanco, vistaDelEntreno } from '@/lib/entreno';
 import { diaDeLaSesion } from '@/lib/entrenosDelPlan';
 import { claveDeRegistro, escribeRegistro } from '@/lib/programas';
 import { tiempoTotal } from '@/lib/entrenoDatos';
@@ -80,18 +80,21 @@ export default function CapsulaDelEntreno({ programas, store, setStore, alAbrir 
 
   const { programa, id } = enCurso;
   const escribe = (cambio) => escribeRegistro(setStore, programa, id, cambio);
-  const tiempo = tiempoTotal(vistaDelEntreno(plan, entreno, ahora).transcurrido) ?? '0:00';
+  // Sin tiempo que decir (pasó de 6 h, o no se sabe), nunca «0:00»: el avance, «7 de 18».
+  const vista = vistaDelEntreno(plan, entreno, ahora);
+  const tiempo = tiempoTotal(vista.transcurrido) ?? (vista.total > 0 ? `${Math.min(vista.hechos, vista.total)} de ${vista.total}` : '—');
   const alternaPausa = () => {
     vibra('listo');
     const t = Date.now();
     setAhora(t);
     escribe((prev) => ({ ...prev, entreno: (entrenoEnPausa(prev?.entreno) ? reanudaEntreno : pausaEntreno)(plan, prev?.entreno, t) }));
   };
-  // Lo mismo que «Terminar ahora» del «···»: guarda, y la página del entreno con su celebración. Estando en pausa, la pausa se cierra primero (`terminaEntreno`).
+  // Lo mismo que «Finalizar y guardar» del «···»: guarda, y la página del entreno con su celebración. Estando en pausa, la pausa se cierra primero (`terminaEntreno`).
+  // Sin actividad en más de 6 h, con la hora de su última actividad (`finalizaAMano`).
   const finaliza = () => {
     setCuadro(false);
     borraRecorrido(id);
-    escribe((prev) => terminaSesion(prev, Date.now()));
+    escribe((prev) => finalizaAMano(prev, Date.now()));
     abreSesionHecha({ almacen: claveDeRegistro('wr:sessions', programa), id, recien: true });
   };
   // Lo mismo que «Empezar de nuevo», sin la pregunta: la sesión queda en blanco y no va a `anteriores` (nunca se terminó).

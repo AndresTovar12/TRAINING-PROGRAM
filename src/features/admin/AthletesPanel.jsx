@@ -940,6 +940,8 @@ function SemanaDeLaFicha({ dias, fueraDe, alAbrir }) {
     // Lo anotado sin finalizar (16 dic 2026): «Sin terminar · 7 de 18 series» si ya pasó, «En curso · …» hoy. Nunca «Saltada»; se abre como un día hecho.
     const aMedias = d.estado === 'sinTerminar' || d.estado === 'enCurso';
     const textoAMedias = aMedias ? `${d.estado === 'enCurso' ? 'En curso' : 'Sin terminar'}${d.series?.total ? ` · ${d.series.hechas} de ${d.series.total} series` : ''}` : '';
+    // Hecha porque se cerró sola (17 dic 2026): «Hecha · 7 de 18 · se cerró sola».
+    const textoSola = hecha && d.cerradaSola ? `Hecha${d.series?.total ? ` · ${d.series.hechas} de ${d.series.total}` : ''} · se cerró sola` : '';
     const contenido = (
       <>
         <span style={{ width: 34, fontSize: 13.5, fontWeight: 600, color: d.esHoy ? KP.blue : KP.ink3, flexShrink: 0 }}>{d.clave}</span>
@@ -959,6 +961,7 @@ function SemanaDeLaFicha({ dias, fueraDe, alAbrir }) {
           </span>
         )}
         {(saltada || d.estado === 'hoy') && <span style={{ fontSize: 13.5, fontWeight: 700, color: saltada ? KP.danger : KP.blue, flexShrink: 0 }}>{saltada ? 'Saltada' : 'Hoy'}</span>}
+        {textoSola && <span style={{ fontSize: 13, fontWeight: 700, color: '#047857', flexShrink: 0, ...NUM_STYLE }}>{textoSola}</span>}
         {aMedias && <span style={{ fontSize: 13, fontWeight: 700, color: d.estado === 'enCurso' ? KP.blue : '#A15C00', flexShrink: 0, ...NUM_STYLE }}>{textoAMedias}</span>}
       </>
     );
@@ -966,7 +969,7 @@ function SemanaDeLaFicha({ dias, fueraDe, alAbrir }) {
     return (
       <button
         key={d.clave} type="button" className="ui-fila" onClick={() => alAbrir({ dia })}
-        aria-label={`Ver los entrenos del ${d.clave}${d.nombre ? `, ${d.nombre}` : ''}${hecha ? ', hecha' : saltada ? ', saltada' : aMedias ? `, ${textoAMedias}` : ''}${fuera ? `, ${fuera} fuera de su plan` : ''}`}
+        aria-label={`Ver los entrenos del ${d.clave}${d.nombre ? `, ${d.nombre}` : ''}${textoSola ? `, ${textoSola}` : hecha ? ', hecha' : saltada ? ', saltada' : aMedias ? `, ${textoAMedias}` : ''}${fuera ? `, ${fuera} fuera de su plan` : ''}`}
         style={{ display: 'flex', alignItems: 'center', gap: 14, minHeight: 56, padding: '8px 14px 8px 16px', width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'left', fontFamily: FONT, touchAction: 'manipulation' }}
       >
         {contenido}

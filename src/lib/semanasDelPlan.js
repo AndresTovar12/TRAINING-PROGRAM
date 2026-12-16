@@ -11,7 +11,7 @@
    Las fechas son `AAAA-MM-DD` y las semanas se nombran por su lunes. Puro: se prueba con `scripts/prueba-semanas-del-plan.mjs`. No importa nada de la app (`@/`). */
 import { cursorAlDia, defaultCursor, esDescanso, expandeMicrociclos, isValidCursor, sessionIdFor, sinDuracion } from './training-utils.js';
 import { lugarDeSesion } from './entrenosDelPlan.js';
-import { avanceSinTerminar } from './entreno.js';
+import { avanceSinTerminar, seriesDeLaSesion } from './entreno.js';
 import { diaLocal, diasEntre, lunesDe, sumaDias } from './metricas/forma.js';
 
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -133,7 +133,10 @@ export function calendarioDelPlan({ fases, kind = 'periodized', estructura = 'fa
           // Lo anotado sin finalizar solo cuenta en la semana en que se hizo (la de hoy, o una rutina que se repite: la misma llave toda la semana).
           const series = !hecha && (lunes === lunesDeHoy || !semanal) ? avanceSinTerminar(day, registro) : null;
           const estado = hecha ? 'hecha' : series && dia < hoy ? 'sinTerminar' : series && dia === hoy ? 'enCurso' : enPausa ? 'pausa' : dia < hoy ? 'saltada' : dia === hoy ? 'hoy' : 'viene';
-          return { id, nombre: sinDuracion(day.name || '') || 'Sesión', estado, hechaEl: hecha ? deEstaSemana ?? cuando[0] ?? null : null, ...(era ? { era } : null), ...(series ? { series } : null) };
+          // Se cerró sola por abandonada (17 dic 2026, `cierreSolo`): es hecha, y se dice cuánto hizo.
+          const cerradaSola = hecha && registro?.completed && registro?.entreno?.cerradaSola === true;
+          const susSeries = cerradaSola ? seriesDeLaSesion(day, registro) : series;
+          return { id, nombre: sinDuracion(day.name || '') || 'Sesión', estado, hechaEl: hecha ? deEstaSemana ?? cuando[0] ?? null : null, ...(era ? { era } : null), ...(susSeries ? { series: susSeries } : null), ...(cerradaSola ? { cerradaSola: true } : null) };
         });
       const estado = !tocan.length ? 'libre' : tocan.every((s) => s.estado === 'hecha') ? 'hecha' : tocan.find((s) => s.estado !== 'hecha').estado;
       return { dia, sesiones: tocan, nombre: tocan.map((s) => s.nombre).join(' + ') || null, estado };

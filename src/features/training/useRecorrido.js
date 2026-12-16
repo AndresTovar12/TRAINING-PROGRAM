@@ -21,7 +21,15 @@ const escribe = (k, v) => { try { if (v === null) window.localStorage.removeItem
 /** Borra la copia de este teléfono (la sesión se terminó o se deshizo). Se puede llamar sin que el entreno esté abierto. */
 export const borraRecorrido = (sesionId) => escribe(llaveDeSesion(sesionId), null);
 
-export function useRecorrido({ sesionId, rutaGuardada, conCardio = false, activo = true }) {
+/** La línea que quedó en este teléfono de una sesión, sin abrir el entreno (al cerrarse sola, 17 dic 2026), o `null`. */
+export function rutaDelTelefono(sesionId, { conCardio = false } = {}) {
+  let guardado;
+  try { guardado = JSON.parse(lee(llaveDeSesion(sesionId)) ?? 'null'); } catch { return null; }
+  const tramos = leeTramos(guardado);
+  return tramos.length ? rutaDelEntreno(tramoPrincipal(tramos), { conCardio }) : null;
+}
+
+export function useRecorrido({ sesionId, rutaGuardada, conCardio = false, activo = true, alPunto = null }) {
   const fuente = fuenteDeUbicacion();
   const disponible = fuente.disponible();
   const tramos = useRef(null);
@@ -45,6 +53,7 @@ export function useRecorrido({ sesionId, rutaGuardada, conCardio = false, activo
     if (terminado.current || nuevos === tramos.current) return;
     recienAbierto.current = false;
     tramos.current = nuevos;
+    alPunto?.(); // una señal de vida del entreno: el GPS avanza (`latidoDelEntreno`)
     escribe(llaveDeSesion(sesionId), JSON.stringify({ tramos: nuevos }));
   });
 

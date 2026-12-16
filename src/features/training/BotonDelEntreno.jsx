@@ -5,7 +5,7 @@ import { usePlan } from '@/contexts/PlanContext';
 import { usePerfilDeLaVista } from '@/contexts/VistaContext';
 import { usePalabras } from '@/contexts/PalabrasContext';
 import { portadaParaAtleta, videosParaAtleta } from '@/lib/videos';
-import { pasosDeLaSesion, sesionEnBlanco, terminaSesion, vistaDelEntreno } from '@/lib/entreno';
+import { finalizaAMano, pasosDeLaSesion, sesionEnBlanco, terminaSesion, vistaDelEntreno } from '@/lib/entreno';
 import FilaFinDeTramo from '@/features/training/FilaFinDeTramo';
 import { tiempoTotal } from '@/lib/entrenoDatos';
 import { recogeEntrenoPendiente } from '@/lib/entrenoPendiente';
@@ -206,7 +206,17 @@ export function useBotonesDeLaSesion({ dia, ejercicios, aspecto = null, registro
 
   /* Las acciones del «···». Cada una escribe en la sesión al instante. La copia del recorrido de este teléfono se borra al terminar o dejar en blanco: si no, al volver a hacer la sesión
      (misma llave) la línea de la vez anterior reaparecería y se mezclaría con la nueva. */
-  // «Terminar ahora» y «Empezar de nuevo» viven en la bandera de la cápsula (`CapsulaDelEntreno`, 16 dic 2026).
+  /* «Finalizar y guardar» y «Descartar entreno»: lo mismo que la bandera de la cápsula (`CapsulaDelEntreno`), sin pregunta. Vuelven al «···» (17 dic 2026): si la
+     cápsula no sale (más de 6 h sin actividad, o una segunda sesión a medias), no habría otra manera de cerrarla. */
+  const finalizar = () => {
+    borraRecorrido(sesionId);
+    onRegistro((prev) => finalizaAMano(prev, Date.now()));
+    abreSesionHecha({ almacen: claveDe ? claveDe('wr:sessions') : 'wr:sessions', id: sesionId, recien: true });
+  };
+  const descartar = () => {
+    borraRecorrido(sesionId);
+    onRegistro((prev) => sesionEnBlanco(prev, { archiva: false }));
+  };
   const hacerlaOtraVez = () => {
     borraRecorrido(sesionId);
     onRegistro((prev) => sesionEnBlanco(prev));
@@ -229,10 +239,9 @@ export function useBotonesDeLaSesion({ dia, ejercicios, aspecto = null, registro
   };
 
   const accionDeNota = { texto: nota ? 'Editar tu nota' : 'Agregar una nota', onClick: () => setNotaAbierta(true) };
-  /* En curso (16 dic 2026): «Terminar ahora» y «Empezar de nuevo» se fueron a la bandera de la cápsula del entreno (`CapsulaDelEntreno`: «Finalizar y guardar» y
-     «Descartar entreno»). Aquí queda la nota. Hecha, el «···» sigue igual. */
+  // En curso: «Finalizar y guardar», «Descartar entreno» (lo mismo que la bandera de la cápsula) y la nota. Hecha, el «···» sigue igual.
   const acciones = estado === 'curso'
-    ? [accionDeNota]
+    ? [{ texto: 'Finalizar y guardar', onClick: finalizar }, { texto: 'Descartar entreno', onClick: descartar, peligro: true }, accionDeNota]
     : [{ texto: 'Ver tu entreno', onClick: verTuEntreno }, accionDeNota, { texto: 'Hacerla otra vez', onClick: hacerlaOtraVez }, { texto: 'Marcar como no hecha', onClick: marcarComoNoHecha, peligro: true }];
   const conMenu = conBotones && (estado === 'curso' || estado === 'hecha');
   const abreMenu = () => setMenu(true);

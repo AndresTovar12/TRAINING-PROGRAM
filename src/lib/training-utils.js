@@ -1,7 +1,7 @@
 // Helpers de logica del plan (operan sobre los datos, no los modifican).
 // El plan llega como parametro (array de fases desde la tabla `plans`).
 import { Sunrise, Sun, Moon } from 'lucide-react';
-import { avanceSinTerminar } from './entreno.js';
+import { avanceSinTerminar, seriesDeLaSesion } from './entreno.js';
 
 const sessionId = (phaseId, weekNum, dayIdx) => `${phaseId}-w${weekNum}-d${dayIdx}`;
 const calc1RM = (weight, reps) => {
@@ -905,6 +905,10 @@ const semanaDelAtleta = (plan, kind, puntero, sesiones = {}, hoy = new Date(), c
     // Lo anotado sin finalizar (desde la guía o la ficha): se suma de las sesiones del día que no están hechas.
     const avances = reales.filter(({ id }) => !sesiones?.[id]?.completed).map(({ day, id }) => avanceSinTerminar(day, sesiones?.[id])).filter(Boolean);
     const series = avances.length ? avances.reduce((a, x) => ({ hechas: a.hechas + x.hechas, total: a.total + x.total }), { hechas: 0, total: 0 }) : null;
+    // Las que se cerraron solas por abandonadas (17 dic 2026, `cierreSolo`): siguen contando como hechas, y el coach lo ve: «Hecha · 7 de 18 · se cerró sola».
+    const solas = reales.filter(({ id }) => sesiones?.[id]?.completed && sesiones?.[id]?.entreno?.cerradaSola);
+    const seriesSolas = solas.map(({ day, id }) => seriesDeLaSesion(day, sesiones?.[id])).filter(Boolean)
+      .reduce((a, x) => ({ hechas: a.hechas + x.hechas, total: a.total + x.total }), { hechas: 0, total: 0 });
     let estado = 'nada';
     if (reales.length) {
       if (hechas === reales.length) estado = 'hecha';
@@ -915,7 +919,8 @@ const semanaDelAtleta = (plan, kind, puntero, sesiones = {}, hoy = new Date(), c
       else estado = 'viene';
     } else if (todas.some(({ day }) => esDescanso(day))) estado = 'descanso';
     return {
-      clave, esHoy: pos === posHoy, estado, sesiones: reales.length, hechas, idsHechos, series,
+      clave, esHoy: pos === posHoy, estado, sesiones: reales.length, hechas, idsHechos, series: estado === 'hecha' && solas.length ? seriesSolas : series,
+      cerradaSola: estado === 'hecha' && solas.length > 0,
       nombre: reales.map(({ day }) => sinDuracion(day.name || '')).filter(Boolean).join(' + ') || null,
       // De qué día venían las que el atleta pasó a este (`AAAA-MM-DD`).
       movidas: reales.filter((r) => r.era).map((r) => r.era),
