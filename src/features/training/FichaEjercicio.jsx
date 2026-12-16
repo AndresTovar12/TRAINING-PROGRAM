@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Check, ChevronLeft, Timer, Minus, Plus } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Timer, Minus, Plus } from 'lucide-react';
 import { LT, FONT, NUM_STYLE, UI } from '@/lib/theme';
 import { videosParaAtleta, portadaParaAtleta } from '@/lib/videos';
 import TarjetaDeVideo from '@/features/training/TarjetaDeVideo';
@@ -175,12 +175,11 @@ export default function FichaEjercicio({
   const enSeries = filas.length > 0;
   const sig = enSeries ? siguienteDeLaFicha(entreno.plan, entreno.registro?.entreno, entreno.idx) : null;
   const sinEmpezar = enSeries && leeAvance(entreno.registro?.entreno).inicio === null;
-  const [editando, setEditando] = useState(null); // la clave de la fila que tiene abiertos sus + / −
+  const [editando, setEditando] = useState(null); // la clave de la fila cuya hoja está abierta (`HojaDeLaSerie`)
   const [repsE, setRepsE] = useState('');
   const [pesoE, setPesoE] = useState('');
   const abreFila = (f) => {
     if (!entreno?.editable) return;
-    if (editando === f.clave) { setEditando(null); return; }
     setEditando(f.clave);
     setRepsE(String(f.reps ?? ''));
     setPesoE(f.kg !== '' && f.kg !== null ? String(desdeKilos(Number(f.kg), unidad)) : (pesoDeLaMeta ? String(pesoDeLaMeta) : ''));
@@ -334,61 +333,52 @@ export default function FichaEjercicio({
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', margin: '0 2px 8px' }}>
               <b style={{ fontSize: 15, fontWeight: 800, color: LT.text, ...NUM_STYLE }}>{hechas} de {filas.length} {palabra}</b>
             </div>
+            {/* LA FILA «COMO EN EL IPHONE» (17 dic 2026, https://claude.ai/artifact/SgRHsMt7Qka3k5YdkE96qk): el círculo a la izquierda marca y desmarca; el resto
+                de la fila es un botón que abre la serie en grande (`HojaDeLaSerie`) para decir lo que hizo si fue otra cosa. */}
             <div style={{ background: LT.surface, borderRadius: 18, overflow: 'hidden' }}>
               {filas.map((f, k) => (
-                <div key={f.clave} style={{ borderTop: k ? `1px solid ${UI.hilo}` : 'none' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px 10px 14px' }}>
-                    <span style={{ width: 66, flexShrink: 0, fontSize: 12.5, fontWeight: 800, color: LT.text3, ...NUM_STYLE }}>{f.rotulo} {f.n}</span>
-                    <button
-                      type="button" onClick={() => abreFila(f)} disabled={!entreno.editable} aria-expanded={editando === f.clave}
-                      aria-label={`${f.rotulo === 'VUELTA' ? 'Vuelta' : 'Serie'} ${f.n}: ${f.texto || 'sin cifra'}. Cambiar`}
-                      style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', textAlign: 'left', padding: '4px 0', cursor: entreno.editable ? 'pointer' : 'default', fontFamily: FONT, touchAction: 'manipulation' }}
-                    >
+                <div key={f.clave} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', borderTop: k ? `1px solid ${UI.hilo}` : 'none' }}>
+                  <button
+                    type="button" onClick={() => tocaCheck(f)} disabled={!entreno.editable} className="kp-press"
+                    aria-label={f.hecha ? 'Quitar la marca' : `Marcar ${f.rotulo === 'VUELTA' ? 'la vuelta' : 'la serie'} ${f.n}`} aria-pressed={f.hecha}
+                    style={{
+                      width: 44, height: 44, borderRadius: '50%', flexShrink: 0, display: 'grid', placeItems: 'center', cursor: entreno.editable ? 'pointer' : 'default', touchAction: 'manipulation',
+                      // estilo-ok: el aro gris del círculo sin marcar (prototipo del 16 dic 2026)
+                      border: f.hecha ? 'none' : '2px solid #C9CDD6', boxSizing: 'border-box', background: f.hecha ? '#00A372' : LT.surface, color: '#fff',
+                    }}
+                  >
+                    {f.hecha && <Check size={22} strokeWidth={3} />}
+                  </button>
+                  <button
+                    type="button" onClick={() => abreFila(f)} disabled={!entreno.editable} aria-haspopup="dialog"
+                    aria-label={`${f.rotulo === 'VUELTA' ? 'Vuelta' : 'Serie'} ${f.n}: ${f.texto || 'sin cifra'}${f.hecha ? (f.cambiada ? ', cambiada' : ', hecha') : ''}. Cambiar`}
+                    style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, border: 'none', background: 'transparent', textAlign: 'left', padding: '2px 0', cursor: entreno.editable ? 'pointer' : 'default', fontFamily: FONT, touchAction: 'manipulation' }}
+                  >
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: 'block', fontSize: 12, fontWeight: 800, color: LT.text3, ...NUM_STYLE }}>{f.rotulo} {f.n}{f.hecha ? (f.cambiada ? ' · Cambiada' : ' · Hecha') : ''}</span>
                       <b style={{ display: 'block', fontSize: 16.5, fontWeight: 800, color: f.hecha ? '#0E8A5F' : LT.text, ...NUM_STYLE }}>{f.texto || '—'}</b>
-                      <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: LT.text3 }}>{f.hecha ? (f.cambiada ? 'Cambiada' : 'Hecha') : 'Toca para cambiar'}</span>
-                    </button>
-                    <button
-                      type="button" onClick={() => tocaCheck(f)} disabled={!entreno.editable} className="kp-press"
-                      aria-label={f.hecha ? 'Quitar la marca' : `Marcar ${f.rotulo === 'VUELTA' ? 'la vuelta' : 'la serie'} ${f.n}`} aria-pressed={f.hecha}
-                      style={{
-                        width: 46, height: 46, borderRadius: '50%', flexShrink: 0, display: 'grid', placeItems: 'center', cursor: entreno.editable ? 'pointer' : 'default', touchAction: 'manipulation',
-                        // estilo-ok: el aro gris del círculo sin marcar (prototipo del 16 dic 2026)
-                        border: f.hecha ? 'none' : '2px solid #C9CDD6', boxSizing: 'border-box', background: f.hecha ? '#00A372' : LT.surface, color: '#fff',
-                      }}
-                    >
-                      {f.hecha && <Check size={22} strokeWidth={3} />}
-                    </button>
-                  </div>
-                  {editando === f.clave && (
-                    <div style={{ background: LT.bg, padding: '6px 12px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      {f.paso.termina?.por !== 'boton' && (
-                        <FilaDeMasMenos
-                          titulo={infoMedida(f.paso.termina?.unidad === 'cluster' ? 'reps' : (f.paso.termina?.unidad || 'reps')).rotulo} valor={repsE}
-                          onMenos={() => mueveE(setRepsE, repsE, -1, pasoDeReps(f))} onMas={() => mueveE(setRepsE, repsE, 1, pasoDeReps(f))} circulo={circulo}
-                        />
-                      )}
-                      {conPeso && (
-                        <FilaDeMasMenos
-                          titulo="Peso" unidad={u} valor={pesoE}
-                          onMenos={() => mueveE(setPesoE, pesoE, -1, paso)} onMas={() => mueveE(setPesoE, pesoE, 1, paso)} circulo={circulo}
-                        />
-                      )}
-                      <button
-                        type="button" onClick={() => guardaFila(f)} className="kp-press"
-                        style={{ width: '100%', height: 46, border: 'none', borderRadius: 14, background: LT.blue, color: '#fff', fontFamily: FONT, fontSize: 15, fontWeight: 800, cursor: 'pointer', touchAction: 'manipulation' }}
-                      >
-                        Guardar
-                      </button>
-                    </div>
-                  )}
+                    </span>
+                    {entreno.editable && <ChevronRight size={18} color={LT.text3} aria-hidden="true" style={{ flexShrink: 0 }} />}
+                  </button>
                 </div>
               ))}
             </div>
             {sinEmpezar && entreno.editable && (
               <p style={{ margin: '12px 10px 0', fontSize: 13, color: LT.text2, textAlign: 'center', lineHeight: 1.45 }}>
-                Toca ✓ en cada serie que hagas. Con la primera empieza tu entreno.
+                Marca con el círculo lo que hagas; con la primera empieza tu entreno. Si hiciste otra cosa, toca la fila.
               </p>
             )}
+            {(() => {
+              const f = filas.find((x) => x.clave === editando);
+              return f ? (
+                <HojaDeLaSerie
+                  fila={f} conPeso={conPeso} unidadPeso={u} reps={repsE} peso={pesoE}
+                  tituloReps={infoMedida(f.paso.termina?.unidad === 'cluster' ? 'reps' : (f.paso.termina?.unidad || 'reps')).rotulo} conReps={f.paso.termina?.por !== 'boton'}
+                  onReps={(dir) => mueveE(setRepsE, repsE, dir, pasoDeReps(f))} onPeso={(dir) => mueveE(setPesoE, pesoE, dir, paso)}
+                  onGuardar={() => guardaFila(f)} onCerrar={() => setEditando(null)}
+                />
+              ) : null;
+            })()}
             {pesoPasado && conPeso && (
               <div style={{ margin: '10px 4px 0', fontSize: 13, color: LT.text3, fontWeight: 600 }}>La vez pasada: {desdeKilos(pesoPasado, unidad)} {u}</div>
             )}
@@ -554,17 +544,45 @@ export default function FichaEjercicio({
   );
 }
 
-/** Una fila de «+ / −» al cambiar una serie en la ficha: reps (o segundos, metros…) o peso. */
-function FilaDeMasMenos({ titulo, unidad = '', valor, onMenos, onMas, circulo }) {
-  return (
-    <div style={{ background: LT.surface, borderRadius: 18, padding: '12px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-      <span style={{ fontSize: 16, fontWeight: 800, color: LT.text }}>{titulo} {unidad && <span style={{ color: LT.text3, fontWeight: 600 }}>{unidad}</span>}</span>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <button type="button" onClick={onMenos} aria-label={`Bajar ${titulo.toLowerCase()}`} style={circulo(false)}><Minus size={20} strokeWidth={3} /></button>
-        <b style={{ minWidth: 44, textAlign: 'center', fontSize: 21, fontWeight: 800, color: LT.text, ...NUM_STYLE }}>{valor === '' ? '—' : valor}</b>
-        <button type="button" onClick={onMas} aria-label={`Subir ${titulo.toLowerCase()}`} style={circulo(true)}><Plus size={20} strokeWidth={3} /></button>
+/**
+ * LA SERIE EN GRANDE (17 dic 2026, fila «como en el iPhone»): al tocar una fila de la ficha. «Vuelta 2» y lo planeado; los + / − grandes de reps y peso (con los
+ * saltos de siempre: 2.5 kg o 5 lb); «✓ Hecha así» guarda y marca; «Cancelar» o tocar el velo cierra sin cambiar nada.
+ */
+function HojaDeLaSerie({ fila, conPeso, unidadPeso, reps, peso, tituloReps, conReps, onReps, onPeso, onGuardar, onCerrar }) {
+  const masMenos = (titulo, unidadTxt, valor, mueve) => (
+    <div style={{ background: LT.surface, borderRadius: 20, padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <span style={{ fontSize: 17, fontWeight: 800, color: LT.text }}>{titulo} {unidadTxt && <span style={{ color: LT.text3, fontWeight: 600 }}>{unidadTxt}</span>}</span>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <button type="button" onClick={() => mueve(-1)} aria-label={`Bajar ${titulo.toLowerCase()}`} className="kp-press" style={{ width: 52, height: 52, borderRadius: '50%', border: 'none', background: '#E6E8EE', color: LT.text, display: 'grid', placeItems: 'center', cursor: 'pointer', touchAction: 'manipulation' }}><Minus size={22} strokeWidth={3} /></button>
+        <b style={{ minWidth: 52, textAlign: 'center', fontSize: 24, fontWeight: 800, color: LT.text, ...NUM_STYLE }}>{valor === '' ? '—' : valor}</b>
+        <button type="button" onClick={() => mueve(1)} aria-label={`Subir ${titulo.toLowerCase()}`} className="kp-press" style={{ width: 52, height: 52, borderRadius: '50%', border: 'none', background: LT.blue, color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer', touchAction: 'manipulation' }}><Plus size={22} strokeWidth={3} /></button>
       </span>
     </div>
+  );
+  return (
+    <PantallaCompleta capa="ventana" zonas="arriba" onClick={onCerrar} style={{ background: 'rgba(17,19,24,0.5)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+      <div
+        role="dialog" aria-label={`${fila.rotulo === 'VUELTA' ? 'Vuelta' : 'Serie'} ${fila.n}`} className="animate-sheet" onClick={(e) => e.stopPropagation()}
+        style={{ width: '100%', maxWidth: 520, background: '#F2F3F7', borderRadius: '28px 28px 0 0', padding: '10px 18px calc(18px + var(--zona-abajo))', boxSizing: 'border-box', fontFamily: FONT, display: 'flex', flexDirection: 'column', gap: 10 }}
+      >
+        <div aria-hidden="true" style={{ width: 38, height: 4, borderRadius: 2, background: '#C9CDD6', margin: '0 auto 8px' }} />
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, margin: '0 2px 4px' }}>
+          <b style={{ fontSize: 22, fontWeight: 800, color: LT.text, letterSpacing: -0.3 }}>{fila.rotulo === 'VUELTA' ? 'Vuelta' : 'Serie'} {fila.n}</b>
+          {fila.planeado && <span style={{ fontSize: 13.5, fontWeight: 600, color: LT.text2, textAlign: 'right', ...NUM_STYLE }}>Planeado: {fila.planeado}</span>}
+        </div>
+        {conReps && masMenos(tituloReps, '', reps, onReps)}
+        {conPeso && masMenos('Peso', unidadPeso, peso, onPeso)}
+        <button
+          type="button" onClick={onGuardar} className="kp-press"
+          style={{ width: '100%', height: 54, marginTop: 4, border: 'none', borderRadius: 16, background: LT.blue, color: '#fff', fontFamily: FONT, fontSize: 16, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer', touchAction: 'manipulation', boxShadow: '0 8px 22px rgba(30,64,224,0.24)' }}
+        >
+          <Check size={19} strokeWidth={3} /> Hecha así
+        </button>
+        <button type="button" onClick={onCerrar} style={{ height: 44, border: 'none', background: 'transparent', color: LT.text2, fontFamily: FONT, fontSize: 15, fontWeight: 700, cursor: 'pointer', touchAction: 'manipulation' }}>
+          Cancelar
+        </button>
+      </div>
+    </PantallaCompleta>
   );
 }
 
