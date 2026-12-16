@@ -1918,10 +1918,12 @@ function BotonDelPunto({ onClick, esCompu = false }) {
   return (
     <button
       type="button" onClick={onClick} aria-label="Registrar una actividad" className="kp-press"
-      style={{ flex: esCompu ? undefined : 1, minWidth: 60, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: FONT, color: KP.blue, touchAction: 'manipulation', padding: 0 }}
+      style={{ flex: esCompu ? undefined : 1, minWidth: 60, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: FONT, color: KP.blue, touchAction: 'manipulation', padding: esCompu ? 0 : '4px 8px' }}
     >
-      <span aria-hidden="true" data-recorrido="registrar" style={{ width: 54, height: 54, marginTop: -18, borderRadius: '50%', background: KP.blue, display: 'grid', placeItems: 'center', boxShadow: '0 0 0 4px #fff, 0 8px 20px rgba(30,64,224,0.35)' }}>
-        <span style={{ width: 16, height: 16, borderRadius: '50%', background: '#fff' }} />
+      {/* AL RAS (17 dic 2026, opción A de https://claude.ai/artifact/SC5uU8LYwk9ubHjRnY33GT): el mismo punto azul, chico y dentro de la barra, del alto de los íconos
+          de las otras pestañas. Antes medía 54 px y sobresalía 18 px de la barra, y la cápsula del entreno en curso tenía que subir para no taparlo. */}
+      <span aria-hidden="true" data-recorrido="registrar" style={{ width: 28, height: 28, borderRadius: '50%', background: KP.blue, display: 'grid', placeItems: 'center', boxShadow: '0 4px 10px rgba(30,64,224,0.28)' }}>
+        <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#fff' }} />
       </span>
       <span style={{ fontSize: 11.5, fontWeight: 700 }}>Registrar</span>
     </button>
