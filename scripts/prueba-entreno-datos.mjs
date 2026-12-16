@@ -393,7 +393,7 @@ const lower = {
   assert.equal(salud.iniciar, 'Iniciar ejercicios');
   assert.equal(normal.continuar, 'Continuar');
   assert.equal(salud.continuar, 'Continuar');
-  assert.equal(normal.listaTerminar, 'Terminar ahora');
+  assert.equal(normal.listaTerminar, 'Finalizar ahora'); // «Finalizar», no «Terminar» (16 dic 2026)
   assert.doesNotMatch(Object.values(salud).join(' '), /entren|coach/i, 'ni «entreno» ni «coach» le llegan a un paciente');
   assert.match(normal.tecnicaTitulo, /Grabar técnica para tu coach/);
   assert.match(salud.tecnicaTitulo, /fisio/);

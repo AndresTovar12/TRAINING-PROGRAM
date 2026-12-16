@@ -682,3 +682,13 @@ button.ui-fila:focus-visible { outline: 2px solid #1E40E0; outline-offset: -2px;
 /* estilo-ok: el renglón que se arrastra */ .tl-fantasma{position:fixed;left:0;top:0;z-index:var(--capa-lista);pointer-events:none;display:flex;align-items:center;max-width:360px;padding:9px 14px;background:#fff;border:1.5px solid #1E40E0;border-radius:12px;box-shadow:0 16px 44px rgba(17,19,24,0.13);font:800 14px Inter,-apple-system,system-ui,sans-serif;color:#111318;transform:rotate(-.6deg)}
 .tl-fantasma span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tl-linea-ins{position:fixed;z-index:calc(var(--capa-lista) - 1);pointer-events:none;background:#1E40E0;border-radius:2px;box-shadow:0 0 0 3px rgba(30,64,224,0.16)}
+
+/* La cápsula del entreno en curso (16 dic 2026, `features/training/CapsulaDelEntreno.jsx`): el punto verde late; el cuadro de «Finalizar» crece desde la bandera. */
+.capsula-punto { animation: capsula-late 1.6s ease-in-out infinite; }
+@keyframes capsula-late { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
+.cuadro-de-finalizar { animation: cuadro-crece 220ms cubic-bezier(.23,1,.32,1) both; }
+@keyframes cuadro-crece { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .capsula-punto { animation: none; }
+  .cuadro-de-finalizar { animation: none; }
+}

@@ -233,7 +233,7 @@ export default function DetalleDeEntreno({ detalle, actividad, sesion = null, un
   const entreno = useMemo(() => {
     if (!conStickers || cargando) return null;
     const e = soloApp
-      ? entrenoDeSesion({ registro: sesion?.registro, inicioMs: sesion?.inicio, finMs: sesion?.fin, nombre: nombreDelEntreno, tipo, unidadPeso, id: sesion?.id ?? null })
+      ? entrenoDeSesion({ registro: sesion?.registro, inicioMs: sesion?.inicio, finMs: sesion?.fin, pausaMs: sesion?.pausa ?? 0, nombre: nombreDelEntreno, tipo, unidadPeso, id: sesion?.id ?? null })
       : entrenoDeActividad({ fila, series, registro: sesion?.registro ?? null, nombre: nombreDelEntreno, tipo, plan: !!sesion, unidadPeso });
     return e && catalogo(ficha(e)).length ? e : null;
   }, [conStickers, cargando, series, soloApp, fila, sesion, unidadPeso, nombreDelEntreno, tipo]);

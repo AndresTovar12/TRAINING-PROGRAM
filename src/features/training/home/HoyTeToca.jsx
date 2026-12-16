@@ -156,13 +156,30 @@ export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAb
           <Fragment key={i}>
             {i > 0 && <Raya />}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+              {/* LA PARTE DE ARRIBA ABRE EL DÍA SIN EMPEZAR (16 dic 2026, rediseño de «Entrenar», cambio 1): nombre + «6 ejercicios · Ver el entreno ›». Abre el día en
+                  Entrenar y no pone `inicio`; «Empezar» sigue abriendo la guía. Con varias sesiones, cada nombre abre su día. */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
                 <IconoDeSesion day={s.day} hecha={cadaUna ? s.hecha : completada} chico={visibles.length > 1} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <NombreDeSesion texto={s.nombre} desde={bajar} lineas={lineas} />
-                  {s.reprogramado && <Reprogramado {...s.reprogramado} estilo={{ marginTop: 6 }} />}
-                </div>
+                {s.onVer ? (
+                  <button
+                    type="button" onClick={s.onVer} aria-label={`Ver el entreno: ${s.nombre ?? ''}`}
+                    style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, border: 'none', background: 'transparent', padding: 0, color: 'inherit', textAlign: 'left', cursor: 'pointer', fontFamily: FONT, touchAction: 'manipulation' }}
+                  >
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <NombreDeSesion texto={s.nombre} desde={bajar} lineas={lineas} />
+                      <span style={{ display: 'block', marginTop: 3, fontSize: 14, fontWeight: 600, opacity: 0.82, ...NUM_STYLE }}>
+                        {s.ejercicios ? `${s.ejercicios} ${s.ejercicios === 1 ? 'ejercicio' : 'ejercicios'} · ` : ''}Ver el entreno
+                      </span>
+                    </span>
+                    <ChevronRight size={22} aria-hidden="true" style={{ flexShrink: 0, opacity: 0.9 }} />
+                  </button>
+                ) : (
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <NombreDeSesion texto={s.nombre} desde={bajar} lineas={lineas} />
+                  </div>
+                )}
               </div>
+              {s.reprogramado && <Reprogramado {...s.reprogramado} estilo={{ marginTop: -6 }} />}
               {cadaUna && (
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
@@ -203,7 +220,7 @@ export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAb
  * Cada fila es un botón entero. Arriba una franja con [ícono · quién la puso · el play redondo] y DEBAJO el nombre con todo el ancho de la fila:
  * antes el nombre compartía renglón con el ícono y el play y quedaba en una columna de ~110 px.
  */
-export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, estilo, cambiarDeDia = null, reprogramadoDe = null, cargaDestino }) {
+export function HoyTeTocaEquipo({ entradas, onAbrir, onVer = null, conAutor = true, cuando, estilo, cambiarDeDia = null, reprogramadoDe = null, cargaDestino }) {
   const [abierta, setAbierta] = useState(false);
   const conReloj = useRelojEmparejado();
   const filas = entradas.flatMap((e) => e.partes.map((p) => ({ e, p })));
@@ -220,6 +237,41 @@ export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, es
           return (
             <div key={`${e.programa.id}-${e.id}-${p.bloque ?? 'dia'}`} style={{ display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+            {onVer ? (
+              /* Con «Ver el entreno» (16 dic 2026, cambio 1): el nombre abre el día sin empezar y el círculo ▶ abre la guía. */
+              <div style={{ position: 'relative', width: '100%', minWidth: 0, borderRadius: 20, background: 'rgba(255,255,255,0.14)' }}>
+                <button
+                  type="button" onClick={() => onVer(e)} aria-label={`Ver el entreno: ${autor ? `${autor}: ` : ''}${p.nombre ?? ''}`} title={p.nombre}
+                  style={{
+                    display: 'flex', flexDirection: 'column', gap: 8, width: '100%', minWidth: 0, textAlign: 'left', padding: '12px 64px 12px 12px', borderRadius: 20, cursor: 'pointer',
+                    background: 'transparent', border: 'none', color: '#fff', fontFamily: FONT, touchAction: 'manipulation', boxSizing: 'border-box',
+                  }}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', minWidth: 0 }}>
+                    <IconoDeSesion day={e.day} hecha={p.hecha} chico />
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      {autor && (
+                        <span className="texto-corto" style={{ fontSize: 12.5, fontWeight: 700, lineHeight: 1.3, opacity: 0.9 }}>
+                          <i aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, marginRight: 6, borderRadius: '50%', verticalAlign: 'middle', background: e.programa.color ?? '#fff' }} />{autor}
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                  <span style={{ display: 'block', width: '100%', minWidth: 0 }}>
+                    <NombreDeSesion texto={p.nombre} en="span" tamanos={[21, 19, 18, 17]} umbrales={[24, 44, 70]} desde={visibles.length >= 3 ? 1 : 0} lineas={visibles.length >= 3 ? 2 : 3} />
+                  </span>
+                </button>
+                <button
+                  type="button" onClick={() => onAbrir(e)} className="kp-press" aria-label={`${p.hecha ? 'Ver detalle' : 'Empezar'}: ${p.nombre ?? ''}`}
+                  style={{
+                    position: 'absolute', right: 12, top: 12, width: 44, height: 44, borderRadius: '50%', border: 'none', display: 'grid', placeItems: 'center', cursor: 'pointer',
+                    background: p.hecha ? 'rgba(124,240,197,0.18)' : '#fff', color: p.hecha ? '#7CF0C5' : '#1E40E0', touchAction: 'manipulation',
+                  }}
+                >
+                  {p.hecha ? <Check size={20} strokeWidth={3} /> : <Play size={17} fill="currentColor" style={{ marginLeft: 2 }} />}
+                </button>
+              </div>
+            ) : (
             <button
               type="button" onClick={() => onAbrir(e)} className="kp-press"
               aria-label={`${autor ? `${autor}: ` : ''}${p.nombre ?? ''}. ${p.hecha ? 'Terminada' : 'Empezar'}`} title={p.nombre}
@@ -249,6 +301,7 @@ export function HoyTeTocaEquipo({ entradas, onAbrir, conAutor = true, cuando, es
                 <NombreDeSesion texto={p.nombre} en="span" tamanos={[21, 19, 18, 17]} umbrales={[24, 44, 70]} desde={visibles.length >= 3 ? 1 : 0} lineas={visibles.length >= 3 ? 2 : 3} />
               </span>
             </button>
+            )}
             {/* «Entrenas con», a un lado de la fila (la fila entera ya es un botón: no puede llevar otro adentro). */}
             {conReloj && !p.hecha && e.id && <EntrenasCon sesionId={e.id} nombre={p.nombre} unSolo={filas.length === 1} radio={20} />}
             </div>

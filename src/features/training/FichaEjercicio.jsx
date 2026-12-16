@@ -19,6 +19,8 @@ import { useUnRM } from '@/lib/unRM';
 import { usePalabras } from '@/contexts/PalabrasContext';
 import PantallaCompleta from '@/components/PantallaCompleta';
 import { DENTRO } from '@/lib/capas';
+import { filasDeLaFicha, kilosDelPaso, marcaDesdeLaFicha, quitaDesdeLaFicha, siguienteDeLaFicha } from '@/lib/fichaDeSeries';
+import { leeAvance } from '@/lib/entreno';
 
 /**
  * La pantalla de UN ejercicio, mientras se entrena.
@@ -44,6 +46,9 @@ export default function FichaEjercicio({
   repertoire, medias, perfil,
   posicion, total, sinDescanso = false, momento = null,
   onCerrar, onSiguiente,
+  // LA FICHA ANOTA CADA SERIE CON ✓ (16 dic 2026, `lib/fichaDeSeries.js`). `entreno`: `{ plan, idx, registro, onRegistro, editable }` de la sesión; sin él (o si
+  // el ejercicio va en un Set con reloj o con GPS) la ficha es la de antes. `onIrA(idx)`: abrir la ficha de otro ejercicio («Sigue: …»).
+  entreno = null, onIrA = null,
 }) {
   const unidad = perfil?.unidad_peso || 'kg';
   const u = etiquetaUnidad(unidad);
@@ -163,6 +168,47 @@ export default function FichaEjercicio({
   // ejercicios (bi-serie) sigue pasando al siguiente ejercicio, que cae en la misma vuelta.
   const quedanVueltas = !!vueltas && total === 1 && iv < vueltas.length - 1;
 
+  /* ---------- Las series con ✓ ---------- */
+  const conSeries = !!entreno?.plan && entreno.idx !== undefined;
+  const kilosDe = (pasoDe) => kilosDelPaso(pasoDe, ex, { oneRMs, salud, unidad });
+  const filas = conSeries ? filasDeLaFicha({ plan: entreno.plan, idx: entreno.idx, entreno: entreno.registro?.entreno, kilosDe, unidad }) : [];
+  const enSeries = filas.length > 0;
+  const sig = enSeries ? siguienteDeLaFicha(entreno.plan, entreno.registro?.entreno, entreno.idx) : null;
+  const sinEmpezar = enSeries && leeAvance(entreno.registro?.entreno).inicio === null;
+  const [editando, setEditando] = useState(null); // la clave de la fila que tiene abiertos sus + / −
+  const [repsE, setRepsE] = useState('');
+  const [pesoE, setPesoE] = useState('');
+  const abreFila = (f) => {
+    if (!entreno?.editable) return;
+    if (editando === f.clave) { setEditando(null); return; }
+    setEditando(f.clave);
+    setRepsE(String(f.reps ?? ''));
+    setPesoE(f.kg !== '' && f.kg !== null ? String(desdeKilos(Number(f.kg), unidad)) : (pesoDeLaMeta ? String(pesoDeLaMeta) : ''));
+  };
+  const marca = (f, real) => {
+    entreno.onRegistro((prev) => marcaDesdeLaFicha({ plan: entreno.plan, registro: prev, paso: f.paso, ahora: Date.now(), real, kilos: kilosDe(f.paso), conPeso }));
+  };
+  const tocaCheck = (f) => {
+    if (!entreno?.editable) return;
+    setEditando(null);
+    if (f.hecha) entreno.onRegistro((prev) => quitaDesdeLaFicha(prev, f.paso));
+    else marca(f);
+  };
+  const guardaFila = (f) => {
+    const real = { reps: repsE.trim() === '' ? undefined : repsE.trim() };
+    if (conPeso && pesoE.trim() !== '' && Number.isFinite(parseFloat(pesoE))) real.kg = String(aKilos(pesoE, unidad));
+    marca(f, real);
+    setEditando(null);
+  };
+  const pasoDeReps = (f) => PASO_CANTIDAD[f.paso.termina?.unidad] ?? 1;
+  const mueveE = (setter, valor, dir, salto) => {
+    const n = parseFloat(String(valor).replace(',', '.'));
+    const base = Number.isFinite(n) ? n : 0;
+    setter(String(Math.max(0, Math.round((base + dir * salto) * 100) / 100)));
+  };
+  const hechas = filas.filter((f) => f.hecha).length;
+  const palabra = filas[0]?.rotulo === 'VUELTA' ? 'vueltas' : 'series';
+
   const circulo = (relleno) => ({
     width: 46, height: 46, borderRadius: '50%', flexShrink: 0, cursor: 'pointer',
     display: 'grid', placeItems: 'center', fontFamily: FONT,
@@ -229,7 +275,7 @@ export default function FichaEjercicio({
                 display: 'inline-block', marginTop: 10, padding: '6px 13px', borderRadius: 999,
                 background: LT.blueSoft, color: LT.blue, fontSize: 13, fontWeight: 700, ...NUM_STYLE,
               }}>
-                {vueltas ? `Vuelta ${iv + 1}: ${meta}` : meta}
+                {vueltas && !enSeries ? `Vuelta ${iv + 1}: ${meta}` : meta}
               </span>
             )}
           </div>
@@ -283,7 +329,73 @@ export default function FichaEjercicio({
             atleta no tenía dónde decir cuántas hizo. Ahora las reps se anotan
             siempre y el peso solo cuando lleva carga. Sin rótulo gris encima
             («Registra lo que hiciste»): las casillas ya lo dicen (Andrés, 9 oct 2026). */}
-        {vueltas && (
+        {enSeries && (
+          <>
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', margin: '0 2px 8px' }}>
+              <b style={{ fontSize: 15, fontWeight: 800, color: LT.text, ...NUM_STYLE }}>{hechas} de {filas.length} {palabra}</b>
+            </div>
+            <div style={{ background: LT.surface, borderRadius: 18, overflow: 'hidden' }}>
+              {filas.map((f, k) => (
+                <div key={f.clave} style={{ borderTop: k ? `1px solid ${UI.hilo}` : 'none' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px 10px 14px' }}>
+                    <span style={{ width: 66, flexShrink: 0, fontSize: 12.5, fontWeight: 800, color: LT.text3, ...NUM_STYLE }}>{f.rotulo} {f.n}</span>
+                    <button
+                      type="button" onClick={() => abreFila(f)} disabled={!entreno.editable} aria-expanded={editando === f.clave}
+                      aria-label={`${f.rotulo === 'VUELTA' ? 'Vuelta' : 'Serie'} ${f.n}: ${f.texto || 'sin cifra'}. Cambiar`}
+                      style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', textAlign: 'left', padding: '4px 0', cursor: entreno.editable ? 'pointer' : 'default', fontFamily: FONT, touchAction: 'manipulation' }}
+                    >
+                      <b style={{ display: 'block', fontSize: 16.5, fontWeight: 800, color: f.hecha ? '#0E8A5F' : LT.text, ...NUM_STYLE }}>{f.texto || '—'}</b>
+                      <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: LT.text3 }}>{f.hecha ? (f.cambiada ? 'Cambiada' : 'Hecha') : 'Toca para cambiar'}</span>
+                    </button>
+                    <button
+                      type="button" onClick={() => tocaCheck(f)} disabled={!entreno.editable} className="kp-press"
+                      aria-label={f.hecha ? 'Quitar la marca' : `Marcar ${f.rotulo === 'VUELTA' ? 'la vuelta' : 'la serie'} ${f.n}`} aria-pressed={f.hecha}
+                      style={{
+                        width: 46, height: 46, borderRadius: '50%', flexShrink: 0, display: 'grid', placeItems: 'center', cursor: entreno.editable ? 'pointer' : 'default', touchAction: 'manipulation',
+                        // estilo-ok: el aro gris del círculo sin marcar (prototipo del 16 dic 2026)
+                        border: f.hecha ? 'none' : '2px solid #C9CDD6', boxSizing: 'border-box', background: f.hecha ? '#00A372' : LT.surface, color: '#fff',
+                      }}
+                    >
+                      {f.hecha && <Check size={22} strokeWidth={3} />}
+                    </button>
+                  </div>
+                  {editando === f.clave && (
+                    <div style={{ background: LT.bg, padding: '6px 12px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {f.paso.termina?.por !== 'boton' && (
+                        <FilaDeMasMenos
+                          titulo={infoMedida(f.paso.termina?.unidad === 'cluster' ? 'reps' : (f.paso.termina?.unidad || 'reps')).rotulo} valor={repsE}
+                          onMenos={() => mueveE(setRepsE, repsE, -1, pasoDeReps(f))} onMas={() => mueveE(setRepsE, repsE, 1, pasoDeReps(f))} circulo={circulo}
+                        />
+                      )}
+                      {conPeso && (
+                        <FilaDeMasMenos
+                          titulo="Peso" unidad={u} valor={pesoE}
+                          onMenos={() => mueveE(setPesoE, pesoE, -1, paso)} onMas={() => mueveE(setPesoE, pesoE, 1, paso)} circulo={circulo}
+                        />
+                      )}
+                      <button
+                        type="button" onClick={() => guardaFila(f)} className="kp-press"
+                        style={{ width: '100%', height: 46, border: 'none', borderRadius: 14, background: LT.blue, color: '#fff', fontFamily: FONT, fontSize: 15, fontWeight: 800, cursor: 'pointer', touchAction: 'manipulation' }}
+                      >
+                        Guardar
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+            {sinEmpezar && entreno.editable && (
+              <p style={{ margin: '12px 10px 0', fontSize: 13, color: LT.text2, textAlign: 'center', lineHeight: 1.45 }}>
+                Toca ✓ en cada serie que hagas. Con la primera empieza tu entreno.
+              </p>
+            )}
+            {pesoPasado && conPeso && (
+              <div style={{ margin: '10px 4px 0', fontSize: 13, color: LT.text3, fontWeight: 600 }}>La vez pasada: {desdeKilos(pesoPasado, unidad)} {u}</div>
+            )}
+            {carga?.falta && <PedirUnRM carga={carga} unidad={unidad} onGuardar={(kilos) => ponRM(carga.lift.key, kilos)} />}
+          </>
+        )}
+        {!enSeries && vueltas && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginBottom: 12 }}>
             {vueltas.map((_, j) => {
               const anotada = anotadoEnVuelta(exData, j);
@@ -307,7 +419,7 @@ export default function FichaEjercicio({
         )}
 
         {/* «Nada, solo hacerlo» (fisio, movilidad): no hay cifra que anotar, solo hacerlo. */}
-        {medida.unidad !== 'nada' && (<div style={{
+        {!enSeries && medida.unidad !== 'nada' && (<div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
           border: 'none', borderRadius: 18, padding: '16px 16px',
           background: LT.surface, marginBottom: conPeso ? 10 : 0,
@@ -356,7 +468,7 @@ export default function FichaEjercicio({
           )}
         </div>)}
 
-        {conPeso && (
+        {!enSeries && conPeso && (
           <>
             <div style={{
               display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
@@ -410,6 +522,21 @@ export default function FichaEjercicio({
           queda «Seguir»: al siguiente ejercicio, a la siguiente vuelta o, si no hay más, de vuelta a la lista. */}
       <div style={{ flexShrink: 0 }}>
         <div style={{ maxWidth: 520, margin: '0 auto', padding: '10px 18px calc(14px + var(--zona-abajo))' }}>
+          {enSeries ? (
+            /* «Sigue: …» (16 dic 2026): al siguiente paso pendiente en el orden de la guía (en una bi-serie alterna A y B). Azul si este ejercicio ya está completo o
+               si el siguiente es del mismo Set; si no, gris. Sin nada pendiente: «Volver al día». */
+            <button
+              type="button" className="kp-press"
+              onClick={sig && onIrA ? () => onIrA(sig.paso.idx) : onCerrar}
+              style={{
+                width: '100%', minHeight: 56, borderRadius: 18, border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: 16, fontWeight: 800, touchAction: 'manipulation', padding: '0 14px',
+                background: !sig || sig.azul ? LT.blue : '#E6E8EE', color: !sig || sig.azul ? '#fff' : LT.text,
+                boxShadow: !sig || sig.azul ? '0 8px 22px rgba(30,64,224,0.24)' : 'none',
+              }}
+            >
+              {sig ? sig.texto : 'Volver al día'}
+            </button>
+          ) : (
           <button
             type="button" className="kp-press"
             onClick={quedanVueltas ? () => setVuelta(iv + 1) : esUltimo ? onCerrar : onSiguiente}
@@ -420,9 +547,24 @@ export default function FichaEjercicio({
           >
             {quedanVueltas ? 'Siguiente vuelta' : 'Seguir'}
           </button>
+          )}
         </div>
       </div>
     </PantallaCompleta>
+  );
+}
+
+/** Una fila de «+ / −» al cambiar una serie en la ficha: reps (o segundos, metros…) o peso. */
+function FilaDeMasMenos({ titulo, unidad = '', valor, onMenos, onMas, circulo }) {
+  return (
+    <div style={{ background: LT.surface, borderRadius: 18, padding: '12px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <span style={{ fontSize: 16, fontWeight: 800, color: LT.text }}>{titulo} {unidad && <span style={{ color: LT.text3, fontWeight: 600 }}>{unidad}</span>}</span>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <button type="button" onClick={onMenos} aria-label={`Bajar ${titulo.toLowerCase()}`} style={circulo(false)}><Minus size={20} strokeWidth={3} /></button>
+        <b style={{ minWidth: 44, textAlign: 'center', fontSize: 21, fontWeight: 800, color: LT.text, ...NUM_STYLE }}>{valor === '' ? '—' : valor}</b>
+        <button type="button" onClick={onMas} aria-label={`Subir ${titulo.toLowerCase()}`} style={circulo(true)}><Plus size={20} strokeWidth={3} /></button>
+      </span>
+    </div>
   );
 }
 
