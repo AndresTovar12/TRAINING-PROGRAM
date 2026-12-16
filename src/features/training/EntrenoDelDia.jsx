@@ -799,7 +799,7 @@ export default function EntrenoDelDia({
       recorrido.limpia();
       escribe((prev) => (sinAvance(prev?.entreno, { relojAMedias: aMedias }) ? { ...prev, entreno: salidaDelEntreno(prev?.entreno).entreno } : prev));
     } else if (salida.ruta) escribe((prev) => ({ ...prev, ruta: salida.ruta }));
-    if (salida.aviso) avisa('Tu avance se guardó. Sigue cuando quieras.');
+    // Sin aviso «Tu avance se guardó» (17 dic 2026, Andrés: «no me gustan esos avisos»): la cápsula del entreno en curso ya lo dice.
     alCerrar();
   };
   // La cámara de «grabar técnica» (también en la web): sale si la función está prendida y hay a quién mandársela (quien puso el ejercicio); apagada, solo explica que viene.
