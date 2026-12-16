@@ -23,20 +23,38 @@ import { useHayPantallaEncima } from '@/lib/pantallasEncima';
    La pausa es la del entreno completo (`pausaEntreno` / `reanudaEntreno` en `lib/entreno.js`). */
 
 export const ALTO_DE_LA_CAPSULA = 62;
-// Arriba de la barra de pestañas: su alto se mide (con la zona de abajo del iPhone y el tamaño de letra cambia), y se dejan 12 px. Sin barra, este respaldo.
-const RESPALDO = 'calc(max(10px, var(--zona-abajo)) + 66px + 12px)';
+/* Arriba de la barra de pestañas, 12 px. Se mide lo más alto de la barra: el botón redondo «Registrar» sobresale 18 px por encima de ella, con su aro blanco
+   (17 dic 2026: en el iPhone la cápsula le tapaba la parte de arriba). Cambia con la zona de abajo del iPhone y el tamaño de letra. Sin barra, este respaldo. */
+const RESPALDO = 'calc(max(10px, var(--zona-abajo)) + 90px + 12px)';
+const ARO_DEL_PUNTO = 6;
 function useEncimaDeLaBarra() {
   const [alto, setAlto] = useState(null);
   useEffect(() => {
     const barra = document.querySelector('[data-barra-de-la-app]');
     if (!barra) return undefined;
-    const mide = () => setAlto(barra.getBoundingClientRect().height);
+    const mide = () => {
+      const punto = barra.querySelector('[data-recorrido="registrar"]');
+      const arriba = Math.min(barra.getBoundingClientRect().top, punto ? punto.getBoundingClientRect().top - ARO_DEL_PUNTO : Infinity);
+      setAlto(Math.max(0, barra.getBoundingClientRect().bottom - arriba));
+    };
     mide();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(mide) : null;
     ro?.observe(barra);
-    return () => ro?.disconnect();
+    window.addEventListener('resize', mide);
+    return () => { ro?.disconnect(); window.removeEventListener('resize', mide); };
   }, []);
   return alto ? `${Math.round(alto) + 12}px` : RESPALDO;
+}
+
+/* Mientras se ve la cápsula, los avisos pasajeros («Tu avance se guardó») suben arriba de ella: antes salían encima y la tapaban (17 dic 2026). Lo leen en
+   `AvisoPasajero` con `--sube-aviso`. */
+function SubeLosAvisos({ encima }) {
+  useEffect(() => {
+    const raiz = document.documentElement.style;
+    raiz.setProperty('--sube-aviso', `calc(${encima} + ${ALTO_DE_LA_CAPSULA}px + 10px)`);
+    return () => raiz.removeProperty('--sube-aviso');
+  }, [encima]);
+  return null;
 }
 
 export default function CapsulaDelEntreno({ programas, store, setStore, alAbrir }) {
@@ -129,6 +147,7 @@ export default function CapsulaDelEntreno({ programas, store, setStore, alAbrir 
           <Flag size={18} strokeWidth={2.3} />
         </button>
       </Fijo>
+      <SubeLosAvisos encima={encima} />
       {cuadro && enCurso && <CuadroDeFinalizar encima={encima} alFinalizar={finaliza} alDescartar={descarta} alCerrar={() => setCuadro(false)} />}
     </>
   );

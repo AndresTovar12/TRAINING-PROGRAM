@@ -85,7 +85,7 @@ export function AvisoProvider({ children }) {
         <Fijo capa="aviso"
           role="status" aria-live="polite"
           style={{
-            left: 0, right: 0, ...(aviso.arriba ? { top: 'calc(64px + var(--zona-arriba))' } : { bottom: 'calc(22px + var(--zona-abajo))' }),
+            left: 0, right: 0, ...(aviso.arriba ? { top: 'calc(64px + var(--zona-arriba))' } : { bottom: 'var(--sube-aviso, calc(22px + var(--zona-abajo)))' }),
             display: 'flex', justifyContent: 'center', padding: '0 16px', pointerEvents: 'none',
           }}
         >
@@ -120,7 +120,7 @@ export function AvisoProvider({ children }) {
         <Fijo capa="aviso"
           role="alert"
           style={{
-            left: 0, right: 0, bottom: 'calc(78px + var(--zona-abajo))', display: 'flex', justifyContent: 'center', padding: '0 16px', pointerEvents: 'none',
+            left: 0, right: 0, bottom: 'var(--sube-aviso, calc(78px + var(--zona-abajo)))', display: 'flex', justifyContent: 'center', padding: '0 16px', pointerEvents: 'none',
           }}
         >
           <div
