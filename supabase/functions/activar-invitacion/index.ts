@@ -137,12 +137,18 @@ Deno.serve(async (req) => {
 
   const { data: atleta } = await admin
     .from('profiles')
-    .select('id, full_name, username, is_active, perfil_completo')
+    .select('id, full_name, username, is_active, perfil_completo, coach_id')
     .eq('id', inv.atleta_id)
     .maybeSingle()
 
   // Desactivado por el coach, o ya activado por el propio atleta.
   if (!atleta || atleta.perfil_completo === true) return json({ error: CADUCO }, 404, origin)
+  /* El link solo sirve para un atleta de la lista de quien invitó (revisión de seguridad, 17 dic 2026). Antes no se revisaba: con una invitación escrita a mano
+     en la base, un coach podía apuntar a la cuenta de relleno de OTRO coach y quedarse con ella. La regla `invitaciones_crear` ya no deja escribir esa fila;
+     esto es el segundo seguro. La única excepción es un reclamo que se quedó a medias: el paso 1 ya sacó al relleno de la lista (sin coach y desactivado),
+     y `reclamar` solo deja terminarlo a la cuenta que ya quedó con ese coach. */
+  const reclamoAMedias = modo === 'reclamar' && atleta.is_active === false && !atleta.coach_id
+  if (!reclamoAMedias && atleta.coach_id !== inv.coach_id) return json({ error: CADUCO }, 404, origin)
   // Reclamar decide solo lo de la cuenta de relleno desactivada: si la desactivó un reclamo que se quedó a medias, se deja terminar.
   if (modo === 'reclamar') return reclamar(admin, req, inv, atleta, origin)
   if (atleta.is_active === false) return json({ error: CADUCO }, 404, origin)
