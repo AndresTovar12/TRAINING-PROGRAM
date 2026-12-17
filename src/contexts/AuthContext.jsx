@@ -11,7 +11,7 @@ import { guardaCorreoPorConfirmar } from '@/lib/correos';
 import { conCopiaEnElTelefono, guardaEnElTelefono, leeDelTelefono } from '@/lib/almacenDelTelefono';
 import { cierraCuentaEnElTelefono, guardaLoUltimoDe, usaCuenta } from '@/lib/colaDelTelefono';
 import { cargaElPerfil } from '@/lib/cargaDelPerfil';
-import { ES_TL_PRUEBAS } from '@/lib/laApp';
+import { APP_ID } from '@/lib/laApp';
 import { alVolverLaSenal, esFaltaDeSenal, haySenalAhora, marcaConSenal, marcaSinSenal, sinRedEnElTelefono } from '@/lib/senal';
 
 const AuthContext = createContext(null);
@@ -335,7 +335,7 @@ export function AuthProvider({ children }) {
     }
     try {
       const { SocialLogin } = await import('@capgo/capacitor-social-login');
-      await SocialLogin.initialize({ apple: { clientId: 'com.traininglabapp.app' } });
+      await SocialLogin.initialize({ apple: { clientId: APP_ID } }); // Training Lab o TL Pruebas (`lib/laApp.js`): las dos están en «Client IDs» de Supabase
       const { result } = await SocialLogin.login({ provider: 'apple', options: { scopes: ['email', 'name'] } });
       if (!result?.idToken) return { error: { message: 'Apple no mandó la identidad. Inténtalo otra vez.' } };
       const { error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: result.idToken });
@@ -439,10 +439,9 @@ export function AuthProvider({ children }) {
       signOut,
       entrarConGoogle,
       entrarConApple,
-      // TL Pruebas (la app de pruebas de Andrés, `lib/laApp.js`): sin Apple ni Google, se entra con usuario y contraseña.
-      appleDisponible: !ES_TL_PRUEBAS,
+      appleDisponible: true,
       // En la app de iPhone, siempre (entrada nativa, 30 oct 2026); en la web, cuando `VITE_GOOGLE_LOGIN` vale "1" (ver `docs/entrar-con-google.md`).
-      googleDisponible: !ES_TL_PRUEBAS && (!!window.Capacitor?.isNativePlatform?.() || import.meta.env.VITE_GOOGLE_LOGIN === '1'),
+      googleDisponible: !!window.Capacitor?.isNativePlatform?.() || import.meta.env.VITE_GOOGLE_LOGIN === '1',
       updateProfile,
       refreshProfile,
       recuperando,
