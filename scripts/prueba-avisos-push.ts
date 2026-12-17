@@ -3,7 +3,7 @@
 // Al final, una llamada REAL a Apple con esa llave falsa: Apple tiene que contestar «InvalidProviderToken» (prueba que llegamos y que la petición está bien
 // armada; con la llave de Andrés contestaría 200).
 // Corre desde supabase/functions/avisos-push:  deno run -A --config deno.json ../../../scripts/prueba-avisos-push.ts
-import { cuerpoDelAviso, firmaParaApple, mandaAUnTelefono } from '../supabase/functions/avisos-push/apns.ts'
+import { appDe, cuerpoDelAviso, firmaParaApple, mandaAUnTelefono } from '../supabase/functions/avisos-push/apns.ts'
 
 let n = 0
 const ok = (t: string) => { n += 1; console.log(`OK    ${t}`) }
@@ -46,6 +46,14 @@ const deB64url = (t: string) => Uint8Array.from(atob(t.replace(/-/g, '+').replac
   cierto(pedidas[1].url.startsWith('https://api.sandbox.push.apple.com'), 'segundo intento, en pruebas')
   igual(await mandaAUnTelefono('t4', aviso, 'jwt', falso([[403, { reason: 'InvalidProviderToken' }]])), { ok: false, sirve: true, motivo: 'InvalidProviderToken' }, 'llave mal: no se borra la dirección')
   ok('envío: entregado, dirección vencida, dirección de pruebas y llave mal')
+  pedidas.length = 0
+  igual(await mandaAUnTelefono('t5', aviso, 'jwt', falso([[200, null]]), 'com.traininglabapp.pruebas'), { ok: true, sirve: true }, 'TL Pruebas: entregado')
+  cierto(pedidas[0].headers['apns-topic'] === 'com.traininglabapp.pruebas', 'una dirección de TL Pruebas va a TL Pruebas')
+  pedidas.length = 0
+  await mandaAUnTelefono('t6', aviso, 'jwt', falso([[200, null]]), 'com.otra.app')
+  cierto(pedidas[0].headers['apns-topic'] === 'com.traininglabapp.app', 'una app desconocida cae en Training Lab')
+  igual([appDe(null), appDe('com.traininglabapp.pruebas'), appDe('x')], ['com.traininglabapp.app', 'com.traininglabapp.pruebas', 'com.traininglabapp.app'], 'appDe')
+  ok('cada aviso a su app: Training Lab o TL Pruebas')
 }
 
 /* De verdad, a Apple, con la llave falsa. */

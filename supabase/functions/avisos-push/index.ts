@@ -13,7 +13,7 @@
  * nada y deja la cola como está (se mandará en cuanto existan; lo de más de 24 h se da por vencido).
  */
 import { createClient } from 'jsr:@supabase/supabase-js@2'
-import { firmaParaApple, mandaAUnTelefono } from './apns.ts'
+import { appDe, firmaParaApple, mandaAUnTelefono } from './apns.ts'
 import { cuandoEmpieza, textoDePlanNuevo } from './primeraSesion.ts'
 
 const EQUIPO = 'UQ99Q69ULQ' // Team ID de Apple Developer (no es secreto)
@@ -54,9 +54,10 @@ Deno.serve(async (req) => {
 
   const jwt = await firmaParaApple(LLAVE_PEM, LLAVE_ID, EQUIPO)
   const usuarios = [...new Set(pendientes.map((a) => a.user_id))]
-  const { data: dispositivos } = await bd.from('dispositivos_push').select('token, user_id').in('user_id', usuarios)
-  const porUsuario = new Map<string, string[]>()
-  for (const d of dispositivos ?? []) porUsuario.set(d.user_id, [...(porUsuario.get(d.user_id) ?? []), d.token])
+  const { data: dispositivos } = await bd.from('dispositivos_push').select('token, user_id, app').in('user_id', usuarios)
+  // Cada dirección con su app (Training Lab o TL Pruebas, 17 dic 2026): Apple la rechaza si se manda a la otra.
+  const porUsuario = new Map<string, { token: string; app: string }[]>()
+  for (const d of dispositivos ?? []) porUsuario.set(d.user_id, [...(porUsuario.get(d.user_id) ?? []), { token: d.token, app: appDe(d.app) }])
 
   for (const a of pendientes) {
     // Plan nuevo: «Tu primera sesión es hoy / mañana / el jueves», con la misma cuenta que la app. Si no se puede asegurar, no se dice.
@@ -80,9 +81,9 @@ Deno.serve(async (req) => {
     }
     let alguno = false
     const motivos: string[] = []
-    for (const token of tokens) {
+    for (const { token, app } of tokens) {
       try {
-        const r = await mandaAUnTelefono(token, a, jwt)
+        const r = await mandaAUnTelefono(token, a, jwt, fetch, app)
         if (r.ok) alguno = true
         else {
           motivos.push(r.motivo ?? 'sin motivo')

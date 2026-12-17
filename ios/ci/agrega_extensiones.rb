@@ -5,7 +5,8 @@ require 'xcodeproj'
 
 RUTA = 'ios/App/App.xcodeproj'
 EQUIPO = 'UQ99Q69ULQ'
-BUNDLE = 'com.traininglabapp.app'
+# Training Lab por omisión; TL Pruebas lo cambia con APP_BUNDLE (ver ios/ci/tl-pruebas.sh).
+BUNDLE = ENV.fetch('APP_BUNDLE', 'com.traininglabapp.app')
 
 proj = Xcodeproj::Project.open(RUTA)
 app = proj.targets.find { |t| t.name == 'App' } or abort 'No encuentro el objetivo App'
