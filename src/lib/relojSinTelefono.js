@@ -36,7 +36,7 @@ import { limitesDeZonas } from './metricas/calculos.js';
 import { limpiaFormato, limpiaResultado, vaPorEjercicio } from './formatos.js';
 
 export const VERSION_DEL_RELOJ = 1;
-/** El id de la app del reloj (`ios/ci/agrega_extensiones.rb`): la «fuente» de lo que guarda en Salud. */
+/** El id de la app del reloj de Training Lab (`ios/ci/agrega_extensiones.rb`): la «fuente» de lo que guarda en Salud. El de TL Pruebas es `com.traininglabapp.pruebas.watchkitapp` (ver `lib/laApp.js`). */
 export const BUNDLE_DEL_RELOJ = 'com.traininglabapp.app.watchkitapp';
 /** La llave de metadatos que la app del reloj le pone a cada entreno que guarda en Salud (su valor: el modo, 'reloj' o 'acompana'). */
 export const MARCA_DEL_RELOJ = 'TrainingLab';
@@ -626,7 +626,7 @@ function archivaYLimpia(registro) {
 /* ------------------------------------------------------------------ */
 
 /** ¿Este entreno de Salud (lo de `queryWorkouts`) lo guardó la app del reloj con su marca? Ese llega por el camino del reloj, no por Salud. */
-export const esDelRelojDeTrainingLab = (w) => !!w && String(w.sourceId ?? '').startsWith('com.traininglabapp.app') && !!w.metadata?.[MARCA_DEL_RELOJ];
+export const esDelRelojDeTrainingLab = (w) => !!w && String(w.sourceId ?? '').startsWith('com.traininglabapp.') && !!w.metadata?.[MARCA_DEL_RELOJ];
 
 /**
  * LO QUE SE TRAE DE SALUD, SIN LO QUE YA LLEGÓ DEL RELOJ (parte 3.5): fuera todo entreno cuyo UUID (`platformId`) ya llegó del reloj (`llegados`) y todo el
