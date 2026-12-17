@@ -56,7 +56,7 @@ function Mosaico() {
 }
 
 export default function Puerta({ invitacion = null, onUsuario, antes, onVolver, aviso, compu = false }) {
-  const { appleDisponible, googleDisponible } = useAuth();
+  const { googleDisponible } = useAuth();
   const nombreCoach = (invitacion?.coach || '').trim();
   const primerNombreCoach = nombreCoach.split(/\s+/)[0] || 'tu entrenador';
 
@@ -122,7 +122,7 @@ export default function Puerta({ invitacion = null, onUsuario, antes, onVolver, 
           {invitacion ? 'Crear cuenta con ' : 'Usar '}<span style={{ color: KP.blue }}>usuario y contraseña</span>
         </button>
         <p style={letraChica}>
-          {invitacion ? 'Tu nombre y tu entrenador ya vienen puestos.' : !appleDisponible ? 'Entra con tu usuario y contraseña.' : googleDisponible ? 'Con Apple o Google entras o creas tu cuenta con el mismo botón.' : 'Con Apple entras o creas tu cuenta con el mismo botón.'}
+          {invitacion ? 'Tu nombre y tu entrenador ya vienen puestos.' : googleDisponible ? 'Con Apple o Google entras o creas tu cuenta con el mismo botón.' : 'Con Apple entras o creas tu cuenta con el mismo botón.'}
         </p>
       </div>
     </div>

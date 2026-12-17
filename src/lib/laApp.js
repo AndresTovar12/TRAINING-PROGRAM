@@ -9,5 +9,6 @@ export const ID_TL_PRUEBAS = 'com.traininglabapp.pruebas';
 
 export const APP_ID = import.meta.env?.VITE_APP_ID === ID_TL_PRUEBAS ? ID_TL_PRUEBAS : ID_TRAINING_LAB;
 
-/** TL Pruebas: sin «Continuar con Apple» ni «Continuar con Google» (se entra con usuario y contraseña). */
+/** 17 dic 2026 (Andrés: «necesito que las dos apps sean réplicas idénticas»): por dentro son la misma app, con Apple y Google incluidos.
+    Solo cambian el nombre, el ícono, adónde llegan los avisos y que los links de app.traininglabapp.com abren Training Lab. */
 export const ES_TL_PRUEBAS = APP_ID === ID_TL_PRUEBAS;
