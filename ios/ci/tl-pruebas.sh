@@ -4,7 +4,8 @@
 # Aquí, sobre la copia de la nube, se cambia lo que distingue a TL Pruebas:
 #   · identificador com.traininglabapp.pruebas (la app, la pantalla bloqueada y el reloj; `agrega_extensiones.rb` lo toma de APP_BUNDLE);
 #   · nombre «TL Pruebas» y el ícono con la franja naranja «PRUEBAS»;
-#   · sin «Continuar con Apple», sin links de app.traininglabapp.com (esos abren Training Lab) y sin la vuelta de Google.
+#   · sin links de app.traininglabapp.com (esos abren Training Lab).
+# Todo lo demás es idéntico a Training Lab, incluidos «Continuar con Apple» y «Continuar con Google» (pedido de Andrés, 17 dic 2026).
 # Se detiene si algo no quedó como debe.
 set -euo pipefail
 NUEVO=com.traininglabapp.pruebas
@@ -12,10 +13,8 @@ PB=/usr/libexec/PlistBuddy
 
 sed -i '' "s/PRODUCT_BUNDLE_IDENTIFIER = com.traininglabapp.app;/PRODUCT_BUNDLE_IDENTIFIER = $NUEVO;/g" ios/App/App.xcodeproj/project.pbxproj
 $PB -c "Set :CFBundleDisplayName TL Pruebas" ios/App/App/Info.plist
-$PB -c "Delete :CFBundleURLTypes" ios/App/App/Info.plist || true
 $PB -c "Set :WKCompanionAppBundleIdentifier $NUEVO" ios/App/TrainingLabWatch/Info.plist
 $PB -c "Set :CFBundleDisplayName TL Pruebas" ios/App/TrainingLabWatch/Info.plist
-$PB -c "Delete :com.apple.developer.applesignin" ios/App/App/App.entitlements || true
 $PB -c "Delete :com.apple.developer.associated-domains" ios/App/App/App.entitlements || true
 if [ -f ios/App/App/capacitor.config.json ]; then
   sed -i '' -e "s/\"appId\": *\"com.traininglabapp.app\"/\"appId\": \"$NUEVO\"/" -e 's/"appName": *"Training Lab"/"appName": "TL Pruebas"/' ios/App/App/capacitor.config.json

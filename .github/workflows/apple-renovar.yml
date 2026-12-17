@@ -48,7 +48,7 @@ jobs:
           echo "::add-mask::$SECRETO"
           rm -f "$RUNNER_TEMP/clave.p8"
           # Client IDs: la WEB va primero (Supabase usa el primero para el OAuth de la página); la app del iPhone acepta cualquiera de los dos.
-          CUERPO=$(python3 -c 'import json,sys; print(json.dumps({"external_apple_secret": sys.argv[1], "external_apple_client_id": "com.traininglabapp.web,com.traininglabapp.app"}))' "$SECRETO")
+          CUERPO=$(python3 -c 'import json,sys; print(json.dumps({"external_apple_secret": sys.argv[1], "external_apple_client_id": "com.traininglabapp.web,com.traininglabapp.app,com.traininglabapp.pruebas"}))' "$SECRETO")
           CODIGO=$(curl -sS -o "$RUNNER_TEMP/respuesta.json" -w '%{http_code}' -X PATCH \
             "https://api.supabase.com/v1/projects/${SUPABASE_REF}/config/auth" \
             -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" -H 'Content-Type: application/json' -d "$CUERPO") || falla "no se pudo hablar con Supabase"
