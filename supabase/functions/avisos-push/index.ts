@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
   const jwt = await firmaParaApple(LLAVE_PEM, LLAVE_ID, EQUIPO)
   const usuarios = [...new Set(pendientes.map((a) => a.user_id))]
   const { data: dispositivos } = await bd.from('dispositivos_push').select('token, user_id, app').in('user_id', usuarios)
-  // Cada dirección con su app (Training Lab o TL Pruebas, 17 dic 2026): Apple la rechaza si se manda a la otra.
+  // Cada dirección con su app (Training Lab o TL Completa, 17 dic 2026): Apple la rechaza si se manda a la otra.
   const porUsuario = new Map<string, { token: string; app: string }[]>()
   for (const d of dispositivos ?? []) porUsuario.set(d.user_id, [...(porUsuario.get(d.user_id) ?? []), { token: d.token, app: appDe(d.app) }])
 

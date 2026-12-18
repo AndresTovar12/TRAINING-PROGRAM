@@ -1,10 +1,10 @@
-# TL PRUEBAS (17 dic 2026): compila la app de pruebas de Andrés y la sube a SU TestFlight (com.traininglabapp.pruebas, nunca a la App Store).
-# Es el envío de todos los días: se dispara al subir cambios a la rama `ios-build` (o a mano: Actions → «TL Pruebas a TestFlight» → Run workflow).
+# TL COMPLETA (17 dic 2026): compila la app de pruebas de Andrés y la sube a SU TestFlight (com.traininglabapp.pruebas, nunca a la App Store).
+# Es el envío de todos los días: se dispara al subir cambios a la rama `ios-build` (o a mano: Actions → «TL Completa a TestFlight» → Run workflow).
 # Usa el mismo código que Training Lab; `ios/ci/tl-pruebas.sh` le cambia identificador, nombre e ícono solo aquí, en la nube.
-# Candado: antes de subir revisa que lo armado sea TL Pruebas. Si dijera Training Lab, se detiene (Training Lab solo sale de `ios-testflight.yml`).
+# Candado: antes de subir revisa que lo armado sea TL Completa. Si dijera Training Lab, se detiene (Training Lab solo sale de `ios-testflight.yml`).
 # Al terminar publica el resultado en la rama `ios-logs` (estado.txt, fin.log, errores.txt), como siempre.
 # Necesita el secreto ASC_KEY_P8 (el mismo de Training Lab).
-name: TL Pruebas a TestFlight
+name: TL Completa a TestFlight
 
 on:
   workflow_dispatch:
@@ -53,7 +53,7 @@ jobs:
           set -o pipefail
           npx cap sync ios 2>&1 | tee -a "$RUNNER_TEMP/build.log"
 
-      - name: Convertir en TL Pruebas (identificador, nombre, ícono)
+      - name: Convertir en TL Completa (identificador, nombre, ícono)
         run: |
           set -o pipefail
           bash ios/ci/tl-pruebas.sh 2>&1 | tee -a "$RUNNER_TEMP/build.log"
@@ -122,17 +122,17 @@ jobs:
             security cms -D -i "$RUNNER_TEMP/ipa/Payload/App.app/embedded.mobileprovision" | plutil -extract Entitlements xml1 -o - - | head -60
           } 2>&1 | tee -a "$RUNNER_TEMP/build.log"
 
-      - name: Candado - lo armado tiene que ser TL Pruebas
+      - name: Candado - lo armado tiene que ser TL Completa
         run: |
           set -o pipefail
           D="$RUNNER_TEMP/ipa/Payload/App.app"
           ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$D/Info.plist")
           echo "Identificador armado: $ID" | tee -a "$RUNNER_TEMP/build.log"
-          [ "$ID" = "com.traininglabapp.pruebas" ] || { echo "ERROR: esto no es TL Pruebas ($ID). No se sube." | tee -a "$RUNNER_TEMP/build.log"; exit 1; }
+          [ "$ID" = "com.traininglabapp.pruebas" ] || { echo "ERROR: esto no es TL Completa ($ID). No se sube." | tee -a "$RUNNER_TEMP/build.log"; exit 1; }
           for P in "$D"/PlugIns/*.appex "$D"/Watch/*.app; do
             [ -e "$P" ] || continue
             SUB=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$P/Info.plist")
-            case "$SUB" in com.traininglabapp.pruebas.*) echo "  ok $SUB" ;; *) echo "ERROR: pieza que no es de TL Pruebas: $SUB" | tee -a "$RUNNER_TEMP/build.log"; exit 1 ;; esac
+            case "$SUB" in com.traininglabapp.pruebas.*) echo "  ok $SUB" ;; *) echo "ERROR: pieza que no es de TL Completa: $SUB" | tee -a "$RUNNER_TEMP/build.log"; exit 1 ;; esac
           done
 
       - name: Subir a TestFlight
