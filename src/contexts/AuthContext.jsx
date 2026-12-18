@@ -339,7 +339,7 @@ export function AuthProvider({ children }) {
     }
     try {
       const { SocialLogin } = await import('@capgo/capacitor-social-login');
-      await SocialLogin.initialize({ apple: { clientId: APP_ID } }); // Training Lab o TL Pruebas (`lib/laApp.js`): las dos están en «Client IDs» de Supabase
+      await SocialLogin.initialize({ apple: { clientId: APP_ID } }); // Training Lab o TL Completa (`lib/laApp.js`): las dos están en «Client IDs» de Supabase
       const { result } = await SocialLogin.login({ provider: 'apple', options: { scopes: ['email', 'name'] } });
       if (!result?.idToken) return { error: { message: 'Apple no mandó la identidad. Inténtalo otra vez.' } };
       const { error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: result.idToken });

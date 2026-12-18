@@ -44,7 +44,7 @@ export function preparaAvisos() {
         setTimeout(() => fin(null), 20000);
       });
       if (!token) return;
-      // Se dice de qué app es la dirección (Training Lab o TL Pruebas): Apple solo entrega el aviso si se manda a la app correcta (17 dic 2026).
+      // Se dice de qué app es la dirección (Training Lab o TL Completa): Apple solo entrega el aviso si se manda a la app correcta (17 dic 2026).
       let { error } = await supabase.rpc('registra_dispositivo_de_app', { p_token: token, p_plataforma: Capacitor.getPlatform(), p_app: APP_ID });
       if (error && APP_ID !== 'com.traininglabapp.pruebas') ({ error } = await supabase.rpc('registra_dispositivo', { p_token: token, p_plataforma: Capacitor.getPlatform() }));
       if (!error) guardaToken(token);

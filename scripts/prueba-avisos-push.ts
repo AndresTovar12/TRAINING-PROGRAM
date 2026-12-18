@@ -47,13 +47,13 @@ const deB64url = (t: string) => Uint8Array.from(atob(t.replace(/-/g, '+').replac
   igual(await mandaAUnTelefono('t4', aviso, 'jwt', falso([[403, { reason: 'InvalidProviderToken' }]])), { ok: false, sirve: true, motivo: 'InvalidProviderToken' }, 'llave mal: no se borra la dirección')
   ok('envío: entregado, dirección vencida, dirección de pruebas y llave mal')
   pedidas.length = 0
-  igual(await mandaAUnTelefono('t5', aviso, 'jwt', falso([[200, null]]), 'com.traininglabapp.pruebas'), { ok: true, sirve: true }, 'TL Pruebas: entregado')
-  cierto(pedidas[0].headers['apns-topic'] === 'com.traininglabapp.pruebas', 'una dirección de TL Pruebas va a TL Pruebas')
+  igual(await mandaAUnTelefono('t5', aviso, 'jwt', falso([[200, null]]), 'com.traininglabapp.pruebas'), { ok: true, sirve: true }, 'TL Completa: entregado')
+  cierto(pedidas[0].headers['apns-topic'] === 'com.traininglabapp.pruebas', 'una dirección de TL Completa va a TL Completa')
   pedidas.length = 0
   await mandaAUnTelefono('t6', aviso, 'jwt', falso([[200, null]]), 'com.otra.app')
   cierto(pedidas[0].headers['apns-topic'] === 'com.traininglabapp.app', 'una app desconocida cae en Training Lab')
   igual([appDe(null), appDe('com.traininglabapp.pruebas'), appDe('x')], ['com.traininglabapp.app', 'com.traininglabapp.pruebas', 'com.traininglabapp.app'], 'appDe')
-  ok('cada aviso a su app: Training Lab o TL Pruebas')
+  ok('cada aviso a su app: Training Lab o TL Completa')
 }
 
 /* De verdad, a Apple, con la llave falsa. */
