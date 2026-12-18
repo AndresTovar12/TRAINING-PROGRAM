@@ -36,7 +36,7 @@ import { limitesDeZonas } from './metricas/calculos.js';
 import { limpiaFormato, limpiaResultado, vaPorEjercicio } from './formatos.js';
 
 export const VERSION_DEL_RELOJ = 1;
-/** El id de la app del reloj de Training Lab (`ios/ci/agrega_extensiones.rb`): la «fuente» de lo que guarda en Salud. El de TL Pruebas es `com.traininglabapp.pruebas.watchkitapp` (ver `lib/laApp.js`). */
+/** El id de la app del reloj de Training Lab (`ios/ci/agrega_extensiones.rb`): la «fuente» de lo que guarda en Salud. El de TL Completa es `com.traininglabapp.pruebas.watchkitapp` (ver `lib/laApp.js`). */
 export const BUNDLE_DEL_RELOJ = 'com.traininglabapp.app.watchkitapp';
 /** La llave de metadatos que la app del reloj le pone a cada entreno que guarda en Salud (su valor: el modo, 'reloj' o 'acompana'). */
 export const MARCA_DEL_RELOJ = 'TrainingLab';

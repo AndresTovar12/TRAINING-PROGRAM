@@ -3,7 +3,7 @@
    (`scripts/prueba-avisos-push.ts`). Lo usa `index.ts`. */
 
 export const BUNDLE = 'com.traininglabapp.app'
-/** Las dos apps que salen del mismo código (17 dic 2026): Training Lab y TL Pruebas. Cada dirección se manda a la app que la pidió (`dispositivos_push.app`). */
+/** Las dos apps que salen del mismo código (17 dic 2026): Training Lab y TL Completa. Cada dirección se manda a la app que la pidió (`dispositivos_push.app`). */
 export const APPS = [BUNDLE, 'com.traininglabapp.pruebas']
 export const appDe = (app: unknown) => (APPS.includes(String(app)) ? String(app) : BUNDLE)
 const APNS = { produccion: 'https://api.push.apple.com', pruebas: 'https://api.sandbox.push.apple.com' }

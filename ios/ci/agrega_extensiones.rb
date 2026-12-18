@@ -5,7 +5,7 @@ require 'xcodeproj'
 
 RUTA = 'ios/App/App.xcodeproj'
 EQUIPO = 'UQ99Q69ULQ'
-# Training Lab por omisión; TL Pruebas lo cambia con APP_BUNDLE (ver ios/ci/tl-pruebas.sh).
+# Training Lab por omisión; TL Completa lo cambia con APP_BUNDLE (ver ios/ci/tl-pruebas.sh).
 BUNDLE = ENV.fetch('APP_BUNDLE', 'com.traininglabapp.app')
 
 proj = Xcodeproj::Project.open(RUTA)
