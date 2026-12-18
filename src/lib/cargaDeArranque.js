@@ -8,7 +8,11 @@
      · si la tarjeta azul de Home (`data-carga-destino`) se ve: las letras se van y la capa se encoge hasta ella;
      · si no se ve (coach, entrar, tienda, otra pestaña): se desvanece;
      · con «reducir movimiento»: se desvanece sin moverse.
-   Al terminar se quita del documento. Lo que cargue después, con la app ya abierta, usa sus cargas de siempre. */
+   Al terminar se quita del documento. Lo que cargue después, con la app ya abierta, usa sus cargas de siempre.
+
+   AL ENTRAR A LA CUENTA (17 dic 2026, Andrés: «al tocar "Entrar", mientras carga el perfil y Home, que se vea la misma pantalla azul con "Training / Lab"»):
+   `vuelveLaCarga()` la pone otra vez, idéntica (una copia de la de `index.html`, guardada al arrancar), y sale igual que al abrir. La llama `AuthContext`
+   cuando alguien entra (usuario y contraseña, Apple, Google o cuenta nueva). Si el perfil no carga, «No pudimos cargar tu perfil» la suelta y se ve. */
 
 export const ID_DE_LA_CAPA = 'carga-azul';
 export const DESTINO = 'data-carga-destino';
@@ -110,6 +114,8 @@ function montaLaCaja(capa, letras, g) {
 
 let fase = 'puesta'; // 'puesta' | 'saliendo' | 'fuera'
 let texto = '';
+let desde = 0; // cuándo se puso la capa (0 = al abrir la app); el letrero sale 4 s después
+let molde = null; // copia intacta de la capa de `index.html`, para `vuelveLaCarga`
 const esperas = new Set();
 let iniciada = false;
 let revisando = false;
@@ -140,7 +146,7 @@ export function esperaLaCarga(letrero = '') {
 
 function pintaTexto() {
   const el = laCapa()?.querySelector('[data-carga-texto]');
-  if (!el || fase !== 'puesta' || !texto || performance.now() < TEXTO_A_LOS_MS) return;
+  if (!el || fase !== 'puesta' || !texto || performance.now() - desde < TEXTO_A_LOS_MS) return;
   el.textContent = texto;
   el.style.opacity = '1'; // el fade de 200 ms está en index.html
 }
@@ -199,7 +205,22 @@ async function sal(rect) {
 export function iniciaCarga() {
   if (iniciada) return;
   if (!laCapa()) { fase = 'fuera'; return; }
+  molde = laCapa().cloneNode?.(true) ?? null;
   iniciada = true;
   setTimeout(pintaTexto, Math.max(0, TEXTO_A_LOS_MS - performance.now()) + 20);
   revisa();
+}
+
+/** Al entrar a la cuenta: la misma pantalla azul otra vez, hasta que el perfil y Home estén listos (ver arriba). Devuelve si la puso. */
+export function vuelveLaCarga() {
+  if (typeof document === 'undefined' || !iniciada || !molde || fase !== 'fuera' || laCapa()) return false;
+  document.body.insertBefore(molde.cloneNode(true), document.getElementById('root'));
+  fase = 'puesta';
+  texto = '';
+  desde = performance.now();
+  // Entre que la sesión cambia y React dibuja «Cargando tu perfil…» (que la detiene) no hay nadie esperando: un momento de gracia.
+  const suelta = esperaLaCarga();
+  setTimeout(suelta, 400);
+  setTimeout(pintaTexto, TEXTO_A_LOS_MS + 20);
+  return true;
 }

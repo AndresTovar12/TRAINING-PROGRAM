@@ -12,6 +12,7 @@ import { conCopiaEnElTelefono, guardaEnElTelefono, leeDelTelefono } from '@/lib/
 import { cierraCuentaEnElTelefono, guardaLoUltimoDe, usaCuenta } from '@/lib/colaDelTelefono';
 import { cargaElPerfil } from '@/lib/cargaDelPerfil';
 import { APP_ID } from '@/lib/laApp';
+import { vuelveLaCarga } from '@/lib/cargaDeArranque';
 import { alVolverLaSenal, esFaltaDeSenal, haySenalAhora, marcaConSenal, marcaSinSenal, sinRedEnElTelefono } from '@/lib/senal';
 
 const AuthContext = createContext(null);
@@ -69,6 +70,10 @@ export function AuthProvider({ children }) {
   const [intentoPerfil, setIntentoPerfil] = useState(0);
 
   // Bootstrap session + subscribe to auth changes
+  // La sesión que se ve, para `signOut` y para saber si alguien acaba de entrar (que no depende de ella para no rehacerse en cada cambio de sesión).
+  const sesionVista = useRef(null);
+  useEffect(() => { sesionVista.current = session; }, [session]);
+
   useEffect(() => {
     let mounted = true;
     /* SIN SEÑAL Y CON LA LLAVE VENCIDA, NO SE ESPERA (1 nov 2026). Para renovarla, Supabase reintenta hasta 30 s antes de contestar (la prueba de WebKit se quedó
@@ -114,6 +119,8 @@ export function AuthProvider({ children }) {
       if (evento === 'PASSWORD_RECOVERY') setRecuperando(true);
       // «INITIAL_SESSION» sin sesión no saca a nadie: lo decide `getSession` (arriba), que sabe si fue falta de señal. Salir de verdad es «SIGNED_OUT».
       if (evento === 'INITIAL_SESSION' && !sess) return;
+      // Alguien acaba de entrar (no había sesión): la pantalla azul del arranque, hasta que el perfil y Home estén listos (`lib/cargaDeArranque.js`).
+      if (evento === 'SIGNED_IN' && sess && !sesionVista.current) vuelveLaCarga();
       setSession(sess ?? null);
     });
     return () => {
@@ -126,9 +133,6 @@ export function AuthProvider({ children }) {
   // La cola del teléfono es de la cuenta que entró (y de nadie al salir).
   const uidDeLaSesion = session?.user?.id ?? null;
   useEffect(() => { usaCuenta(uidDeLaSesion); }, [uidDeLaSesion]);
-  // La sesión que se ve, para `signOut` (que no depende de ella para no rehacerse en cada cambio de sesión).
-  const sesionVista = useRef(null);
-  useEffect(() => { sesionVista.current = session; }, [session]);
 
   /* Carga el perfil cada vez que cambia quien entró. Con mala señal ANTES se quedaba en «Cargando tu perfil…» para siempre, sin reintentar ni dar salida (auditoría p43, 17 oct
      2026). Ahora reintenta solo (3 veces, esperando 2 y 4 s) y, si no se logra, avisa (`perfilFalla`) para que la pantalla deje reintentar o salir.
