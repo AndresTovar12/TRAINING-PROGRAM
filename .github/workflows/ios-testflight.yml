@@ -1,7 +1,7 @@
 # TRAINING LAB (la app pública, com.traininglabapp.app): compila y sube a su TestFlight. De aquí sale la versión de la App Store.
 # 17 dic 2026: YA NO es el envío de todos los días (ese es `ios-tl-pruebas.yml`, rama `ios-build`). Solo corre cuando la rama `publica` avanza,
 # y la rama `publica` solo avanza cuando Andrés dice «publica» (ver CLAUDE.md, raíz del repositorio).
-# Candados: (1) solo corre en la rama `publica`; (2) solo acepta código que ya está en `main` (lo que ya pasó por TL Pruebas); (3) lo armado tiene que ser
+# Candados: (1) solo corre en la rama `publica`; (2) solo acepta código que ya está en `main` (lo que ya pasó por TL Completa); (3) lo armado tiene que ser
 # com.traininglabapp.app. Si algo falla, no sube nada.
 # Al terminar publica el resultado en la rama `ios-logs-training-lab` (estado.txt, fin.log, errores.txt).
 # Necesita UN secreto del repositorio (Settings → Secrets and variables → Actions):
@@ -39,7 +39,7 @@ jobs:
         run: |
           [ "$GITHUB_REF" = "refs/heads/publica" ] || { echo "ERROR: Training Lab solo se arma desde la rama publica (llegó $GITHUB_REF)"; exit 1; }
           git fetch -q origin main
-          git merge-base --is-ancestor HEAD origin/main || { echo "ERROR: publica trae algo que no está en main (no pasó por TL Pruebas). No se arma."; exit 1; }
+          git merge-base --is-ancestor HEAD origin/main || { echo "ERROR: publica trae algo que no está en main (no pasó por TL Completa). No se arma."; exit 1; }
           echo "ok: $(git rev-parse --short HEAD) ya está en main"
 
       - uses: actions/setup-node@v4

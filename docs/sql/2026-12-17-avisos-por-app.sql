@@ -1,4 +1,4 @@
--- AVISOS A LA APP CORRECTA (17 dic 2026). El mismo código sale como dos apps de iPhone: «Training Lab» (com.traininglabapp.app) y «TL Pruebas»
+-- AVISOS A LA APP CORRECTA (17 dic 2026). El mismo código sale como dos apps de iPhone: «Training Lab» (com.traininglabapp.app) y «TL Completa»
 -- (com.traininglabapp.pruebas). Apple solo entrega un aviso si se manda al identificador de la app que pidió la dirección.
 -- SOLO SE AGREGA (regla del servidor compartido, ver CLAUDE.md): una columna con valor por omisión y una función nueva. `registra_dispositivo` se queda igual,
 -- así las versiones de Training Lab que ya están instaladas siguen registrándose como Training Lab.
