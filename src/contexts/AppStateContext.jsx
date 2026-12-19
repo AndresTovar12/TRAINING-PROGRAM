@@ -12,6 +12,7 @@ import { ponCosasDelEstado, registraPuertaDelEstado } from '@/lib/colaDelTelefon
 import { esperaDeReintento } from '@/lib/colaDeSubida';
 import { alVolverLaSenal, esFaltaDeSenal, haySenalAhora, marcaConSenal, marcaSinSenal, sinRedEnElTelefono } from '@/lib/senal';
 import { useAviso } from '@/components/AvisoPasajero';
+import { reparaSesionesHechas } from '@/lib/entrenosDelPlan';
 
 /**
  * Loads the per-user `user_app_state.data` jsonb blob once, holds it in memory,
@@ -291,7 +292,7 @@ export function AppStateProvider({ children }) {
         lecturaFallida.current = false;
         desdeLaCopia.current = true;
         setDeLaCopia(true);
-        setStore(copia.store);
+        setStore(reparaSesionesHechas(copia.store));
         setCargadoDe(userId);
         quitaFalla('lectura');
         ponCosasDelEstado(userId, cuantasCosas(copia.pendiente));
@@ -340,7 +341,9 @@ export function AppStateProvider({ children }) {
       // Lo que quedó pendiente la última vez (se cerró la app sin señal, o se salió de la cuenta con cosas por subir) va encima y se sube ya.
       // Sin el marcador que la app movió sola si la base ya cambió, ni un 'nuevo' encima de uno con fase (`pendienteQueManda`).
       const pendiente = pendienteQueManda(copia?.pendiente, copia?.enLaBase ?? null, fresco);
-      setStore(pendiente ? ponEncima(fresco, pendiente) : fresco);
+      // Las sesiones que dejó hechas a medias el «Borrar entreno» de antes (19 dic 2026, `reparaSesionesHechas`) se reparan aquí: `enLaBase` sigue con lo de la
+      // base, así la diferencia sale sola y se sube en el siguiente guardado (no en la vista de solo lectura de un coach: esa no guarda).
+      setStore(reparaSesionesHechas(pendiente ? ponEncima(fresco, pendiente) : fresco));
       setCargadoDe(userId);
       if (conCopia) {
         persisteCopia();
