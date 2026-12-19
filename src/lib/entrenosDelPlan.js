@@ -98,7 +98,42 @@ export function sinLaSesion(sesiones, id) {
     delete resto[base];
     return resto;
   }
-  return { ...sesiones, [base]: { ...anteriores[anteriores.length - 1], anteriores: anteriores.slice(0, -1) } };
+  /* LA VEZ ANTERIOR VUELVE ENTERA (19 dic 2026). La huella (`archivaLoHecho`) solo guarda el resultado de esa vez: no trae `completed` ni las notas. Antes se
+     ponía la huella tal cual y el día quedaba sin `completed`: toda la app lo daba por no hecho («Hacerla otra vez» + «Borrar entreno» borraba las dos veces).
+     Ahora se quita solo el resultado de la vez que se borra (lo mismo que limpia `sesionEnBlanco`, más `delReloj`); lo demás (notas, etc.) se queda.
+     Hecha solo si la huella trae cuándo se terminó: la que se archivó desde un entreno a medias no vuelve como hecha. */
+  const { exercises: _e, formatos: _f, ruta: _r, entreno: _en, delReloj: _d, completed: _c, completedAt: _ca, anteriores: _a, ...resto } = actual;
+  void _e; void _f; void _r; void _en; void _d; void _c; void _ca; void _a;
+  const huella = esObjeto(anteriores[anteriores.length - 1]) ? anteriores[anteriores.length - 1] : {};
+  return { ...sesiones, [base]: { ...resto, ...huella, completed: !!huella.completedAt, completedAt: huella.completedAt ?? null, anteriores: anteriores.slice(0, -1) } };
+}
+
+/** ¿Es un almacén de sesiones del plan (`wr:sessions` o `wr:sessions@<clave>`)? */
+const esAlmacenDeSesiones = (k) => k === 'wr:sessions' || k.startsWith('wr:sessions@');
+
+/**
+ * REPARA A QUIEN YA LE PASÓ (19 dic 2026): una sesión con `completedAt` y sin `completed` es la que dejó el `sinLaSesion` de antes (ningún otro camino la
+ * deja así: terminar pone los dos; «Hacerla otra vez», «Marcar como no hecha», «Empezar de nuevo», el reloj y el conector ponen los dos o los quitan juntos).
+ * Vuelve a `completed: true`. La nota que se perdió no se puede recuperar. Devuelve el MISMO objeto si no hay nada que reparar. Puro.
+ */
+export function reparaSesionesHechas(estado) {
+  if (!esObjeto(estado)) return estado;
+  let nuevo = estado;
+  for (const [k, almacen] of Object.entries(estado)) {
+    if (!esAlmacenDeSesiones(k) || !esObjeto(almacen)) continue;
+    let arreglado = almacen;
+    for (const [id, r] of Object.entries(almacen)) {
+      if (esObjeto(r) && r.completedAt && r.completed == null) {
+        if (arreglado === almacen) arreglado = { ...almacen };
+        arreglado[id] = { ...r, completed: true };
+      }
+    }
+    if (arreglado !== almacen) {
+      if (nuevo === estado) nuevo = { ...estado };
+      nuevo[k] = arreglado;
+    }
+  }
+  return nuevo;
 }
 
 /**
