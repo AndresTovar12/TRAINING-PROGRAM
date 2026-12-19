@@ -2,7 +2,8 @@
 //
 //   node scripts/prueba-entrenos-del-plan.mjs
 import assert from 'node:assert/strict';
-import { diaDeLaSesion, lugarDeSesion, mezclaEntrenos, nombreDelMes, porMes, programaDelAlmacen, sesionesDelPlan, sinLaSesion } from '../src/lib/entrenosDelPlan.js';
+import { diaDeLaSesion, lugarDeSesion, mezclaEntrenos, nombreDelMes, porMes, programaDelAlmacen, reparaSesionesHechas, sesionesDelPlan, sinLaSesion } from '../src/lib/entrenosDelPlan.js';
+import { sesionEnBlanco, terminaSesion } from '../src/lib/entreno.js';
 
 const H = 3600 * 1000;
 const hoy = new Date('2026-10-29T08:00:00').getTime();
@@ -96,11 +97,47 @@ const actividades = [easyRun, delReloj]; // de la más nueva a la más vieja, co
 {
   const sola = { 'f1-w1-d0': { completedAt: 'b', sets: [1] }, otra: { completedAt: 'x' } };
   assert.deepEqual(sinLaSesion(sola, 'f1-w1-d0'), { otra: { completedAt: 'x' } }, 'sin veces anteriores, el día queda sin hacer');
-  const dos = { d: { completedAt: 'c', sets: [3], anteriores: [{ completedAt: 'a' }, { completedAt: 'b' }] } };
-  assert.deepEqual(sinLaSesion(dos, 'd'), { d: { completedAt: 'b', anteriores: [{ completedAt: 'a' }] } }, 'la vez anterior vuelve a ser la del día');
-  assert.deepEqual(sinLaSesion(dos, 'd#1'), { d: { completedAt: 'c', sets: [3], anteriores: [{ completedAt: 'b' }] } }, 'con #n, solo esa vez anterior');
+  const dos = { d: { completed: true, completedAt: 'c', exercises: { 0: 3 }, anteriores: [{ completedAt: 'a' }, { completedAt: 'b' }] } };
+  assert.deepEqual(sinLaSesion(dos, 'd'), { d: { completed: true, completedAt: 'b', anteriores: [{ completedAt: 'a' }] } }, 'la vez anterior vuelve a ser la del día, hecha');
+  assert.deepEqual(sinLaSesion(dos, 'd#1'), { d: { completed: true, completedAt: 'c', exercises: { 0: 3 }, anteriores: [{ completedAt: 'b' }] } }, 'con #n, solo esa vez anterior');
   assert.equal(sinLaSesion(dos, 'nada'), dos, 'una que no está: igual');
   assert.equal(sinLaSesion(dos, 'd#9'), dos, 'una vez que no está: igual');
+}
+
+// «Hacerla otra vez» + «Borrar entreno» (19 dic 2026): borrar la repetida deja la primera vez HECHA, con sus kilos y la nota; no las dos.
+{
+  const t1 = hoy, t2 = hoy + 24 * H;
+  const conEntreno = (inicio, kg) => ({ notes: 'nota', exercises: { 0: { kg } }, entreno: { inicio, fin: null, hechos: { '0.1': { t: inicio + 60000 } } } });
+  let r = terminaSesion(conEntreno(t1, 100), t1 + 45 * 60000);
+  r = sesionEnBlanco(r); // «Hacerla otra vez»
+  r = terminaSesion({ ...r, ...conEntreno(t2, 105), notes: r.notes }, t2 + 45 * 60000);
+  assert.equal(r.completed, true); assert.equal(r.anteriores.length, 1); assert.equal(r.exercises[0].kg, 105);
+  const antes = { 'wr:sessions': { d: r } };
+  const despues = { 'wr:sessions': sinLaSesion(antes['wr:sessions'], 'd') };
+  const d = despues['wr:sessions'].d;
+  assert.equal(d.completed, true, 'la primera vez sigue hecha');
+  assert.equal(d.completedAt, new Date(t1 + 45 * 60000).toISOString(), 'con la hora de la primera vez');
+  assert.equal(d.exercises[0].kg, 100, 'con los kilos de la primera vez');
+  assert.equal(d.entreno.fin, t1 + 45 * 60000, 'con su entreno terminado (el día no ofrece «Iniciar» ni «Continuar»)');
+  assert.deepEqual(d.anteriores, [], 'sin veces anteriores');
+  assert.equal(d.notes, 'nota', 'la nota se queda');
+  assert.equal(sesionesDelPlan(despues).length, 1, 'en «Tus entrenos» queda una vez');
+  // Una huella sin `completedAt` (archivada de un entreno que no se terminó) no vuelve como hecha.
+  const aMedias = sinLaSesion({ d: { completed: true, completedAt: 'c', notes: 'n', anteriores: [{ completedAt: null, entreno: { inicio: 1 } }] } }, 'd');
+  assert.equal(aMedias.d.completed, false, 'sin completedAt no vuelve como hecha');
+  assert.equal(aMedias.d.completedAt, null);
+  assert.equal(aMedias.d.notes, 'n');
+}
+
+// Reparar a quien ya le pasó: con `completedAt` y sin `completed` → hecha. Lo demás, igual (y el mismo objeto si no hay nada que reparar).
+{
+  const roto = { 'wr:sessions': { a: { completedAt: 'x', exercises: {} }, b: { completed: false, completedAt: null } }, 'wr:sessions@fisio': { c: { completedAt: 'y' } }, 'wr:otra': { z: { completedAt: 'w' } } };
+  const bien = reparaSesionesHechas(roto);
+  assert.equal(bien['wr:sessions'].a.completed, true);
+  assert.equal(bien['wr:sessions@fisio'].c.completed, true, 'también en los programas de equipo');
+  assert.equal(bien['wr:sessions'].b, roto['wr:sessions'].b, 'la no hecha no se toca');
+  assert.equal(bien['wr:otra'], roto['wr:otra'], 'solo almacenes de sesiones');
+  assert.equal(reparaSesionesHechas(bien), bien, 'sin nada que reparar: el mismo objeto');
 }
 
 console.log('prueba-entrenos-del-plan: todo bien');
