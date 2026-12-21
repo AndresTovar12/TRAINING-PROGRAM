@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronRight, Globe, Loader2, MessageCircle, Plus, Smartphone, Star, Trash2, Video } from 'lucide-react';
+import { Check, ChevronRight, Loader2, MessageCircle, Plus, Star, Trash2, Video } from 'lucide-react';
 import { T, KP, FONT, UI } from '@/lib/theme';
-import { Fila, FilaElegir, Interruptor as Switch, Pastilla, Segmentado } from '@/components/ui';
+import { Fila, FilaElegir, Interruptor as Switch, Pastilla } from '@/components/ui';
 import { limpiaSemanasElegidas, modosPosibles, semanasPermitidas, tieneEntrada } from '@/lib/entradaAlPlan';
 import HojaFlotante from '@/components/HojaFlotante';
 import Ventana from '@/features/misplanes/Ventana';
@@ -11,10 +11,11 @@ import { HojaDeClase } from '@/features/admin/ClaseDeLaSesion';
 import { ligaExterna } from '@/lib/videos';
 import { botonBlanco, botonPrincipal } from '@/features/misplanes/estilos';
 import {
-  ETIQUETA_DE_CONTENIDO, TIPOS_DE_VENTA, VENTANAS, VENTANA_MAXIMA, cuentaMisClases, esBiblioteca, esSuelto, fuenteParaVender, guardaPlanEnVenta, precioMinimoDe, publicaPlan, slugUnico, tipoDeCobroDe,
+  ETIQUETA_DE_CONTENIDO, VENTANAS, VENTANA_MAXIMA, cuentaMisClases, esBiblioteca, esSuelto, fuenteParaVender, guardaPlanEnVenta, precioMinimoDe, publicaPlan, slugUnico, tipoDeCobroDe,
 } from '@/lib/vitrinaApi';
 import { DEPORTES, EQUIPOS, NIVELES, SEXOS, edadesValidas, marcadosValidos, textoDeEdades } from '@/lib/paraQuien';
 import EdadesDelPlan from './EdadesDelPlan';
+import CuantoCuesta from './CuantoCuesta';
 
 /* LA FICHA DE UN PLAN EN VENTA: lo que el coach llena para venderlo.
 
@@ -28,6 +29,9 @@ import EdadesDelPlan from './EdadesDelPlan';
    Compra y dinero (26 nov 2026; dibujos coach-c1, coach-c1-vacia, coach-c1-empezar, coach-c1-empezar-elegir): «Título», «Elegir del repertorio», «Lo que logra» (antes «Objetivo»),
    «Para ti si…», «Chat contigo» y «Revisión de técnica» (si apaga los dos, la página dice «Entrenas por tu cuenta»), «Tu atleta ve las próximas N semanas» (nunca más de las que
    tiene el plan), «Dónde puede empezar tu atleta», «Mi plan recomendado» (uno por coach: sale con «Empieza aquí») y «Mismo precio en todos lados». Se quitó «Todas mis clases».
+
+   VERSIÓN 1, TODO GRATIS (21 dic 2026, tablero «Publicar»): el formulario no pide precio y publica gratis. Con `conCobros` (solo en la web, ver `lib/etapa.js`) lleva «Cuánto cuesta».
+   Un plan que ya tenía precio se puede cambiar y guardar, pero mientras todo sea gratis no se publica: su precio se queda como está y no se regala. Uno gratis nunca se vuelve de paga.
 
    `plan`: la fila existente (o null si es nuevo). `slugsOcupados`: las ligas que ya usan los otros planes de este coach. `alCerrar(guardado?)`: se cerró; si trae el plan, se guardó o publicó. */
 
@@ -49,8 +53,10 @@ const Grupo = ({ children }) => <div style={{ ...tarjeta, overflow: 'hidden' }}>
 const Renglon = ({ texto, valor, onClick }) => <Fila texto={texto} valor={valor} onClick={onClick} />;
 const aOpciones = (lista) => lista.map((o) => ({ valor: o.id, texto: o.nombre }));
 
-export default function FichaDelPlanEnVenta({ plan, slugsOcupados = [], alCerrar }) {
+export default function FichaDelPlanEnVenta({ plan, conCobros = false, slugsOcupados = [], alCerrar }) {
   const nuevo = !plan;
+  const yaTienePrecio = !!plan && !plan.gratis;
+  const pidePrecio = conCobros && !plan?.gratis;
   const [f, setF] = useState(() => ({
     programa_guardado_id: plan?.programa_guardado_id ?? null,
     contenido: plan?.contenido ?? 'programa',
@@ -142,12 +148,12 @@ export default function FichaDelPlanEnVenta({ plan, slugsOcupados = [], alCerrar
   const textoDeEntrada = { semana_1: 'Solo en la semana 1', fases: 'Inicio de cada fase', cualquiera: 'En cualquier semana', elegidas: `Semanas ${permitidasAhora.join(', ')}` }[f.entrada_modo] ?? 'Solo en la semana 1';
   const problemas = useMemo(() => {
     const lista = [];
-    if (!f.programa_guardado_id && !f.plantilla_id && !biblioteca) lista.push('Escoge lo que vendes.');
+    if (!f.programa_guardado_id && !f.plantilla_id && !biblioteca) lista.push('Escoge el plan que vas a publicar.');
     if (biblioteca && nClases === 0) lista.push('Todavía no tienes clases en Mis planes. Guarda al menos una.');
     if (!f.titulo.trim()) lista.push('Ponle un nombre.');
-    if (!Number.isFinite(precio) || precio < precioMinimoDe(f.contenido)) lista.push(`El precio mínimo es $${precioMinimoDe(f.contenido)}.`);
+    if (!__SIN_COBROS__ && pidePrecio && (!Number.isFinite(precio) || precio < precioMinimoDe(f.contenido))) lista.push(`El precio mínimo es $${precioMinimoDe(f.contenido)}.`);
     return lista;
-  }, [f, precio, biblioteca, nClases]);
+  }, [f, precio, pidePrecio, biblioteca, nClases]);
 
   /* Si «Publicar» guarda el borrador y la publicación falla (p. ej. sin cuenta de cobro), el borrador ya existe: el siguiente intento lo actualiza en vez
      de crear otro igual, y al cerrar la lista se pone al día para que se vea (auditoría p69). */
@@ -172,8 +178,10 @@ export default function FichaDelPlanEnVenta({ plan, slugsOcupados = [], alCerrar
         deportes: marcadosValidos(DEPORTES, f.deportes),
         edades: edadesValidas(f.edades),
         equipo: marcadosValidos(EQUIPOS, f.equipo),
-        precio_mxn: precio,
-        tipo: tipoDeCobroDe(f.contenido, f.tipo),
+        // Con precio: el que escribió. Uno que ya lo tenía, mientras todo es gratis: no se toca. Los demás, gratis.
+        ...(pidePrecio ? { precio_mxn: precio, tipo: tipoDeCobroDe(f.contenido, f.tipo) }
+          : yaTienePrecio ? { precio_mxn: undefined, tipo: undefined }
+            : { gratis: true, precio_mxn: 0, tipo: tipoDeCobroDe(f.contenido, 'pago_unico') }),
         ...(esSuelto(f.contenido) || biblioteca ? { chat: false, tecnica: false } : null),
         ventana_semanas: Math.min(VENTANA_MAXIMA, Math.max(1, totalSemanas || VENTANA_MAXIMA), Math.max(1, Number(f.ventana_semanas) || VENTANA_MAXIMA)),
         para_ti_si: f.para_ti_si.trim() || null,
@@ -198,7 +206,7 @@ export default function FichaDelPlanEnVenta({ plan, slugsOcupados = [], alCerrar
   return (
     <>
       <Ventana
-        titulo={nuevo ? 'Poner a la venta' : 'Lo que vendes'} onCerrar={() => alCerrar(borradorCreado.current ?? undefined)} ancho={560}
+        titulo="Publicar en mi vitrina" onCerrar={() => alCerrar(borradorCreado.current ?? undefined)} ancho={560}
         pie={(
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
             {error && <div role="alert" style={{ padding: '9px 12px', borderRadius: 11, background: KP.dangerSoft, color: KP.danger, fontSize: 13.5, fontWeight: 700 }}>{error}</div>}
@@ -206,15 +214,17 @@ export default function FichaDelPlanEnVenta({ plan, slugsOcupados = [], alCerrar
               <button type="button" onClick={() => guarda(false)} disabled={!!guardando} style={{ ...botonBlanco(false, !!guardando), flex: 1, minHeight: 52, whiteSpace: 'nowrap', border: 'none', background: UI.relleno, boxShadow: 'none', fontSize: 16 }}>
                 {guardando === 'borrador' ? <Loader2 size={16} className="spin" /> : null} Guardar
               </button>
-              <button type="button" onClick={() => guarda(true)} disabled={!!guardando} style={{ ...botonPrincipal(!!guardando), flex: 1.6, minHeight: 52, whiteSpace: 'nowrap', fontSize: 16 }}>
-                {guardando === 'publicar' ? <Loader2 size={16} className="spin" /> : <Check size={17} strokeWidth={3} />} {publicado ? 'Publicar cambios' : 'Publicar'}
-              </button>
+              {(pidePrecio || !yaTienePrecio) && (
+                <button type="button" onClick={() => guarda(true)} disabled={!!guardando} style={{ ...botonPrincipal(!!guardando), flex: 1.6, minHeight: 52, whiteSpace: 'nowrap', fontSize: 16 }}>
+                  {guardando === 'publicar' ? <Loader2 size={16} className="spin" /> : <Check size={17} strokeWidth={3} />} {publicado ? 'Publicar cambios' : 'Publicar'}
+                </button>
+              )}
             </div>
           </div>
         )}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ fontSize: 14.5, fontWeight: 500, color: KP.ink2, margin: '0 4px' }}>Quien ya lo compró conserva su versión.</div>
+          {!nuevo && <div style={{ fontSize: 14.5, fontWeight: 500, color: KP.ink2, margin: '0 4px' }}>Quien ya lo tiene conserva su versión.</div>}
           <div style={{ fontSize: 13, fontWeight: 600, color: KP.ink2, margin: '4px 4px -4px' }}>Plan</div>
           {tieneFuente ? (
             <button type="button" onClick={() => setEligiendo(true)} style={{ ...tarjeta, display: 'flex', alignItems: 'center', gap: 14, padding: 14, border: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: FONT }}>
@@ -228,7 +238,7 @@ export default function FichaDelPlanEnVenta({ plan, slugsOcupados = [], alCerrar
           ) : (
             <button type="button" onClick={() => setEligiendo(true)} style={{ ...tarjeta, display: 'flex', alignItems: 'center', gap: 14, padding: '18px 16px', border: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: FONT }}>
               <span style={{ width: 48, height: 48, borderRadius: 14, background: KP.blueSoft, color: KP.blue, display: 'grid', placeItems: 'center' }}><Plus size={22} /></span>
-              <span style={{ flex: 1 }}><span style={{ display: 'block', fontSize: 17, fontWeight: 700, color: KP.blue }}>Elegir del repertorio</span><span style={{ display: 'block', fontSize: 14.5, fontWeight: 500, color: KP.ink2 }}>El plan de Mis planes que vas a vender</span></span>
+              <span style={{ flex: 1 }}><span style={{ display: 'block', fontSize: 17, fontWeight: 700, color: KP.blue }}>Elegir del repertorio</span><span style={{ display: 'block', fontSize: 14.5, fontWeight: 500, color: KP.ink2 }}>El plan de Mis planes que vas a publicar</span></span>
               <ChevronRight size={18} color="#C3C8D2" />
             </button>
           )}
@@ -276,32 +286,7 @@ export default function FichaDelPlanEnVenta({ plan, slugsOcupados = [], alCerrar
             <FilaElegir texto="Nivel" opciones={aOpciones(NIVELES)} valor={f.nivel} onCambio={(v) => pon({ nivel: v })} />
           </Grupo>
 
-          <Titulo>Cuánto cuesta</Titulo>
-          <div style={{ ...tarjeta, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {!esSuelto(f.contenido) && !biblioteca && (
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 600, color: KP.ink2, marginBottom: 8 }}>Cómo se cobra</div>
-                <Segmentado etiqueta="Cómo se cobra" valor={f.tipo} onCambio={(v) => pon({ tipo: v })} opciones={TIPOS_DE_VENTA.map((o) => ({ valor: o.id, texto: o.nombre }))} />
-              </div>
-            )}
-            <label style={{ display: 'block' }}>
-              <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: KP.ink2 }}>{tipoDeCobroDe(f.contenido, f.tipo) === 'pago_unico' ? 'Precio' : 'Precio al mes'}</span>
-              <span style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-                <span style={{ fontSize: 32, fontWeight: 800, color: KP.blue }}>$</span>
-                <input
-                  value={f.precio_mxn} inputMode="numeric" placeholder={String(precioMinimoDe(f.contenido))} aria-label="Precio en pesos"
-                  style={{ ...sinCaja, flex: 1, minWidth: 0, fontSize: 34, fontWeight: 800, fontVariantNumeric: 'tabular-nums', padding: 0 }}
-                  onChange={(e) => pon({ precio_mxn: e.target.value.replace(/\D/g, '') })}
-                />
-                <span style={{ fontSize: 14, fontWeight: 600, color: KP.ink2 }}>MXN</span>
-              </span>
-              <span style={{ display: 'block', fontSize: 13, fontWeight: 500, color: KP.ink2, marginTop: 2 }}>Mínimo ${precioMinimoDe(f.contenido)}</span>
-            </label>
-            <div style={{ display: 'flex', gap: 12, borderTop: `1px solid ${UI.hilo}`, paddingTop: 12 }}>
-              <span style={{ display: 'flex', gap: 4, color: KP.ink2, paddingTop: 2 }}><Globe size={16} /><Smartphone size={16} /></span>
-              <span><span style={{ display: 'block', fontSize: 15.5, fontWeight: 700, color: KP.ink }}>Mismo precio en todos lados</span><span style={{ display: 'block', fontSize: 14, fontWeight: 500, color: KP.ink2, lineHeight: 1.4 }}>Con Apple te llega menos y más tarde. Lo ves en Mis ganancias.</span></span>
-            </div>
-          </div>
+          {pidePrecio && <CuantoCuesta f={f} pon={pon} />}
 
           {!esSuelto(f.contenido) && !biblioteca && (
             <>
@@ -390,7 +375,7 @@ export default function FichaDelPlanEnVenta({ plan, slugsOcupados = [], alCerrar
         </HojaFlotante>
       )}
       {eligiendoVideo && <HojaDeClase titulo="Video del plan" conMias={false} onCerrar={() => setEligiendoVideo(false)} onElige={(c) => { setEligiendoVideo(false); pon({ video_url: c.url }); }} />}
-      {eligiendo && <SelectorDeMisPlanes tipos={['programa', 'rutina', 'workout', 'clase']} titulo="Lo que vendes" onElegir={eligeUnPlan} onCerrar={() => setEligiendo(false)} />}
+      {eligiendo && <SelectorDeMisPlanes tipos={['programa', 'rutina', 'workout', 'clase']} titulo="¿Qué publicas?" onElegir={eligeUnPlan} onCerrar={() => setEligiendo(false)} />}
     </>
   );
 }

@@ -12,6 +12,7 @@ import AjustarPlan, { sePuedeAjustar } from '@/features/training/programa/Ajusta
 import { DiaDeLaSemana, RenglonDeSesion } from '@/features/training/programa/RenglonDeSesion';
 import TuCalendario from '@/features/training/programa/TuCalendario';
 import { aspectoDelTipo } from '@/lib/aspectoDelTipo';
+import { useConCobros } from '@/lib/etapa';
 import { duenoDelPrograma } from '@/lib/programas';
 import { claveDeDia, esDescanso } from '@/lib/training-utils';
 import {
@@ -83,6 +84,7 @@ export default function TuPrograma({ abierto, hoy, alCerrar, alIr }) {
 function Lista({ lista, programas, hoy, alAbrir, alVerCalendario }) {
   const { store } = useAppState();
   const { coach } = usePalabras();
+  const conCobros = useConCobros();
   const filas = useMemo(() => lista.map((p) => ({ p, cuenta: mandaSesiones(p) ? cuentaDeEstaSemana(p, programas, store, hoy) : null })), [lista, programas, store, hoy]);
   const cuentan = filas.filter((x) => x.cuenta);
   const hechas = cuentan.reduce((n, x) => n + x.cuenta.hechas, 0);
@@ -103,7 +105,7 @@ function Lista({ lista, programas, hoy, alAbrir, alVerCalendario }) {
             : p.hasPlan ? '' : p.compra?.estado === 'por_armar' ? 'En preparación' : 'Vencido';
           return (
             <Fila
-              key={p.id} texto={p.title || 'Tu programa'} detalle={`${quienEnLaLista(p, coach)}${p.altaEn ? ' · te dio de alta' : ''}`}
+              key={p.id} texto={p.title || 'Tu programa'} detalle={`${quienEnLaLista(p, coach, conCobros)}${p.altaEn ? ' · te dio de alta' : ''}`}
               izquierda={p.comprado ? <FotoDePlan src={p.foto} aspecto={primeraSesion(p) ? aspectoDelTipo(primeraSesion(p)) : null} /> : <Avatar nombre={quien?.full_name || p.title} foto={quien?.avatar_url} tamano={52} />}
               valor={valor} valorTono={!cuenta ? 'neutro' : completa ? 'ok' : 'azul'}
               onClick={p.hasPlan ? () => alAbrir(p) : undefined}
@@ -118,12 +120,13 @@ function Lista({ lista, programas, hoy, alAbrir, alVerCalendario }) {
 function UnPrograma({ programa, programas, hoy, alAbrirFase, alIr }) {
   const { store } = useAppState();
   const { coach } = usePalabras();
-  const va = useMemo(() => dondeVaElPrograma(programa, store, hoy), [programa, store, hoy]);
+  const conCobros = useConCobros();
+  const va =useMemo(() => dondeVaElPrograma(programa, store, hoy), [programa, store, hoy]);
   const fases = useMemo(() => (programa.estructura === 'fases' && programa.kind !== 'weekly' ? fasesDelPrograma(programa, store, hoy) : []), [programa, store, hoy]);
   return (
     <>
       <TarjetaHeroe
-        etiqueta={etiquetaDeLaTarjeta(programa, coach)} detalle={<span style={{ display: 'block', marginTop: 8, fontSize: 14 }}>{va.texto}</span>}
+        etiqueta={etiquetaDeLaTarjeta(programa, coach, conCobros)} detalle={<span style={{ display: 'block', marginTop: 8, fontSize: 14 }}>{va.texto}</span>}
         titulo={<span style={{ display: 'block', fontSize: 22, letterSpacing: -0.3, lineHeight: 1.2 }}>{programa.title || 'Tu programa'}</span>}
       />
       {fases.length > 0 ? (

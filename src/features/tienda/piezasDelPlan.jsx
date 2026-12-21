@@ -8,11 +8,8 @@ import { Pastilla } from '@/components/ui';
 /* LO QUE COMPARTEN la página del coach, la del plan, Explorar y el pago (encargo «Compra y dinero», 26 nov 2026). En la app y en la web se ven igual; lo único que cambia
    es el botón de compra (ver `PaginaDelPlan`). */
 
-export const pesosMXN = (n) => `$${Number(n ?? 0).toLocaleString('es-MX')} MXN`;
-/** «pago único» · «al mes». */
-export const textoDeCobro = (tipo) => (tipo === 'membresia' ? 'al mes' : 'pago único');
-/** «$500 MXN · pago único» · «$500 MXN al mes». */
-export const precioCompleto = (plan) => (plan.tipo === 'membresia' ? `${pesosMXN(plan.precio)} al mes` : `${pesosMXN(plan.precio)} · pago único`);
+/** «Gratis», en verde: lo que dice un plan gratis (versión 1, 21 dic 2026). El precio de los que se pagan está en `PrecioYCompra.jsx`. */
+export const Gratis = ({ tamano = 22 }) => <span style={{ fontSize: tamano, fontWeight: 800, color: KP.mint }}>Gratis</span>;
 export const primerNombre = (nombre) => String(nombre ?? '').trim().split(/\s+/)[0] || 'tu coach';
 
 /** «Coach de Fuerza y Hyrox»: su oficio y sus disciplinas (salen solas de Mi perfil). */

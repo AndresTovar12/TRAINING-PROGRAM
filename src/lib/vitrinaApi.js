@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 
-/* MI VITRINA, contra la base: los planes que un coach pone a la venta (tablas `vitrina_planes` y `vitrina_versiones`, ver docs/sql/2026-10-11-monetizacion.sql).
+/* MI VITRINA, contra la base: los planes que un coach publica (tablas `vitrina_planes` y `vitrina_versiones`, ver docs/sql/2026-10-11-monetizacion.sql).
 
    Un plan en venta sale de uno de «Mis planes» (`programas_guardados`). Al PUBLICAR se guarda una copia (una versión): lo que el coach siga editando en «Mis planes» no toca
    lo que ya se vende hasta que vuelva a publicar. Desde el 12 oct 2026 la tiene CUALQUIER profesional (la base lo permite y le impide saltarse «Publicar»). */
@@ -8,12 +8,6 @@ import { supabase } from '@/lib/supabase';
 export {
   PRECIO_MINIMO, TIPOS_DE_VENTA, VENTANA_MAXIMA, VENTANAS, CONTENIDOS, ETIQUETA_DE_CONTENIDO, esBiblioteca, esSuelto, precioMinimoDe, tipoDeCobroDe, textoDeContenido, slugDe, slugUnico, ligaPublica,
 } from './vitrinaDatos.js';
-
-/** ¿Ya se puede cobrar en Training Lab? Hasta que Stripe esté conectado es que no: se publica y el botón de comprar dice «Pronto». */
-export async function leeVentasAbiertas() {
-  const { data, error } = await supabase.rpc('ventas_abiertas');
-  return !error && data === true;
-}
 
 const COLUMNAS = '*';
 
@@ -24,7 +18,9 @@ async function miId() {
   return id;
 }
 
-/** Los planes en venta de quien entró, con cuántos suscriptores tiene cada uno. */
+const diasDe = (dias) => new Set((Array.isArray(dias) ? dias : []).filter((d) => d?.cat !== 'off').map((d) => d?.day)).size;
+
+/** Los planes de la vitrina de quien entró, con cuántas personas tiene cada uno (`suscriptores`) y cuánto dura (`semanas`, `dias`), leído de «Mis planes». */
 export async function listaMiVitrina() {
   const uid = await miId();
   const [planes, compras] = await Promise.all([
@@ -35,7 +31,17 @@ export async function listaMiVitrina() {
   if (compras.error) throw compras.error;
   const suscriptores = new Map();
   (compras.data ?? []).forEach((c) => suscriptores.set(c.vitrina_plan_id, (suscriptores.get(c.vitrina_plan_id) ?? 0) + 1));
-  return (planes.data ?? []).map((p) => ({ ...p, suscriptores: suscriptores.get(p.id) ?? 0 }));
+  // Cuánto dura es un detalle de la tarjeta: si no se puede leer, no sale y ya.
+  const idsDe = (campo) => [...new Set((planes.data ?? []).map((p) => p[campo]).filter(Boolean))];
+  const [programas, plantillas] = await Promise.all([
+    idsDe('programa_guardado_id').length ? supabase.from('programas_guardados').select('id, resumen, primera:data->phases->0->weekData->0->days').in('id', idsDe('programa_guardado_id')) : { data: [] },
+    idsDe('plantilla_id').length ? supabase.from('routine_templates').select('id, resumen').in('id', idsDe('plantilla_id')) : { data: [] },
+  ]);
+  const dura = new Map([
+    ...(programas.data ?? []).map((g) => [g.id, { semanas: g.resumen?.semanas ?? 0, dias: diasDe(g.primera) }]),
+    ...(plantillas.data ?? []).map((g) => [g.id, { semanas: 0, dias: g.resumen?.dias ?? 0 }]),
+  ]);
+  return (planes.data ?? []).map((p) => ({ ...p, ...(dura.get(p.programa_guardado_id ?? p.plantilla_id) ?? { semanas: 0, dias: 0 }), suscriptores: suscriptores.get(p.id) ?? 0 }));
 }
 
 /** El programa guardado del que sale un plan: su nombre, descripción y foto (de ahí se llena la ficha) y sus fases. */
@@ -90,7 +96,7 @@ export async function cuentaMisClases() {
 }
 
 const CAMPOS_EDITABLES = [
-  'programa_guardado_id', 'contenido', 'plantilla_id', 'slug', 'titulo', 'descripcion', 'objetivo', 'nivel', 'deportes', 'edades', 'sexo', 'equipo', 'foto_url', 'video_url', 'tipo', 'precio_mxn',
+  'programa_guardado_id', 'contenido', 'plantilla_id', 'slug', 'titulo', 'descripcion', 'objetivo', 'nivel', 'deportes', 'edades', 'sexo', 'equipo', 'foto_url', 'video_url', 'tipo', 'precio_mxn', 'gratis',
   'ventana_semanas', 'chat', 'tecnica',
   // Compra y dinero (26 nov 2026): «Para ti si…», dónde puede empezar el atleta y el plan recomendado.
   'para_ti_si', 'entrada_modo', 'entrada_semanas', 'recomendado',
@@ -99,7 +105,7 @@ const solo = (obj) => Object.fromEntries(CAMPOS_EDITABLES.filter((k) => obj[k] !
 
 const mensajeDe = (error) => {
   if (error?.code === '23505') return 'Ya tienes otro plan con esa liga. Cámbiala.';
-  if (error?.code === '23514') return 'Revisa los datos: el precio mínimo es $500 y el comprador ve a lo más un mes hacia adelante.';
+  if (error?.code === '23514') return 'Revisa los datos del plan: algo no quedó bien.';
   return error?.message ?? 'No se pudo guardar.';
 };
 
@@ -129,7 +135,7 @@ export async function publicaPlan(id) {
   return data;
 }
 
-/** Retirar un plan de la vitrina: deja de mostrarse; quien ya lo paga lo conserva. */
+/** Quitar un plan de la vitrina: deja de mostrarse; quien ya lo tiene lo conserva. */
 export async function retiraPlan(id) {
   const { error } = await supabase.from('vitrina_planes').update({ estado: 'retirado' }).eq('id', id);
   if (error) throw new Error(mensajeDe(error));

@@ -6,6 +6,7 @@ import {
   X, Loader2, User as UserIcon, Users, Sparkles, Library, ChevronLeft, ChevronRight, HeartPulse, KeyRound, ShoppingBag, Wallet, Watch, Bell, Compass,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useConCobros } from '@/lib/etapa';
 import { usePalabras } from '@/contexts/PalabrasContext';
 import { uploadAvatar } from '@/lib/api';
 import { esImagen, optimizaImagen } from '@/lib/imagen';
@@ -46,15 +47,16 @@ function initialsFrom(name) {
 export default function ProfileScreen({ onClose, enfoque = null }) {
   const { profile, user, isAdmin, updateProfile } = useAuth();
   const isMaster = !!profile?.is_owner;
+  const conCobros = useConCobros(); // «Mis ganancias»: solo en la web y a quien le tocan los cobros (versión 1, todo gratis)
   /* «Mi perfil» va por secciones, no todo junto (Andrés, 6 oct 2026): tus datos, tu equipo (solo el
      atleta decide quién más lo atiende), tus ejercicios (solo el coach) y la inteligencia artificial.
      Llegando desde «Conectar con IA» del menú de la cuenta se abre directo la de la IA (`enfoque`); con `abrePerfil('dispositivos')`, en Dispositivos. */
   const secciones = [
     { id: 'perfil', texto: 'Perfil', Icono: UserIcon },
     { id: 'cuenta', texto: 'Cuenta', Icono: KeyRound },
-    // Lo que compró (atleta) o lo que cobra (profesional; el dueño no: vende al 0 %).
+    // Sus planes (atleta) o lo que cobra (profesional; el dueño no: vende al 0 %).
     ...(!isAdmin ? [{ id: 'compras', texto: 'Mis planes', Icono: ShoppingBag }] : []),
-    ...(isAdmin && !isMaster ? [{ id: 'cobros', texto: 'Mis ganancias', Icono: Wallet }] : []),
+    ...(!__SIN_COBROS__ && conCobros && isAdmin && !isMaster ? [{ id: 'cobros', texto: 'Mis ganancias', Icono: Wallet }] : []),
     { id: 'dispositivos', texto: 'Dispositivos', Icono: Watch },
     { id: 'avisos', texto: 'Avisos', Icono: Bell },
     ...(!isAdmin ? [{ id: 'equipo', texto: 'Mi equipo', Icono: Users }, { id: 'metricas', texto: 'Mis métricas', Icono: HeartPulse }] : []),
@@ -279,7 +281,7 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
       {actual === 'cuenta' && <ConfiguracionDeCuenta />}
 
       {actual === 'compras' && !isAdmin && <MisCompras />}
-      {actual === 'cobros' && isAdmin && !isMaster && <MisCobros />}
+      {actual === 'cobros' && conCobros && isAdmin && !isMaster && <MisCobros />}
       {actual === 'dispositivos' && <MisDispositivos onIrAMetricas={!isAdmin ? () => setSeccion('metricas') : null} />}
       {actual === 'avisos' && <MisAvisos />}
 

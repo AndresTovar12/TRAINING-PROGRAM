@@ -39,7 +39,7 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(EntrenoWatchPlugin())
         bridge?.registerPluginInstance(MovimientoPlugin())
         bridge?.registerPluginInstance(CarretePlugin())
-        bridge?.registerPluginInstance(CompraApplePlugin())
+        // La compra con Apple (`CompraApplePlugin.swift`) no se compila ni se registra hasta la versión 2 (ver CLAUDE.md).
         // La carrera con mapa en Swift (Entrega 2, 10 dic 2026): `CarreraEnVivo.swift`.
         bridge?.registerPluginInstance(CarreraPlugin())
         bridge?.registerPluginInstance(ImagenDeArranquePlugin())

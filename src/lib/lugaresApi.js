@@ -59,21 +59,21 @@ export async function borraPaquete(id) {
   if (error) throw error;
 }
 
-/** Cambia un ajuste del dueño (`atletas_gratis`, `ventas_abiertas`). */
+/** Cambia un ajuste del dueño (`atletas_gratis`, `etapa`, `envios_spei`). Con la `etapa` la base mueve sola `ventas_abiertas` y deja `compra_apple` apagado. */
 export async function guardaAjuste(clave, valor) {
   const { error } = await supabase.from('ajustes_publicos').upsert({ clave, valor, actualizado_en: new Date().toISOString() });
   if (error) throw error;
 }
 
-/** Los ajustes de dinero en una sola lectura: `{ atletas_gratis, ventas_abiertas }`. */
+/** Los ajustes de dinero en una sola lectura. `etapa`: 'gratis' (también si no se ha elegido), 'probar' o 'abierto'. */
 export async function ajustesDeMonetizacion() {
-  const { data, error } = await supabase.from('ajustes_publicos').select('clave, valor').in('clave', ['atletas_gratis', 'ventas_abiertas', 'compra_apple', 'envios_spei']);
+  const { data, error } = await supabase.from('ajustes_publicos').select('clave, valor').in('clave', ['atletas_gratis', 'etapa', 'envios_spei']);
   if (error) throw error;
   const porClave = Object.fromEntries((data ?? []).map((f) => [f.clave, f.valor]));
   return {
-    atletas_gratis: Number(porClave.atletas_gratis ?? 5), ventas_abiertas: porClave.ventas_abiertas === true,
-    // Compra y dinero (26 nov 2026): comprar con Apple en el iPhone y mandar lo de iPhone por SPEI. Los dos apagados hasta que Andrés los prenda.
-    compra_apple: porClave.compra_apple === true, envios_spei: porClave.envios_spei === true,
+    atletas_gratis: Number(porClave.atletas_gratis ?? 5),
+    etapa: ['probar', 'abierto'].includes(porClave.etapa) ? porClave.etapa : 'gratis',
+    envios_spei: porClave.envios_spei === true,
   };
 }
 

@@ -20,13 +20,14 @@ const SEMBRADO = () => ({
   carpetas_planes: [],
 })
 
-function armar(tablas: Record<string, any[]> = {}, abiertas = false) {
+// `cobros`: si a esta persona le tocan los cobros (la «Etapa» del dueño). Con todo gratis, no.
+function armar(tablas: Record<string, any[]> = {}, cobros = false) {
   const { db, datos } = baseEnMemoria({ ...SEMBRADO(), vitrina_planes: [], compras: [], ...tablas }, {
     memoria: ['routine_templates', 'programas_guardados', 'carpetas_planes', 'vitrina_planes'],
     // Lo que la base pone sola: un plan nuevo siempre nace borrador.
-    alInsertar: { vitrina_planes: (f: any) => ({ estado: 'borrador', version_n: 0, publicada_en: null, deportes: [], edades: [], equipo: [], sexo: 'todos', chat: false, tecnica: false, ventana_semanas: 4, ...f }) },
+    alInsertar: { vitrina_planes: (f: any) => ({ estado: 'borrador', gratis: false, version_n: 0, publicada_en: null, deportes: [], edades: [], equipo: [], sexo: 'todos', chat: false, tecnica: false, ventana_semanas: 4, ...f }) },
     rpcs: {
-      ventas_abiertas: () => abiertas,
+      cobros_para_mi: () => cobros,
       publicar_plan: ({ p_plan }, d) => {
         const v = d.vitrina_planes.find((x: any) => x.id === p_plan)
         if (!v) throw new Error('Ese plan no es tuyo.')
@@ -45,9 +46,38 @@ function armar(tablas: Record<string, any[]> = {}, abiertas = false) {
 const sc = (r: any) => r.structuredContent
 const falla = async (p: Promise<any>) => { const r = await p; cierto(r.isError || sc(r)?.error || /no encontr|elige|no pued|falta|di |hay \d|manda|qué se|cuánto|precio|mínimo|nombre|ya se publicó|no hay nada|no está publicado|no entiende|no es un|entero|semanas/i.test(JSON.stringify(r.content ?? r)), 'se esperaba un aviso'); return JSON.stringify(r.content ?? r) }
 
-/* ======================= Armar un borrador ======================= */
+/* ======================= Todo gratis (versión 1) ======================= */
 {
   const { tools, datos } = armar()
+  const g = sc(await tools.guardar_en_vitrina({ desde: 'Fuerza 8 semanas' }))
+  igual([g.listo, g.plan.precio, datos.vitrina_planes[0].gratis, datos.vitrina_planes[0].precio_mxn, datos.vitrina_planes[0].tipo], [true, 'Gratis', true, 0, 'pago_unico'], 'nace gratis y sin precio, sin preguntarlo')
+  cierto(/se publican gratis/.test(await falla(tools.guardar_en_vitrina({ desde: 'Piernas A', precio_mxn: 600 }))), 'con precio: avisa que ahora no llevan')
+  igual(datos.vitrina_planes.length, 1, 'y no guarda nada')
+  const antes = sc(await tools.publicar_en_vitrina({ plan: 'fuerza-8-semanas' }))
+  cierto(/lo empieza gratis/.test(antes.va_a_pasar) && !/compra|pago|Pronto|\$/.test(antes.va_a_pasar) && antes.plan.precio === 'Gratis', 'publicar dice que es gratis y no habla de dinero')
+  igual([sc(await tools.publicar_en_vitrina({ plan: 'fuerza-8-semanas', confirmado: true })).publicado, datos.vitrina_planes[0].estado], [true, 'publicado'], 'y publica')
+  await tools.guardar_en_vitrina({ biblioteca: true })
+  igual([datos.vitrina_planes.find((x: any) => x.contenido === 'biblioteca').tipo, datos.vitrina_planes.find((x: any) => x.contenido === 'biblioteca').gratis], ['membresia', true], 'la biblioteca también, gratis')
+
+  // Uno que ya tenía precio: se queda fuera de la vitrina, con su precio guardado.
+  datos.vitrina_planes.push({ ...datos.vitrina_planes[0], id: 'v-paga', slug: 'el-de-paga', titulo: 'El de paga', gratis: false, precio_mxn: 900, tipo: 'membresia', estado: 'publicado' })
+  const v = sc(await tools.ver_mi_vitrina({}))
+  const dePaga = v.planes.find((x: any) => x.liga === 'el-de-paga')
+  igual([v.cobros_abiertos, dePaga.precio, dePaga.liga_publica], [false, '$900 al mes', undefined], 'el de paga guarda su precio y no tiene liga')
+  cierto(/Fuera de la vitrina/.test(dePaga.fuera_de_la_vitrina), 'y dice que está fuera de la vitrina')
+  cierto(/fuera de la vitrina/.test(await falla(tools.publicar_en_vitrina({ plan: 'el-de-paga', confirmado: true }))), 'no se publica mientras todo es gratis')
+  await tools.guardar_en_vitrina({ plan: 'el-de-paga', titulo: 'El de paga 2' })
+  const p = datos.vitrina_planes.find((x: any) => x.id === 'v-paga')
+  igual([p.titulo, p.precio_mxn, p.gratis, p.tipo], ['El de paga 2', 900, false, 'membresia'], 'su ficha se cambia y su precio se guarda')
+  // Con los cobros de vuelta, uno gratis sigue gratis.
+  const luego = armar({ vitrina_planes: [{ ...datos.vitrina_planes[0] }] }, true)
+  cierto(/es gratis y así se queda/.test(await falla(luego.tools.guardar_en_vitrina({ plan: 'fuerza-8-semanas', precio_mxn: 600, confirmado: true }))), 'uno gratis no se vuelve de paga')
+  ok('todo gratis: sin precio, los de paga fuera de la vitrina, su precio se guarda')
+}
+
+/* ======================= Armar un borrador ======================= */
+{
+  const { tools, datos } = armar({}, true)
   const r = sc(await tools.guardar_en_vitrina({ desde: 'Fuerza 8 semanas', precio_mxn: 600, nivel: 'intermedio', deportes: ['fuerza'], edades: ['18 a 30', '60+'], sexo: 'mujeres', equipo: ['gym'], objetivo: 'Ganar fuerza' }))
   igual([r.listo, r.borrador, r.plan.estado, r.plan.liga, r.plan.precio], [true, true, 'borrador', 'fuerza-8-semanas', '$600 al mes'], 'un programa nuevo nace como borrador, con su liga y precio')
   const f = datos.vitrina_planes[0]
@@ -63,13 +93,13 @@ const falla = async (p: Promise<any>) => { const r = await p; cierto(r.isError |
   ok('guardar_en_vitrina: borrador nuevo (fuente, para quién, liga)')
 }
 
-/* ======================= Reglas de precio y de qué se vende ======================= */
+/* ======================= Con cobros: reglas de precio y de qué se publica ======================= */
 {
-  const { tools, datos } = armar()
+  const { tools, datos } = armar({}, true)
   cierto(/Cuánto cuesta/i.test(await falla(tools.guardar_en_vitrina({ desde: 'Fuerza 8 semanas' }))), 'sin precio: lo pregunta, no lo inventa')
   cierto(/mínimo es \$500/.test(await falla(tools.guardar_en_vitrina({ desde: 'Fuerza 8 semanas', precio_mxn: 499 }))), 'un programa: mínimo $500')
   cierto(/mínimo es \$100/.test(await falla(tools.guardar_en_vitrina({ desde: 'Piernas A', precio_mxn: 99 }))), 'un workout: mínimo $100')
-  cierto(/qué se vende/i.test(await falla(tools.guardar_en_vitrina({ precio_mxn: 600 }))), 'sin fuente: lo pregunta')
+  cierto(/qué se publica/i.test(await falla(tools.guardar_en_vitrina({ precio_mxn: 600 }))), 'sin fuente: lo pregunta')
   cierto(/UNO/.test(await falla(tools.guardar_en_vitrina({ desde: 'Piernas A', biblioteca: true, precio_mxn: 600 }))), 'dos fuentes: avisa')
   cierto(/entero/.test(await falla(tools.guardar_en_vitrina({ desde: 'Fuerza 8 semanas', precio_mxn: 600.5 }))), 'solo pesos enteros')
   cierto(/1 a 4/.test(await falla(tools.guardar_en_vitrina({ desde: 'Fuerza 8 semanas', precio_mxn: 600, ventana_semanas: 6 }))), 'la ventana no pasa de un mes')
@@ -91,14 +121,14 @@ const falla = async (p: Promise<any>) => { const r = await p; cierto(r.isError |
   const b = sc(await tools.guardar_en_vitrina({ biblioteca: true, precio_mxn: 250 }))
   const fb = datos.vitrina_planes.find((x: any) => x.contenido === 'biblioteca')
   igual([b.listo, fb.tipo, fb.titulo, fb.plantilla_id, fb.programa_guardado_id], [true, 'membresia', 'Todas mis clases', null, null], 'la biblioteca: membresía, sin fuente, con nombre por defecto')
-  const sinClases = armar({ routine_templates: [] })
+  const sinClases = armar({ routine_templates: [] }, true)
   cierto(/clases en Mis planes/.test(await falla(sinClases.tools.guardar_en_vitrina({ biblioteca: true, precio_mxn: 250 }))), 'una biblioteca sin clases: avisa')
   ok('guardar_en_vitrina: precio mínimo, sin inventar, ventana, workout y clase siempre pago único, biblioteca')
 }
 
 /* ======================= Cambiar una ficha ======================= */
 {
-  const { tools, datos } = armar()
+  const { tools, datos } = armar({}, true)
   await tools.guardar_en_vitrina({ desde: 'Fuerza 8 semanas', precio_mxn: 600 })
   // Un borrador se cambia libremente.
   const c = sc(await tools.guardar_en_vitrina({ plan: 'fuerza-8-semanas', precio_mxn: 750, titulo: 'Fuerza pro', ventana_semanas: 2 }))
@@ -122,16 +152,15 @@ const falla = async (p: Promise<any>) => { const r = await p; cierto(r.isError |
 
 /* ======================= Publicar, retirar y borrar ======================= */
 {
-  const { tools, datos } = armar({}, false)
+  const { tools, datos } = armar({}, true)
   await tools.guardar_en_vitrina({ desde: 'Fuerza 8 semanas', precio_mxn: 600 })
   // Sin confirmación no publica nada.
   const vista = sc(await tools.publicar_en_vitrina({ plan: 'Fuerza 8 semanas' }))
   igual([vista.publicado, vista.motivo, vista.liga_publica], [false, 'falta_confirmacion', 'https://training-program-kappa.vercel.app/@andres/fuerza-8-semanas'], 'sin confirmado: no publica y enseña lo que pasaría, con su liga')
-  cierto(/PÚBLICO/.test(vista.va_a_pasar) && /Pronto/.test(vista.va_a_pasar), 'y avisa que será público y que los cobros están cerrados')
+  cierto(/PÚBLICO/.test(vista.va_a_pasar) && /lo puede comprar/.test(vista.va_a_pasar), 'y avisa que será público y que lo pueden comprar')
   igual(datos.vitrina_planes[0].estado, 'borrador', 'sigue siendo borrador')
   const pub = sc(await tools.publicar_en_vitrina({ plan: 'Fuerza 8 semanas', confirmado: true }))
-  igual([pub.listo, pub.publicado, pub.version, pub.cobros_abiertos, datos.vitrina_planes[0].estado], [true, true, 1, false, 'publicado'], 'con confirmado, publica')
-  cierto(/Pronto/.test(pub.nota), 'y dice que el botón de comprar dirá «Pronto»')
+  igual([pub.listo, pub.publicado, pub.version, datos.vitrina_planes[0].estado], [true, true, 1, 'publicado'], 'con confirmado, publica')
   // Publicar de nuevo: una versión nueva.
   const otra = sc(await tools.publicar_en_vitrina({ plan: 'fuerza-8-semanas' }))
   cierto(/versión NUEVA/.test(otra.va_a_pasar), 'volver a publicar dice que es una versión nueva')
@@ -139,8 +168,7 @@ const falla = async (p: Promise<any>) => { const r = await p; cierto(r.isError |
 
   // Ver.
   const v = sc(await tools.ver_mi_vitrina({}))
-  igual([v.total, v.cobros_abiertos, v.planes[0].estado, v.planes[0].sale_de, v.planes[0].liga_publica], [1, false, 'publicado', 'Fuerza 8 semanas', 'https://training-program-kappa.vercel.app/@andres/fuerza-8-semanas'], 'ver_mi_vitrina: estado, de dónde sale y su liga')
-  cierto(/Pronto/.test(v.nota), 'y la nota de los cobros')
+  igual([v.total, v.cobros_abiertos, v.planes[0].estado, v.planes[0].sale_de, v.planes[0].liga_publica], [1, true, 'publicado', 'Fuerza 8 semanas', 'https://training-program-kappa.vercel.app/@andres/fuerza-8-semanas'], 'ver_mi_vitrina: estado, de dónde sale y su liga')
   igual(sc(await tools.ver_mi_vitrina({ estado: 'borrador' })).total, 0, 'filtra por estado')
 
   // Retirar.
@@ -158,14 +186,10 @@ const falla = async (p: Promise<any>) => { const r = await p; cierto(r.isError |
   cierto(/ya se publicó alguna vez/.test(await falla(tools.borrar_borrador_de_vitrina({ plan: 'fuerza-8-semanas' }))), 'uno publicado alguna vez no se borra')
   const b = sc(await tools.borrar_borrador_de_vitrina({ plan: 'Piernas A' }))
   igual([b.listo, datos.vitrina_planes.length], [true, 1], 'un borrador sí se borra')
-  const cobros = armar({}, true)
-  await cobros.tools.guardar_en_vitrina({ desde: 'Fuerza 8 semanas', precio_mxn: 600 })
-  const abiertos = sc(await cobros.tools.publicar_en_vitrina({ plan: 'Fuerza 8 semanas' }))
-  cierto(/lo puede comprar/.test(abiertos.va_a_pasar), 'con los cobros abiertos, dice que lo pueden comprar')
   // La base dice que no: el mensaje llega tal cual.
-  const sinClases = armar({ routine_templates: [] })
+  const sinClases = armar({ routine_templates: [] }, true)
   cierto(/clases en «Mis planes»|clases en Mis planes/.test(await falla(sinClases.tools.guardar_en_vitrina({ biblioteca: true, precio_mxn: 250 }))), 'lo que la base no deja, se avisa con sus palabras')
-  ok('publicar, retirar y borrar: nada sin confirmado, versión nueva, liga, cobros cerrados y abiertos, solo se borra lo que nunca se publicó')
+  ok('publicar, retirar y borrar: nada sin confirmado, versión nueva, liga, solo se borra lo que nunca se publicó')
 }
 
 console.log(`\nTodo bien: ${n} grupos de pruebas de la vitrina`)

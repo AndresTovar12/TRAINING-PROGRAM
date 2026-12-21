@@ -64,8 +64,8 @@ export default function PoderesDelProfesional({ coach, onCambiado }) {
     const va = await pregunta({
       titulo: suspendida ? `¿Reactivar la vitrina de ${nombre}?` : `¿Suspender la vitrina de ${nombre}?`,
       detalle: suspendida
-        ? 'Su página y sus planes vuelven a verse y a poder venderse.'
-        : 'Su página y sus planes dejan de verse y de venderse, y no puede publicar. No se borra nada; se deshace cuando quieras.',
+        ? 'Su página y sus planes vuelven a verse.'
+        : 'Su página y sus planes dejan de verse, y no puede publicar. No se borra nada; se deshace cuando quieras.',
       confirmar: suspendida ? 'Sí, reactivar' : 'Sí, suspender',
       peligro: !suspendida,
     });

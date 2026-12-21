@@ -11,13 +11,16 @@ import { useIsDesktop } from '@/lib/useViewport';
 import { Avatar, Boton } from '@/components/ui';
 import { Aviso, Marco } from './PiezasDeTienda';
 import {
-  BotonCompartir, EmpiezaAqui, IncluyeEnLinea, especialidad, oficioConDisciplinas, pesosMXN, primerNombre, textoDeCobro,
+  BotonCompartir, EmpiezaAqui, Gratis, IncluyeEnLinea, especialidad, oficioConDisciplinas, primerNombre,
 } from './piezasDelPlan';
+import { BotonDeCompra, PrecioEnLinea } from './PrecioYCompra';
+import Reportar from './Reportar';
 
 /* LA PÁGINA DEL COACH (encargo «Compra y dinero», 26 nov 2026; dibujos app-s3, web-1-coach-telefono y web-1-coach-compu). La misma en la app y en la web.
    Foto grande a todo lo ancho (teléfono); en la compu, dos columnas. «Qué logran tus atletas contigo», años | certificación, «Con quién trabajo» (especialidad y cuántos atletas
    han entrenado con él: salen solos), «Sobre mí» con «Leer más», Instagram a color, sus planes y al final los resultados de sus atletas.
-   En la WEB cada plan trae «Comprar» o «Suscribirme» (el recomendado en azul lleno). En la APP la tarjeta no tiene botón: abre la página del plan (regla de Apple). */
+   En la WEB un plan gratis trae «Empezar gratis»; uno con precio, «Comprar» o «Suscribirme» (el recomendado en azul lleno). En la APP la tarjeta no tiene botón: abre la
+   página del plan. Al final, en la app, «Reportar» (regla 1.2 de Apple). */
 
 const instagramDe = (redes) => {
   const x = String(redes?.instagram ?? '').trim();
@@ -97,8 +100,9 @@ function Renglon({ icono, texto }) {
   );
 }
 
-/** Un plan del coach. `enLaApp`: sin botón (toda la tarjeta abre la página del plan). */
-function TarjetaDePlanDelCoach({ p, nombreCoach, enLaApp, alAbrir, alComprar }) {
+/** Un plan del coach. `enLaApp`: sin botón (toda la tarjeta abre la página del plan). `conCompra`: ya se puede comprar. */
+function TarjetaDePlanDelCoach({ p, nombreCoach, enLaApp, conCompra, alAbrir, alEmpezar, alComprar }) {
+  const tipo = p.recomendado ? 'principal' : 'secundario';
   return (
     <div style={{ background: UI.tarjeta, borderRadius: UI.rTarjeta, boxShadow: UI.sombraGrupo, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <button type="button" onClick={alAbrir} style={{ display: 'flex', alignItems: 'center', gap: 14, border: 'none', background: 'none', padding: 0, textAlign: 'left', cursor: 'pointer', fontFamily: FONT, color: KP.ink }}>
@@ -116,21 +120,17 @@ function TarjetaDePlanDelCoach({ p, nombreCoach, enLaApp, alAbrir, alComprar }) 
         </div>
       )}
       <IncluyeEnLinea plan={p} nombreCoach={nombreCoach} />
-      <div style={{ borderTop: `1px solid ${UI.hilo}`, paddingTop: 12, display: 'flex', alignItems: 'baseline', gap: 6 }}>
-        <span style={{ fontSize: 19, fontWeight: 800, ...NUM_STYLE }}>{pesosMXN(p.precio)}</span>
-        <span style={{ fontSize: 14.5, fontWeight: 500, color: KP.ink2 }}>{p.tipo === 'membresia' ? 'al mes' : `· ${textoDeCobro(p.tipo)}`}</span>
-      </div>
-      {!enLaApp && (
-        <Boton tipo={p.recomendado ? 'principal' : 'secundario'} ancho onClick={alComprar}>{p.tipo === 'membresia' ? 'Suscribirme' : 'Comprar'}</Boton>
-      )}
+      <div style={{ borderTop: `1px solid ${UI.hilo}`, paddingTop: 12 }}>{p.gratis ? <Gratis tamano={19} /> : <PrecioEnLinea plan={p} tamano={19} chico={14.5} />}</div>
+      {!enLaApp && p.gratis && <Boton tipo={tipo} ancho onClick={alEmpezar}>Empezar gratis</Boton>}
+      {!enLaApp && !p.gratis && conCompra && <BotonDeCompra plan={p} corto tipo={tipo} alComprar={alComprar} />}
     </div>
   );
 }
 
 /**
- * `usuario`: el del coach. `alAbrirPlan(slug)`; `alComprar(slug)` (web: va directo al pago); `alVolver` (en la app, regresa a Explorar). `enLaApp`: sin botones de compra.
+ * `usuario`: el del coach. `alAbrirPlan(slug)`; `alEmpezar(slug)` y `alComprar(slug)` (web: directo a la cuenta o al pago); `alVolver` (en la app, regresa a Explorar). `enLaApp`: sin botones en las tarjetas.
  */
-export default function PaginaDelCoach({ usuario, enLaApp = false, alAbrirPlan, alComprar, alVolver }) {
+export default function PaginaDelCoach({ usuario, enLaApp = false, alAbrirPlan, alEmpezar, alComprar, alVolver }) {
   const esCompu = useIsDesktop();
   const [d, setD] = useState(undefined); // undefined = cargando · null = no existe
   useEffect(() => {
@@ -172,7 +172,7 @@ export default function PaginaDelCoach({ usuario, enLaApp = false, alAbrirPlan, 
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <h2 style={{ margin: '6px 2px 0', fontSize: 21, fontWeight: 800 }}>Planes de {primerNombre(d.nombre)} <span style={{ color: KP.ink3 }}>· {planes.length}</span></h2>
       {planes.map((p) => (
-        <TarjetaDePlanDelCoach key={p.slug} p={p} nombreCoach={d.nombre} enLaApp={enLaApp || d.ventas === false} alAbrir={() => alAbrirPlan(p.slug)} alComprar={() => alComprar?.(p.slug)} />
+        <TarjetaDePlanDelCoach key={p.slug} p={p} nombreCoach={d.nombre} enLaApp={enLaApp} conCompra={d.ventas !== false} alAbrir={() => alAbrirPlan(p.slug)} alEmpezar={() => alEmpezar?.(p.slug)} alComprar={() => alComprar?.(p.slug)} />
       ))}
       {resultados.length > 0 && (
         <>
@@ -182,12 +182,13 @@ export default function PaginaDelCoach({ usuario, enLaApp = false, alAbrirPlan, 
               <Avatar nombre={r.atleta || '·'} foto={r.foto} tamano={48} />
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.3 }}>{r.titulo}</div>
-                {(r.atleta || r.plan) && <div style={{ fontSize: 14, fontWeight: 500, color: KP.ink2 }}><b style={{ color: KP.ink }}>{r.atleta}</b>{r.plan ? `${r.atleta ? ' · ' : ''}compró ${r.plan}` : ''}</div>}
+                {(r.atleta || r.plan) && <div style={{ fontSize: 14, fontWeight: 500, color: KP.ink2 }}><b style={{ color: KP.ink }}>{r.atleta}</b>{r.plan ? `${r.atleta ? ' · ' : ''}${r.plan}` : ''}</div>}
               </div>
             </div>
           ))}
         </>
       )}
+      {enLaApp && <Reportar usuario={usuario} />}
     </div>
   );
 

@@ -29,7 +29,8 @@ export default defineConfig([
       reactRefresh.configs.vite,
     ],
     languageOptions: {
-      globals: globals.browser,
+      // `__SIN_COBROS__`: true al armar las dos apps (vite.config.js).
+      globals: { ...globals.browser, __SIN_COBROS__: 'readonly' },
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
     rules: {

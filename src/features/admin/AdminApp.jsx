@@ -8,6 +8,7 @@ import { useMensajes } from '@/contexts/MensajesContext';
 import { usePalabras } from '@/contexts/PalabrasContext';
 import { useIsDesktop } from '@/lib/useViewport';
 import { useLugar } from '@/lib/useLugar';
+import { enLaApp } from '@/lib/nativo';
 import { T, FONT, KP, UI, oficioCorto } from '@/lib/theme';
 import AthletesPanel from '@/features/admin/AthletesPanel';
 import ExercisesPanel from '@/features/admin/ExercisesPanel';
@@ -31,6 +32,7 @@ export default function AdminApp({ onAbrirPerfil }) {
   const { t } = usePalabras();
   const { sinLeer } = useMensajes();
   const isMaster = !!profile?.is_owner;
+  const conMonetizacion = !__SIN_COBROS__ && !enLaApp() && isMaster;
   const isDesktop = useIsDesktop();
   // La pestaña se recuerda al refrescar (ver `lugar.js`). Puede venir de una
   // sesión con otros permisos —una pestaña de coaches que ya no te toca, o la
@@ -97,7 +99,7 @@ export default function AdminApp({ onAbrirPerfil }) {
        su «+ Crear» y su «Asignar» (Andrés, 2 oct 2026). Es de CADA quien, así que desaparece mientras el
        master mira como otro coach: no tiene caso enseñarle lo suyo en lugar de lo del coach. */
     ...(!viendoComo ? [{ id: 'misplanes', label: 'Mis planes', icon: FolderOpen }] : []),
-    /* Mi vitrina: los planes que se ponen a la venta (monetización). Es de CADA profesional (Andrés, 12 oct 2026; el 11 oct era solo del dueño), así que, como Mis planes,
+    /* Mi vitrina: los planes que se publican en su página. Es de CADA profesional (Andrés, 12 oct 2026; el 11 oct era solo del dueño), así que, como Mis planes,
        desaparece mientras el master mira como otro coach. */
     ...(!viendoComo ? [{ id: 'vitrina', label: 'Mi vitrina', icon: Store }] : []),
     /* La pestaña de coaches desaparece mientras el master mira como uno de
@@ -110,10 +112,10 @@ export default function AdminApp({ onAbrirPerfil }) {
     ...(isMaster && !viendoComo ? [{ id: 'coaches', label: 'Profesionales', icon: Shield }] : []),
     // Cuentas de prueba (14 oct 2026): solo el dueño; crea, enseña la contraseña y borra cuentas zz_… para probar.
     ...(isMaster && !viendoComo ? [{ id: 'pruebas', label: 'Cuentas de prueba', icon: FlaskConical }] : []),
-    // Reportes de mensajes (24 oct 2026): lo que reportaron las personas; Apple exige que alguien lo revise. Solo el dueño.
+    // Reportes (24 oct 2026; los de la vitrina, 21 dic): lo que reportaron las personas en Mensajes y en Explorar; Apple exige que alguien lo revise. Solo el dueño.
     ...(isMaster && !viendoComo ? [{ id: 'reportes', label: 'Reportes', icon: Flag }] : []),
-    // Monetización (14 oct 2026): atletas gratis, paquetes de lugares y ventas. Solo el dueño.
-    ...(isMaster && !viendoComo ? [{ id: 'monetizacion', label: 'Monetización', icon: Coins }] : []),
+    // Monetización (14 oct 2026): la «Etapa» de los cobros, atletas gratis y paquetes de lugares. Solo el dueño y solo en la web: las dos apps no traen cobros.
+    ...(conMonetizacion && !viendoComo ? [{ id: 'monetizacion', label: 'Monetización', icon: Coins }] : []),
     /* Conectar con la IA: en la compu vive aquí, en el menú lateral. En el
        teléfono NO va en la navegación (decisión de Andrés): va en "Mi perfil". */
     ...(isDesktop && !viendoComo ? [{ id: 'ia', label: 'Conectar con IA', icon: Sparkles }] : []),
@@ -171,7 +173,7 @@ export default function AdminApp({ onAbrirPerfil }) {
       {tab === 'misplanes' && !viendoComo && <MisPlanesPanel />}
       {tab === 'vitrina' && !viendoComo && <MiVitrina />}
       {tab === 'coaches' && isMaster && !viendoComo && <CoachesPanel onVerComo={entrarComo} />}
-      {tab === 'monetizacion' && isMaster && !viendoComo && <Monetizacion />}
+      {tab === 'monetizacion' && conMonetizacion && !viendoComo && <Monetizacion />}
       {tab === 'reportes' && isMaster && !viendoComo && <ReportesDeMensajes />}
       {tab === 'pruebas' && isMaster && !viendoComo && <CuentasDePrueba onVerComoCoach={entrarComo} onVerComoAtleta={entrarComoAtleta} />}
       {tab === 'ia' && isDesktop && !viendoComo && <ConectarIA />}
