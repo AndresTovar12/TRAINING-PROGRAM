@@ -28,12 +28,12 @@ const PARA = {
   coach: {
     delPlan: 'De su plan', fuera: 'Fuera de su plan', salto: 'La saltó', hoy: 'Le toca hoy', hizoEl: 'la hizo el', movio: 'la cambió de día: era el', aMano: 'la marcó como hecha, sin registrar el entreno',
     nada: 'Este día no había nada en su plan y no registró otro entreno.', porVenir: 'Este día no le toca nada de su plan.', sinDato: 'No registró entrenos. No se sabe qué semana de su plan era: el plan no guarda fechas.',
-    sinPlan: 'No registró entrenos este día.', deQuien: (rol) => `De su ${rol}`, comprado: 'De un plan que compró',
+    sinPlan: 'No registró entrenos este día.', deQuien: (rol) => `De su ${rol}`, comprado: 'De un plan de su coach',
   },
   atleta: {
     delPlan: 'De tu plan', fuera: 'Fuera de tu plan', salto: 'La saltaste', hoy: 'Te toca hoy', hizoEl: 'la hiciste el', movio: 'la cambiaste de día: era el', aMano: 'la marcaste como hecha, sin registrar el entreno',
     nada: 'Este día no había nada en tu plan y no registraste otro entreno.', porVenir: 'Este día no te toca nada de tu plan.', sinDato: 'No registraste entrenos. No se sabe qué semana de tu plan era: el plan no guarda fechas.',
-    sinPlan: 'No registraste entrenos este día.', deQuien: (rol) => `De tu ${rol}`, comprado: 'De un plan que compraste',
+    sinPlan: 'No registraste entrenos este día.', deQuien: (rol) => `De tu ${rol}`, comprado: 'De un plan de tu coach',
   },
 };
 const NOMBRE_DEL_ESTADO = { hecha: 'hecha', saltada: 'saltada', hoy: 'toca hoy', viene: 'por hacer', pausa: 'plan en pausa', sinTerminar: 'sin terminar', enCurso: 'en curso' };

@@ -1,9 +1,9 @@
 /* LO QUE INCLUYE CADA ATLETA (7 dic 2026): chat con su profesional y revisión de técnica. Lo decide el coach al invitar, para quien se una con su
-   código y después desde el perfil del atleta; en una compra lo decide el plan de la vitrina. La base: `vinculo_incluye`
+   código y después desde el perfil del atleta; en uno de la vitrina lo decide el plan. La base: `vinculo_incluye`
    (docs/sql/2026-12-07-incluye-y-codigo.sql). Sin fila, todo activo (los atletas de antes no cambian). Prueba: `scripts/prueba-incluye.mjs`. */
 
 /** Cómo llegó (la línea de origen de «Mis atletas»). Sin dato, no se enseña nada. */
-export const TEXTO_DE_ORIGEN = { invitacion: 'Invitación', codigo: 'Código', compra: 'Compra en la vitrina' };
+export const TEXTO_DE_ORIGEN = { invitacion: 'Invitación', codigo: 'Código', compra: 'Vitrina' };
 
 const ESTADOS_VIVOS = new Set(['activa', 'gracia', 'por_armar']);
 

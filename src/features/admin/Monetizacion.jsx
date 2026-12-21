@@ -11,7 +11,8 @@ import { ajustesDeMonetizacion, borraPaquete, guardaAjuste, guardaPaquete, todos
 /* MONETIZACIÓN (14 oct 2026), solo para el dueño: lo que antes se movía a mano en la base.
    - Cuántos atletas gratis recibe cada profesional nuevo (a los que el dueño no les fijó otro tope).
    - Los paquetes de lugares que se pueden comprar cuando se llena ese tope.
-   - Si las ventas están abiertas. */
+   - La «Etapa» (21 dic 2026): todo gratis, probar cobros o cobros abiertos. Reemplaza a «Ventas» y «Comprar con Apple en el iPhone».
+   Solo en la web: no entra en las dos apps (`FUERA_DE_LAS_APPS` en vite.config.js), y moverla no cambia nada en ellas. Ver `docs/version-1-todo-gratis.md`. */
 
 const tarjeta = { ...tarjetaDePanel, padding: '18px 18px 20px' };
 const titulo = { fontSize: 17, fontWeight: 800, color: T.text, marginBottom: 12 };
@@ -120,12 +121,61 @@ function FilaDePaquete({ paquete, onCambiado, onBorrado }) {
   );
 }
 
+const ETAPAS = [
+  { id: 'gratis', texto: 'Todo gratis', detalle: 'Nadie paga. Los planes de la vitrina son gratis y no hay tope de atletas.' },
+  { id: 'probar', texto: 'Probar cobros', detalle: 'El público sigue en «Todo gratis». Solo tus cuentas de prueba (zz_) ven precios y pagan.' },
+  { id: 'abierto', texto: 'Cobros abiertos', detalle: 'Todos ven precios y pueden pagar.' },
+];
+
+/** «Etapa»: un solo interruptor con tres posiciones. Abrir los cobros pide confirmación; las otras dos no le cobran a nadie. */
+function Etapa({ valor, onGuardada }) {
+  const pregunta = useConfirmacion();
+  const [cambiando, setCambiando] = useState(null);
+  const [err, setErr] = useState('');
+  async function cambia(etapa) {
+    if (etapa === valor || cambiando) return;
+    if (etapa === 'abierto' && !(await pregunta({
+      titulo: '¿Abrir los cobros para todos?',
+      detalle: 'La web empieza a cobrar en este momento. Hazlo solo cuando la versión con cobros ya esté en la App Store.',
+      confirmar: 'Sí, abrir cobros', cancelar: 'Cancelar',
+    }))) return;
+    setCambiando(etapa);
+    setErr('');
+    try { await guardaAjuste('etapa', etapa); onGuardada(etapa); } catch (e) { setErr(e.message || 'No se pudo cambiar.'); }
+    setCambiando(null);
+  }
+  return (
+    <div style={{ ...tarjeta, padding: 0, overflow: 'hidden' }}>
+      <div style={{ ...titulo, fontSize: 18, margin: 0, padding: '16px 16px 8px' }}>Etapa</div>
+      <div role="radiogroup" aria-label="Etapa">
+        {ETAPAS.map((e) => {
+          const activa = e.id === valor;
+          return (
+            <button
+              key={e.id} type="button" role="radio" aria-checked={activa} onClick={() => cambia(e.id)} disabled={!!cambiando}
+              style={{ display: 'flex', gap: 12, width: '100%', padding: '14px 16px', border: 'none', borderTop: '1px solid #ECEEF2', background: activa ? '#F3F5FF' : '#fff', textAlign: 'left', cursor: 'pointer', fontFamily: FONT, color: KP.ink }}
+            >
+              {cambiando === e.id
+                ? <Loader2 size={24} className="spin" color={KP.blue} style={{ flexShrink: 0 }} />
+                : <span aria-hidden="true" style={{ width: 24, height: 24, borderRadius: 12, flexShrink: 0, background: '#fff', boxShadow: activa ? `inset 0 0 0 7px ${KP.blue}` : 'inset 0 0 0 2px #C9CDD6' /* estilo-ok: el círculo de una opción sin elegir */ }} />}
+              <span>
+                <span style={{ display: 'block', fontSize: 16, fontWeight: 700 }}>{e.texto}</span>
+                <span style={{ display: 'block', fontSize: 14, fontWeight: 500, color: T.text2, lineHeight: 1.4 }}>{e.detalle}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {err && <div style={{ padding: '0 16px 14px' }}><Aviso texto={err} /></div>}
+    </div>
+  );
+}
+
 export default function Monetizacion() {
   const [ajustes, setAjustes] = useState(null);
   const [paquetes, setPaquetes] = useState(null);
   const [err, setErr] = useState('');
   const [creando, setCreando] = useState(false);
-  const [cambiandoVentas, setCambiandoVentas] = useState(false);
   const pregunta = useConfirmacion();
 
   useEffect(() => {
@@ -150,35 +200,14 @@ export default function Monetizacion() {
     }
   }
 
-  async function cambiaVentas() {
-    const abrir = !ajustes.ventas_abiertas;
-    const va = await pregunta({
-      titulo: abrir ? '¿Abrir las ventas?' : '¿Cerrar las ventas?',
-      detalle: abrir
-        ? 'Los profesionales con depósitos conectados empiezan a vender y aparecen en Explorar. Los demás tienen que conectar su cuenta para publicar.'
-        : 'Se deja de vender y de cobrar. Lo ya comprado sigue funcionando.',
-      confirmar: abrir ? 'Sí, abrir' : 'Sí, cerrar',
-      peligro: !abrir,
-    });
-    if (!va) return;
-    setCambiandoVentas(true);
-    setErr('');
-    try {
-      await guardaAjuste('ventas_abiertas', abrir);
-      setAjustes((a) => ({ ...a, ventas_abiertas: abrir }));
-    } catch (e) {
-      setErr(e.message || 'No se pudo cambiar.');
-    } finally {
-      setCambiandoVentas(false);
-    }
-  }
-
   if (!ajustes || !paquetes) {
     return <div style={{ padding: 24, display: 'grid', placeItems: 'center' }}>{err ? <Aviso texto={err} /> : <Loader2 size={22} className="spin" color={T.text2} />}</div>;
   }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 640, fontFamily: FONT }}>
+      <Etapa valor={ajustes.etapa} onGuardada={(etapa) => setAjustes((a) => ({ ...a, etapa }))} />
+
       <AtletasGratis key={ajustes.atletas_gratis} valor={ajustes.atletas_gratis} onGuardado={(n) => setAjustes((a) => ({ ...a, atletas_gratis: n }))} />
 
       <div style={tarjeta}>
@@ -195,21 +224,8 @@ export default function Monetizacion() {
         </button>
       </div>
 
-      <div style={tarjeta}>
-        {/* Un interruptor (reestructura visual): abierto/cerrado es un sí o no. Igual pide confirmación antes de cambiar. */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ ...titulo, marginBottom: 2 }}>Ventas</div>
-            <div style={{ fontSize: 14.5, fontWeight: 700, color: ajustes.ventas_abiertas ? KP.mint : T.text2 }}>{ajustes.ventas_abiertas ? 'Abiertas' : 'Cerradas'}</div>
-          </div>
-          {cambiandoVentas && <Loader2 size={18} className="spin" color={T.text2} />}
-          <Interruptor activo={ajustes.ventas_abiertas} onCambio={cambiaVentas} etiqueta="Ventas abiertas" deshabilitado={cambiandoVentas} />
-        </div>
-      </div>
-
-      {/* Compra y dinero (26 nov 2026): los dos interruptores nuevos. Apagados hasta que Andrés los prenda. */}
-      {[['compra_apple', 'Comprar con Apple en el iPhone', 'Muestra «Comprar con Apple» en la app. Prender solo cuando Apple apruebe Advanced Commerce.'],
-        ['envios_spei', 'Retiros de lo de iPhone por SPEI', 'Deja retirar lo vendido en iPhone. Hoy los envíos son de prueba (no mueven dinero).']].map(([clave, texto, detalle]) => (
+      {/* Compra y dinero (26 nov 2026). Apagado hasta que Andrés lo prenda. */}
+      {[['envios_spei', 'Retiros de lo de iPhone por SPEI', 'Deja retirar lo vendido en iPhone. Hoy los envíos son de prueba (no mueven dinero).']].map(([clave, texto, detalle]) => (
         <div key={clave} style={tarjeta}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ flex: 1, minWidth: 0 }}>

@@ -4,12 +4,14 @@ import { KP } from '@/lib/theme';
 import { leePlanPublico, rutaDeTienda } from '@/lib/tiendaApi';
 import { Aviso, Marco } from './PiezasDeTienda';
 import CompraLista from './CompraLista';
+import EmpezarGratis from './EmpezarGratis';
 import PaginaDelCoach from './PaginaDelCoach';
 import PaginaDelPlan from './PaginaDelPlan';
 import Pago from './Pago';
 
 /* LA TIENDA EN LA WEB (`/@usuario`, `/@usuario/plan`, `/compra/lista`). Reescrita para «Compra y dinero» (26 nov 2026): la página del coach, la del plan, el pago dentro de la
    página y «Compra confirmada». En el pago solo se paga: la cuenta, «¿Cuándo empiezas?» y la app van después (`CompraLista`).
+   Un plan gratis no pasa por el pago (21 dic 2026): `?empezar=1` abre `EmpezarGratis`.
    Dentro de la app del iPhone esta tienda NO se usa: las páginas del coach y del plan se abren desde Explorar, sin pagar fuera (regla de Apple). Las ligas `/@…` y `/compra…`
    abren en Safari aunque la app esté instalada (`public/.well-known/apple-app-site-association`). */
 
@@ -21,7 +23,9 @@ function PagoDelPlan({ usuario, slug, alVolver }) {
     return () => { vivo = false; };
   }, [usuario, slug]);
   if (plan === undefined) return <Marco><div role="status" style={{ display: 'flex', justifyContent: 'center', padding: 48, color: KP.ink2 }}><Loader2 size={22} className="spin" /></div></Marco>;
-  if (plan === null) return <Aviso titulo="Este plan ya no está disponible" texto="Puede que su coach lo haya quitado de la venta." boton="Ir a Training Lab" alTocar={() => window.location.assign('/')} />;
+  // Sin precio a la vista (todo gratis, o ya no está) aquí no hay nada que pagar.
+  if (plan === null || plan.con_precio) return <Aviso titulo="Este plan ya no está disponible" texto="Puede que su coach lo haya quitado." boton="Ir a Training Lab" alTocar={() => window.location.assign('/')} />;
+  if (plan.gratis) return <EmpezarGratis usuario={usuario} slug={slug} alVolver={alVolver} />;
   return <Pago plan={plan} usuario={usuario} slug={slug} alVolver={alVolver} />;
 }
 
@@ -29,12 +33,13 @@ function PagoDelPlan({ usuario, slug, alVolver }) {
 export default function TiendaPublica({ ruta }) {
   const leeLugar = () => {
     const r = rutaDeTienda(window.location.pathname);
-    return { slug: r?.tipo === 'plan' ? r.slug : null, pago: new URLSearchParams(window.location.search).get('pagar') === '1' };
+    const q = new URLSearchParams(window.location.search);
+    return { slug: r?.tipo === 'plan' ? r.slug : null, paso: q.get('empezar') === '1' ? 'empezar' : q.get('pagar') === '1' ? 'pagar' : null };
   };
-  const [lugar, setLugar] = useState(() => ({ slug: ruta.slug, pago: leeLugar().pago }));
-  const ve = (slug, pago = false) => {
-    window.history.pushState({}, '', slug ? `/@${ruta.usuario}/${slug}${pago ? '?pagar=1' : ''}` : `/@${ruta.usuario}`);
-    setLugar({ slug, pago });
+  const [lugar, setLugar] = useState(() => ({ slug: ruta.slug, paso: leeLugar().paso }));
+  const ve = (slug, paso = null) => {
+    window.history.pushState({}, '', slug ? `/@${ruta.usuario}/${slug}${paso ? `?${paso}=1` : ''}` : `/@${ruta.usuario}`);
+    setLugar({ slug, paso });
     window.scrollTo(0, 0);
   };
   useEffect(() => {
@@ -47,9 +52,10 @@ export default function TiendaPublica({ ruta }) {
   if (ruta.tipo === 'lista') return <CompraLista />;
   // `/compra/cancelada`: ligas viejas de la página de Stripe.
   if (ruta.tipo === 'cancelada') return <Aviso titulo="No se hizo ningún cobro" texto="Cuando quieras, vuelve a intentarlo desde la página del plan." boton="Ir a Training Lab" alTocar={() => window.location.assign('/')} />;
-  if (lugar.slug && lugar.pago) return <PagoDelPlan usuario={ruta.usuario} slug={lugar.slug} alVolver={() => ve(lugar.slug)} />;
+  if (lugar.slug && lugar.paso === 'empezar') return <EmpezarGratis usuario={ruta.usuario} slug={lugar.slug} alVolver={() => ve(lugar.slug)} />;
+  if (lugar.slug && lugar.paso === 'pagar') return <PagoDelPlan usuario={ruta.usuario} slug={lugar.slug} alVolver={() => ve(lugar.slug)} />;
   if (lugar.slug) {
-    return <PaginaDelPlan usuario={ruta.usuario} slug={lugar.slug} alComprar={() => ve(lugar.slug, true)} alVerCoach={() => ve(null)} alVolver={() => ve(null)} />;
+    return <PaginaDelPlan usuario={ruta.usuario} slug={lugar.slug} alEmpezar={() => ve(lugar.slug, 'empezar')} alComprar={() => ve(lugar.slug, 'pagar')} alVerCoach={() => ve(null)} alVolver={() => ve(null)} />;
   }
-  return <PaginaDelCoach usuario={ruta.usuario} alAbrirPlan={(s) => ve(s)} alComprar={(s) => ve(s, true)} />;
+  return <PaginaDelCoach usuario={ruta.usuario} alAbrirPlan={(s) => ve(s)} alEmpezar={(s) => ve(s, 'empezar')} alComprar={(s) => ve(s, 'pagar')} />;
 }

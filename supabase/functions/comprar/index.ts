@@ -9,7 +9,8 @@
  * Quién compra: una cuenta de ATLETA con sesión («Compras como @usuario») o alguien sin sesión. A este último NO se le crea cuenta ni se revisa si su correo ya tiene una:
  * antes de pagar no se revela si un correo tiene cuenta. La compra pagada queda apartada, sin dueño, hasta que una cuenta la reclama (`compra-lista`).
  * Dentro de la app del iPhone no se paga aquí (regla de Apple): si la llamada viene de la app, se rechaza.
- * Con las ventas cerradas (`ventas_abiertas`, Panel → Monetización) no se abre ninguna compra.
+ * La `etapa` (Panel → Monetización; versión 1, 21 dic 2026) manda: en «Todo gratis» no se abre NINGUNA compra, aunque alguien abra la página de pago; en «Probar cobros», solo una
+ * cuenta zz_ que le compra a otra zz_ y solo con las llaves de prueba de Stripe; en «Cobros abiertos», todos. Un plan gratis nunca se cobra.
  * La semana de entrada YA NO se elige aquí: se elige después de pagar («¿Cuándo empiezas?»).
  * Meses sin intereses: solo en pago único (Stripe no los da en suscripciones); salen si la tarjeta los acepta.
  *
@@ -107,10 +108,15 @@ Deno.serve(async (req) => {
   if (origen === 'capacitor://localhost') return json({ error: 'En la app, la compra es con Apple.', codigo: 'en_la_app' }, 403, origen)
 
   try {
-    // El interruptor del dueño (Panel → Monetización): con las ventas cerradas no se abre ninguna compra, aunque la página siga a la vista (26 nov 2026).
-    const { data: ajuste, error: errAjuste } = await bd.from('ajustes_publicos').select('valor').eq('clave', 'ventas_abiertas').maybeSingle()
+    // El interruptor del dueño (Panel → Monetización). Sin la fila, o con algo que no se conoce, todo es gratis: no se cobra.
+    const { data: ajuste, error: errAjuste } = await bd.from('ajustes_publicos').select('valor').eq('clave', 'etapa').maybeSingle()
     if (errAjuste) throw errAjuste
-    if (ajuste?.valor !== true) return json({ error: 'La compra no está disponible.', codigo: 'ventas_cerradas' }, 503, origen)
+    const cerrada = () => json({ error: 'La compra no está disponible.', codigo: 'ventas_cerradas' }, 503, origen)
+    const probando = ajuste?.valor === 'probar'
+    if (ajuste?.valor !== 'abierto' && !probando) return cerrada()
+    // «Probar cobros»: entre cuentas zz_, con sesión y nunca con dinero de verdad.
+    const dePrueba = (nombre: string | null | undefined) => String(nombre ?? '').toLowerCase().startsWith('zz_')
+    if (probando && (!uid || !dePrueba(usuario) || !/^(sk|rk)_test_/.test(clave))) return cerrada()
 
     // Quien compra: su cuenta (con sesión) o nadie todavía (sin sesión). Sin sesión NO se revisa el correo: no se revela si tiene cuenta.
     let comprador: { role: string; is_active: boolean | null; email: string | null; full_name: string | null; username: string | null } | null = null
@@ -119,6 +125,7 @@ Deno.serve(async (req) => {
       const { data } = await bd.from('profiles').select('role, is_active, email, full_name, username').eq('id', uid).maybeSingle()
       comprador = data
       if (!comprador || comprador.is_active === false) return json({ error: 'Tu cuenta no puede comprar.' }, 403, origen)
+      if (probando && !dePrueba(comprador.username)) return cerrada()
       if (comprador.role !== 'user') return json({ error: 'Para comprar necesitas una cuenta de atleta.' }, 403, origen)
       // Con cuenta, el freno es por cuenta (40 por hora), no por conexión: un gimnasio con un solo wifi no se estorba entre sí.
       if (!(await pasaElFreno(bd, 'comprar_usuario', uid, 40))) return json({ error: 'Hiciste muchos intentos de compra seguidos. Espera una hora e inténtalo de nuevo.', codigo: 'muchos_intentos' }, 429, origen)
@@ -136,8 +143,9 @@ Deno.serve(async (req) => {
     const { data: coach } = await bd.from('profiles').select('id, is_owner, is_active, vitrina_suspendida').eq('username', usuario).eq('role', 'admin').maybeSingle()
     // Vitrina suspendida por el dueño: no se vende (14 oct 2026).
     if (!coach || coach.is_active === false || coach.vitrina_suspendida) return json({ error: 'Este plan ya no está disponible.' }, 404, origen)
-    const { data: plan } = await bd.from('vitrina_planes').select('id, coach_id, titulo, tipo, precio_mxn, version_n, estado').eq('coach_id', coach.id).eq('slug', slug).eq('estado', 'publicado').maybeSingle()
+    const { data: plan } = await bd.from('vitrina_planes').select('id, coach_id, titulo, tipo, precio_mxn, gratis, version_n, estado').eq('coach_id', coach.id).eq('slug', slug).eq('estado', 'publicado').maybeSingle()
     if (!plan) return json({ error: 'Este plan ya no está disponible.' }, 404, origen)
+    if (plan.gratis) return json({ error: 'Este plan es gratis.', codigo: 'es_gratis' }, 409, origen)
     if (plan.tipo === 'personalizado') return json({ error: 'Los planes personalizados todavía no se pueden comprar.' }, 400, origen)
 
     // Quien ya tiene el plan lo oye primero (antes decía «este coach todavía no puede cobrar» a quien recompraba; p13).

@@ -9,6 +9,7 @@ import { puedeCancelar } from '@/lib/compras';
 import { cancelaMembresia } from '@/lib/miDineroApi';
 import { claveDeCursor, cursorDePrograma, planConSuPuntero } from '@/lib/programas';
 import { fechaCorta, lineaDelPlan } from '@/lib/cambiosDeDia';
+import { useConCobros } from '@/lib/etapa';
 import { diaDe } from '@/lib/semanasDelPlan';
 import { moverPlanA, pausarPlan, reanudarPlan, selloDelPlan } from '@/lib/training-utils';
 import { conCambiosPendientes, nombreDeSemana } from '@/lib/tuPrograma';
@@ -34,11 +35,13 @@ export default function AjustarPlan({ programa, hoy, alCerrar, alGuardado }) {
   const aqui = seMueve ? linea.pos : -1;
   const nombre = (pos) => nombreDeSemana(programa, linea, pos);
   const compra = programa.comprado ? programa.compra : null;
-  const membresia = compra?.tipo === 'membresia';
+  // De cobros solo se habla en la web y a quien le tocan (`lib/etapa.js`). Con todo gratis, «Guardar» no pregunta nada y no hay nada que cancelar.
+  const conCobros = useConCobros();
+  const membresia = !__SIN_COBROS__ && conCobros && compra?.tipo === 'membresia' && compra.precio > 0;
   const seCobra = membresia && ['activa', 'gracia'].includes(compra.estado) && !compra.canceladaEn;
   // La de Apple se cancela en el iPhone: la app no puede hacerlo por él.
   const deApple = compra?.canal === 'apple';
-  const cancelable = !!compra && puedeCancelar({ ...compra, cancelada_en: compra.canceladaEn }) && !deApple;
+  const cancelable = membresia && puedeCancelar({ ...compra, cancelada_en: compra.canceladaEn }) && !deApple;
   const hasta = compra?.periodoHasta ? fechaCorta(diaDe(compra.periodoHasta)) : null;
 
   // Con el sello de su plan y el motivo, como siempre (ver `selloDelPlan`).
@@ -63,7 +66,7 @@ export default function AjustarPlan({ programa, hoy, alCerrar, alGuardado }) {
     } catch (e) { setError(e.message || 'No se pudo. Revisa tu internet e inténtalo otra vez.'); setOcupado(false); }
   }
   const guarda = () => manda(() => guardaCompra(compra.id, true), 'Guardado. Sigue en Mi perfil, en Mis planes.', alGuardado);
-  const cancela = () => manda(() => cancelaMembresia(compra.id), hasta ? `Cancelada. La tienes hasta el ${hasta}` : 'Tu membresía quedó cancelada');
+  const cancela = __SIN_COBROS__ ? null : () => manda(() => cancelaMembresia(compra.id), hasta ? `Cancelada. La tienes hasta el ${hasta}` : 'Tu membresía quedó cancelada');
 
   if (paso.tipo === 'elige') {
     const grupos = programa.estructura === 'semanas' ? [{ id: 'todas', semanas: linea.semanas.map((s, pos) => ({ ...s, pos })) }]
@@ -112,11 +115,13 @@ export default function AjustarPlan({ programa, hoy, alCerrar, alGuardado }) {
       titulo: '¿Pausar tu plan?', texto: `No se salta ninguna semana.${conLoCambiado}`, boton: 'Pausar mi plan',
       hace: () => { ponPuntero(pausarPlan(cursor, hoy)); alCerrar(); avisa('Tu plan está en pausa'); },
     }),
-    guardar: () => ({
-      titulo: `¿Guardar ${programa.title}?`, texto: `Se sigue cobrando cada mes.${deApple ? ' Se cancela en tu iPhone: Ajustes, toca tu nombre y luego Suscripciones.' : ''}`, boton: 'Guardar', hace: guarda,
-      enlace: cancelable ? { texto: 'Cancelar membresía', hace: () => setPaso({ tipo: 'cancelar' }) } : null,
+    ...(__SIN_COBROS__ ? {} : {
+      guardar: () => ({
+        titulo: `¿Guardar ${programa.title}?`, texto: `Se sigue cobrando cada mes.${deApple ? ' Se cancela en tu iPhone: Ajustes, toca tu nombre y luego Suscripciones.' : ''}`, boton: 'Guardar', hace: guarda,
+        enlace: cancelable ? { texto: 'Cancelar membresía', hace: () => setPaso({ tipo: 'cancelar' }) } : null,
+      }),
+      cancelar: () => ({ titulo: '¿Cancelar tu membresía?', texto: `No se vuelve a cobrar. La tienes hasta el ${hasta ?? 'fin de lo que pagaste'}.`, boton: 'Sí, cancelar', peligro: true, hace: cancela }),
     }),
-    cancelar: () => ({ titulo: '¿Cancelar tu membresía?', texto: `No se vuelve a cobrar. La tienes hasta el ${hasta ?? 'fin de lo que pagaste'}.`, boton: 'Sí, cancelar', peligro: true, hace: cancela }),
   };
   if (PREGUNTAS[paso.tipo]) {
     const q = PREGUNTAS[paso.tipo]();
@@ -150,7 +155,7 @@ export default function AjustarPlan({ programa, hoy, alCerrar, alGuardado }) {
         </>
       )}
       {compra?.id && <FilaDeHoja icono={Archive} tono="gris" separado={seMueve} texto="Guardar" detalle="Lo quitas de esta lista" deshabilitada={ocupado} onClick={() => (seCobra ? setPaso({ tipo: 'guardar' }) : guarda())} />}
-      {cancelable && <FilaDeHoja icono={X} tono="rojo" texto="Cancelar membresía" detalle={`Ya no se cobra.${hasta ? ` La tienes hasta el ${hasta}` : ''}`} deshabilitada={ocupado} onClick={() => setPaso({ tipo: 'cancelar' })} />}
+      {!__SIN_COBROS__ && cancelable && <FilaDeHoja icono={X} tono="rojo" texto="Cancelar membresía" detalle={`Ya no se cobra.${hasta ? ` La tienes hasta el ${hasta}` : ''}`} deshabilitada={ocupado} onClick={() => setPaso({ tipo: 'cancelar' })} />}
       {error && <p role="alert" style={{ margin: '12px 2px 0', fontSize: 14, fontWeight: 600, color: KP.danger }}>{error}</p>}
     </HojaDeAbajo>
   );

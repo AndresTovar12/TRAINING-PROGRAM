@@ -2133,7 +2133,7 @@ const NoPlanSoloLectura = ({ onAbrirHoja }) => {
       <Saludo nombre={perfil?.full_name || perfil?.username} />
       <div style={{ padding: '16px 18px 120px', maxWidth: 560, margin: '0 auto' }}>
         {(comprasPorAtender.length > 0 || comprasFallo) && (
-          <div style={{ marginBottom: 18 }}><AvisosDeCompra porAtender={comprasPorAtender} fallo={comprasFallo} reintenta={reintentaCompras} /></div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18, paddingBottom: comprasFallo ? 18 : 0 }}><AvisosDeCompra porAtender={comprasPorAtender} fallo={comprasFallo} reintenta={reintentaCompras} /></div>
         )}
         {bibliotecas.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 18 }}>

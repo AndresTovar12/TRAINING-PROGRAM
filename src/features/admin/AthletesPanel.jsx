@@ -145,7 +145,7 @@ const TD = {
 /** Celda del plan: titulo + de que tipo es + cuanto mide. */
 function PlanCell({ plan, conCompra = false }) {
   const { t } = usePalabras();
-  if (!plan) return <span style={{ fontSize: 13.5, color: T.text3, fontWeight: 600 }}>{conCompra ? t('Plan comprado') : t('Sin plan')}</span>;
+  if (!plan) return <span style={{ fontSize: 13.5, color: T.text3, fontWeight: 600 }}>{conCompra ? t('Plan de la vitrina') : t('Sin plan')}</span>;
   const etiqueta = plan.kind === 'weekly' ? 'Semanal' : 'Por fases';
   const detalle = plan.kind === 'weekly'
     ? `${plan.weeks} semana${plan.weeks === 1 ? '' : 's'}`
@@ -181,7 +181,7 @@ function BotonPagina({ icon: Icon, etiqueta, onClick, disabled, derecha }) {
 
 /** Marca visible de cuenta pausada. Va donde se lee el nombre, no escondida
  *  en la ficha: si no se ve en la lista, el master no sabe a quien reactivar. */
-/* CÓMO LLEGÓ Y QUÉ INCLUYE (7 dic 2026, `lib/incluye.js`): una línea con el origen («Invitación», «Código», «Compra en la vitrina»; sin dato, nada)
+/* CÓMO LLEGÓ Y QUÉ INCLUYE (7 dic 2026, `lib/incluye.js`): una línea con el origen («Invitación», «Código», «Vitrina»; sin dato, nada)
    y las pastillas «Chat»/«Sin chat» y «Técnica»/«Sin técnica». En una compra las dice el plan de la vitrina. */
 const ICONO_DE_ORIGEN = { invitacion: Link2, codigo: KeyRound, compra: ShoppingBag };
 function OrigenEIncluye({ incluye }) {
@@ -411,7 +411,7 @@ function AthletesTable({ rows, coaches, isMaster, selectedId, onPick, ahora, eti
                           <span style={{ fontWeight: 700, fontSize: 14, color: T.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {a.full_name || a.username}
                           </span>
-                          {!a.plan && a.role !== 'admin' && (a.conCompra ? <Pastilla>{t('Plan comprado')}</Pastilla> : <Pastilla tono="malo">{t('Sin plan')}</Pastilla>)}
+                          {!a.plan && a.role !== 'admin' && (a.conCompra ? <Pastilla>{t('Plan de la vitrina')}</Pastilla> : <Pastilla tono="malo">{t('Sin plan')}</Pastilla>)}
                           {a.is_active === false && <Pausada />}
                           {a.perfil_completo === false && <SinTerminar />}
                         </div>
@@ -628,8 +628,13 @@ function ConfirmarBorrado({ athlete, onCancelar, onConfirmado }) {
   );
 }
 
-function ZonaAdministracion({ athlete, isMaster, soyElCoach, onCambiado, onEliminado }) {
+/* «Fuerza base» y «Correr 10K». */
+const nombresDePlanes = (titulos) => titulos.map((x) => `«${x}»`).join(' y ');
+
+function ZonaAdministracion({ athlete, isMaster, soyElCoach, onCambiado, onEliminado, onQuitado }) {
   const { t } = usePalabras();
+  // Los planes gratis de MI vitrina que tiene: quitarlo de la lista también se los cierra (versión 1, todo gratis; lo hace la base).
+  const deMiVitrina = athlete.deMiVitrina ?? [];
   const pregunta = useConfirmacion();
   const activo = athlete.is_active !== false;
   const [ocupado, setOcupado] = useState('');
@@ -662,18 +667,18 @@ function ZonaAdministracion({ athlete, isMaster, soyElCoach, onCambiado, onElimi
   return (
     <div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        {soyElCoach && !isMaster && (
+        {soyElCoach && (
           <button
             type="button"
             disabled={!!ocupado}
             onClick={async () => {
               // Sin preguntar se ejecutaba a la primera (auditoría p114): quitarlo corta la relación, aunque nada se borre.
               const va = await pregunta({
-                titulo: `¿Quitar a ${athlete.full_name || athlete.username} de tu lista?`,
-                detalle: 'Deja de ser tu atleta: ya no ves su plan ni sus métricas. No se borra nada de lo que ya hizo, y si te vuelve a agregar, todo regresa.',
+                titulo: `¿Quitar a ${String(athlete.full_name || athlete.username).trim().split(/\s+/)[0]} de tu lista?`,
+                detalle: `Deja de ser tu atleta${deMiVitrina.length ? ` y deja de ver ${nombresDePlanes(deMiVitrina)}` : ''}. Lo que ya anotó se queda.`,
                 confirmar: 'Sí, quitarlo', peligro: true,
               });
-              if (va) correr('quitar', () => quitarAtletaDeMiLista(athlete.id));
+              if (va) correr('quitar', async () => { const fila = await quitarAtletaDeMiLista(athlete.id); onQuitado?.(); return fila; });
             }}
             style={btn()}
           >
@@ -708,7 +713,7 @@ function ZonaAdministracion({ athlete, isMaster, soyElCoach, onCambiado, onElimi
 
       <div style={{ fontSize: 12, color: T.text3, marginTop: 10, fontWeight: 600, lineHeight: 1.5 }}>
         {soyElCoach && !isMaster
-          ? t('Quitarla de tu lista no borra nada: su plan y su historial siguen guardados.')
+          ? t(deMiVitrina.length ? 'Quitarla de tu lista también le cierra tu plan de la vitrina. Lo que ya anotó se queda.' : 'Quitarla de tu lista no borra nada: su plan y su historial siguen guardados.')
           : activo
             ? t('Desactivar no borra nada: deja de entrar, pero conserva su plan y su historial.')
             : 'Esta cuenta está desactivada. No puede entrar a la app.'}
@@ -1482,8 +1487,9 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
         <ZonaAdministracion
           athlete={athlete}
           isMaster={isMaster}
-          soyElCoach={!!masterProfile?.id && athlete.coach_id === masterProfile.id}
+          soyElCoach={(!!masterProfile?.id && athlete.coach_id === masterProfile.id) || athlete.deMiVitrina?.length > 0}
           onCambiado={(row) => onReassigned?.(row)}
+          onQuitado={onEquipoCambiado}
           onEliminado={onEliminado}
         />
       </SeccionFicha>
@@ -2184,7 +2190,7 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
               {a.full_name || a.username}
             </span>
             {isAdmin && <Shield size={13} color={T.accent} style={{ flexShrink: 0 }} />}
-            {!a.plan && !isAdmin && (a.conCompra ? <Pastilla>{t('Plan comprado')}</Pastilla> : <Pastilla tono="malo">{t('Sin plan')}</Pastilla>)}
+            {!a.plan && !isAdmin && (a.conCompra ? <Pastilla>{t('Plan de la vitrina')}</Pastilla> : <Pastilla tono="malo">{t('Sin plan')}</Pastilla>)}
             {a.is_active === false && <Pausada />}
             {a.perfil_completo === false && <SinTerminar />}
           </div>
@@ -2460,7 +2466,7 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
         <AgregarAtleta
           onCerrar={() => setAgregando(false)}
           /* Si otro lugar se llenó mientras escribía, se cierra el formulario y se cuenta qué sigue. */
-          onSinLugares={() => { setAgregando(false); setRecarga((n) => n + 1); setSinLugaresAbierto(true); }}
+          onSinLugares={__SIN_COBROS__ ? undefined : () => { setAgregando(false); setRecarga((n) => n + 1); setSinLugaresAbierto(true); }}
           /* Se vuelve a leer la lista en vez de meter la fila a mano: el
              resumen trae cuentas y fechas que solo sabe el servidor, y una
              fila inventada aquí se vería distinta a las demás. */
@@ -2478,7 +2484,7 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
         onCerrar={() => setMenuAgregar(false)}
       />
       {verCodigo && <TuCodigo onCerrar={() => setVerCodigo(false)} />}
-      {sinLugaresAbierto && <SinLugares lugares={lugares} onCerrar={() => setSinLugaresAbierto(false)} onIrA={onIrA} />}
+      {sinLugaresAbierto && !__SIN_COBROS__ && <SinLugares lugares={lugares} onCerrar={() => setSinLugaresAbierto(false)} onIrA={onIrA} />}
 
       <style>{`
         .spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}

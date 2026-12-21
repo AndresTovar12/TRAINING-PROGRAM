@@ -1,63 +1,64 @@
 import { supabase } from '@/lib/supabase';
+import { enLaApp } from '@/lib/nativo';
 
 /* LA TIENDA PÚBLICA: las páginas de un coach y de cada plan que vende, que ve cualquiera, también sin cuenta.
 
-   Todo lo público sale de DOS funciones de la base (`perfil_publico` y `plan_publico`, ver docs/sql/2026-10-11-monetizacion.sql y 2026-10-12-pagina-publica-y-entrada.sql) que solo
-   devuelven lo que el coach quiso enseñar: la ficha y la HOJA del programa (fases, semanas y el nombre de la sesión de cada día). Nunca un ejercicio. Comprar lo hace la Edge Function
-   `comprar` (Stripe Checkout). */
+   Todo lo público sale de DOS funciones de la base (`perfil_vitrina` y `plan_vitrina`, ver docs/sql/2026-12-21-version-1-todo-gratis.sql) que solo devuelven lo que el coach quiso
+   enseñar: la ficha y la HOJA del programa (fases, semanas y el nombre de la sesión de cada día). Nunca un ejercicio. Un plan gratis se empieza con `empezar_gratis`.
+   `p_con_precio` va solo en la web: ahí la base decide, según la «Etapa», si a quien mira le tocan los planes con precio. La app no lo manda y nunca recibe un precio. */
+
+const CON_PRECIO = () => (__SIN_COBROS__ || enLaApp() ? {} : { p_con_precio: true });
 
 // Las direcciones de la tienda (`/@usuario/plan`) se reconocen en `lib/rutas.js` (puro, con su prueba): ahí también se decodifica el `%40` que pone Cloudflare.
 export { rutaDeTienda, rutaDecodificada } from '@/lib/rutas';
 
-/** Un coach y sus planes publicados; null si no existe o no vende nada. */
+/** Un coach y sus planes publicados; null si no existe o no tiene ninguno a la vista. */
 export async function leePerfilPublico(usuario) {
-  const { data, error } = await supabase.rpc('perfil_publico', { p_usuario: usuario });
+  const { data, error } = await supabase.rpc('perfil_vitrina', { p_usuario: usuario, ...CON_PRECIO() });
   if (error) throw error;
   return data ?? null;
 }
 
-/** La ficha de UN plan; null si no existe o ya no se vende. */
+/** La ficha de UN plan; null si no existe o ya no está. `{ con_precio: true }`: existe, pero tiene precio y aquí no se cobra. */
 export async function leePlanPublico(usuario, slug) {
-  const { data, error } = await supabase.rpc('plan_publico', { p_usuario: usuario, p_slug: slug });
+  const { data, error } = await supabase.rpc('plan_vitrina', { p_usuario: usuario, p_slug: slug, ...CON_PRECIO() });
   if (error) throw error;
   return data ?? null;
 }
 
-/** Llama a una función del servidor y devuelve `{ status, datos }` también cuando contesta con error (las de aquí usan el código HTTP para decir qué pasó). Status 0 = sin conexión. */
-async function llama(nombre, body) {
-  const { data, error } = await supabase.functions.invoke(nombre, { body });
-  if (!error) return { status: 200, datos: data };
-  const r = error.context;
-  let datos = null;
-  if (typeof r?.json === 'function') { try { datos = await r.json(); } catch { /* sin cuerpo legible */ } }
-  return { status: typeof r?.status === 'number' ? r.status : 0, datos };
+/** «Empezar gratis»: el plan queda en la cuenta de quien entró. Devuelve el id para «¿Cuándo empiezas?»; si ya lo tenía, el que ya tiene. */
+export async function empezarGratis(usuario, slug) {
+  const { data, error } = await supabase.rpc('empezar_gratis', { p_usuario: usuario, p_slug: slug });
+  if (error) throw new Error(error.code === 'P0001' ? error.message : 'No se pudo empezar el plan. Revisa tu internet e inténtalo otra vez.');
+  return data;
 }
 
-/**
- * Empieza la compra: devuelve la dirección de la página de pago de Stripe, a donde hay que mandar al comprador.
- * Con sesión de atleta la compra es de su cuenta; sin sesión hay que pasar `correo` (compra de invitado). Si falla, el error trae `codigo` cuando el servidor lo dio:
- * `tiene_cuenta` (ese correo ya tiene cuenta: que entre), `correo_de_coach`, `correo_invalido`, `muchos_intentos`.
- */
-export async function iniciaCompra({ usuario, slug, faseDeEntrada = null, semanaDeEntrada = null, correo = null }) {
-  const { status, datos } = await llama('comprar', { usuario, slug, fase_de_entrada: faseDeEntrada, semana_de_entrada: semanaDeEntrada, correo });
-  if (status !== 200 || !datos?.url) {
-    const e = new Error(datos?.error || (status === 0 ? 'No hay conexión. Revisa tu internet e inténtalo otra vez.' : 'No se pudo empezar la compra. Inténtalo otra vez.'));
-    e.codigo = datos?.codigo ?? null;
-    throw e;
-  }
-  return datos.url;
+/** «Reportar» la página de un coach o de un plan (regla 1.2 de Apple). Le llega al dueño, con una copia de lo que decía. */
+export async function reportaVitrina(usuario, slug = null) {
+  const { error } = await supabase.rpc('reportar_vitrina', { p_usuario: usuario, p_slug: slug });
+  if (error) throw new Error(error.code === 'P0001' ? error.message : 'No se pudo mandar. Revisa tu internet e inténtalo otra vez.');
 }
 
-/** Cómo va una compra, con la llave del pago (`?c=` de la liga a la que Stripe regresa). `{ estado: 'desconocida' }` si la llave no existe; `{ estado: 'sin_conexion' }` si no hubo respuesta. */
-export async function leeCompraLista(sesion) {
-  const { status, datos } = await llama('compra-lista', { sesion });
-  if (status === 200) return datos;
-  return status === 404 ? { estado: 'desconocida' } : { estado: 'sin_conexion' };
+/** Los reportes de planes y coaches, los más nuevos primero. La base solo se los da al dueño. */
+export async function leeReportesDeVitrina(limite = 100) {
+  const { data, error } = await supabase.from('vitrina_reportes').select('*').order('creado_en', { ascending: false }).limit(limite);
+  if (error) throw error;
+  return data ?? [];
 }
 
-/** Quien compró sin cuenta pone su contraseña (una sola vez). Devuelve el correo con el que ya puede entrar; si no se pudo, lanza un error con el motivo. */
-export async function ponContrasenaDeCompra(sesion, contrasena) {
-  const { status, datos } = await llama('compra-lista', { sesion, contrasena });
-  if (status !== 200 || !datos?.ok) throw new Error(datos?.error || 'No se pudo guardar tu contraseña. Inténtalo otra vez.');
-  return datos.correo;
+/* EL PLAN QUE IBA A EMPEZAR SOBREVIVE A APPLE Y GOOGLE: al entrar con ellos la página se va y regresa a la raíz del sitio. Se anota antes de salir y `App.jsx` lo retoma.
+   Dura una hora: es de este momento. */
+const LLAVE_PENDIENTE = 'tl:plan-por-empezar';
+export function guardaPlanPorEmpezar(usuario, slug) {
+  try { localStorage.setItem(LLAVE_PENDIENTE, JSON.stringify({ usuario, slug, t: Date.now() })); } catch { /* sin almacenamiento */ }
 }
+export function planPorEmpezar() {
+  try {
+    const x = JSON.parse(localStorage.getItem(LLAVE_PENDIENTE) ?? 'null');
+    return x?.usuario && x?.slug && Date.now() - Number(x.t) < 3600 * 1000 ? { usuario: x.usuario, slug: x.slug } : null;
+  } catch { return null; }
+}
+export function olvidaPlanPorEmpezar() {
+  try { localStorage.removeItem(LLAVE_PENDIENTE); } catch { /* nada */ }
+}
+export const ligaParaEmpezar = ({ usuario, slug }) => `/@${usuario}/${slug}?empezar=1`;

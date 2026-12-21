@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
    reclamar, otra liga, «¿Cuándo empiezas?») y `apple` (comprar con Apple en el iPhone). */
 
 /** Llama a una función y devuelve `{ status, datos }` también con error (status 0 = sin conexión). */
-async function llama(nombre, body) {
+export async function llama(nombre, body) {
   const { data, error } = await supabase.functions.invoke(nombre, { body });
   if (!error) return { status: 200, datos: data };
   const r = error.context;
@@ -12,7 +12,7 @@ async function llama(nombre, body) {
   if (typeof r?.json === 'function') { try { datos = await r.json(); } catch { /* sin cuerpo */ } }
   return { status: typeof r?.status === 'number' ? r.status : 0, datos };
 }
-const falla = (status, datos, porDefecto) => {
+export const falla = (status, datos, porDefecto) => {
   const e = new Error(datos?.error || (status === 0 ? 'No hay conexión. Revisa tu internet e inténtalo otra vez.' : porDefecto));
   e.codigo = datos?.codigo ?? null;
   e.status = status;
@@ -66,19 +66,6 @@ export async function guardaEntrada(compraId, { inicio, semana = 1, fechaMeta = 
   if (status !== 200 || !datos?.ok) throw falla(status, datos, 'No se pudo guardar. Inténtalo otra vez.');
 }
 
-/** Comprar con Apple (solo en el iPhone): pide la firma al servidor, abre la hoja de Apple y confirma. Devuelve el id de la compra, o null si la persona la cerró. */
-export async function compraConApple({ usuario, slug }) {
-  const { status, datos } = await llama('apple', { accion: 'firmar', usuario, slug });
-  if (status !== 200 || !datos?.datos) throw falla(status, datos, 'La compra con Apple no está disponible.');
-  const { CompraApple } = await import('@/lib/compraAppleNativa');
-  const r = await CompraApple.comprar({ producto: datos.producto, datos: datos.datos, cuenta: datos.cuenta });
-  if (r?.cancelada) return null;
-  if (r?.pendiente) throw Object.assign(new Error('Tu compra está esperando aprobación. Te avisamos cuando esté lista.'), { codigo: 'pendiente' });
-  const c = await llama('apple', { accion: 'confirmar', compra_id: datos.compra_id, transaccion: r.transaccion });
-  if (c.status !== 200 || !c.datos?.ok) throw falla(c.status, c.datos, 'Apple no confirmó la compra. Si se te cobró, escríbenos.');
-  return datos.compra_id;
-}
-
 /** «Crear usuario y contraseña» después de pagar: la cuenta nace con el correo del pago y ya con la compra. Devuelve el usuario con el que entra. */
 export async function creaCuentaDeCompra(llaves, { usuario, contrasena }) {
   const { status, datos } = await llama('compra-lista', { ...llaves, crear_cuenta: { usuario, contrasena } });
@@ -104,12 +91,3 @@ export function olvidaCompraPendiente() {
 }
 /** La dirección de «Compra confirmada» para esas llaves. */
 export const ligaDeCompra = (llaves) => (llaves.sesion ? `/compra/lista?c=${encodeURIComponent(llaves.sesion)}` : `/compra/lista?l=${encodeURIComponent(llaves.llave)}`);
-
-/** «Restaurar compras» (solo iPhone): las membresías vigentes de este Apple ID se ponen al día en la cuenta. Devuelve cuántas. */
-export async function restauraComprasDeApple() {
-  const { CompraApple } = await import('@/lib/compraAppleNativa');
-  const r = await CompraApple.restaurar();
-  const { status, datos } = await llama('apple', { accion: 'restaurar', transacciones: r?.transacciones ?? [] });
-  if (status !== 200 || !datos?.ok) throw falla(status, datos, 'No se pudieron restaurar tus compras. Inténtalo otra vez.');
-  return datos.restauradas ?? 0;
-}

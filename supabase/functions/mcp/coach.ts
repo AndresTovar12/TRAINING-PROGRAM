@@ -1137,7 +1137,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('agregar_atleta', {
     title: 'Agregar un atleta',
-    description: 'Agrega un atleta con su nombre y apellido (sin correo) y devuelve su link de invitación. Desde ya aparece en tu lista y se le puede armar el plan; él o ella elige su usuario y contraseña al abrir el link. El link no caduca. Cada profesional puede agregar 5 atletas gratis a mano (quien compra un plan no cuenta); al llegar al tope devuelve `sin_lugares` con las dos salidas.',
+    description: 'Agrega un atleta con su nombre y apellido (sin correo) y devuelve su link de invitación. Desde ya aparece en tu lista y se le puede armar el plan; él o ella elige su usuario y contraseña al abrir el link. El link no caduca.',
     inputSchema: { nombre: z.string(), apellido: z.string() },
     annotations: ESCRIBE,
   }, seguro(async ({ nombre, apellido }: any) => {
@@ -1145,7 +1145,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     try {
       r = await llamarFuncion(quien, 'invitar-atleta', { nombre, apellido })
     } catch (e: any) {
-      // Cada profesional nuevo puede agregar 5 atletas gratis a mano; después hay dos caminos. Se le explican a la persona, no se reintenta.
+      // Solo con los cobros abiertos hay tope (5 atletas gratis a mano, después dos caminos). Se le explica a la persona, no se reintenta.
       if (e?.codigo === 'LIMITE_DE_ATLETAS') {
         return respuesta({
           listo: false,
@@ -1166,14 +1166,14 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
   if (!esMaster) {
     server.registerTool('quitar_atleta_de_mi_lista', {
       title: 'Quitar un atleta de mi lista',
-      description: 'Deja de ser coach de este atleta. Su cuenta, su plan y sus registros NO se borran: el administrador lo sigue viendo y puede asignarlo a otro coach.',
+      description: 'Deja de ser coach de este atleta y le cierra los planes gratis de tu vitrina que tenga. Su cuenta y lo que ya anotó NO se borran: el administrador lo sigue viendo y puede asignarlo a otro coach.',
       inputSchema: { atleta: ATLETA },
       annotations: BORRA,
     }, seguro(async ({ atleta }: any) => {
       const persona = await buscarPersona(quien, atleta)
       const { error } = await quien.db.rpc('quitar_atleta_de_mi_lista', { atleta: persona.id })
       if (error) throw new Aviso(error.message)
-      return respuesta({ listo: true, atleta: nombreDe(persona), mensaje: 'Ya no está en tu lista. Su cuenta y su historial siguen intactos.' })
+      return respuesta({ listo: true, atleta: nombreDe(persona), mensaje: 'Ya no está en tu lista y dejó de ver tus planes gratis de la vitrina. Su cuenta y lo que ya anotó siguen.' })
     }))
   }
 
