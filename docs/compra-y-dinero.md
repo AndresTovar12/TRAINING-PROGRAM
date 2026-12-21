@@ -2,11 +2,15 @@
 
 Rama `compra-y-dinero`. Dibujos aprobados: artifact PZuUehwh5peNxBGPbLJTVf. Stripe sigue en modo de prueba.
 
+> **Desde el 21 dic 2026 manda la «Etapa»** (`docs/version-1-todo-gratis.md`): la versión 1 sale con todo gratis y las dos apps se arman sin cobros.
+> Lo de abajo describe los cobros para cuando se abran (en la web) y para la versión 2 (Apple).
+
 ## Interruptores (`ajustes_publicos`, Panel → Monetización)
 | Clave | Qué prende | Hoy |
 |---|---|---|
-| `ventas_abiertas` | Que se pueda comprar (web y Apple). `comprar` y `apple` lo revisan | prendido |
-| `compra_apple` | «Comprar con Apple» en la página del plan dentro del iPhone | **apagado** |
+| `etapa` | Todo gratis · Probar cobros · Cobros abiertos. `comprar` la revisa | **Todo gratis** |
+| `ventas_abiertas` | Lo mueve sola la etapa (prendido solo en «Cobros abiertos»). `apple` lo revisa | apagado |
+| `compra_apple` | «Comprar con Apple» en el iPhone. La base no deja prenderlo hasta la versión 2 | **apagado** |
 | `envios_spei` | Retirar lo vendido en iPhone (por SPEI) | **apagado** |
 
 ## El camino de una compra

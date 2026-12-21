@@ -614,7 +614,7 @@ export async function listAthletesOverview(opciones = {}) {
   const compradores = new Set();
   let comprasVivas = [];
   try {
-    const { data: compras } = await supabase.from('compras').select('atleta_id, coach_id, estado, vitrina_planes(chat, tecnica)').in('estado', ['activa', 'gracia', 'por_armar']);
+    const { data: compras } = await supabase.from('compras').select('atleta_id, coach_id, estado, precio_mxn, vitrina_planes(titulo, chat, tecnica)').in('estado', ['activa', 'gracia', 'por_armar']);
     comprasVivas = compras ?? [];
     comprasVivas.forEach((c) => { if (c.atleta_id) compradores.add(c.atleta_id); });
   } catch { /* sin eso, «Sin plan» como antes */ }
@@ -650,6 +650,8 @@ export async function listAthletesOverview(opciones = {}) {
       enPausa: hayPlan && punteroDeEsteAtleta && !!puntero?.pausa,
       lastSeen: seenByUser.get(p.id) ?? null,
       conCompra: compradores.has(p.id),
+      // Los planes gratis de la vitrina de quien mira: «Quitar de mi lista» también se los cierra.
+      deMiVitrina: comprasVivas.filter((c) => c.atleta_id === p.id && c.coach_id === opciones.yo && Number(c.precio_mxn) === 0).map((c) => c.vitrina_planes?.titulo).filter(Boolean),
       incluye: p.role === 'admin' ? null : incluyeDe({
         atletaId: p.id,
         profesionalId: opciones.yo && !opciones.esMaster && p.coach_id !== opciones.yo ? opciones.yo : p.coach_id,
@@ -743,6 +745,8 @@ export async function cambiarAlta(atletaId, alta) {
 
 // 1. QUITAR DE MI LISTA. La usa el coach. Solo rompe la relación: la persona,
 //    su plan y su historial quedan intactos, y el master la sigue viendo.
+//    También le cierra los planes GRATIS de la vitrina de ese coach (versión 1,
+//    21 dic 2026); lo pagado no se toca. Lo que ya anotó se queda.
 //    Un coach NO puede borrar cuentas: ese atleta puede ser también del master
 //    o pasar mañana con otro coach, y un clic suyo destruiría trabajo ajeno.
 export async function quitarAtletaDeMiLista(athleteId) {

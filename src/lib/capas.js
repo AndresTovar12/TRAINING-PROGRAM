@@ -16,7 +16,7 @@ import { createContext } from 'react';
 export const CAPA = {
   /** Lo pegado de una página: un encabezado que se queda arriba al deslizar. */
   pagina: 10,
-  /** Una página que se abre encima de otra dentro de la misma sección (la página de un coach en Explorar) y deja ver la barra de abajo. */
+  /** Una página que se abre encima de otra dentro de la misma sección y deja ver la barra de abajo. */
   subpagina: 50,
   /** La barra azul de abajo, los botones que flotan sobre la página y sus avisos («Sin conexión», «Viendo como atleta»). */
   barra: 100,

@@ -7,7 +7,8 @@ export const CATEGORIAS = [
   { id: 'mensajes', texto: 'Mensajes', detalle: 'Cuando tu coach, tu fisio o tus atletas te escriben.' },
   { id: 'recordatorios', texto: 'Recordatorio de tu entreno', detalle: 'Un aviso el día que te toca entrenar.' },
   { id: 'tecnica', texto: 'Técnica revisada', detalle: 'Cuando te contestan un video de técnica.' },
-  { id: 'compras', texto: 'Compras y membresías', detalle: 'Renovaciones, pagos que fallan y recibos.' },
+  // Solo en la web y a quien le tocan los cobros (`MisAvisos`): las dos apps se arman sin cobros.
+  ...(__SIN_COBROS__ ? [] : [{ id: 'compras', texto: 'Compras y membresías', detalle: 'Renovaciones, pagos que fallan y recibos.' }]),
   { id: 'novedades', texto: 'Novedades de Training Lab', detalle: 'Funciones nuevas. Pocas veces al mes.' },
 ];
 export const CANALES = [

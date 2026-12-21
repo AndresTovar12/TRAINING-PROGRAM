@@ -1,5 +1,5 @@
-/* EXPLORAR (12 oct 2026): donde quien no tiene plan encuentra coaches con planes a la venta. Lo puro: qué deporte se le ofrece primero, cómo se busca, cómo se filtra y los textos.
-   Se prueba con `scripts/prueba-explorar.mjs`. Los datos vienen de la función de la base `explorar_publico` (ver `docs/sql/2026-10-12-explorar-publico.sql`):
+/* EXPLORAR (12 oct 2026): donde quien no tiene plan encuentra coaches con planes en su vitrina. Lo puro: qué deporte se le ofrece primero, cómo se busca, cómo se filtra y los textos.
+   Se prueba con `scripts/prueba-explorar.mjs`. Los datos vienen de la función de la base `explorar_vitrina` (ver `docs/sql/2026-12-21-version-1-todo-gratis.sql`; `explorar_publico` se queda para las apps de antes):
    un coach = { usuario, nombre, foto, profesion, disciplinas[], deportes[], n_planes, desde, planes[] }. */
 
 import { DISCIPLINAS } from './oficios.js';

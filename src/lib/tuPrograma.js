@@ -37,15 +37,23 @@ export function textoDeCompra(compra) {
   if (compra.canceladaEn) return hasta ? `Cancelada · la tienes hasta el ${fechaCorta(hasta)}` : 'Membresía cancelada';
   return compra.precio ? `Membresía · ${pesos(compra.precio)} al mes` : 'Membresía';
 }
-/** La línea de la lista: «Andrés Tovar · coach», «Membresía · $349 al mes». */
-export function quienEnLaLista(programa, coach) {
-  if (programa.comprado) return textoDeCompra(programa.compra);
+// Las dos apps se arman con `VITE_SIN_COBROS=1`. Con `typeof` porque las pruebas leen este archivo sin Vite.
+const SIN_COBROS = typeof __SIN_COBROS__ !== 'undefined' && __SIN_COBROS__;
+/** De uno de la vitrina: «De Laura Paz». Lo que paga, solo si lo pagó y a quien mira le tocan los cobros (`conCobros`, ver `lib/etapa.js`). */
+function deLaVitrina(programa, conCobros) {
+  if (!SIN_COBROS && conCobros && programa.compra?.precio > 0) return textoDeCompra(programa.compra);
+  const nombre = programa.profesional?.full_name;
+  return nombre ? `De ${nombre}` : '';
+}
+/** La línea de la lista: «Andrés Tovar · coach», «De Laura Paz». */
+export function quienEnLaLista(programa, coach, conCobros = false) {
+  if (programa.comprado) return deLaVitrina(programa, conCobros);
   const nombre = duenoDelPrograma(programa, coach)?.full_name;
   return [nombre, rolDelPrograma(programa)].filter(Boolean).join(' · ');
 }
 /** La etiqueta de la tarjeta azul: «Tu coach · Andrés Tovar». */
-export function etiquetaDeLaTarjeta(programa, coach) {
-  if (programa.comprado) return textoDeCompra(programa.compra);
+export function etiquetaDeLaTarjeta(programa, coach, conCobros = false) {
+  if (programa.comprado) return deLaVitrina(programa, conCobros);
   return [`Tu ${rolDelPrograma(programa)}`, duenoDelPrograma(programa, coach)?.full_name].filter(Boolean).join(' · ');
 }
 

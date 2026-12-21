@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { CANALES, CATEGORIAS, POR_DEFECTO, guardaMiAviso, leeMisAvisos } from '@/lib/avisos';
+import { useConCobros } from '@/lib/etapa';
 import { useAviso } from '@/components/AvisoPasajero';
 import { Fila, Grupo, Interruptor } from '@/components/ui';
 import { KP } from '@/lib/theme';
@@ -12,6 +13,7 @@ import { KP } from '@/lib/theme';
 
 export default function MisAvisos() {
   const { avisa } = useAviso();
+  const conCobros = useConCobros(); // con todo gratis no hay renovaciones ni recibos que avisar
   const [prefs, setPrefs] = useState(undefined);
 
   useEffect(() => {
@@ -31,7 +33,7 @@ export default function MisAvisos() {
   return (
     <>
       <Grupo titulo="Qué te avisamos">
-        {CATEGORIAS.map((c) => <Fila key={c.id} texto={c.texto} detalle={c.detalle} derecha={<Interruptor activo={!!prefs[c.id]} onCambio={(v) => cambia(c.id, v)} etiqueta={c.texto} />} />)}
+        {CATEGORIAS.filter((c) => c.id !== 'compras' || conCobros).map((c) => <Fila key={c.id} texto={c.texto} detalle={c.detalle} derecha={<Interruptor activo={!!prefs[c.id]} onCambio={(v) => cambia(c.id, v)} etiqueta={c.texto} />} />)}
       </Grupo>
       <Grupo titulo="Por dónde" pie="Los avisos en el teléfono llegan con la app de la tienda. Los correos de tu cuenta (como recuperar tu contraseña) siempre se mandan.">
         {CANALES.map((c) => <Fila key={c.id} texto={c.texto} derecha={<Interruptor activo={!!prefs[c.id]} onCambio={(v) => cambia(c.id, v)} etiqueta={c.texto} />} />)}

@@ -25,6 +25,8 @@ jobs:
     env:
       ASC_KEY_ID: ANLLBDRPU8
       ASC_ISSUER_ID: f7faf1b1-4d15-4b90-aa92-678ce284f1b0
+      # Versión 1: las dos apps se arman sin cobros (docs/version-1-todo-gratis.md). La web no lleva esta variable.
+      VITE_SIN_COBROS: '1'
       VITE_SUPABASE_URL: https://ozwqqzrkgunrgxxwxmop.supabase.co
       APP_BUNDLE: com.traininglabapp.pruebas
       VITE_APP_ID: com.traininglabapp.pruebas
@@ -46,7 +48,7 @@ jobs:
       - name: Instalar y construir la web
         run: |
           set -o pipefail
-          { npm ci && npm run build; } 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+          { npm ci && npm run build && node scripts/revisa-sin-cobros.mjs dist; } 2>&1 | tee -a "$RUNNER_TEMP/build.log"
 
       - name: Pasar la web al proyecto de iPhone
         run: |
@@ -135,6 +137,23 @@ jobs:
             case "$SUB" in com.traininglabapp.pruebas.*) echo "  ok $SUB" ;; *) echo "ERROR: pieza que no es de TL Completa: $SUB" | tee -a "$RUNNER_TEMP/build.log"; exit 1 ;; esac
           done
 
+      - name: Candado - sin cobros (ni StoreKit ni página de pago)
+        run: |
+          set -o pipefail
+          D="$RUNNER_TEMP/ipa/Payload/App.app"
+          node scripts/revisa-sin-cobros.mjs "$D/public" 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+          for B in "$D/App" "$D"/Frameworks/*.framework/* "$D"/*.dylib; do
+            [ -f "$B" ] && file "$B" | grep -q 'Mach-O' || continue
+            # Todo pasa por archivos, sin tuberías que se cierren antes de tiempo: un hallazgo nunca se confunde con «no hay».
+            { otool -L "$B"; nm -m "$B" 2>/dev/null; strings - "$B"; } > "$RUNNER_TEMP/binario.txt" 2>/dev/null || true
+            [ -s "$RUNNER_TEMP/binario.txt" ] || { echo "ERROR: no se pudo revisar $B" | tee -a "$RUNNER_TEMP/build.log"; exit 1; }
+            if grep -nE 'StoreKit|CompraApple' "$RUNNER_TEMP/binario.txt" > "$RUNNER_TEMP/hallado.txt"; then
+              head -5 "$RUNNER_TEMP/hallado.txt" | tee -a "$RUNNER_TEMP/build.log"
+              echo "ERROR: $(basename "$B") trae la compra con Apple. No se sube." | tee -a "$RUNNER_TEMP/build.log"; exit 1
+            fi
+            echo "  ok sin StoreKit: $(basename "$B")" | tee -a "$RUNNER_TEMP/build.log"
+          done
+
       - name: Subir a TestFlight
         run: |
           set -o pipefail
@@ -160,7 +179,7 @@ jobs:
           echo "corrida=${{ github.run_number }} commit=${{ github.sha }} resultado=${{ job.status }}" > estado.txt
           touch "$RUNNER_TEMP/build.log"
           tail -n 400 "$RUNNER_TEMP/build.log" > fin.log
-          grep -nE "error:|\*\* .* FAILED|Provisioning|entitlement|PERMISOS|applesignin|healthkit|associated-domains|LO QUE VA|appex|TrainingLabWatch|agregada|guardado" "$RUNNER_TEMP/build.log" | head -80 > errores.txt || true
+          grep -nE "error:|\*\* .* FAILED|Provisioning|entitlement|PERMISOS|applesignin|healthkit|associated-domains|LO QUE VA|appex|TrainingLabWatch|agregada|guardado|[Ss]in cobros|StoreKit|trae cobros" "$RUNNER_TEMP/build.log" | head -80 > errores.txt || true
           git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "iOS corrida ${{ github.run_number }}: ${{ job.status }}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ios-logs

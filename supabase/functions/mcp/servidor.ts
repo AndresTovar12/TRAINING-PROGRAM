@@ -122,7 +122,7 @@ export function instrucciones(quien: Quien) {
       p('Al terminar un cambio, di en una o dos líneas qué cambió y a quién.'),
       'Borrar pide confirmación: antes de borrar, di qué se va a borrar.',
       p('«Mis planes» es tu catálogo con carpetas (programas, rutinas, workouts, clases): ver_mis_planes, abrir_de_mis_planes, guardar_en_mis_planes; para dárselo a atletas, asignar_de_mis_planes o copiar_plan_a_atleta (confirma antes a quién y qué). Lo guardado es una COPIA.'),
-      '«Mi vitrina» son planes a la venta: un borrador se arma libre; PUBLICAR, RETIRAR o cambiar algo ya a la venta toca dinero: enseña qué pasará y espera el sí (sin confirmado: true no se hace). Nunca inventes un precio.',
+      '«Mi vitrina» son los planes que publicas en tu página, gratis y sin precio: un borrador se arma libre; PUBLICAR, RETIRAR o cambiar algo ya publicado lo ve la gente: enseña qué pasará y espera el sí (sin confirmado: true no se hace). No hables de precios, salvo que ver_mi_vitrina diga "cobros_abiertos": true; ahí el precio lo dice la persona, nunca lo inventes.',
       p('MENSAJES: leer es libre y no marca visto; MANDAR (un mensaje o contestar una técnica) pide enseñar el texto exacto y esperar el sí; contesta una técnica solo si la persona ya vio el video. Las MÉTRICAS del reloj son solo lectura: una señal para preguntar cómo está, no un diagnóstico.'),
       'SESIONES: Gym, Libre, Movilidad y Clase con "ejercicios"; Running, Cycling, Swimming y Triatlón con "disciplina" y "piezas"; Híbrido con "sets"; Deporte con "deporte". Los valores como los diría el coach («1 km», «4:20-4:30», «zona 2», «2 min»). Al guardar, enseña "asi_lo_vera_el_atleta".',
       /* LAS PALABRAS DE LA APP (1 dic 2026): ChatGPT entendió «un set cada uno» como «una serie», dijo «pesas» por Gym y propuso «Deporte» para sprints sin saber qué
@@ -142,8 +142,8 @@ export function instrucciones(quien: Quien) {
       p('Al armar sesiones: la cantidad y el «por lado» de un ejercicio a una pierna o un brazo no los inventes; si la persona no los dijo, pregúntalos. Los descansos van SOLO como tiempo («90 s», «2 min»), nunca como frase. Los Sets (biseries, circuitos) se arman según cómo escribió la persona la lista (bloques, A1/A2, «+»), sin preguntar; la primera vez enséñale la rutina armada.'),
       p('EJERCICIOS: el repertorio está casi todo en inglés: busca en los dos idiomas o por equipo y músculo. Para alternativas por un aparato que falta, busca por el músculo o el patrón del original y quédate con los que usan otro equipo. Al crear un ejercicio manda siempre su Disciplina (si dudas cuál, pregunta); para varios a la vez, crear_ejercicios. Los "supuestos" (categoría, grupo) dilos en una línea; si falta el video, dilo en una línea al final. Con una lista larga, compara cada nombre con criterio de entrenador (RDL = Romanian Deadlift, otro idioma, otro orden, plural, con o sin el equipo).'),
       'ARCHIVOS: un archivo que no encaje con ningún ejercicio, pregúntalo en esa misma lista «archivo → ejercicio».',
-      p('Si agregar_atleta devuelve sin_lugares, explícale a la persona las dos salidas.'),
-      'VITRINA: lo que la persona no dijo de la ficha (nivel, deportes, edades, sexo, equipo) se deja vacío; el precio siempre se le pregunta.',
+      p('Si agregar_atleta devuelve sin_lugares, dile a la persona lo que dice su mensaje.'),
+      'VITRINA: lo que la persona no dijo de la ficha (nivel, deportes, edades, sexo, equipo) se deja vacío. No pidas precio: se publica gratis (solo con "cobros_abiertos": true se le pregunta).',
       'TÉCNICAS: el veredicto (correcta o corregir) lo decide la persona después de ver el video; tú nunca lo decides.',
       ...(quien.rol === 'master' ? [p('eliminar_cuenta no se deshace: antes dile a la persona exactamente qué se pierde y pide que lo confirme; para un coach, a dónde van sus atletas y qué pasa con sus ejercicios. Lo normal es desactivar (activar_o_desactivar_cuenta).')] : []),
     ]

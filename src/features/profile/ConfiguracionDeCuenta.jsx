@@ -11,6 +11,7 @@ import { useAviso } from '@/components/AvisoPasajero';
 import { Boton, Campo, Fila, Grupo, IconoDeFila } from '@/components/ui';
 import { Aviso } from '@/features/profile/piezas';
 import { olvidaTodoDe } from '@/lib/colaDelTelefono';
+import { useConCobros } from '@/lib/etapa';
 
 /* LA PESTAÑA «CUENTA» de Mi perfil (15 oct 2026). Andrés: «hay temas de administración que no tenemos resueltos: que alguien elimine su cuenta, dónde administra
    sus contraseñas…». Aquí vive lo de la cuenta en sí (no lo del perfil): correo, contraseña, sesiones abiertas, descargar sus datos y eliminarla.
@@ -60,10 +61,11 @@ function MisDatos() {
       avisa(e.message || 'No se pudo descargar.');
     }
   }
-  return <Fila izquierda={<IconoDeFila><Download size={18} /></IconoDeFila>} texto="Descargar mis datos" detalle="Perfil, planes, entrenos, mensajes y compras" onClick={descarga} />;
+  return <Fila izquierda={<IconoDeFila><Download size={18} /></IconoDeFila>} texto="Descargar mis datos" detalle="Perfil, planes, entrenos y mensajes" onClick={descarga} />;
 }
 
 function EliminarCuenta() {
+  const conCobros = useConCobros(); // lo de membresías y compradores, solo a quien le tocan los cobros
   const [abierto, setAbierto] = useState(false);
   const [r, setR] = useState(null); // el resumen de lo que se llevaría
   const [contrasena, setContrasena] = useState('');
@@ -106,7 +108,7 @@ function EliminarCuenta() {
       {abierto && (
         <HojaFlotante titulo="Eliminar mi cuenta" onCerrar={cierra} ancho={480}>
           <form onSubmit={elimina} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 12, fontFamily: FONT }}>
-            <Aviso tono="malo">Se borran para siempre tu perfil, tus planes, tus entrenos, tus mensajes y tus compras. No se puede deshacer.</Aviso>
+            <Aviso tono="malo">Se borran para siempre tu perfil, tus planes, tus entrenos y tus mensajes. No se puede deshacer.</Aviso>
             {!r && !error && <div style={{ fontSize: 14, color: KP.ink2, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}><Loader2 size={15} className="spin" /> Revisando tu cuenta…</div>}
             {r?.es_coach && !bloqueada && (
               <Aviso tono="azul">
@@ -115,12 +117,12 @@ function EliminarCuenta() {
               </Aviso>
             )}
             {r?.es_dueno && <Aviso tono="malo">La cuenta del administrador no se elimina desde aquí.</Aviso>}
-            {r?.membresias_activas > 0 && !bloqueada && (
+            {!__SIN_COBROS__ && conCobros && r?.membresias_activas > 0 && !bloqueada && (
               <Aviso tono="azul">
                 {r.membresias_activas === 1 ? 'Tu membresía activa se cancela' : `Tus ${r.membresias_activas} membresías activas se cancelan`} al eliminar tu cuenta. No se reembolsa lo que ya pagaste.
               </Aviso>
             )}
-            {r?.compradores_activos > 0 && !bloqueada && (
+            {!__SIN_COBROS__ && conCobros && r?.compradores_activos > 0 && !bloqueada && (
               <Aviso tono="azul">
                 {r.compradores_activos === 1 ? 'Tu comprador activo conserva su plan' : `Tus ${r.compradores_activos} compradores activos conservan su plan`} hasta que termine, y no se les cobra más después de su última semana. Tú dejas de recibir esos pagos.
               </Aviso>

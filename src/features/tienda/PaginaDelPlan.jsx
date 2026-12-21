@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronLeft, Dumbbell, Loader2, ShieldCheck, Video } from 'lucide-react';
-import { FONT, KP, NUM_STYLE, UI } from '@/lib/theme';
+import { ChevronDown, ChevronLeft, Dumbbell, Loader2, Video } from 'lucide-react';
+import { FONT, KP, UI } from '@/lib/theme';
 import { leePlanPublico } from '@/lib/tiendaApi';
-import { leeAjuste } from '@/lib/compraApi';
 import { useIsDesktop } from '@/lib/useViewport';
 import { duracionTexto } from '@/lib/clases';
 import { tieneEntrada, totalDeSemanas } from '@/lib/entradaAlPlan';
@@ -10,14 +9,20 @@ import { Avatar, Boton } from '@/components/ui';
 import { Aviso, Marco } from './PiezasDeTienda';
 import { Fijo } from '@/components/PantallaCompleta';
 import {
-  BotonCompartir, EmpiezaAqui, chipsDelPlan, loQueIncluye, oficioConDisciplinas, pesosMXN, primerNombre, textoDeCobro,
+  BotonCompartir, EmpiezaAqui, Gratis, chipsDelPlan, loQueIncluye, oficioConDisciplinas, primerNombre,
 } from './piezasDelPlan';
+import { BotonDeCompra, LoQueTeLlevas, PrecioEnLinea, PrecioGrande, TuFechaDespues } from './PrecioYCompra';
+import BotonDeApple from './CompraConApple';
+import ActualizaLaApp from './ActualizaLaApp';
+import Reportar from './Reportar';
 
 /* LA PÁGINA DEL PLAN (encargo «Compra y dinero», 26 nov 2026; dibujos app-s4, web-2-plan-telefono y web-2-plan-compu). La misma en la app y en la web.
    Foto, promesa, «Para ti si…», chips, qué incluye, «El programa» con las fases cerradas y una línea de qué se trabaja, y el precio una sola vez.
    La semana de entrada YA NO se elige aquí: se elige después de pagar («¿Cuándo empiezas?»). Nunca «unos $X por semana».
-   WEB: «Comprar · $500 MXN» o «Suscribirme · $500 MXN al mes», azul.
-   APP (regla de Apple): nada lleva a pagar fuera. Con `compra_apple` apagado no hay botón; prendido, «Comprar con Apple» o «Suscribirme con Apple», con borde. */
+   GRATIS (versión 1, 21 dic 2026): «Gratis» y «Empezar gratis», igual en la web y en la app.
+   CON PRECIO, WEB: «Comprar · $500 MXN» o «Suscribirme · $500 MXN al mes», azul.
+   CON PRECIO, APP: «Actualiza la app». Esta versión no trae cobros; «Comprar con Apple» (`CompraConApple`) espera a la versión 2.
+   En la app lleva «Reportar» (regla 1.2 de Apple). */
 
 const semanasTexto = (n) => `${n} ${n === 1 ? 'semana' : 'semanas'}`;
 
@@ -54,42 +59,38 @@ function Fase({ f, desde, color }) {
 }
 
 /**
- * `enLaApp`: dentro del iPhone. `alComprar()` (web: abre el pago). `alComprarConApple()` (app con `compra_apple`). `alVerCoach()`, `alVolver()`. `comprando`: el botón gira.
+ * `enLaApp`: dentro del iPhone. `alEmpezar()`: «Empezar gratis»; `empezando`: el botón gira. `alComprar()` (web: abre el pago). `alComprada()`: pagó con Apple (versión 2).
+ * `alVerCoach()`, `alVolver()`. `propia`: el coach mira la suya desde Mi vitrina (sin botón ni «Reportar»).
  */
-export default function PaginaDelPlan({ usuario, slug, enLaApp = false, alComprar, alComprarConApple, alVerCoach, alVolver, comprando = false, error = null }) {
+export default function PaginaDelPlan({ usuario, slug, enLaApp = false, propia = false, alEmpezar, empezando = false, alComprar, alComprada, alVerCoach, alVolver, error: errorDeAfuera = null }) {
   const esCompu = useIsDesktop();
   const [plan, setPlan] = useState(undefined);
-  const [conApple, setConApple] = useState(false);
+  const [errorDeApple, setErrorDeApple] = useState(null);
+  const error = errorDeAfuera ?? errorDeApple;
   useEffect(() => {
     let vivo = true;
     leePlanPublico(usuario, slug).then((p) => { if (vivo) setPlan(p); }).catch(() => { if (vivo) setPlan(null); });
-    if (enLaApp) leeAjuste('compra_apple').then((v) => { if (vivo) setConApple(v); }).catch(() => {});
     return () => { vivo = false; };
-  }, [usuario, slug, enLaApp]);
+  }, [usuario, slug]);
 
   if (plan === undefined) return <Marco alVolver={alVolver}><div role="status" style={{ display: 'flex', justifyContent: 'center', padding: 48, color: KP.ink2 }}><Loader2 size={22} className="spin" /></div></Marco>;
-  if (plan === null) return <Aviso titulo="Este plan ya no está disponible" texto="Puede que su coach lo haya quitado de la venta." boton="Ver al coach" alTocar={alVerCoach ?? alVolver} />;
+  if (plan?.con_precio && enLaApp) return <ActualizaLaApp alVolver={alVolver} />;
+  if (plan === null || plan.con_precio) return <Aviso titulo="Este plan ya no está disponible" texto="Puede que su coach lo haya quitado." boton="Ver al coach" alTocar={alVerCoach ?? alVolver} />;
 
   const hoja = plan.hoja ?? [];
   const total = totalDeSemanas(hoja);
   const suelto = plan.contenido === 'clase' || plan.contenido === 'workout';
-  const membresia = plan.tipo === 'membresia';
+  const gratis = !!plan.gratis;
   const chips = chipsDelPlan(plan, total);
   const conEntrada = tieneEntrada({ contenido: plan.contenido, kind: plan.kind, fases: hoja });
   const nombre = primerNombre(plan.coach?.nombre);
-  const puedeVender = plan.ventas !== false;
   const desdes = hoja.reduce((xs, f, i) => [...xs, i === 0 ? 1 : xs[i - 1] + (hoja[i - 1].weekData ?? []).length], []);
 
-  const botonWeb = (
-    <Boton ancho cargando={comprando} deshabilitado={!puedeVender} onClick={alComprar}>
-      {!puedeVender ? 'Pronto podrás comprarlo' : membresia ? `Suscribirme · ${pesosMXN(plan.precio)} al mes` : `Comprar · ${pesosMXN(plan.precio)}`}
-    </Boton>
-  );
-  const botonApple = conApple && puedeVender ? ( // estilo-ok: botón con borde (dibujo app-s4: nada de azul lleno para comprar con Apple)
-    <Boton tipo="secundario" cargando={comprando} onClick={alComprarConApple} estilo={{ background: UI.tarjeta, border: `1.5px solid ${KP.lineHi}`, boxShadow: 'none', padding: '0 18px' }}>
-      {membresia ? 'Suscribirme con Apple' : 'Comprar con Apple'}
-    </Boton>
-  ) : null;
+  const enBarra = enLaApp && !esCompu; // en la barra de abajo de la app el botón va al lado de «Gratis»
+  let boton = null;
+  if (gratis && !propia) boton = <Boton ancho={!enBarra} cargando={empezando} onClick={alEmpezar} estilo={enBarra ? { padding: '0 26px' } : undefined}>Empezar gratis</Boton>;
+  else if (!gratis && enLaApp) boton = <BotonDeApple plan={plan} usuario={usuario} slug={slug} alComprada={alComprada} alFallar={setErrorDeApple} />;
+  else if (!gratis) boton = <BotonDeCompra plan={plan} alComprar={alComprar} />;
 
   const cuerpo = (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18, paddingBottom: esCompu ? 20 : 120 }}>
@@ -107,12 +108,7 @@ export default function PaginaDelPlan({ usuario, slug, enLaApp = false, alCompra
         <h1 style={{ margin: 0, fontSize: esCompu ? 36 : 30, fontWeight: 800, lineHeight: 1.12, letterSpacing: -0.6, overflowWrap: 'anywhere' }}>{plan.titulo}</h1>
         {plan.objetivo && <div style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.4, marginTop: 10 }}>{plan.objetivo}</div>}
         {plan.para_ti_si && <div style={{ fontSize: 15.5, fontWeight: 500, color: KP.ink2, marginTop: 4 }}>Para ti si {plan.para_ti_si}</div>}
-        {!enLaApp && !esCompu && (
-          <div style={{ marginTop: 14, display: 'flex', alignItems: 'baseline', gap: 6 }}>
-            <span style={{ fontSize: 24, fontWeight: 800, ...NUM_STYLE }}>{pesosMXN(plan.precio)}</span>
-            <span style={{ fontSize: 16, fontWeight: 500, color: KP.ink2 }}>{membresia ? 'al mes' : `· ${textoDeCobro(plan.tipo)}`}</span>
-          </div>
-        )}
+        {!enLaApp && !esCompu && <div style={{ marginTop: 14 }}>{gratis ? <Gratis tamano={24} /> : <PrecioEnLinea plan={plan} />}</div>}
       </div>
       {chips.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{chips.map((c) => <span key={c} style={{ padding: '8px 14px', borderRadius: 12, background: UI.tarjeta, fontSize: 15, fontWeight: 600 }}>{c}</span>)}</div>}
       {plan.descripcion && <div style={{ fontSize: 16, fontWeight: 500, lineHeight: 1.55, color: KP.ink2, whiteSpace: 'pre-wrap' }}>{plan.descripcion}</div>}
@@ -141,17 +137,13 @@ export default function PaginaDelPlan({ usuario, slug, enLaApp = false, alCompra
           <div style={{ background: UI.tarjeta, borderRadius: UI.rGrupo, boxShadow: UI.sombraGrupo, overflow: 'hidden' }}>
             {hoja.map((f, i) => <Fase key={f.id ?? i} f={f} desde={desdes[i]} color={['#34D399', '#A3E635', '#A78BFA', '#60A5FA', '#F59E0B'][i % 5]} />)}
           </div>
-          {conEntrada && <p style={{ margin: '10px 6px 0', fontSize: 14.5, fontWeight: 500, color: KP.ink2, lineHeight: 1.45 }}>¿Tu competencia es antes? Después de comprar pones tu fecha y entras en la semana que te toca.</p>}
+          {conEntrada && !gratis && <TuFechaDespues />}
         </section>
       )}
 
-      <div style={{ display: 'flex', gap: 10, fontSize: 15, fontWeight: 500, color: KP.ink2, lineHeight: 1.5 }}>
-        <ShieldCheck size={20} color={KP.mint} style={{ flexShrink: 0, marginTop: 2 }} />
-        {membresia
-          ? 'Cancelas cuando quieras: sigues con tu plan hasta el fin del mes que pagaste.'
-          : `Es tuyo para siempre. Si ${nombre} cambia el plan, tu versión no cambia. Lo puedes volver a empezar cuando quieras.`}
-      </div>
+      {!gratis && <LoQueTeLlevas plan={plan} nombre={nombre} />}
       {error && <div role="alert" style={{ padding: '10px 12px', borderRadius: 12, background: KP.dangerSoft, color: KP.danger, fontSize: 14.5, fontWeight: 700 }}>{error}</div>}
+      {enLaApp && !propia && <Reportar usuario={usuario} slug={slug} />}
     </div>
   );
 
@@ -172,11 +164,8 @@ export default function PaginaDelPlan({ usuario, slug, enLaApp = false, alCompra
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: 28, alignItems: 'start' }}>
             {cuerpo}
             <aside style={{ position: 'sticky', top: 20, background: UI.tarjeta, borderRadius: 24, padding: 22, boxShadow: '0 2px 12px rgba(17,19,24,0.07)', display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div>
-                <div style={{ fontSize: 34, fontWeight: 800, letterSpacing: -0.8, ...NUM_STYLE }}>{pesosMXN(plan.precio)}</div>
-                <div style={{ fontSize: 15, fontWeight: 500, color: KP.ink2 }}>{membresia ? 'al mes · cancelas cuando quieras' : 'pago único · es tuyo para siempre'}</div>
-              </div>
-              {enLaApp ? botonApple : botonWeb}
+              {gratis ? <Gratis tamano={34} /> : <PrecioGrande plan={plan} />}
+              {boton}
             </aside>
           </div>
         ) : cuerpo}
@@ -186,13 +175,10 @@ export default function PaginaDelPlan({ usuario, slug, enLaApp = false, alCompra
           <div style={{ maxWidth: 640, margin: '0 auto' }}>
             {enLaApp ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 22, fontWeight: 800, ...NUM_STYLE }}>{pesosMXN(plan.precio)}</div>
-                  <div style={{ fontSize: 14.5, fontWeight: 500, color: KP.ink2 }}>{textoDeCobro(plan.tipo)}</div>
-                </div>
-                {botonApple}
+                <div style={{ flex: 1 }}>{gratis ? <Gratis /> : <PrecioEnLinea plan={plan} tamano={22} chico={14.5} />}</div>
+                {boton}
               </div>
-            ) : botonWeb}
+            ) : boton}
           </div>
         </Fijo>
       )}

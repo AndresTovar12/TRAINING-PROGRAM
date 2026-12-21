@@ -27,6 +27,16 @@ Andrés las llama «TL Completa» y «Training Lab». Usa **esas mismas palabras
 - «Continuar con Apple» de las dos: Supabase → Apple → Client IDs = `com.traininglabapp.web,com.traininglabapp.app,com.traininglabapp.pruebas` (y así lo repone `apple-renovar.yml`).
 - Cada versión de TestFlight caduca a los 90 días. Los atletas usan Training Lab: hace falta un «publica» antes de que venza la última.
 
+## Versión 1: todo gratis, sin cobros en las apps (desde el 21 dic 2026)
+
+**Hasta la versión 2, ninguna de las dos apps trae cobros.** La versión 2 es otro encargo: no se construye hasta que Andrés lo pida. Detalle en `docs/version-1-todo-gratis.md`.
+
+- TL Completa y Training Lab están siempre en «Todo gratis» y no leen el interruptor «Etapa» del dueño (Panel → Monetización). Ese interruptor solo mueve la página web.
+- Las dos se arman con `VITE_SIN_COBROS=1`: ni la compra con Apple (StoreKit), ni «Tu compra», ni «Mis ganancias», ni «Pagos», ni Monetización.
+- El código de pagos no se borra. Una pantalla nueva de cobro se agrega a `FUERA_DE_LAS_APPS` (`vite.config.js`); un texto suelto va dentro de `!__SIN_COBROS__ && …`.
+- `scripts/revisa-sin-cobros.mjs` y un candado en los dos armados detienen la subida si algo de cobro se cuela.
+- `compra_apple` no se prende. `ventas_abiertas` lo mueve la etapa; nadie lo cambia a mano.
+
 ## Regla del servidor compartido (las dos apps usan el MISMO Supabase)
 
 Training Lab (la pública) puede ir semanas atrás de TL Completa, con atletas reales usándola. Por eso, desde el 17 dic 2026:

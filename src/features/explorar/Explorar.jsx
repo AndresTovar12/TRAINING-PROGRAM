@@ -7,20 +7,29 @@ import { entrenosRecientes } from '@/lib/entrenoLibreApi';
 import { coachesParaMostrar, deporteFavorito, deportesDelCoach, deportesQueSalen, desdeTexto, nombreDeDeporte, planesDeLosCoaches, planesTexto } from '@/lib/explorar';
 import { Avatar, BotonElegir, Buscador, Fila, Grupo, Segmentado } from '@/components/ui';
 import { enLaApp } from '@/lib/nativo';
-import { compraConApple } from '@/lib/compraApi';
+import { empezarGratis } from '@/lib/tiendaApi';
 import PaginaDelCoach from '@/features/tienda/PaginaDelCoach';
 import PaginaDelPlan from '@/features/tienda/PaginaDelPlan';
 import CuandoEmpiezas from '@/features/tienda/CuandoEmpiezas';
-import { pesosMXN, textoDeCobro } from '@/features/tienda/piezasDelPlan';
+import { CabezaDeCompra } from '@/features/tienda/CompraConApple';
+import { PrecioEnLinea } from '@/features/tienda/PrecioYCompra';
+import { Gratis } from '@/features/tienda/piezasDelPlan';
 
-/* EXPLORAR (12 oct 2026): para quien no tiene plan (o quiere otro): coaches con planes a la venta. Tocar algo abre su página pública (`/@usuario` o `/@usuario/plan`), la misma
-   que se comparte en Instagram. Mientras las ventas estén cerradas no hay a quién enseñar (la base devuelve una lista vacía) y dice que viene pronto.
-   Reestructura visual (15 oct 2026), como «Explorar» de las capturas de Andrés: buscador, «Disciplina ▾» (una lista, ya no fichas que se deslizan de lado), «Planes | Coaches»
-   y los planes en tarjetas con foto, precio y «Ver plan». Con el deporte que más ha entrenado primero, como antes. */
+/* EXPLORAR (12 oct 2026): para quien no tiene plan (o quiere otro): coaches con planes en su vitrina. Buscador, «Disciplina ▾», «Planes | Coaches», y el deporte que más ha
+   entrenado primero.
 
-/* «Compra y dinero» (26 nov 2026; dibujos app-s1 y app-s2): los planes en filas (foto, coach, nombre, promesa, precio) y los coaches con «desde $500».
-   DENTRO DE LA APP la página del coach y la del plan se abren aquí mismo, sin ir a la web (regla de Apple: nada lleva a pagar fuera); con `compra_apple` prendido el plan trae
-   «Comprar con Apple» y al pagar sale «¿Cuándo empiezas?». En la web, tocar algo abre la página pública (`/@usuario/plan`), donde se paga con tarjeta. */
+   VERSIÓN 1, TODO GRATIS (21 dic 2026, tablero «Explorar»): cada plan dice coach, nombre, cuánto dura y «Gratis». Los que tienen precio no salen, salvo en la web a quien le
+   toque según la «Etapa» (lo decide la base).
+
+   DENTRO DE LA APP la página del coach y la del plan se abren aquí mismo y «Empezar gratis» lleva a «¿Cuándo empiezas?». En la web, tocar algo abre la página pública
+   (`/@usuario/plan`). La compra con Apple (dibujos app-s1 y app-s2) espera a la versión 2: `CompraConApple` no entra en las apps. */
+
+/** «12 semanas · 3 días» · «Rutina semanal · 3 días». */
+const cuantoDura = (p) => [
+  p.kind === 'weekly' || p.contenido === 'rutina' ? 'Rutina semanal' : p.semanas > 0 ? `${p.semanas} ${p.semanas === 1 ? 'semana' : 'semanas'}` : null,
+  p.dias > 0 ? `${p.dias} ${p.dias === 1 ? 'día' : 'días'}` : null,
+].filter(Boolean).join(' · ');
+
 function FilaDePlan({ p, onClick }) {
   return (
     <button type="button" onClick={onClick} className="kp-press" style={{ display: 'flex', alignItems: 'center', gap: 14, width: '100%', background: UI.tarjeta, borderRadius: 22, border: 'none', padding: 14, textAlign: 'left', cursor: 'pointer', fontFamily: FONT, color: KP.ink, boxShadow: UI.sombraGrupo }}>
@@ -28,8 +37,8 @@ function FilaDePlan({ p, onClick }) {
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 14.5, fontWeight: 600, color: KP.ink2 }}><Avatar nombre={p.coach?.nombre} foto={p.coach?.foto} tamano={22} />{p.coach?.nombre}</span>
         <span style={{ fontSize: 18, fontWeight: 800, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{p.titulo}</span>
-        {p.objetivo && <span style={{ fontSize: 15, fontWeight: 500, color: KP.ink2, lineHeight: 1.35 }}>{p.objetivo}</span>}
-        <span style={{ marginTop: 2 }}><b style={{ fontSize: 17, fontWeight: 800 }}>{pesosMXN(p.precio)}</b><span style={{ fontSize: 14.5, fontWeight: 500, color: KP.ink2 }}>{p.tipo === 'membresia' ? ' al mes' : ` · ${textoDeCobro(p.tipo)}`}</span></span>
+        {cuantoDura(p) && <span style={{ fontSize: 15, fontWeight: 500, color: KP.ink2, lineHeight: 1.35 }}>{cuantoDura(p)}</span>}
+        <span style={{ marginTop: 2 }}>{p.gratis ? <Gratis tamano={17} /> : <PrecioEnLinea plan={p} tamano={17} chico={14.5} />}</span>
       </span>
       <ChevronRight size={20} color={KP.ink3} style={{ flexShrink: 0 }} />
     </button>
@@ -37,33 +46,24 @@ function FilaDePlan({ p, onClick }) {
 }
 
 /**
- * La capa de la página que se abre encima de Explorar: deja ver la barra de abajo (capa «subpagina») y se desliza entera. Lo de adentro guarda sus zonas
- * (la foto del coach llega hasta arriba); la franja tapa la hora cuando el contenido pasa por debajo.
+ * La página del coach o del plan encima de Explorar, a pantalla completa («ventana»); se desliza entera. Antes dejaba ver la barra de abajo, que escondía «Empezar gratis»,
+ * y la foto de la cuenta, que tapaba «Compartir» (21 dic 2026). Lo de adentro guarda sus zonas (la foto del coach llega hasta arriba); la franja tapa la hora cuando el
+ * contenido pasa por debajo.
  */
 function CapaDeLaPagina({ children }) {
-  return <PantallaCompleta capa="subpagina" zonas="ninguna" franja style={{ overflowY: 'auto', background: UI.fondo }}>{children}</PantallaCompleta>;
+  return <PantallaCompleta capa="ventana" zonas="ninguna" franja style={{ overflowY: 'auto', background: UI.fondo }}>{children}</PantallaCompleta>;
 }
 
-/** Dentro de la app: la página del coach o del plan encima de Explorar, y después de pagar con Apple, «¿Cuándo empiezas?». */
+/** Dentro de la app: la página del coach o del plan encima de Explorar, y al empezarlo, «¿Cuándo empiezas?». */
 function PaginaEnLaApp({ abierto, setAbierto }) {
-  const [comprando, setComprando] = useState(false);
+  const [empezando, setEmpezando] = useState(false);
   const [error, setError] = useState(null);
-  const [comprada, setComprada] = useState(null); // { id, titulo, coach, precio }
-  if (comprada) {
+  const [empezado, setEmpezado] = useState(null); // { id } · con precio (versión 2): { id, titulo, coach, precio }
+  if (empezado) {
     return (
       <CapaDeLaPagina>
         <div style={{ maxWidth: 560, margin: '0 auto', padding: 'calc(24px + var(--zona-arriba)) 16px calc(28px + var(--zona-abajo))' }}>
-          <CuandoEmpiezas
-            compraId={comprada.id}
-            cabeza={(
-              <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <h1 style={{ margin: '8px 0 0', fontSize: 32, fontWeight: 800, letterSpacing: -0.7 }}>Compra confirmada</h1>
-                <div style={{ fontSize: 17, fontWeight: 600, color: KP.ink2 }}>{[comprada.titulo, comprada.coach].filter(Boolean).join(' · ')}</div>
-                <div style={{ fontSize: 15.5, fontWeight: 500, color: KP.ink2 }}>Pagaste {pesosMXN(comprada.precio)} con Apple. Apple te manda el recibo.</div>
-              </div>
-            )}
-            alListo={() => window.location.assign('/')}
-          />
+          <CuandoEmpiezas compraId={empezado.id} cabeza={empezado.precio ? <CabezaDeCompra comprada={empezado} /> : undefined} alListo={() => window.location.assign('/')} />
         </div>
       </CapaDeLaPagina>
     );
@@ -71,19 +71,16 @@ function PaginaEnLaApp({ abierto, setAbierto }) {
   if (abierto.tipo === 'coach') {
     return <CapaDeLaPagina><PaginaDelCoach usuario={abierto.usuario} enLaApp alVolver={() => setAbierto(null)} alAbrirPlan={(slug) => setAbierto({ tipo: 'plan', usuario: abierto.usuario, slug, desdeCoach: true })} /></CapaDeLaPagina>;
   }
-  const compra = async () => {
-    setComprando(true);
+  const empieza = async () => {
+    setEmpezando(true);
     setError(null);
-    try {
-      const id = await compraConApple({ usuario: abierto.usuario, slug: abierto.slug });
-      if (id) setComprada({ id, titulo: abierto.plan?.titulo, coach: abierto.plan?.coach?.nombre, precio: abierto.plan?.precio });
-    } catch (e) { setError(e.message); }
-    setComprando(false);
+    try { setEmpezado({ id: await empezarGratis(abierto.usuario, abierto.slug) }); } catch (e) { setError(e.message); }
+    setEmpezando(false);
   };
   return (
     <CapaDeLaPagina>
       <PaginaDelPlan
-        usuario={abierto.usuario} slug={abierto.slug} enLaApp comprando={comprando} error={error} alComprarConApple={compra}
+        usuario={abierto.usuario} slug={abierto.slug} enLaApp empezando={empezando} error={error} alEmpezar={empieza} alComprada={setEmpezado}
         alVerCoach={() => setAbierto({ tipo: 'coach', usuario: abierto.usuario })} alVolver={() => setAbierto(abierto.desdeCoach ? { tipo: 'coach', usuario: abierto.usuario } : null)}
       />
     </CapaDeLaPagina>
@@ -91,7 +88,7 @@ function PaginaEnLaApp({ abierto, setAbierto }) {
 }
 
 export default function Explorar({ userId }) {
-  const [abierto, setAbierto] = useState(null); // dentro de la app: { tipo: 'coach' | 'plan', usuario, slug, plan }
+  const [abierto, setAbierto] = useState(null); // dentro de la app: { tipo: 'coach' | 'plan', usuario, slug }
   const app = enLaApp();
   const [coaches, setCoaches] = useState(undefined); // undefined = cargando
   const [favorito, setFavorito] = useState(null);
@@ -122,7 +119,7 @@ export default function Explorar({ userId }) {
           <Grupo>
             <div style={{ textAlign: 'center', padding: '40px 20px' }}>
               <span style={{ width: 56, height: 56, borderRadius: 18, background: KP.blueSoft, color: KP.blue, display: 'inline-grid', placeItems: 'center' }}><Compass size={26} /></span>
-              <div style={{ fontSize: 18, fontWeight: 800, color: KP.ink, marginTop: 14 }}>Pronto, coaches con planes para ti</div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: KP.ink, marginTop: 14 }}>Todavía no hay planes publicados</div>
             </div>
           </Grupo>
         )}
@@ -151,7 +148,7 @@ export default function Explorar({ userId }) {
                 {planes.map((p) => (
                   <FilaDePlan
                     key={`${p.coach.usuario}/${p.slug}`} p={p}
-                    onClick={() => (app ? setAbierto({ tipo: 'plan', usuario: p.coach.usuario, slug: p.slug, plan: p }) : window.location.assign(`/@${p.coach.usuario}/${p.slug}`))}
+                    onClick={() => (app ? setAbierto({ tipo: 'plan', usuario: p.coach.usuario, slug: p.slug }) : window.location.assign(`/@${p.coach.usuario}/${p.slug}`))}
                   />
                 ))}
               </div>

@@ -27,7 +27,7 @@ import HojaFlotante from '@/components/HojaFlotante';
  * Dos campos y un botón. El correo es cosa del cliente, no del coach: él no
  * tiene por qué saberlo ni tener que preguntárselo antes de poder trabajar.
  *
- * «INVITAR A UNA PERSONA» (7 dic 2026): además, qué incluye (chat y revisión de técnica, como al vender un plan en la vitrina) y, si quiere, un
+ * «INVITAR A UNA PERSONA» (7 dic 2026): además, qué incluye (chat y revisión de técnica, como al publicar un plan en la vitrina) y, si quiere, un
  * plan (programa o rutina de Mis planes). El plan se asigna DESPUÉS de crear al atleta, por el mismo camino que «Asignar de Mis planes»; si
  * falla, el atleta queda creado igual y se avisa.
  */
@@ -220,7 +220,7 @@ export default function AgregarAtleta({ onCerrar, onCreado, onSinLugares }) {
               {t('No hace falta su correo. En cuanto generes el link ya aparece en tu lista y puedes armarle el plan, aunque todavía no haya entrado.')}
             </p>
 
-            <GrupoIncluye valor={incluye} onCambio={setIncluye} pie="Son las mismas opciones que al vender un plan en la vitrina." />
+            <GrupoIncluye valor={incluye} onCambio={setIncluye} pie="Son las mismas opciones que al publicar un plan en la vitrina." />
             <Grupo titulo={t('Plan asignado')} pie="Siempre se asigna una copia.">
               <Fila
                 texto={plan ? plan.nombre : t('Sin plan por ahora')}

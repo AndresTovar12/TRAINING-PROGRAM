@@ -7,7 +7,8 @@ import { iniciaPagoIncrustado } from '@/lib/compraApi';
 import { sugerenciaDeCorreo } from '@/lib/reclamo';
 import { correoValido } from '@/lib/compraLista';
 import { Avatar } from '@/components/ui';
-import { loQueIncluye, pesosMXN, textoDeCobro } from './piezasDelPlan';
+import { loQueIncluye } from './piezasDelPlan';
+import { pesosMXN, textoDeCobro } from './PrecioYCompra';
 import { Fijo } from '@/components/PantallaCompleta';
 
 /* EL PAGO, DENTRO DE NUESTRA PÁGINA (encargo «Compra y dinero», 26 nov 2026; dibujos web-3-pago-telefono, web-3-pago-compu y web-cuenta-8-pago-con-sesion).

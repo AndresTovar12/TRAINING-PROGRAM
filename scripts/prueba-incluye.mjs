@@ -20,7 +20,7 @@ const compra = { atleta_id: A, coach_id: C, estado: 'activa', vitrina_planes: { 
 assert.deepEqual(incluyeDe({ atletaId: A, profesionalId: C, filas: [{ atleta_id: A, profesional_id: C, chat: false, tecnica: false, origen: 'invitacion' }], compras: [compra] }), { origen: 'compra', chat: true, tecnica: false });
 assert.equal(incluyeDe({ atletaId: A, profesionalId: C, filas: [], compras: [{ ...compra, estado: 'cancelada' }] }).origen, null, 'una compra que ya acabó no cuenta');
 assert.deepEqual(Object.keys(TEXTO_DE_ORIGEN), ['invitacion', 'codigo', 'compra']);
-assert.equal(TEXTO_DE_ORIGEN.compra, 'Compra en la vitrina');
+assert.equal(TEXTO_DE_ORIGEN.compra, 'Vitrina');
 
 // La cámara de técnica y «Mandar otro intento» (7 dic 2026, ronda 2): sin fila, sí; con la fila de ESE profesional en técnica apagada, no.
 const filas = [{ atleta_id: A, profesional_id: C, chat: true, tecnica: false, origen: 'codigo' }, { atleta_id: A, profesional_id: 'f1', chat: false, tecnica: false, origen: 'invitacion' }];

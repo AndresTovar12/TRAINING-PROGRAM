@@ -52,7 +52,12 @@ prueba('de quién es', () => {
   assert.equal(X.quienEnLaLista(coach, null), 'Andrés Tovar · coach');
   assert.equal(X.quienEnLaLista({ ...coach, profesional: null }, { full_name: 'Andrés Tovar' }), 'Andrés Tovar · coach');
   assert.equal(X.etiquetaDeLaTarjeta(fisio, null), 'Tu fisio · Ana Ruiz');
-  assert.equal(X.quienEnLaLista(pagado), 'Membresía · $349 al mes');
+  // De uno de la vitrina se dice de quién es; lo que paga, solo a quien le tocan los cobros y solo si lo pagó (versión 1, todo gratis).
+  const suyo = { ...pagado, profesional: { full_name: 'Laura Paz' } };
+  assert.equal(X.quienEnLaLista(suyo), 'De Laura Paz');
+  assert.equal(X.etiquetaDeLaTarjeta(suyo, null), 'De Laura Paz');
+  assert.equal(X.quienEnLaLista(suyo, null, true), 'Membresía · $349 al mes');
+  assert.equal(X.quienEnLaLista({ ...suyo, compra: { ...suyo.compra, precio: 0 } }, null, true), 'De Laura Paz');
   assert.equal(X.textoDeCompra({ ...compra, canceladaEn: 'x' }), 'Cancelada · la tienes hasta el 12 ene');
   assert.equal(X.textoDeCompra({ tipo: 'pago_unico' }), 'Tuyo para siempre');
 });
