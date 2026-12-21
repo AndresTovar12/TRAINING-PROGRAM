@@ -19,6 +19,7 @@ assert.equal(vistaPreviaDe({ ...plan, foto: null }, { usuario: 'beto', slug: 'pl
 assert.equal(vistaPreviaDe({ ...plan, precio: 0 }, { usuario: 'beto', slug: 'p' }).descripcion.startsWith('Gratis'), true);
 assert.equal(vistaPreviaDe(null, { usuario: 'beto', slug: 'p' }), null, 'sin plan, la página de siempre');
 assert.equal(vistaPreviaDe({}, { usuario: 'beto', slug: 'p' }), null);
+assert.equal(vistaPreviaDe({ con_precio: true }, { usuario: 'beto', slug: 'p' }), null, 'con precio y sin cobros abiertos: ni el precio ni el plan');
 const c = vistaPreviaDe({ nombre: 'Beto', bio: 'Entrenador', foto: 'https://x.test/c.jpg' }, { usuario: 'beto', slug: null });
 assert.equal(c.titulo, 'Beto en Training Lab');
 const largo = vistaPreviaDe({ ...plan, descripcion: 'x'.repeat(500) }, { usuario: 'beto', slug: 'p' });

@@ -7,7 +7,8 @@
 
    LA TARJETITA AL COMPARTIR UNA LIGA (auditoría p5, 24 oct 2026). Al pegar `app.traininglabapp.com/@coach/plan` en Instagram, WhatsApp o Facebook, sus robots leen la página SIN ejecutar la app, y en
    `index.html` no hay nada del plan: salía solo «Training Lab». Por eso las direcciones `/@usuario` y `/@usuario/plan` también pasan por aquí: se lee el plan público (la misma función de la base
-   que usa la página: `plan_publico` / `perfil_publico`) y se le ponen a `index.html` el título, la descripción, la foto y el precio. Si la base no contesta en 2 s o no existe, se sirve la página de siempre. */
+   que usa la página: `plan_vitrina` / `perfil_vitrina`) y se le ponen a `index.html` el título, la descripción, la foto y el precio. Si la base no contesta en 2 s o no existe, se sirve la página de siempre.
+   El precio obedece a la «Etapa» (versión 1, 21 dic 2026): mientras todo es gratis, la base no da los planes con precio y su liga sale sin tarjetita. */
 
 const MCP = 'https://ozwqqzrkgunrgxxwxmop.supabase.co/functions/v1/mcp';
 const API = 'https://ozwqqzrkgunrgxxwxmop.supabase.co/rest/v1/rpc';
@@ -36,7 +37,7 @@ const pesos = (n) => `$${Number(n).toLocaleString('es-MX')} MXN`;
 
 /**
  * Lo que se le dice a Instagram/WhatsApp/Facebook de una liga: título, descripción, foto y dirección, o `null` si no hay nada que decir.
- * `datos`: lo que contesta `plan_publico` (con `titulo`, `precio`, `tipo`, `foto`, `coach`…) o `perfil_publico` (con `nombre`, `bio`, `foto`…).
+ * `datos`: lo que contesta `plan_vitrina` (con `titulo`, `precio`, `tipo`, `foto`, `coach`…) o `perfil_vitrina` (con `nombre`, `bio`, `foto`…).
  */
 export function vistaPreviaDe(datos, { usuario, slug }) {
   if (!datos || typeof datos !== 'object') return null;
@@ -75,8 +76,8 @@ export function etiquetasDe(v) {
 }
 
 async function leeTienda(tienda) {
-  const cuerpo = tienda.slug ? { p_usuario: tienda.usuario, p_slug: tienda.slug } : { p_usuario: tienda.usuario };
-  const r = await fetch(`${API}/${tienda.slug ? 'plan_publico' : 'perfil_publico'}`, {
+  const cuerpo = { p_usuario: tienda.usuario, p_con_precio: true, ...(tienda.slug ? { p_slug: tienda.slug } : {}) };
+  const r = await fetch(`${API}/${tienda.slug ? 'plan_vitrina' : 'perfil_vitrina'}`, {
     method: 'POST', headers: { 'content-type': 'application/json', apikey: LLAVE_PUBLICA, authorization: `Bearer ${LLAVE_PUBLICA}` },
     body: JSON.stringify(cuerpo), signal: AbortSignal.timeout(2000),
   });
