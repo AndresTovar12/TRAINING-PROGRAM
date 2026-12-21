@@ -25,7 +25,7 @@ import { esInvitado, invitacionPendiente, marcaInvitado, olvidaInvitacionPendien
 import { correoPorConfirmarDe, cuentaNaciendo } from '@/features/inicio/cuentaNueva';
 import TrainingApp from '@/features/training/TrainingApp';
 import PermisoIA from '@/features/ia/PermisoIA';
-import { rutaDeTienda } from '@/lib/tiendaApi';
+import { ligaParaEmpezar, planPorEmpezar, rutaDeTienda } from '@/lib/tiendaApi';
 import { compraPendiente, ligaDeCompra } from '@/lib/compraApi';
 import { rutaDecodificada } from '@/lib/rutas';
 import { useCerrarSesion } from '@/lib/useCerrarSesion';
@@ -327,7 +327,7 @@ function CuentaDesactivada() {
 }
 
 // Se carga aparte: es de la tienda y solo la ve una vez el atleta nuevo de la web.
-const DescargaLaApp = lazy(() => import('@/features/tienda/CompraLista').then((m) => ({ default: m.DescargaLaApp })));
+const DescargaLaApp = lazy(() => import('@/features/tienda/Descarga').then((m) => ({ default: m.DescargaLaApp })));
 
 /** «Descarga la app» UNA vez, antes de su app, al atleta que acaba de crear su cuenta en la web (ver `lib/primeraDescarga.js`). */
 function PrimeraDescarga({ children }) {
@@ -557,11 +557,18 @@ export default function App() {
     window.location.replace(ligaDeCompra(compraPendiente()));
     return <Splash />;
   }
+  // Lo mismo con un plan gratis («Empezar gratis», 21 dic 2026): se regresa a ese plan para empezarlo.
+  if (user && !loading && window.location.pathname === '/' && planPorEmpezar()) {
+    window.location.replace(ligaParaEmpezar(planPorEmpezar()));
+    return <Splash />;
+  }
 
   // `/@algo` que no es una dirección válida de la tienda: se le dice, en vez de dejarlo caer en la pantalla de entrar.
   const tienda = rutaDeTienda(window.location.pathname) ?? (/^\/@/.test(rutaDecodificada(window.location.pathname)) ? { tipo: 'invalida' } : null);
   // La de «Listo» (después de pagar) se ve SIEMPRE: quien compró sin cuenta la estrena ahí con su inicio pendiente, y ese inicio no debe taparle cómo abrir o instalar la app.
-  if (tienda && (tienda.tipo === 'lista' || loading || !user || (profile && profile.perfil_completo !== false && !profile.inicio_paso))) {
+  // «Empezar gratis» igual: la cuenta acaba de nacer y su inicio va después de elegir cuándo empieza.
+  const empezando = tienda?.tipo === 'plan' && new URLSearchParams(window.location.search).get('empezar') === '1';
+  if (tienda && (tienda.tipo === 'lista' || empezando || loading || !user || (profile && profile.perfil_completo !== false && !profile.inicio_paso))) {
     return <Suspense fallback={<Splash />}><TiendaPublica ruta={tienda} /></Suspense>;
   }
 

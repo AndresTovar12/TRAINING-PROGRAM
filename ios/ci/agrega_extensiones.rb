@@ -21,8 +21,9 @@ def agrega_fuente(grupo, objetivo, nombre)
 end
 
 compartido = nil
+# VERSIÓN 1, SIN COBROS (21 dic 2026): `CompraApplePlugin.swift` (StoreKit) sigue en el repositorio pero NO se compila: es de la versión 2. Los dos armados revisan que no venga.
 # La carrera con mapa en Swift (Entrega 2, 10 dic 2026): el control, la pantalla, el mapa, el puente con la página y lo que publica fuera de la app.
-%w[EntrenoLiveActivity.swift EntrenoLivePlugin.swift EntrenoWatchPlugin.swift MovimientoPlugin.swift CarretePlugin.swift ComponeVideo.swift CompraApplePlugin.swift MainViewController.swift
+%w[EntrenoLiveActivity.swift EntrenoLivePlugin.swift EntrenoWatchPlugin.swift MovimientoPlugin.swift CarretePlugin.swift ComponeVideo.swift MainViewController.swift
    CarreraEnVivo.swift ModeloDePantalla.swift MapaDelTracker.swift VistasDeCarrera.swift PantallaDeCarreraNativa.swift CarreraPlugin.swift PublicaCarrera.swift].each do |n|
   ref = agrega_fuente(grupo_app, app, n)
   compartido = ref if n == 'EntrenoLiveActivity.swift'

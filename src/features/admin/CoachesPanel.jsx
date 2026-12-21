@@ -318,8 +318,8 @@ function BorrarCoach({ coach, otrosCoaches, master, onCancelar, onHecho }) {
 
             {hayVentas && (
               <div role="alert" style={{ background: 'rgba(220,38,38,0.08)', color: T.danger, borderRadius: 11, padding: '10px 12px', fontSize: 13, fontWeight: 700, lineHeight: 1.5 }}>
-                {nombre} ya vendió: tiene {plural(resumen.compras, 'compra', 'compras')} de personas que pagaron
-                {resumen.vitrina > 0 ? ` y ${plural(resumen.vitrina, 'plan', 'planes')} en su vitrina` : ''}. Eliminarlo las borraría con él.
+                {plural(resumen.compras, 'persona tiene', 'personas tienen')} planes de {nombre}
+                {resumen.vitrina > 0 ? ` (${plural(resumen.vitrina, 'plan', 'planes')} en su vitrina)` : ''}. Eliminarlo se los quitaría.
                 Mejor desactívalo (no se borra nada y se deshace) desde su ficha.
               </div>
             )}

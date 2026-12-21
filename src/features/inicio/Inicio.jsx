@@ -105,8 +105,9 @@ const USERNAME_RE = /^[a-zA-Z0-9_.]{3,30}$/;
 /* Los pasos que le faltan a ESTE perfil. Se calcula una vez al montar (ver `key` en App.jsx): si se recalculara en cada pintada, el paso «nombre»
    desaparecería en cuanto se guardara el nombre y el botón de atrás ya no sabría a dónde ir. Con el código del correo recién mandado, «Escribe el código»
    va primero (es la segunda mitad de «¿Tu correo?»). */
-function pasosDe(modo, perfil, esCoach, usuario) {
+function pasosDe(modo, perfil, esCoach, usuario, soloAtleta = false) {
   // «verifica» es «Escribe el código»: todavía sin cuenta, así que se regresa libre. La cuenta nace al salir de ahí con el código bueno.
+  if (modo === 'nuevo' && soloAtleta) return ['nombre', 'cuenta', 'correo', 'verifica'];
   if (modo === 'nuevo') return ['tipo', 'nombre', 'cuenta', 'correo', 'verifica'];
   if (modo === 'invitacion') return ['cuenta', 'correo', 'verifica'];
   if (modo === 'google') return ['tipo'];
@@ -323,8 +324,9 @@ export function CuentaEnCamino() {
 }
 
 /* `codigo`: el código de equipo de un link `?unirse=` (en 'nuevo' ya se usa al crear la cuenta; en 'retomar' llega puesto en «El código de tu entrenador»).
-   `onCodigoUsado` avisa cuando ya se usó, para que la app no vuelva a pedirlo. `invitacion`: en modo 'invitacion', `{ token, datos }` (`datos` de `verInvitacion`). */
-export default function Inicio({ modo = 'nuevo', codigo = '', onVolver, onCodigoUsado, invitacion = null }) {
+   `onCodigoUsado` avisa cuando ya se usó, para que la app no vuelva a pedirlo. `invitacion`: en modo 'invitacion', `{ token, datos }` (`datos` de `verInvitacion`).
+   `soloAtleta`: viene de «Empezar gratis»: ya se sabe que es atleta y no se le pregunta qué va a hacer. */
+export default function Inicio({ modo = 'nuevo', codigo = '', onVolver, onCodigoUsado, invitacion = null, soloAtleta = false }) {
   const { profile, user, signIn, signUp, signOut, updateProfile, refreshProfile, entrarConApple, entrarConGoogle, appleDisponible, googleDisponible } = useAuth();
   const { avisa } = useAviso();
   const compu = useIsWide();
@@ -333,14 +335,14 @@ export default function Inicio({ modo = 'nuevo', codigo = '', onVolver, onCodigo
   const [tipoDeGoogle] = useState(() => (modo === 'google' ? leeTipoPendiente() : null));
 
   // Lo de ANTES de la cuenta vive aquí; lo de después, en el perfil.
-  const [tipo, setTipo] = useState(modo === 'nuevo' && codigo ? 'atleta' : tipoDeGoogle);
+  const [tipo, setTipo] = useState(modo === 'nuevo' && (codigo || soloAtleta) ? 'atleta' : tipoDeGoogle);
   const [usuario, setUsuario] = useState('');
   const [clave, setClave] = useState('');
   const [clave2, setClave2] = useState('');   // «Confirma tu contraseña» (31 oct 2026)
   const [correo, setCorreo] = useState('');
 
   const esCoach = modo === 'nuevo' ? tipo === 'coach' : modo === 'invitacion' ? false : profile?.role === 'admin';
-  const [pasos] = useState(() => pasosDe(modo, profile, profile?.role === 'admin', user));
+  const [pasos] = useState(() => pasosDe(modo, profile, profile?.role === 'admin', user, soloAtleta));
   // El correo al que va el código: el último que se tecleó en esta pestaña (por «Cambiar correo») o, si la pestaña no se acuerda, el que el servidor tiene pendiente.
   const enEspera = () => codigoPendiente() || correoPorConfirmarDe(user);
   const [i, setI] = useState(() => {

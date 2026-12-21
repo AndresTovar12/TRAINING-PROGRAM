@@ -28,7 +28,7 @@ function HojaDeResultado({ r, planes, alCerrar, alGuardar }) {
         <Campo etiqueta="Qué logró" valor={x.titulo} onCambio={(v) => pon({ titulo: v })} marcador="+20 kg en sentadilla en 12 semanas" maxLength={120} />
         <Campo etiqueta="Quién (solo su nombre)" valor={x.atleta} onCambio={(v) => pon({ atleta: v })} marcador="Ana" maxLength={60} grande={false} />
         {planes.length > 0 && (
-          <Grupo titulo="Qué plan compró · opcional">
+          <Grupo titulo="Con qué plan · opcional">
             {[{ id: null, titulo: 'Ninguno' }, ...planes].map((p) => (
               <Fila key={p.id ?? 'no'} texto={p.titulo} valor={x.vitrina_plan_id === p.id ? '✓' : null} onClick={() => pon({ vitrina_plan_id: p.id })} />
             ))}
@@ -133,7 +133,7 @@ export default function TuPagina({ alCerrar }) {
           <Grupo titulo="Resultados de tus atletas" pie="Salen en tu página, debajo de tus planes.">
             {resultados.map((r) => (
               <Fila key={r.id} izquierda={<Avatar nombre={r.atleta || r.titulo} foto={r.foto_url} tamano={48} />} texto={r.titulo}
-                detalle={[r.atleta, planes.find((p) => p.id === r.vitrina_plan_id)?.titulo ? `compró ${planes.find((p) => p.id === r.vitrina_plan_id).titulo}` : null].filter(Boolean).join(' · ') || undefined}
+                detalle={[r.atleta, planes.find((p) => p.id === r.vitrina_plan_id)?.titulo ? planes.find((p) => p.id === r.vitrina_plan_id).titulo : null].filter(Boolean).join(' · ') || undefined}
                 onClick={() => setEditando(r)} />
             ))}
             <Fila izquierda={<span style={{ width: 44, height: 44, borderRadius: 13, background: KP.blueSoft, color: KP.blue, display: 'grid', placeItems: 'center' }}><Plus size={20} /></span>} texto="Agregar un resultado" tono="enlace" onClick={() => setEditando(null)} />

@@ -7,10 +7,10 @@ import { plural } from '@/lib/plural';
 import { LT, FONT } from '@/lib/theme';
 import { Grupo, Fila, IconoDeFila } from '@/components/ui';
 
-/* LA BIBLIOTECA DE CLASES, del lado de quien la compró («todas mis clases», 12 oct 2026; ver `docs/sql/2026-10-12-biblioteca-de-clases.sql`).
+/* LA BIBLIOTECA DE CLASES, del lado de quien la tiene («todas mis clases», 12 oct 2026; ver `docs/sql/2026-10-12-biblioteca-de-clases.sql`).
 
-   Es una membresía: da acceso a TODAS las clases de «Mis planes» de quien la vende, también las que agregue después. Llega por `programa-comprado` (`biblioteca.clases`) y solo con la
-   membresía al día; con la membresía vencida la lista viene vacía y aquí se dice cómo renovarla. Una clase se abre con el mismo reproductor de siempre (`TarjetaDeClase`).
+   Da acceso a TODAS las clases de «Mis planes» de quien la publica, también las que agregue después. Llega por `programa-comprado` (`biblioteca.clases`) y solo mientras está al día;
+   si se acabó, la lista viene vacía y aquí se dice cómo volver a tenerla (sin hablar de dinero: la misma pantalla sale en las apps). Una clase se abre con el mismo reproductor de siempre (`TarjetaDeClase`).
    `biblioteca`: { id, titulo, estado, clases: [{ id, nombre, descripcion, clase }], vendedor } (lo arma `PlanContext`). */
 
 const vigente = (b) => b.estado === 'activa' || b.estado === 'gracia';
@@ -22,8 +22,8 @@ export function TarjetaDeBiblioteca({ biblioteca, onAbrir }) {
     <Grupo>
       <Fila
         izquierda={<IconoDeFila><Library size={19} /></IconoDeFila>} texto={biblioteca.titulo}
-        detalle={vigente(biblioteca) ? plural(n, 'clase', 'clases') : 'Membresía vencida'}
-        valor={vigente(biblioteca) ? null : 'Renovar'} onClick={onAbrir}
+        detalle={vigente(biblioteca) ? plural(n, 'clase', 'clases') : 'Ya no la tienes'}
+        valor={vigente(biblioteca) ? null : 'Ver'} onClick={onAbrir}
       />
     </Grupo>
   );
@@ -51,8 +51,8 @@ export function HojaDeBiblioteca({ biblioteca, onCerrar }) {
         </div>
       ) : !vigente(biblioteca) ? (
         <div style={{ textAlign: 'center', padding: '28px 12px', fontFamily: FONT }}>
-          <div style={{ fontSize: 17, fontWeight: 800, color: LT.text }}>Tu membresía venció</div>
-          <div style={{ fontSize: 14.5, fontWeight: 600, color: LT.text2, lineHeight: 1.5, margin: '8px auto 0', maxWidth: 320 }}>Para volver a ver las clases, renuévala desde la página de {quien || 'tu instructora'}.</div>
+          <div style={{ fontSize: 17, fontWeight: 800, color: LT.text }}>Ya no tienes estas clases</div>
+          <div style={{ fontSize: 14.5, fontWeight: 600, color: LT.text2, lineHeight: 1.5, margin: '8px auto 0', maxWidth: 320 }}>Para volver a verlas, entra a la página de {quien || 'tu instructora'}.</div>
           {v?.usuario && (
             <a href={`/@${v.usuario}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 50, marginTop: 18, padding: '0 22px', borderRadius: 16, background: LT.blue, color: '#fff', fontWeight: 700, fontSize: 16, textDecoration: 'none' }}>Ir a su página</a>
           )}

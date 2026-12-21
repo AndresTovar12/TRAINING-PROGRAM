@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { CalendarDays, Check, ChevronLeft, Clock, Eye, EyeOff, Loader2, Lock, User } from 'lucide-react';
+import { ChevronLeft, Clock, Eye, EyeOff, Loader2, Lock, User } from 'lucide-react';
 import { FONT, KP, UI } from '@/lib/theme';
 import { useAuth } from '@/contexts/AuthContext';
-import { useIsDesktop } from '@/lib/useViewport';
 import BotonApple from '@/components/BotonApple';
 import BotonGoogle from '@/components/BotonGoogle';
 import AuthScreen from '@/features/auth/AuthScreen';
@@ -11,9 +10,8 @@ import {
   compraPendiente, creaCuentaDeCompra, datosDeEntrada, guardaCompraPendiente, leeCompra, olvidaCompraPendiente, reclamaCompra, reenviaLiga,
 } from '@/lib/compraApi';
 import { MENSAJES } from '@/lib/reclamo';
-import { diaLargo } from '@/lib/entradaAlPlan';
 import { Marco } from './PiezasDeTienda';
-import { URL_APP_STORE, INSIGNIA_APP_STORE } from '@/lib/appStore';
+import Descarga, { Encabezado, Tarjeta, conQueEntraA } from './Descarga';
 import CuandoEmpiezas from './CuandoEmpiezas';
 
 /* COMPRA CONFIRMADA (encargo «Compra y dinero», 26 nov 2026; dibujos web-4-listo-*, web-cuenta-4 a 8, web-5-cuando-* y web-6-descarga-*).
@@ -32,18 +30,6 @@ function llavesDeLaLiga() {
   return compraPendiente();
 }
 
-const Palomita = () => (
-  <div style={{ width: 84, height: 84, borderRadius: 26, background: KP.mintSoft, color: KP.mint, display: 'grid', placeItems: 'center', margin: '0 auto' }}><Check size={42} strokeWidth={3} /></div>
-);
-const Encabezado = ({ titulo, detalle, nota }) => (
-  <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 8, margin: '8px 0 6px' }}>
-    <Palomita />
-    <h1 style={{ margin: '10px 0 0', fontSize: 32, fontWeight: 800, letterSpacing: -0.7 }}>{titulo}</h1>
-    {detalle && <div style={{ fontSize: 17, fontWeight: 600, color: KP.ink2 }}>{detalle}</div>}
-    {nota && <div style={{ fontSize: 15.5, fontWeight: 500, color: KP.ink2 }}>{nota}</div>}
-  </div>
-);
-const Tarjeta = ({ children, estilo }) => <div style={{ background: UI.tarjeta, borderRadius: 22, boxShadow: UI.sombraGrupo, padding: 20, display: 'flex', flexDirection: 'column', gap: 12, ...estilo }}>{children}</div>;
 const Aviso = ({ icono, tono = 'amber', titulo, texto, children }) => (
   <Tarjeta estilo={{ alignItems: 'center', textAlign: 'center', padding: '28px 22px' }}>
     <div style={{ width: 76, height: 76, borderRadius: 24, background: KP[`${tono}Soft`], color: KP[tono], display: 'grid', placeItems: 'center' }}>{icono}</div>
@@ -95,38 +81,6 @@ function CreaUsuario({ llaves, alVolver, alCreada }) {
   );
 }
 
-/** Descarga la app (y en la compu, «Seguir en la web»). */
-function Descarga({ entrada, conQueEntra, alSeguirEnLaWeb }) {
-  const esCompu = useIsDesktop();
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <Encabezado titulo="Descarga la app" detalle="Ahí entrenas tu plan día a día." />
-      {entrada?.inicio && (
-        <Tarjeta estilo={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 }}>
-          <span style={{ width: 46, height: 46, borderRadius: 14, background: KP.blueSoft, color: KP.blue, display: 'grid', placeItems: 'center' }}><CalendarDays size={22} /></span>
-          <span><span style={{ display: 'block', fontSize: 17, fontWeight: 700 }}>Empiezas el {diaLargo(entrada.inicio)}</span>{entrada.total > 1 && <span style={{ display: 'block', fontSize: 15, fontWeight: 500, color: KP.ink2 }}>Semana {entrada.semana} de {entrada.total}</span>}</span>
-        </Tarjeta>
-      )}
-      <Tarjeta estilo={{ alignItems: 'center', textAlign: 'center', padding: '26px 20px' }}>
-        <a href={URL_APP_STORE} target="_blank" rel="noreferrer" aria-label="Descárgalo en el App Store">
-          <img src={INSIGNIA_APP_STORE} alt="Descárgalo en el App Store" style={{ height: 56, display: 'block' }} />
-        </a>
-        <div style={{ fontSize: 16, fontWeight: 500, color: KP.ink2, lineHeight: 1.5 }}>{conQueEntra}</div>
-      </Tarjeta>
-      {esCompu && <Boton tipo="secundario" ancho onClick={alSeguirEnLaWeb}>Seguir en la web</Boton>}
-    </div>
-  );
-}
-
-/* La misma «Descarga la app», sin cambiarle nada, para el atleta que acaba de crear su cuenta en la página web (7 dic 2026). Sale UNA vez: después de la
-   bienvenida, al tocar «Ir a mi app» (ver `PrimeraDescarga` en App.jsx). En la compu «Seguir en la web» la cierra. */
-export function DescargaLaApp({ alSeguirEnLaWeb }) {
-  const { user, profile } = useAuth();
-  const proveedor = user?.app_metadata?.provider;
-  const conQueEntra = proveedor === 'apple' ? 'Entra con Apple, igual que aquí. Tu plan ya está ahí.' : proveedor === 'google' ? 'Entra con Google, igual que aquí. Tu plan ya está ahí.' : `Entra con tu usuario${profile?.username ? ` @${profile.username}` : ''}. Tu plan ya está ahí.`;
-  return <Marco ancho={560}><div style={{ fontFamily: FONT, color: KP.ink }}><Descarga entrada={null} conQueEntra={conQueEntra} alSeguirEnLaWeb={alSeguirEnLaWeb} /></div></Marco>;
-}
-
 export default function CompraLista() {
   const { user, profile, loading } = useAuth();
   const [llaves] = useState(llavesDeLaLiga);
@@ -168,8 +122,7 @@ export default function CompraLista() {
   }, [compraId]);
 
   const detalle = c?.titulo ? [c.titulo, c.coach?.nombre].filter(Boolean).join(' · ') : null;
-  const proveedor = user?.app_metadata?.provider;
-  const conQueEntra = proveedor === 'apple' ? 'Entra con Apple, igual que aquí. Tu plan ya está ahí.' : proveedor === 'google' ? 'Entra con Google, igual que aquí. Tu plan ya está ahí.' : `Entra con tu usuario${profile?.username ? ` @${profile.username}` : ''}. Tu plan ya está ahí.`;
+  const conQueEntra = conQueEntraA(user, profile);
 
   if (paso === 'entrar' && !user) return <AuthScreen onVolver={() => setPaso('cuenta')} aviso={c?.titulo ? `${c.titulo} se guarda en la cuenta con la que entres.` : null} />;
 
@@ -181,7 +134,7 @@ export default function CompraLista() {
   } else if (error) {
     contenido = <Aviso icono={<Clock size={34} />} tono="danger" titulo="No se pudo guardar tu compra" texto={error} />;
   } else if (paso === 'cuando' && compraId) {
-    contenido = <CuandoEmpiezas compraId={compraId} cabeza={<Encabezado titulo="Compra confirmada" detalle={detalle} />} alListo={() => datosDeEntrada(compraId).then((d) => { setEntrada(d); setPaso('descarga'); })} />;
+    contenido = <CuandoEmpiezas compraId={compraId} cabeza={<Encabezado palomita titulo="Compra confirmada" detalle={detalle} />} alListo={() => datosDeEntrada(compraId).then((d) => { setEntrada(d); setPaso('descarga'); })} />;
   } else if (paso === 'descarga' && compraId) {
     contenido = <Descarga entrada={entrada} conQueEntra={conQueEntra} alSeguirEnLaWeb={() => window.location.assign('/')} />;
   } else if (c.reclamada && !c.es_tuya) {
@@ -207,7 +160,7 @@ export default function CompraLista() {
     const google = <BotonGoogle key="g" antes={antes} style={{ minHeight: 56, borderRadius: 17, fontSize: 17, background: '#fff', boxShadow: 'inset 0 0 0 1px #DADDE3' }} />;
     contenido = (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <Encabezado titulo="Compra confirmada" detalle={detalle} />
+        <Encabezado palomita titulo="Compra confirmada" detalle={detalle} />
         <Tarjeta>
           <div style={{ fontSize: 21, fontWeight: 800, textAlign: 'center', marginBottom: 4 }}>Crea tu cuenta para entrar a tu plan</div>
           {esAndroid() ? [google, apple] : [apple, google]}
