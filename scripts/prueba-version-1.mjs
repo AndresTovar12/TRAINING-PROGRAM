@@ -38,4 +38,9 @@ assert.match(comprar, /if \(probando && \(!uid \|\| !dePrueba\(usuario\) \|\| !\
 assert.match(comprar, /if \(probando && !dePrueba\(comprador\.username\)\) return cerrada\(\)/);
 assert.match(comprar, /if \(plan\.gratis\) return/);
 
+// La tarjetita de la liga (WhatsApp, Instagram) lee lo mismo que la página: sin cobros abiertos no dice precios.
+const tarjetita = lee('cloudflare/worker-app.js');
+assert.match(tarjetita, /'plan_vitrina' : 'perfil_vitrina'/);
+assert.doesNotMatch(tarjetita, /plan_publico|perfil_publico/);
+
 console.log('Versión 1: bien');
