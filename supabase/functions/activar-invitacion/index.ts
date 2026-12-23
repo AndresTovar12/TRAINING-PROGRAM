@@ -208,6 +208,8 @@ Deno.serve(async (req) => {
   if (!USERNAME_RE.test(username)) {
     return json({ error: 'El usuario debe tener 3-30 caracteres (letras, números, _ o .)' }, 400, origin)
   }
+  // «zz_…» es solo de las cuentas de prueba del dueño (la base también lo impide). Se dice antes de tocar la cuenta.
+  if (/^zz_/i.test(username)) return json({ error: 'Ese nombre de usuario no está disponible' }, 400, origin)
   if (password.length < 8) {
     return json({ error: 'La contraseña debe tener al menos 8 caracteres' }, 400, origin)
   }
@@ -354,6 +356,10 @@ async function reclamar(admin: any, req: Request, inv: any, relleno: any, origin
       return json({ error: 'No se pudo pasar a tu cuenta lo que tu entrenador ya te preparó. Inténtalo de nuevo.' }, 500, origin)
     }
   }
+
+  // Si este coach la había quitado (22 dic 2026), la invitación le vuelve a abrir sus planes gratis.
+  const { error: errVuelve } = await admin.from('atletas_quitados').delete().eq('coach_id', inv.coach_id).eq('atleta_id', nuevo.id)
+  if (errVuelve) console.error('atletas_quitados:', textoDeError(errVuelve))
 
   // 4. La invitación, usada.
   await admin.from('invitaciones').update({ usada_en: new Date().toISOString() }).eq('token', inv.token)

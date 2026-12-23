@@ -47,9 +47,16 @@ export async function leeReportesDeVitrina(limite = 100) {
 }
 
 /* EL PLAN QUE IBA A EMPEZAR SOBREVIVE A APPLE Y GOOGLE: al entrar con ellos la página se va y regresa a la raíz del sitio. Se anota antes de salir y `App.jsx` lo retoma.
-   Dura una hora: es de este momento. */
+   Dura una hora: es de este momento.
+
+   NINGUNA LIGA DA DE ALTA SOLA (22 dic 2026): esta nota, que solo se escribe al tocar «Empezar gratis», es la que deja pasar a `?empezar=1` (`tocoEmpezar`). Una liga
+   con `?empezar=1` que alguien mandó abre la página del plan. `enCurso` es lo mismo mientras no se recargue la página: el alta ya ocurrió (`yaEmpezo`) y siguen
+   «¿Cuándo empiezas?» y la descarga. */
 const LLAVE_PENDIENTE = 'tl:plan-por-empezar';
+const claveDelPlan = (usuario, slug) => `${usuario}/${slug}`.toLowerCase();
+let enCurso = null;
 export function guardaPlanPorEmpezar(usuario, slug) {
+  enCurso = claveDelPlan(usuario, slug);
   try { localStorage.setItem(LLAVE_PENDIENTE, JSON.stringify({ usuario, slug, t: Date.now() })); } catch { /* sin almacenamiento */ }
 }
 export function planPorEmpezar() {
@@ -58,7 +65,20 @@ export function planPorEmpezar() {
     return x?.usuario && x?.slug && Date.now() - Number(x.t) < 3600 * 1000 ? { usuario: x.usuario, slug: x.slug } : null;
   } catch { return null; }
 }
-export function olvidaPlanPorEmpezar() {
+/** ¿Tocó «Empezar gratis» de ESTE plan en este navegador? */
+export function tocoEmpezar(usuario, slug) {
+  const clave = claveDelPlan(usuario, slug);
+  const p = planPorEmpezar();
+  if (p && claveDelPlan(p.usuario, p.slug) === clave) enCurso = clave;
+  return enCurso === clave;
+}
+/** El servidor ya contestó: la nota se borra y lo que sigue en esta página continúa. */
+export function yaEmpezo() {
   try { localStorage.removeItem(LLAVE_PENDIENTE); } catch { /* nada */ }
+}
+/** Tocó «Volver»: aquí no ha empezado nada. */
+export function olvidaPlanPorEmpezar() {
+  enCurso = null;
+  yaEmpezo();
 }
 export const ligaParaEmpezar = ({ usuario, slug }) => `/@${usuario}/${slug}?empezar=1`;

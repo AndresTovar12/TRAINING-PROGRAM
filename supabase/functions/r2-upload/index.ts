@@ -83,6 +83,9 @@ const SEGUNDOS_DE_PERMISO = 6 * 3600
 
 const gb = (b: number) => `${(Math.round((b / 1e9) * 10) / 10).toLocaleString('es-MX')} GB`
 
+// Lo que las apps ya instaladas esperan en «espacio»: los mismos campos, sin limite.
+const SIN_LIMITE = { usado: 0, limite: null, clientes: 0, ilimitado: true, base: 0, por_cliente: 0 }
+
 // Un año, y sin volver a preguntar. Cada archivo se guarda con un nombre unico
 // que no se reutiliza nunca —editar una foto crea otro archivo, no pisa el
 // anterior— asi que no existe la version vieja que se pudiera quedar pegada.
@@ -214,13 +217,9 @@ Deno.serve(async (req) => {
   const id = crypto.randomUUID()
   const ruta = `${carpeta}/${id}.${ext}`
 
-  /* --- Espacio del coach ---------------------------------------------------
-   * Los videos se pagan por lo que pesan guardados. Cada coach tiene un espacio
-   * (10 GB y 7 GB mas por cada cliente que le paga; el dueno, sin limite): la
-   * regla vive en la base (`espacio_del_coach`, ver docs/sql/2026-10-11-espacio-de-videos.sql).
-   * Aqui se mira ANTES de dar el permiso, para que nadie suba 3 GB y se entere
-   * al final de que no cabian. Solo se frena un VIDEO: una foto pesa unos KB y
-   * nunca debe quedarse sin subir por esto (ni las portadas automaticas).
+  /* --- Cuanto pesa ---------------------------------------------------------
+   * Los videos no tienen limite total (22 dic 2026): solo el maximo por archivo. El peso se anota en
+   * `medios_peso`; de ahi sale «Almacenamiento», que solo ve el dueno (docs/espacio-de-videos.md).
    * `bytes` lo declara la app, pero el servidor NO se fia de el: lo firma como `Content-Length`
    * dentro del permiso (ver «Firmar el permiso»), y Cloudflare rechaza (403) cualquier subida cuyo
    * tamaño real sea distinto. Asi, lo que se anota aqui es lo maximo que puede entrar, y declarar
@@ -239,22 +238,12 @@ Deno.serve(async (req) => {
     }, 413, origin)
   }
   // Una foto pesa unos KB (la app la comprime antes de subirla). Sin este tope, alguien podria subir un "PNG" de 4 GB
-  // y quedarse sin pasar por el aviso de espacio, que solo mira videos.
+  // y no contaria como video.
   if (!tipo.startsWith('video/') && bytes > TOPE_IMAGEN_BYTES) {
     return json({
       codigo: 'archivo_muy_grande',
       error: `Esta imagen pesa ${gb(bytes)} y el máximo para fotos es ${gb(TOPE_IMAGEN_BYTES)}.`,
     }, 413, origin)
-  }
-  const { data: antes, error: errEspacio } = await admin.rpc('espacio_del_coach', { p_coach: usuario.user.id })
-  if (errEspacio) console.error('espacio_del_coach:', errEspacio.message) // no se bloquea una subida por un fallo de la cuenta
-  const espacio = antes as { usado: number; limite: number | null; clientes: number; ilimitado: boolean; base: number; por_cliente: number } | null
-  if (tipo.startsWith('video/') && espacio && espacio.limite !== null && espacio.usado + bytes > espacio.limite) {
-    return json({
-      codigo: 'sin_espacio',
-      error: `No te alcanza el espacio para este video: usaste ${gb(espacio.usado)} de ${gb(espacio.limite)} y este pesa ${gb(bytes)}. Borra videos que ya no uses; cada cliente que te pague te suma ${gb(espacio.por_cliente)}.`,
-      espacio,
-    }, 403, origin)
   }
   if (bytes > 0) {
     const { error: errPeso } = await admin.from('medios_peso').insert({ ruta, coach_id: usuario.user.id, bytes, tipo })
@@ -276,6 +265,6 @@ Deno.serve(async (req) => {
     subir_a: firmada.url,               // donde el navegador manda el archivo
     url_publica: `${PUBLICA}/${ruta}`,  // lo que se guarda en la base
     ruta,
-    espacio: espacio ? { ...espacio, usado: espacio.usado + bytes } : null, // para que la barra se actualice sin otra llamada
+    espacio: SIN_LIMITE, // las apps ya instaladas leen este campo
   }, 200, origin)
 })

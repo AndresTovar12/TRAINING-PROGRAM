@@ -3,7 +3,7 @@ import { Clock, Loader2 } from 'lucide-react';
 import { FONT, KP } from '@/lib/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { datosDeEntrada } from '@/lib/compraApi';
-import { empezarGratis, guardaPlanPorEmpezar, leePlanPublico, olvidaPlanPorEmpezar } from '@/lib/tiendaApi';
+import { empezarGratis, guardaPlanPorEmpezar, leePlanPublico, yaEmpezo } from '@/lib/tiendaApi';
 import BotonApple from '@/components/BotonApple';
 import BotonGoogle from '@/components/BotonGoogle';
 import AuthScreen from '@/features/auth/AuthScreen';
@@ -15,7 +15,7 @@ import CuandoEmpiezas from './CuandoEmpiezas';
 
 /* «EMPEZAR GRATIS» EN LA WEB (21 dic 2026, tablero «Entra con el link del coach»): la cuenta → ¿cuándo empiezas? → descarga la app. Sin ningún paso de pago.
    Con sesión se empieza de una vez. Sin sesión: Apple, Google, usuario y contraseña (el registro de siempre) o «Ya tengo cuenta»; el plan se anota antes, porque Apple y
-   Google sacan de la página y al volver `App.jsx` regresa aquí. Las preguntas del inicio (su edad, su reloj…) salen después, al abrir la app. */
+   Google sacan de la página y al volver `App.jsx` regresa aquí. Aquí solo se llega tocando «Empezar gratis» (`tocoEmpezar`), nunca por abrir una liga. Las preguntas del inicio (su edad, su reloj…) salen después, al abrir la app. */
 
 const esAndroid = () => /android/i.test(navigator.userAgent ?? '');
 
@@ -41,13 +41,13 @@ export default function EmpezarGratis({ usuario, slug, alVolver }) {
     (async () => {
       try {
         const id = await empezarGratis(usuario, slug);
-        olvidaPlanPorEmpezar();
+        yaEmpezo();
         // Quien ya había elegido cuándo empieza va directo a la app.
         const d = await datosDeEntrada(id).catch(() => null);
         setCompraId(id);
         setEntrada(d);
         setPaso(d?.elegida ? 'descarga' : 'cuando');
-      } catch (e) { olvidaPlanPorEmpezar(); setError(e.message); }
+      } catch (e) { yaEmpezo(); setError(e.message); }
     })();
   }, [uid, loading, usuario, slug]);
 
@@ -69,7 +69,8 @@ export default function EmpezarGratis({ usuario, slug, alVolver }) {
   } else if (plan === undefined || loading || (uid && !compraId)) {
     contenido = <div role="status" style={{ display: 'flex', justifyContent: 'center', padding: 48, color: KP.ink2 }}><Loader2 size={24} className="spin" /></div>;
   } else if (paso === 'cuando' && compraId) {
-    contenido = <CuandoEmpiezas compraId={compraId} alListo={async () => { setEntrada(await datosDeEntrada(compraId).catch(() => null)); setPaso('descarga'); window.scrollTo(0, 0); }} />;
+    const alaApp = () => { setPaso('descarga'); window.scrollTo(0, 0); };
+    contenido = <CuandoEmpiezas compraId={compraId} alCerrar={alaApp} alListo={async () => { setEntrada(await datosDeEntrada(compraId).catch(() => null)); alaApp(); }} />;
   } else if (paso === 'descarga' && compraId) {
     contenido = <Descarga entrada={entrada} conQueEntra={conQueEntraA(user, profile)} alSeguirEnLaWeb={() => window.location.assign('/')} />;
   } else {

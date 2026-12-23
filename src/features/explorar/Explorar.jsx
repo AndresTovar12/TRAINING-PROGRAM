@@ -63,7 +63,7 @@ function PaginaEnLaApp({ abierto, setAbierto }) {
     return (
       <CapaDeLaPagina>
         <div style={{ maxWidth: 560, margin: '0 auto', padding: 'calc(24px + var(--zona-arriba)) 16px calc(28px + var(--zona-abajo))' }}>
-          <CuandoEmpiezas compraId={empezado.id} cabeza={empezado.precio ? <CabezaDeCompra comprada={empezado} /> : undefined} alListo={() => window.location.assign('/')} />
+          <CuandoEmpiezas compraId={empezado.id} cabeza={empezado.precio ? <CabezaDeCompra comprada={empezado} /> : undefined} alListo={() => window.location.assign('/')} alCerrar={() => window.location.assign('/')} />
         </div>
       </CapaDeLaPagina>
     );

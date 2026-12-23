@@ -66,6 +66,14 @@ export async function guardaEntrada(compraId, { inicio, semana = 1, fechaMeta = 
   if (status !== 200 || !datos?.ok) throw falla(status, datos, 'No se pudo guardar. Inténtalo otra vez.');
 }
 
+/* CERRÓ «¿CUÁNDO EMPIEZAS?» CON LA ✕ (22 dic 2026): no se le vuelve a poner enfrente hasta que abra la app otra vez. En Mis planes lo elige cuando quiera. */
+const LLAVE_DESPUES = 'tl:entrada-despues';
+const paraDespues = () => { try { return JSON.parse(sessionStorage.getItem(LLAVE_DESPUES) ?? '[]'); } catch { return []; } };
+export const quedoParaDespues = (compraId) => paraDespues().includes(compraId);
+export function dejaParaDespues(compraId) {
+  try { sessionStorage.setItem(LLAVE_DESPUES, JSON.stringify([...new Set([...paraDespues(), compraId])])); } catch { /* sin almacenamiento */ }
+}
+
 /** «Crear usuario y contraseña» después de pagar: la cuenta nace con el correo del pago y ya con la compra. Devuelve el usuario con el que entra. */
 export async function creaCuentaDeCompra(llaves, { usuario, contrasena }) {
   const { status, datos } = await llama('compra-lista', { ...llaves, crear_cuenta: { usuario, contrasena } });

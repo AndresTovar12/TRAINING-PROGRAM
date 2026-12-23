@@ -234,12 +234,14 @@ Deno.serve(async (req) => {
      enseguida el codigo de 6 numeros (funcion `correo-de-la-cuenta`) y, con el codigo, queda puesto y confirmado de verdad.
      Excepcion: si quien llama es el DUEÑO con su sesion (el panel "crear coach"), el correo se acepta tal cual. */
   let confiable = false
+  let dueno: string | null = null
   const portador = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim()
   if (portador && portador !== (Deno.env.get('SUPABASE_ANON_KEY') ?? '')) {
     const { data: quien } = await admin.auth.getUser(portador)
     if (quien?.user) {
       const { data: pf } = await admin.from('profiles').select('is_owner, is_active').eq('id', quien.user.id).maybeSingle()
       confiable = pf?.is_owner === true && pf?.is_active !== false
+      if (confiable) dueno = quien.user.id
     }
   }
   /* «zz_…» es el prefijo de las cuentas de prueba del dueño (aparecen en su panel con la contraseña a la vista). Antes solo la app lo
@@ -361,6 +363,15 @@ Deno.serve(async (req) => {
         return json({ error: AVISO_LLENO, codigo: 'PROFESIONAL_LLENO' }, 409, origin)
       }
       return json({ error: `Se creó la cuenta pero falló su perfil: ${textoDeError(errPerfil)}` }, 400, origin)
+    }
+    // «zz_…»: la base nunca deja nacer una cuenta con ese prefijo; se lo pone aquí el dueño, con su sesión ya comprobada (22 dic 2026).
+    if (confiable && dueno && /^zz_/i.test(username)) {
+      const { error: errPrueba } = await admin.rpc('pon_usuario_de_prueba', { p_cuenta: userId, p_usuario: username, p_dueno: dueno })
+      if (errPrueba) {
+        console.error('pon_usuario_de_prueba falló:', textoDeError(errPrueba))
+        await admin.auth.admin.deleteUser(userId).catch(() => {}) // la cuenta acaba de nacer aquí mismo
+        return json({ error: 'No se pudo crear la cuenta de prueba. Inténtalo otra vez.' }, 400, origin)
+      }
     }
     // Se unió con el código o el usuario de su coach (7 dic 2026): guarda lo que incluye ese código EN ESTE MOMENTO (chat y técnica).
     if (coachId) {

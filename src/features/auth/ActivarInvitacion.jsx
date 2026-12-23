@@ -4,8 +4,9 @@ import { verInvitacion } from '@/lib/api';
 import { FONT, KP } from '@/lib/theme';
 import { useIsWide } from '@/lib/useViewport';
 import Puerta from '@/features/auth/Puerta';
+import AuthScreen from '@/features/auth/AuthScreen';
 import Inicio from '@/features/inicio/Inicio';
-import { guardaInvitacionPendiente } from '@/features/inicio/marcas';
+import { guardaInvitacionPendiente, olvidaInvitacionPendiente } from '@/features/inicio/marcas';
 
 /**
  * Lo que ve el atleta cuando abre el link que le mandó su entrenador.
@@ -17,7 +18,8 @@ import { guardaInvitacionPendiente } from '@/features/inicio/marcas';
  *   · Con Apple o Google: «Entra con Apple o Google y ya quedas con Carlos. Nada que llenar.» El link se guarda antes de salir (`marcas.js`) y, al volver
  *     con sesión, App.jsx lo reclama (`activar-invitacion`, modo `reclamar`): la cuenta nueva queda con su coach y lo que ya le preparó.
  *   · Con «Crear cuenta con usuario y contraseña»: el inicio en modo `invitacion` (usuario y contraseña, y el correo); la cuenta nace con `activar`.
- * Después, los dos siguen igual: «Sobre ti», el paso de Salud y la bienvenida.
+ *   · Con «Ya tengo cuenta» (22 dic 2026): entra con su usuario y App.jsx reclama igual. Es el camino del atleta que su coach había quitado y vuelve a invitar.
+ * Después, los dos primeros siguen igual: «Sobre ti», el paso de Salud y la bienvenida.
  */
 export default function ActivarInvitacion({ token, onSalir }) {
   const compu = useIsWide();
@@ -25,6 +27,7 @@ export default function ActivarInvitacion({ token, onSalir }) {
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState('');
   const [conUsuario, setConUsuario] = useState(false);
+  const [conCuenta, setConCuenta] = useState(false);
 
   useEffect(() => {
     let vivo = true;
@@ -37,6 +40,10 @@ export default function ActivarInvitacion({ token, onSalir }) {
 
   if (conUsuario && datos) {
     return <Inicio key="invitacion" modo="invitacion" invitacion={{ token, datos }} onVolver={() => setConUsuario(false)} />;
+  }
+
+  if (conCuenta && datos) {
+    return <AuthScreen empezar="usuario" aviso={datos.coach ? `${datos.coach} te invitó` : null} onVolver={() => { olvidaInvitacionPendiente(); setConCuenta(false); }} />;
   }
 
   const marco = (hijos) => (
@@ -84,6 +91,7 @@ export default function ActivarInvitacion({ token, onSalir }) {
       invitacion={datos}
       antes={() => guardaInvitacionPendiente(token)}
       onUsuario={() => setConUsuario(true)}
+      onYaTengo={() => { guardaInvitacionPendiente(token); setConCuenta(true); }}
     />,
   );
 }
