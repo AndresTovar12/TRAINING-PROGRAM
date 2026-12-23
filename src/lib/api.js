@@ -3,7 +3,6 @@ import { esperadasEstaSemana } from '@/lib/comoVa';
 import { dondeVaEnTexto } from '@/lib/vaEn';
 import { conIndice } from '@/lib/indiceDeVideo';
 import { TOPE_POR_ARCHIVO_MB, avisoSiEsMuyGrande } from '@/lib/espacio';
-import { anotaEspacio } from '@/lib/espacioApi';
 import { ErrorDeLimite, comoErrorDeLimite } from '@/lib/limiteDeAtletas';
 import { COLUMNAS_PERFIL } from '@/lib/perfilColumnas';
 import { escapaLike } from '@/lib/escapaLike';
@@ -433,17 +432,12 @@ export async function uploadExerciseMedia(file, kind = 'media', onAvance, { sinI
       apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
       Authorization: `Bearer ${token}`,
     },
-    // `bytes`: el servidor lo suma al espacio de videos del coach y, si no le cabe, no da el permiso (antes de gastar la subida).
+    // `bytes`: el servidor revisa el máximo por archivo antes de dar el permiso y anota cuánto pesa.
     body: JSON.stringify({ tipo: file.type, extension, carpeta, bytes: file.size }),
   }).then((r) => r.json().then((b) => ({ ok: r.ok, b })))
     .catch(() => ({ ok: false, b: { error: 'No se pudo contactar al servidor.' } }));
 
-  if (!permiso.ok) {
-    // «Sin espacio» trae el espacio tal como está: la barra se pone al día aunque la subida no haya ocurrido.
-    anotaEspacio(permiso.b?.espacio);
-    throw new Error(permiso.b?.error || 'No se pudo autorizar la subida.');
-  }
-  anotaEspacio(permiso.b.espacio);
+  if (!permiso.ok) throw new Error(permiso.b?.error || 'No se pudo autorizar la subida.');
 
   // Paso 2: mandar el archivo directo a Cloudflare
   await new Promise((listo, falla) => {
@@ -1480,6 +1474,10 @@ export const activarInvitacion = ({ token, username, password, email, genero, no
 
 /** Entró con Apple o Google desde el link: la cuenta nueva se queda con su coach y con lo que él ya le preparó (ver `activar-invitacion`, modo `reclamar`). */
 export const reclamarInvitacion = async (token) => invitacion({ token, modo: 'reclamar' }, await tokenDeAhora());
+
+/* UN ATLETA QUITADO VUELVE CON UNA INVITACIÓN PERSONAL (22 dic 2026), con su misma cuenta. `invitacionParaVolver`: `{ coach }` si ese link es para eso; si no, null. */
+export const invitacionParaVolver = (token) => llamar('invitacion_para_volver', { p_token: token });
+export const volverConInvitacion = (token) => llamar('volver_con_invitacion', { p_token: token });
 
 /* -------------------------------- Equipo -------------------------------- *
  * Cada atleta tiene su coach principal y, además, un equipo (fisio, etc.) que

@@ -43,4 +43,38 @@ const tarjetita = lee('cloudflare/worker-app.js');
 assert.match(tarjetita, /'plan_vitrina' : 'perfil_vitrina'/);
 assert.doesNotMatch(tarjetita, /plan_publico|perfil_publico/);
 
+/* ---- Ajustes del 22 dic 2026 ---- */
+// Un link con `?empezar=1` no da de alta: solo si en este navegador se tocó «Empezar gratis» de ESE plan.
+{
+  const guardado = new Map();
+  globalThis.localStorage = { getItem: (k) => guardado.get(k) ?? null, setItem: (k, v) => guardado.set(k, String(v)), removeItem: (k) => guardado.delete(k) };
+  const fuente = lee('src/lib/tiendaApi.js');
+  const desde = fuente.indexOf("const LLAVE_PENDIENTE");
+  const trozo = fuente.slice(desde, fuente.indexOf('\n}\n', fuente.indexOf('export function olvidaPlanPorEmpezar')) + 3);
+  const carga = () => import(`data:text/javascript,${encodeURIComponent(`${trozo}\n// ${Math.random()}`)}`); // otra carga = la página recargada
+  const a = await carga();
+  assert.equal(a.tocoEmpezar('laura', 'fuerza'), false, 'nadie lo ha tocado');
+  a.guardaPlanPorEmpezar('laura', 'fuerza');
+  assert.equal(a.tocoEmpezar('Laura', 'fuerza'), true);
+  assert.equal(a.tocoEmpezar('laura', 'otro'), false, 'solo ese plan');
+  const b = await carga();
+  assert.equal(b.tocoEmpezar('laura', 'fuerza'), true, 'volvió de Apple o Google: continúa');
+  b.yaEmpezo();
+  assert.equal(b.tocoEmpezar('laura', 'fuerza'), true, 'sigue «¿Cuándo empiezas?» en la misma página');
+  assert.equal((await carga()).tocoEmpezar('laura', 'fuerza'), false, 'después, el link ya no vale');
+  b.guardaPlanPorEmpezar('laura', 'fuerza');
+  b.olvidaPlanPorEmpezar();
+  assert.equal(b.tocoEmpezar('laura', 'fuerza'), false, '«Volver» lo olvida');
+}
+// «¿Cuándo empiezas?» siempre se puede cerrar y reintentar.
+const cuando = lee('src/features/tienda/CuandoEmpiezas.jsx');
+for (const t of ['No se pudo cargar tu plan', 'Revisa tu conexión a internet e inténtalo de nuevo.', 'Reintentar']) assert.ok(cuando.includes(t), t);
+for (const f of ['src/features/explorar/Explorar.jsx', 'src/features/tienda/EmpezarGratis.jsx', 'src/features/tienda/CompraLista.jsx']) assert.match(lee(f), /<CuandoEmpiezas .*alCerrar=/, `${f}: con salida`);
+// La base: el atleta quitado, los usuarios «zz_» y lo que solo ve el dueño.
+const ajustes = lee('docs/sql/2026-12-22-ajustes-version-1.sql');
+assert.match(ajustes, /Este plan no está disponible para tu cuenta\./);
+assert.match(ajustes, /Solo el administrador puede ver esto/);
+assert.match(ajustes, /profiles_usuario_de_prueba before insert or update on public\.profiles/);
+assert.doesNotMatch(ajustes, /^\s*drop /mi, 'en la base solo se agrega');
+
 console.log('Versión 1: bien');

@@ -134,7 +134,7 @@ export default function CompraLista() {
   } else if (error) {
     contenido = <Aviso icono={<Clock size={34} />} tono="danger" titulo="No se pudo guardar tu compra" texto={error} />;
   } else if (paso === 'cuando' && compraId) {
-    contenido = <CuandoEmpiezas compraId={compraId} cabeza={<Encabezado palomita titulo="Compra confirmada" detalle={detalle} />} alListo={() => datosDeEntrada(compraId).then((d) => { setEntrada(d); setPaso('descarga'); })} />;
+    contenido = <CuandoEmpiezas compraId={compraId} cabeza={<Encabezado palomita titulo="Compra confirmada" detalle={detalle} />} alCerrar={() => setPaso('descarga')} alListo={() => datosDeEntrada(compraId).then((d) => { setEntrada(d); setPaso('descarga'); })} />;
   } else if (paso === 'descarga' && compraId) {
     contenido = <Descarga entrada={entrada} conQueEntra={conQueEntra} alSeguirEnLaWeb={() => window.location.assign('/')} />;
   } else if (c.reclamada && !c.es_tuya) {

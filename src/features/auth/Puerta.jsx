@@ -20,7 +20,7 @@ import { DENTRO } from '@/lib/capas';
    Arriba, un mosaico de las fotos de la página de presentación que se mueve despacio y se desvanece hacia abajo; luego la marca y para qué es la app.
 
    `invitacion`: `{ nombre, coach, coach_oficio }` cuando se abrió el link de un entrenador (`ActivarInvitacion`): en vez de la marca, quién la invitó y su
-   nombre. `onUsuario`: «Usar usuario y contraseña» (o «Crear cuenta con usuario y contraseña» con invitación). `antes`: corre antes de salir a Apple o Google
+   nombre. `onUsuario`: «Usar usuario y contraseña» (o «Crear cuenta con usuario y contraseña» con invitación). `onYaTengo`: «Ya tengo cuenta», solo con invitación. `antes`: corre antes de salir a Apple o Google
    (la invitación guarda su link). `onVolver`: la flecha de arriba (la tienda, la compu). `aviso`: por qué se pide entrar (conectar la IA, la tienda). */
 
 const COLUMNAS = [[fotoFuerza, fotoYoga, fotoPista], [fotoPista, fotoBosu, fotoFuerza], [fotoAgilidad, fotoFuerza, fotoYoga]];
@@ -55,7 +55,7 @@ function Mosaico() {
   );
 }
 
-export default function Puerta({ invitacion = null, onUsuario, antes, onVolver, aviso, compu = false }) {
+export default function Puerta({ invitacion = null, onUsuario, onYaTengo, antes, onVolver, aviso, compu = false }) {
   const { googleDisponible } = useAuth();
   const nombreCoach = (invitacion?.coach || '').trim();
   const primerNombreCoach = nombreCoach.split(/\s+/)[0] || 'tu entrenador';
@@ -121,6 +121,14 @@ export default function Puerta({ invitacion = null, onUsuario, antes, onVolver, 
         >
           {invitacion ? 'Crear cuenta con ' : 'Usar '}<span style={{ color: KP.blue }}>usuario y contraseña</span>
         </button>
+        {onYaTengo && (
+          <button
+            type="button" onClick={onYaTengo}
+            style={{ border: 'none', background: 'none', color: KP.blue, fontFamily: FONT, fontSize: 15, fontWeight: 700, minHeight: 44, padding: 8, cursor: 'pointer', touchAction: 'manipulation' }}
+          >
+            Ya tengo cuenta
+          </button>
+        )}
         <p style={letraChica}>
           {invitacion ? 'Tu nombre y tu entrenador ya vienen puestos.' : googleDisponible ? 'Con Apple o Google entras o creas tu cuenta con el mismo botón.' : 'Con Apple entras o creas tu cuenta con el mismo botón.'}
         </p>
