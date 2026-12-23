@@ -41,3 +41,12 @@ En la página del plan y del coach, dentro de la app: `reportar_vitrina(usuario,
 El dueño los ve en Reportes, junto a los de Mensajes.
 
 Base: `docs/sql/2026-12-21-version-1-todo-gratis.sql`.
+
+## Ajustes del 22 dic 2026
+- **«¿Cuándo empiezas?» siempre con salida.** La ✕ la cierra y el plan se queda en Mis planes con «Elige cuándo empiezas». Si no carga, se reintenta. Quien ya tenía su fecha no la vuelve a ver.
+- **Un link no da de alta.** `?empezar=1` solo vale si en ese navegador se tocó «Empezar gratis» de ese plan (`tocoEmpezar`, dura una hora). Si no, abre la página del plan. «Volver» lo olvida.
+- **Un atleta quitado no vuelve solo.** `quitar_atleta_de_mi_lista` lo anota en `atletas_quitados` y `empezar_gratis` lo rechaza. Con el código del coach regresa a su lista, pero no a los planes gratis. Los reabre solo una invitación personal nueva, aceptada con su misma cuenta (`volver_con_invitacion`).
+- **Usuarios «zz_»**: la base no deja que nadie se ponga uno. Solo los crea el dueño, por `signup` (`pon_usuario_de_prueba`). Los que ya existen se quedan.
+- **Videos sin límite total** y sección «Almacenamiento» del dueño: `docs/espacio-de-videos.md`.
+
+Base: `docs/sql/2026-12-22-ajustes-version-1.sql`.

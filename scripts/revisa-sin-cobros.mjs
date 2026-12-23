@@ -18,6 +18,7 @@ const PROHIBIDO = [
   /plan(es)? comprad/i, /\bcompraste\b/i, /\bcompradores?\b activo/i, /[Mm]embres[ií]a(s)?[ .,»:]/, /Suscribirme/, /Suscripci/, /Mis ganancias/, /Monetizaci/, /Cobros abiertos/, /Probar cobros/,
   /Pagos de Apple/, /Retiros por SPEI/, /Cu[aá]nto cuesta/, /Pago [uú]nico/i, /Tarjeta y recibos/, /Historial y recibos/, /[\d}] al mes\b/, /Renovar[`"']/, /renovaciones/i, /reembols/i,
   /a la venta/i, /en venta/i, /se cobra/i, /seguir[aá]? cobrando/i, /precio m[ií]nimo/i, /Ponle precio/i, /\bMXN\b/,
+  /cliente que te pague/i, /L[ií]mites y dinero/i, /Comisi[oó]n de la app/i,
 ];
 
 // Las páginas legales (/privacidad, /terminos) son de la web: hablan de los planes que se compran ahí y la app no las abre.

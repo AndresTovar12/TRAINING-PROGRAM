@@ -8,6 +8,7 @@ import FotoDePlan from '@/components/FotoDePlan';
 import { Avatar, Boton, Fila, Grupo, TarjetaHeroe, BotonEnAzul } from '@/components/ui';
 import { Aviso } from '@/features/profile/piezas';
 import HojaDePlan from '@/features/profile/HojaDePlan';
+import { faltaElegir } from '@/features/tienda/CuandoEmpiezas';
 import PagosDelAtleta from '@/features/profile/PagosDelAtleta';
 import { FONT, KP } from '@/lib/theme';
 
@@ -52,7 +53,7 @@ export default function MisCompras({ onContinuar }) {
   const ahora = aLaVista.find((c) => c.avance.estado === 'en_curso' && c.tipo !== 'membresia') ?? aLaVista.find((c) => c.avance.estado === 'en_curso');
   const delCoach = programas.filter((p) => !p.comprado);
   const otroEnCurso = (c) => (ahora && ahora.compra_id !== c.compra_id ? ahora.titulo : null);
-  const comoVa = (c) => (c.guardada_en ? 'Guardado' : c.avance.estado === 'terminado' ? `Terminado el ${diaMes(c.avance.fin)}` : c.avance.estado === 'por_empezar' ? `Empieza el ${diaLargo(c.avance.empieza ?? hoy)}`
+  const comoVa = (c) => (c.guardada_en ? 'Guardado' : faltaElegir(c) ? 'Elige cuándo empiezas' : c.avance.estado === 'terminado' ? `Terminado el ${diaMes(c.avance.fin)}` : c.avance.estado === 'por_empezar' ? `Empieza el ${diaLargo(c.avance.empieza ?? hoy)}`
     : c.avance.total > 1 ? `En curso · semana ${c.avance.semana} de ${c.avance.total}` : 'En curso');
   const alEmpezarDeNuevo = (c) => setAbierta({ ...c, empezar: true });
 
