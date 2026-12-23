@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Loader2, X } from 'lucide-react';
 import { FONT, KP, UI } from '@/lib/theme';
 import HojaFlotante from '@/components/HojaFlotante';
 import { Boton } from '@/components/ui';
-import { datosDeEntrada, guardaEntrada } from '@/lib/compraApi';
+import { datosDeEntrada, dejaParaDespues, guardaEntrada } from '@/lib/compraApi';
 import {
   diaCorto, diaLargo, entradaParaFecha, finDelPlan, hoyLocal, lunesDe, opcionesDeInicio, rangoDeFechaMeta,
 } from '@/lib/entradaAlPlan';
@@ -11,7 +11,9 @@ import {
 /* ¿CUÁNDO EMPIEZAS? (encargo «Compra y dinero», 26 nov 2026; dibujos app-s6, app-s7 y web-5-cuando-*). Igual en la app y en la web, después de pagar y en «Volver a empezar».
    «Hoy, martes 24 · El lunes ya pasó; lo puedes hacer igual.» o «El lunes 30 de noviembre · Empiezas la semana completa.» (marcado). «Terminas el domingo 21 de febrero» y
    «Necesito terminar antes»: con su fecha entra en la semana que le toca, solo entre las que el coach permite, y contando desde el día de inicio ELEGIDO (`entradaAlPlan.js`).
-   Sin tocar nada, semana 1. En una clase, un workout, una rutina semanal o un plan de 1 semana solo se elige el día. */
+   Sin tocar nada, semana 1. En una clase, un workout, una rutina semanal o un plan de 1 semana solo se elige el día.
+   Siempre tiene salida (22 dic 2026): la ✕ (`alCerrar`; dentro de una hoja la pone la hoja) también está mientras carga y cuando falla, y si falla se reintenta. Quien ya
+   había elegido su fecha no la ve otra vez: se sigue de largo, salvo en «Volver a empezar» (`deNuevo`). */
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
@@ -60,10 +62,14 @@ const Marca = ({ activa }) => ( // estilo-ok: el círculo de una opción sin mar
 );
 
 /**
- * `compraId`. `cabeza`: lo de arriba («Compra confirmada…»), lo pone quien la usa. `alListo()`: ya guardó. `boton`: el texto si no es «Empezar el …» (p. ej. al volver a empezar).
+ * `compraId`. `cabeza`: lo de arriba («Compra confirmada…»), lo pone quien la usa. `alListo()`: ya guardó, o ya tenía su fecha. `alCerrar()`: tocó la ✕; el plan se queda
+ * en Mis planes y ahí elige después. `deNuevo`: pregunta aunque ya tenga fecha.
  */
-export default function CuandoEmpiezas({ compraId, cabeza = null, alListo, alCerrar = null }) {
-  const [d, setD] = useState(undefined);
+export default function CuandoEmpiezas({ compraId, cabeza = null, alListo, alCerrar = null, deNuevo = false }) {
+  const [d, setD] = useState(undefined); // undefined = cargando · null = no se pudo leer
+  const [intento, setIntento] = useState(0);
+  const sigue = useRef(alListo);
+  useEffect(() => { sigue.current = alListo; });
   const [error, setError] = useState(null);
   const hoy = hoyLocal();
   const opciones = useMemo(() => opcionesDeInicio(hoy), [hoy]);
@@ -75,12 +81,39 @@ export default function CuandoEmpiezas({ compraId, cabeza = null, alListo, alCer
 
   useEffect(() => {
     let vivo = true;
-    datosDeEntrada(compraId).then((x) => { if (vivo) setD(x); }).catch((e) => { if (vivo) { setD(null); setError(e.message); } });
+    datosDeEntrada(compraId)
+      .then((x) => {
+        if (!vivo) return;
+        if (x?.elegida && !deNuevo) sigue.current?.(); else setD(x ?? null);
+      })
+      .catch(() => { if (vivo) setD(null); });
     return () => { vivo = false; };
-  }, [compraId]);
+  }, [compraId, deNuevo, intento]);
 
-  if (d === undefined) return <div role="status" style={{ display: 'flex', justifyContent: 'center', padding: 48, color: KP.ink2 }}><Loader2 size={22} className="spin" /></div>;
-  if (d === null) return <div role="alert" style={{ padding: 20, fontFamily: FONT, color: KP.danger, fontWeight: 700 }}>{error}</div>;
+  const equis = alCerrar && (
+    <button
+      type="button" aria-label="Cerrar" onClick={() => { dejaParaDespues(compraId); alCerrar(); }}
+      style={{ width: 42, height: 42, borderRadius: 13, border: 'none', flexShrink: 0, marginLeft: 'auto', background: UI.relleno, color: KP.ink, display: 'grid', placeItems: 'center', cursor: 'pointer' }}
+    >
+      <X size={20} />
+    </button>
+  );
+  if (!d) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', fontFamily: FONT, color: KP.ink }}>
+        {equis}
+        {d === undefined ? (
+          <div role="status" aria-label="Cargando" style={{ display: 'flex', justifyContent: 'center', padding: 48, color: KP.ink2 }}><Loader2 size={22} className="spin" /></div>
+        ) : (
+          <div role="alert" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, textAlign: 'center', padding: '32px 12px' }}>
+            <div style={{ fontSize: 21, fontWeight: 800 }}>No se pudo cargar tu plan</div>
+            <div style={{ fontSize: 16, fontWeight: 500, color: KP.ink2, lineHeight: 1.45 }}>Revisa tu conexión a internet e inténtalo de nuevo.</div>
+            <Boton estilo={{ marginTop: 10 }} onClick={() => { setD(undefined); setIntento((n) => n + 1); }}>Reintentar</Boton>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const total = d.total || 1;
   const conEntrada = !!d.con_entrada;
@@ -106,7 +139,10 @@ export default function CuandoEmpiezas({ compraId, cabeza = null, alListo, alCer
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontFamily: FONT, color: KP.ink }}>
       {cabeza}
-      <h2 style={{ margin: '4px 4px 0', fontSize: 20, fontWeight: 800 }}>¿Cuándo empiezas?</h2>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '4px 4px 0' }}>
+        <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800 }}>¿Cuándo empiezas?</h2>
+        {equis}
+      </div>
       <div style={{ background: UI.tarjeta, borderRadius: UI.rTarjeta, boxShadow: UI.sombraGrupo, overflow: 'hidden' }}>
         {opciones.map((o, i) => (
           <button key={o.tipo} type="button" role="radio" aria-checked={inicio === o.fecha} onClick={() => setInicio(o.fecha)} style={{ ...fila, borderTop: i ? `1px solid ${UI.hilo}` : 'none' }}>
@@ -139,7 +175,6 @@ export default function CuandoEmpiezas({ compraId, cabeza = null, alListo, alCer
       <p style={{ margin: '0 6px', fontSize: 14.5, fontWeight: 500, color: KP.ink2 }}>Lo puedes cambiar después en Mis planes.</p>
       {error && <div role="alert" style={{ background: KP.dangerSoft, color: KP.danger, borderRadius: 14, padding: '12px 14px', fontSize: 15, fontWeight: 700 }}>{error}</div>}
       <Boton ancho cargando={guardando} onClick={guarda}>{empezar}</Boton>
-      {alCerrar && <Boton tipo="texto" onClick={alCerrar}>Ahora no</Boton>}
 
       {hoja && (
         <HojaFlotante titulo="¿Para qué fecha?" subtitulo="El día de tu competencia o de tu meta." onCerrar={() => setHoja(false)} ancho={460}>
@@ -159,5 +194,5 @@ export default function CuandoEmpiezas({ compraId, cabeza = null, alListo, alCer
   );
 }
 
-/** Para quien abre el plan sin haber elegido: si la compra es nueva y aún no eligió, sale esta pantalla (ver `MisPlanes` y la app). */
+/** Tiene el plan y todavía no elige cuándo empieza: en Mis planes se le ofrece elegirlo. */
 export const faltaElegir = (compra) => !!compra && !compra.entrada_elegida_en && ['activa', 'gracia'].includes(compra.estado);

@@ -5,7 +5,7 @@ import { useEsperaDeArranque } from '@/lib/useEsperaDeArranque';
 import { useAuth } from '@/contexts/AuthContext';
 import { enLaApp } from '@/lib/nativo';
 import { hayPrimeraDescarga, olvidaPrimeraDescarga } from '@/lib/primeraDescarga';
-import { reclamarInvitacion } from '@/lib/api';
+import { invitacionParaVolver, reclamarInvitacion, volverConInvitacion } from '@/lib/api';
 import { cargaPosters } from '@/lib/posters';
 import { AppStateProvider } from '@/contexts/AppStateContext';
 import { PalabrasProvider, usePalabras } from '@/contexts/PalabrasContext';
@@ -25,7 +25,7 @@ import { esInvitado, invitacionPendiente, marcaInvitado, olvidaInvitacionPendien
 import { correoPorConfirmarDe, cuentaNaciendo } from '@/features/inicio/cuentaNueva';
 import TrainingApp from '@/features/training/TrainingApp';
 import PermisoIA from '@/features/ia/PermisoIA';
-import { ligaParaEmpezar, planPorEmpezar, rutaDeTienda } from '@/lib/tiendaApi';
+import { ligaParaEmpezar, planPorEmpezar, rutaDeTienda, tocoEmpezar } from '@/lib/tiendaApi';
 import { compraPendiente, ligaDeCompra } from '@/lib/compraApi';
 import { rutaDecodificada } from '@/lib/rutas';
 import { useCerrarSesion } from '@/lib/useCerrarSesion';
@@ -388,6 +388,7 @@ function Entrada({ codigo, onCodigoUsado }) {
  * Volvió de Apple o Google desde el link de invitación (inicio nuevo, 30 oct 2026): esa entrada crea una cuenta nueva, así que aquí se reclama la invitación
  * (`activar-invitacion`, modo `reclamar`): la cuenta queda con su coach y con lo que él ya le preparó, y el inicio sigue en «Sobre ti». Si no se pudo (la
  * cuenta ya estaba armada, o el link ya no sirve), se dice por qué y se sigue con su cuenta o se sale.
+ * Si esa cuenta es la de un atleta que ese coach había quitado, vuelve con ella (22 dic 2026, `volver_con_invitacion`).
  */
 function ReclamaInvitacion({ token, onListo }) {
   const { signOut, refreshProfile } = useAuth();
@@ -397,9 +398,13 @@ function ReclamaInvitacion({ token, onListo }) {
     if (pedido.current) return;
     pedido.current = true;
     reclamarInvitacion(token)
+      .then(marcaInvitado)
+      .catch(async (e) => {
+        if (e.codigo !== 'CUENTA_LISTA' || !(await invitacionParaVolver(token).catch(() => null))) throw e;
+        await volverConInvitacion(token);
+      })
       .then(async () => {
         olvidaInvitacionPendiente();
-        marcaInvitado();
         await refreshProfile();
         onListo();
       })
@@ -432,9 +437,29 @@ function ReclamaInvitacion({ token, onListo }) {
  *
  * Le pasa a cualquiera que pruebe el link desde su propio navegador. Sin este
  * aviso la app lo mandaría a SU cuenta y parecería que el link está roto.
+ *
+ * Si su entrenador lo había quitado y lo vuelve a invitar (22 dic 2026), acepta aquí mismo con su cuenta de siempre.
  */
-function InvitacionConSesion({ onSalir }) {
-  const { signOut } = useAuth();
+function InvitacionConSesion({ token, onSalir }) {
+  const { signOut, refreshProfile } = useAuth();
+  const [vuelta, setVuelta] = useState(undefined); // undefined = preguntando · null = no es una vuelta · { coach }
+  const [aceptando, setAceptando] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let vivo = true;
+    invitacionParaVolver(token).catch(() => null).then((x) => { if (vivo) setVuelta(x ?? null); });
+    return () => { vivo = false; };
+  }, [token]);
+  const acepta = async () => {
+    setAceptando(true);
+    setError('');
+    try {
+      await volverConInvitacion(token);
+      await refreshProfile();
+      onSalir();
+    } catch (e) { setError(e.message || 'No se pudo usar la invitación.'); setAceptando(false); }
+  };
+  if (vuelta === undefined) return <Splash />;
   return (
     <div
       style={{
@@ -447,25 +472,29 @@ function InvitacionConSesion({ onSalir }) {
     >
       <div style={{ maxWidth: 380 }}>
         <h1 style={{ fontSize: 21, fontWeight: 800, color: KP.ink, margin: '0 0 8px', letterSpacing: -0.4 }}>
-          Ya tienes una sesión abierta
+          {vuelta ? `${vuelta.coach} te invitó otra vez` : 'Ya tienes una sesión abierta'}
         </h1>
         <p style={{ fontSize: 15, color: KP.ink2, lineHeight: 1.55, margin: 0, fontWeight: 500 }}>
-          Para usar esta invitación hay que salir de la cuenta actual. Nada se pierde:
-          vuelves a entrar cuando quieras.
+          {vuelta
+            ? 'Acepta con esta cuenta. Todo lo que ya entrenaste se queda.'
+            : 'Para usar esta invitación hay que salir de la cuenta actual. Nada se pierde: vuelves a entrar cuando quieras.'}
         </p>
+        {error && <p role="alert" style={{ fontSize: 15, color: KP.danger, lineHeight: 1.5, margin: '12px 0 0', fontWeight: 700 }}>{error}</p>}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%', maxWidth: 320 }}>
         <button
           type="button"
-          onClick={signOut}
+          onClick={vuelta ? acepta : signOut}
+          disabled={aceptando}
           className="kp-press"
           style={{
+            opacity: aceptando ? 0.6 : 1,
             padding: '14px 22px', borderRadius: 999, border: 'none',
             background: KP.blue, color: '#fff',
             cursor: 'pointer', fontFamily: FONT, fontSize: 15, fontWeight: 800, boxShadow: KP.shBtn,
           }}
         >
-          Salir y usar la invitación
+          {vuelta ? (aceptando ? 'Aceptando…' : 'Aceptar invitación') : 'Salir y usar la invitación'}
         </button>
         <button
           type="button"
@@ -476,7 +505,7 @@ function InvitacionConSesion({ onSalir }) {
             fontFamily: FONT, fontSize: 15, fontWeight: 700,
           }}
         >
-          Seguir con mi cuenta
+          {vuelta ? 'Ahora no' : 'Seguir con mi cuenta'}
         </button>
       </div>
     </div>
@@ -567,7 +596,7 @@ export default function App() {
   const tienda = rutaDeTienda(window.location.pathname) ?? (/^\/@/.test(rutaDecodificada(window.location.pathname)) ? { tipo: 'invalida' } : null);
   // La de «Listo» (después de pagar) se ve SIEMPRE: quien compró sin cuenta la estrena ahí con su inicio pendiente, y ese inicio no debe taparle cómo abrir o instalar la app.
   // «Empezar gratis» igual: la cuenta acaba de nacer y su inicio va después de elegir cuándo empieza.
-  const empezando = tienda?.tipo === 'plan' && new URLSearchParams(window.location.search).get('empezar') === '1';
+  const empezando = tienda?.tipo === 'plan' && new URLSearchParams(window.location.search).get('empezar') === '1' && tocoEmpezar(tienda.usuario, tienda.slug);
   if (tienda && (tienda.tipo === 'lista' || empezando || loading || !user || (profile && profile.perfil_completo !== false && !profile.inicio_paso))) {
     return <Suspense fallback={<Splash />}><TiendaPublica ruta={tienda} /></Suspense>;
   }
@@ -579,7 +608,7 @@ export default function App() {
 
   if (invitacion && !invitacionUsada) {
     if (loading) return <Splash />;
-    if (user) return <InvitacionConSesion onSalir={cierraInvitacion} />;
+    if (user) return <InvitacionConSesion token={invitacion} onSalir={cierraInvitacion} />;
     return <ActivarInvitacion token={invitacion} onSalir={cierraInvitacion} />;
   }
 

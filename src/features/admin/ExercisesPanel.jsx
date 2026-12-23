@@ -1462,8 +1462,7 @@ export default function ExercisesPanel({ viendoComo }) {
 
   return (
     <div>
-      {/* Sin barra de «Espacio de videos» (Andrés, 12 oct 2026: «los coaches ni se enteren ni sepan nada del almacenamiento»; auditoría p51). El tope sigue en la base y, si un
-          video no cabe, el aviso sale en el botón de subir; la cuenta del espacio es solo del dueño. `EspacioDeVideos` queda por si se vuelve a necesitar. */}
+      {/* El coach no ve nada sobre el espacio que ocupan sus videos (Andrés, 12 oct y 22 dic 2026): no hay límite, y la cuenta es solo del dueño (`Almacenamiento`). */}
       {/* Toolbar */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
         <div

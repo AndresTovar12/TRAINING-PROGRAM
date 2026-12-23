@@ -7,6 +7,7 @@
      · Apple le da a este iPhone una dirección para avisos («token») y se guarda con la cuenta (`registra_dispositivo`, tabla `dispositivos_push`);
      · al cerrar sesión se borra (`olvidaDispositivo`), para que quien entre después en este teléfono no reciba los avisos de la otra cuenta.
    Quien manda los avisos es el servidor (`supabase/functions/avisos-push`), cuando un entrenador crea o cambia el plan (`docs/sql/2026-12-01-avisos-push.sql`).
+   Al dueño le llega además la de «Almacenamiento», que al tocarla abre su sección (22 dic 2026, `alTocarUnAviso`).
 
    Ninguna promesa del complemento se resuelve con `.then` directo (la trampa de los plugins de Capacitor, ver `lib/tiempoLimite.js`): todo con tiempo límite. */
 
@@ -21,6 +22,21 @@ const leeToken = () => { try { return localStorage.getItem(LLAVE); } catch { ret
 const guardaToken = (t) => { try { if (t) localStorage.setItem(LLAVE, t); else localStorage.removeItem(LLAVE); } catch { /* sin almacenamiento */ } };
 
 let enCurso = null;
+
+/** `haz(datos)` cada vez que se toca una notificación del servidor (también la que abrió la app: iOS la guarda hasta que alguien escuche). Devuelve cómo dejar de escuchar. */
+export function alTocarUnAviso(haz) {
+  if (!enLaApp()) return () => {};
+  let quita = null;
+  let vivo = true;
+  (async () => {
+    try {
+      const { PushNotifications } = await import('@capacitor/push-notifications');
+      const oyente = await PushNotifications.addListener('pushNotificationActionPerformed', (a) => { if (vivo) haz(a?.notification?.data ?? {}); });
+      if (vivo) quita = () => oyente.remove(); else oyente.remove();
+    } catch { /* sin el complemento, la notificación solo abre la app */ }
+  })();
+  return () => { vivo = false; quita?.(); };
+}
 
 /** Deja este iPhone listo para recibir avisos de la cuenta que entró. Callado: si algo falla, se intenta la próxima vez que abra la app. */
 export function preparaAvisos() {

@@ -3,7 +3,7 @@
  *
  * Andrés: «entra a mi carpeta de Google Drive, saca estos videos y pónselos a estos ejercicios». Un agente (Claude Code, Codex, Hermes) junta
  * sus herramientas de Drive con las de Training Lab; aquí está la puerta para el archivo, por la MISMA ruta que usa la app:
- *   1. `pedir_subida` llama a la función `r2-upload` con la sesión del coach (los mismos topes, el mismo bucket, el mismo espacio de videos).
+ *   1. `pedir_subida` llama a la función `r2-upload` con la sesión del coach (el mismo máximo por archivo y el mismo bucket).
  *      Devuelve la dirección firmada para el PUT (vale 6 horas, como en la app) y la dirección pública que se guarda.
  *   2. El agente sube el archivo con PUT a esa dirección.
  *   3. `poner_medio_a_ejercicio` lo pone en el ejercicio como lo hace la app (`addExerciseMedia` → `exercise_media` con su propósito; la portada,
@@ -80,7 +80,7 @@ export function herramientasDeMedios(server: McpServer, quien: Quien) {
         if (grande) throw new Aviso(`«${a.nombre_archivo}»: ${grande}`)
         const extension = (String(a.nombre_archivo).split('.').pop() || (a.tipo === 'video' ? 'mp4' : 'jpg')).toLowerCase()
         const carpeta = a.tipo === 'foto' && a.para_portada ? 'covers' : 'media'
-        // La MISMA función que usa la app (`uploadExerciseMedia`): ella revisa el permiso, los topes y el espacio, y firma.
+        // La MISMA función que usa la app (`uploadExerciseMedia`): ella revisa el permiso y el máximo por archivo, y firma.
         const permiso = await llamarFuncion(quien, 'r2-upload', { tipo, extension, carpeta, bytes: Math.round(a.bytes) })
         resultados.push({ archivo: a.nombre_archivo, ejercicio: e.name, ok: true, subir_a: permiso.subir_a, url: permiso.url_publica, cabeceras: { 'Content-Type': tipo, 'Cache-Control': CACHE_ETERNO } })
       } catch (err) {

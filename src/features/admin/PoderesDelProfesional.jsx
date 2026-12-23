@@ -7,10 +7,12 @@ import { guardaPoderes, lugaresDe } from '@/lib/lugaresApi';
 import { COMISION_BASE_PORCIENTO, comisionATexto, comisionParaGuardar, etiquetaDeLugares, limiteParaGuardar, modoDeLimite } from '@/lib/limiteDeAtletas';
 
 /* LO QUE SOLO EL DUEÑO PUEDE FIJAR DE UN PROFESIONAL (14 oct 2026), en su ficha:
-   cuántos atletas a mano puede tener, qué comisión paga y si su vitrina está suspendida.
+   cuántos atletas a mano puede tener, qué comisión paga (solo en la web: las dos apps no hablan de dinero) y si su vitrina está suspendida.
 
    Andrés: «una atleta de la NFL pide más cuentas gratis»: el tope se sube aquí, sin tocar la base a mano.
    El profesional no puede cambiarse nada de esto: la base se lo niega (`guardar_campos_de_poder`). */
+
+const CON_COMISION = !__SIN_COBROS__;
 
 const chip = (activo) => ({
   minHeight: 40, padding: '0 14px', borderRadius: 999, cursor: 'pointer', fontFamily: FONT, fontSize: 13.5, fontWeight: 800,
@@ -42,14 +44,14 @@ export default function PoderesDelProfesional({ coach, onCambiado }) {
   const limite = limiteParaGuardar(modo, numero);
   const com = comisionParaGuardar(comision);
   const cambio = !limite.error && !com.error
-    && (limite.valor !== (coach.limite_atletas ?? null) || com.valor !== (coach.comision_especial === undefined ? null : coach.comision_especial));
+    && (limite.valor !== (coach.limite_atletas ?? null) || (CON_COMISION && com.valor !== (coach.comision_especial === undefined ? null : coach.comision_especial)));
 
   async function guarda() {
     if (limite.error || com.error) { setErr(limite.error || com.error); return; }
     setGuardando(true);
     setErr('');
     try {
-      const fila_ = await guardaPoderes(coach.id, { limite_atletas: limite.valor, comision_especial: com.valor });
+      const fila_ = await guardaPoderes(coach.id, { limite_atletas: limite.valor, ...(CON_COMISION ? { comision_especial: com.valor } : {}) });
       onCambiado?.(fila_);
       setGuardado(true);
       setTimeout(() => setGuardado(false), 1800);
@@ -83,7 +85,7 @@ export default function PoderesDelProfesional({ coach, onCambiado }) {
 
   return (
     <div style={{ marginTop: 20, paddingTop: 16, borderTop: `1px solid ${T.border}`, fontFamily: FONT }}>
-      <div style={{ ...etiquetaChica, marginBottom: 12 }}>Límites y dinero</div>
+      <div style={{ ...etiquetaChica, marginBottom: 12 }}>{__SIN_COBROS__ ? 'Límites' : 'Límites y dinero'}</div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div style={fila}>
@@ -104,7 +106,7 @@ export default function PoderesDelProfesional({ coach, onCambiado }) {
           )}
         </div>
 
-        <div style={fila}>
+        {!__SIN_COBROS__ && <div style={fila}>
           <span style={{ fontSize: 14, fontWeight: 800, color: T.text }}>Comisión de la app</span>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <button type="button" style={chip(comision.trim() === '')} onClick={() => setComision('')}>Normal ({COMISION_BASE_PORCIENTO} %)</button>
@@ -113,7 +115,7 @@ export default function PoderesDelProfesional({ coach, onCambiado }) {
               onChange={(e) => setComision(e.target.value)} style={{ ...campo, maxWidth: 130, fontSize: 16 }}
             />
           </div>
-        </div>
+        </div>}
 
         <button type="button" onClick={guarda} disabled={!cambio || guardando} style={{ ...botonPrincipal(!cambio || guardando), alignSelf: 'flex-start' }}>
           {guardando ? <Loader2 size={16} className="spin" /> : guardado ? <Check size={16} strokeWidth={3} /> : null}
