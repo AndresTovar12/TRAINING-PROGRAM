@@ -256,6 +256,8 @@ struct AvanceDelReloj: Codable {
     var hechos: [String: MarcaDelReloj]
     var saltados: [String: MarcaDelReloj]
     var extra: [String: Int]
+    /// Lo que estuvo en pausa (ms), para que el iPhone cuente el mismo tiempo (24 dic 2026).
+    var msEnPausa: Double? = nil
 }
 
 /// Lo que se hizo de una sesión del plan, con sus pasos tal como los tenía el reloj (si el plan cambió mientras, este entreno termina con su versión).
@@ -269,6 +271,8 @@ struct SesionHecha: Codable {
     var pasos: [PasoDelReloj]
     /// El resultado de cada Set con reloj, por su `claveFormato` (el iPhone lo pone en `formatos`, como si se hubiera anotado ahí).
     var formatos: [String: ResultadoDeSet]?
+    /// Empezó en el iPhone y el reloj lo siguió (24 dic 2026): es el mismo entreno que ya tiene el iPhone, no otra vez.
+    var delGuiado: Bool? = nil
 }
 
 /// Cuánta batería tenía el reloj al empezar y al terminar (0 a 1), y con qué ubicación: para medir lo que gasta la ubicación en silencio.

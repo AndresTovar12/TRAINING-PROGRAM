@@ -191,7 +191,9 @@ export default function PasoConGps({
   }, [ahora, fin, fase, atorado, pausadoDesde, distancia]);
   const llegue = () => { if (fin === AUTOMATICO) alCerrarConLlegue?.(); termina(distancia); };
   // En Automático sin «Llegué» (lo normal) o con él (se atoró): los botones de Manual.
-  const autoPuro = fin === AUTOMATICO && !atorado;
+  // Sin metros del reloj y sin que el teléfono avance (24 dic 2026), «Llegué» está desde el inicio: no se espera a los 15 s.
+  const nadieMide = interactiva && metrosDelReloj === null && distancia < 10;
+  const autoPuro = fin === AUTOMATICO && !atorado && !nadieMide;
   // El «Listo» del reloj, aquí: «Empezar» antes de salir y «Llegué» corriendo (en manual).
   useEffect(() => {
     if (!alReloj) return undefined;
@@ -248,12 +250,13 @@ export default function PasoConGps({
      chica abajo. Aquí sí va el ritmo, y avisa si vas lento contra lo que pidió el coach. */
   // Los botones (falla 1 de la auditoría del 4 dic): la regla vive en `lib/botonesDelTramo.js`; aquí solo se hace lo que dice cada uno.
   const conHoja = !!opciones;
-  const botones = botonesDelTramo({ fase, fin, atorado, pausado: !!pausadoDesde, lleno: fase === 'llego' && !!final, conHoja, conCambiar: !!onAnotar });
+  const botones = botonesDelTramo({ fase, fin, atorado: atorado || nadieMide, pausado: !!pausadoDesde, lleno: fase === 'llego' && !!final, conHoja, conCambiar: !!onAnotar });
   const hazAccion = (accion) => ({
     empezar: arranca,
     cancelar: () => setFase('antes'),
     seguirResultado: () => onTermina(final),
-    pausa: () => { if (!pausadoDesde) alternaPausa(); if (conHoja) setHojaPausa(true); },
+    // La hoja sale sola mientras esté en pausa: así, si se sigue desde el reloj o la pantalla bloqueada, se quita (24 dic 2026: se quedaba tapando «Llegué»).
+    pausa: () => { if (!pausadoDesde) alternaPausa(); },
     reanudar: alternaPausa,
     llegue,
     cambiar: () => onAnotar?.(final),
@@ -490,7 +493,7 @@ export default function PasoConGps({
       </div>
     );
     if (fase === 'cuenta') return (<BotonOscuro onClick={() => setFase('antes')}>Cancelar</BotonOscuro>);
-    return (<><BotonOscuro azul ancho onClick={() => { if (!pausadoDesde) alternaPausa(); setHojaPausa(true); }}>{pausadoDesde ? <><Play size={17} fill="#fff" /> Seguir</> : <><Pause size={17} fill="#fff" /> Pausar</>}</BotonOscuro>{fin === MANUAL && <BotonOscuro azul ancho onClick={llegue}><Check size={17} strokeWidth={3} /> Llegué</BotonOscuro>}</>);
+    return (<><BotonOscuro azul ancho onClick={() => { if (!pausadoDesde) alternaPausa(); }}>{pausadoDesde ? <><Play size={17} fill="#fff" /> Seguir</> : <><Pause size={17} fill="#fff" /> Pausar</>}</BotonOscuro>{fin === MANUAL && <BotonOscuro azul ancho onClick={llegue}><Check size={17} strokeWidth={3} /> Llegué</BotonOscuro>}</>);
   })();
   if (verMapa) {
     return (

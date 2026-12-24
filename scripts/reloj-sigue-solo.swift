@@ -105,4 +105,62 @@ do {
     let d = toqueDeLaMarca(e.hechos["d.0.1.0"]!, accion: "listo", clave: "d.0.1.0", id: "e1:d.0.1.0")
     ok("sin cambios, el toque va como siempre", Set(d.keys) == ["accion", "clave", "t", "id"])
 }
+// --- CON «TELÉFONO Y RELOJ» NUNCA SE TRABA (24 dic 2026): el reloj toma el entreno en el mismo punto, con su pausa ---
+let conTramo = try! JSONDecoder().decode(SesionDelReloj.self, from: Data(#"""
+{"id":"a|b","almacen":"a","llave":"b","nombre":"Series","hecha":false,"pasos":[{"c":"0.1.0","t":"e","n":"Plancha","seg":60,"tm":{"por":"tiempo"}},{"c":"d.0.1.0","t":"d","n":"","seg":90},{"c":"0.2.0","t":"e","n":"400 m","m":400,"tm":{"por":"distancia"}},{"c":"d.0.2.0","t":"d","n":"","seg":90},{"c":"0.3.0","t":"e","n":"Squat"}]}
+"""#.utf8))
+func base(_ s0: SesionDelReloj = conTramo) -> EntrenoGuardado {
+    EntrenoGuardado(id: "e2", modo: "sesion", inicio: s(0), enLibras: false, sesion: s0, otraVez: false, deporte: "correr", ubicacion: "no", delGuiado: true)
+}
+do {
+    var e = entrenoDelIphone(base(), LoDelIphone(clave: "d.0.1.0", pausadoMs: s(100), restanS: 40), ahora: s(400))!
+    ok("en pausa en un descanso: el reloj lo toma en pausa, con los 40 s que faltaban", e.pausadoEn == s(100) && e.descanso(ahora: s(400))?.restan == 40 && e.actual?.c == "d.0.1.0")
+    ok("y «Seguir» sí hace algo", loQueHace("seguir", boton: nil, en: e, ahora: s(400)) == .sigue)
+    e.reanuda(en: s(400))
+    ok("al seguir, el descanso acaba 40 s después", e.pausadoEn == nil && e.descanso(ahora: s(400))?.fin == s(440))
+    ok("el tiempo en pausa no cuenta", e.transcurrido(ahora: s(410)) == 110_000 && e.avance(fin: s(410)).msEnPausa == 300_000)
+}
+do {
+    let e = entrenoDelIphone(base(), LoDelIphone(clave: "d.0.1.0", finMs: s(150)), ahora: s(120))!
+    ok("un descanso corriendo acaba a la hora que ya tenía el iPhone", e.descanso(ahora: s(120))?.fin == s(150) && e.pausadoEn == nil)
+    ok("lo de antes queda hecho por el iPhone y no se manda", e.hechos["0.1.0"]?.iphone == true && e.avance(fin: s(130)).hechos.isEmpty)
+}
+do {
+    var e = entrenoDelIphone(base(), LoDelIphone(clave: "0.2.0", corridoMs: 45_000), ahora: s(300))!
+    ok("un tramo de 400 m a medias conserva su tiempo", e.desdeDelActual == s(255))
+    ok("«Llegué» lo marca", loQueHace("listo", boton: "Llegué", en: e, ahora: s(300)) == .marca)
+    ok("«Pausa» lo pausa", loQueHace("listo", boton: "Pausa", en: e, ahora: s(300)) == .pausa)
+    e.pausa(en: s(300))
+    ok("«Seguir» lo sigue", loQueHace("listo", boton: "Seguir", en: e, ahora: s(320)) == .sigue)
+    ok("«Terminar» termina y «Saltar» salta", loQueHace("terminar", boton: nil, en: e, ahora: s(320)) == .termina && loQueHace("siguiente", boton: nil, en: e, ahora: s(320)) == .salta)
+}
+do {
+    var e = entrenoDelIphone(base(), LoDelIphone(clave: "0.1.0"), ahora: s(5))!
+    ok("un paso por tiempo sin empezar: «Empezar» lo arranca", loQueHace("listo", boton: "Empezar", en: e, ahora: s(5)) == .empieza)
+    e = entrenoDelIphone(base(), LoDelIphone(clave: "0.1.0", finMs: s(65)), ahora: s(30))!
+    ok("ya corriendo, sigue desde donde iba (25 s)", e.corrido(de: e.actual!, ahora: s(30)) == 25_000)
+    e = entrenoDelIphone(base(), LoDelIphone(clave: "0.1.0", pausadoMs: s(30), restanS: 35), ahora: s(200))!
+    ok("en pausa, también (25 s, quieto)", e.corrido(de: e.actual!, ahora: s(200)) == 25_000)
+    ok("un tramo sin salir: «Empezar» no lo marca", loQueHace("listo", boton: "Empezar", en: entrenoDelIphone(base(), LoDelIphone(clave: "0.2.0"), ahora: s(5))!, ahora: s(5)) == .nada)
+    ok("un paso que no está en el reloj: no lo toma", entrenoDelIphone(base(), LoDelIphone(clave: "9.9"), ahora: s(5)) == nil)
+}
+do {
+    var e = entrenoDelIphone(base(), LoDelIphone(clave: "d.0.1.0", finMs: s(150)), ahora: s(100))!
+    var r = e.pausaConElIphone(enPausa: true, en: s(120), ahora: s(121))
+    ok("se pausa en el iPhone: el reloj también", r && e.pausadoEn == s(120) && e.descanso(ahora: s(200))?.restan == 30)
+    r = e.pausaConElIphone(enPausa: false, en: s(220), ahora: s(221))
+    ok("se sigue en el iPhone: el reloj también, con lo que faltaba", r && e.pausadoEn == nil && e.descanso(ahora: s(221))?.fin == s(250))
+    e.pausa(en: s(230))
+    r = e.pausaConElIphone(enPausa: false, en: s(220), ahora: s(231))
+    ok("lo último manda: un «seguir» viejo del iPhone no quita la pausa del reloj", !r && e.pausadoEn == s(230))
+    e.reanuda(en: s(240))
+    e.alargaConElIphone(clave: "d.0.1.0", fin: s(290), ahora: s(241))
+    ok("«+30 s» en el iPhone alarga el mismo descanso", e.descanso(ahora: s(241))?.fin == s(290))
+    e.alargaConElIphone(clave: "d.0.1.0", fin: s(260), ahora: s(242))
+    ok("y nunca lo acorta", e.descanso(ahora: s(242))?.fin == s(290))
+}
+do {
+    var e = solo()
+    ok("un descanso que la persona cortó en el iPhone sí avanza", llega(&e, "d.0.1.0", s(100), ahora: s(101)) && e.actual?.c == "0.2.0")
+}
 exit(fallas == 0 ? 0 : 1)

@@ -16,7 +16,7 @@
  */
 
 import { medida as infoMedida } from './medidas.js';
-import { leeAvance, marcaListo, masDescanso } from './entreno.js';
+import { cuentaDe, leeAvance, marcaListo, masDescanso, sigueDeLaPausa, vistaDelEntreno } from './entreno.js';
 import { exDataTrasListo } from './entrenoDatos.js';
 
 /** Los estados de la tarjeta. El naranja (descanso vencido) no es un estado que se mande: lo pinta el iPhone al pasar `finMs` (`staleDate`). */
@@ -302,7 +302,25 @@ export function avisoDelPasoPorTiempo(paso) {
 /* ------------------------------------------------------------------ */
 
 /**
- * Aplica al registro lo que el atleta tocó en la tarjeta con el teléfono bloqueado: `acciones` = `[{ accion: 'serieHecha'|'empezarYa'|'mas15', clave, t }]`,
+ * EN PAUSA (24 dic 2026, el botón ▶ de la tarjeta): cómo iban los tiempos JUSTO al pausar, `{ pausadaEn, descanso: { fin?, desde }, cuenta: { fin, desde } | null }`, o `null` si nada
+ * está en pausa. La tarjeta que sigue a la pausa se deja armada con esas horas; al tocar ▶ con el teléfono bloqueado, la parte nativa solo las corre lo que duró la pausa.
+ */
+export function tiemposAlPausar(plan, entreno, paso) {
+  const av = leeAvance(entreno);
+  const pausadaEn = av.enPausaDesde ?? av.pausas[paso?.clave] ?? null;
+  if (pausadaEn === null) return null;
+  const sinPausa = sigueDeLaPausa(plan, entreno, pausadaEn);
+  const d = vistaDelEntreno(plan, sinPausa, pausadaEn).descanso;
+  const c = cuentaDe(paso, sinPausa, pausadaEn);
+  return {
+    pausadaEn,
+    descanso: d ? { ...(d.fin && !d.vencido ? { fin: d.fin } : null), desde: d.desde } : null,
+    cuenta: c && !c.vencido ? { fin: c.fin, desde: c.desde } : null,
+  };
+}
+
+/**
+ * Aplica al registro lo que el atleta tocó en la tarjeta con el teléfono bloqueado: `acciones` = `[{ accion: 'serieHecha'|'empezarYa'|'mas15'|'seguir', clave, t }]`,
  * en el orden en que pasaron (las anota la parte nativa). Cada una con SU hora: la serie queda hecha cuando se tocó «✓», no cuando se abrió la app, y su
  * descanso empezó ahí (igual que en la tarjeta). «Que nunca se pierda una serie marcada desde la pantalla bloqueada.»
  *
@@ -319,6 +337,12 @@ export function aplicaAcciones(plan, registro, acciones, { kilosDe = () => null,
     const p = plan.pasos.find((x) => x.clave === a.clave);
     if (!p) continue;
     const av = leeAvance(r.entreno);
+    // ▶ en la tarjeta en pausa (24 dic 2026): sigue a la hora en que se tocó. Si la pausa de ahora empezó después, ese toque era de otra.
+    if (a.accion === 'seguir') {
+      const desde = av.enPausaDesde ?? av.pausas[p.clave];
+      if (desde !== undefined && desde <= t) r = { ...r, entreno: sigueDeLaPausa(plan, r.entreno, t) };
+      continue;
+    }
     if (a.accion === 'mas15') {
       if (p.tipo === 'descanso' && !av.hechos[p.clave]) r = { ...r, entreno: masDescanso(plan, r.entreno, 15) };
       continue;
