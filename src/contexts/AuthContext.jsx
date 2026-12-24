@@ -401,11 +401,12 @@ export function AuthProvider({ children }) {
   const refreshProfile = useCallback(async () => {
     const uid = session?.user?.id;
     if (!uid) return;
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('profiles')
       .select(COLUMNAS_PERFIL)
       .eq('id', uid)
       .maybeSingle();
+    if (error) return; // sin señal: se queda el que ya estaba
     setProfile(data ?? null);
   }, [session?.user?.id]);
 
