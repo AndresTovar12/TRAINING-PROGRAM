@@ -1,6 +1,7 @@
 import { Component } from 'react';
 import { Boton } from '@/components/ui';
 import { FONT, KP } from '@/lib/theme';
+import { anotaFalla } from '@/lib/fallasDeLaApp';
 
 /* La red de seguridad de toda la app (p86, 26 oct 2026). Antes, si una pieza de la app no cargaba o una pantalla fallaba al dibujarse, React desmontaba todo y la persona
    se quedaba con una pantalla en blanco, sin nada que tocar. Lo típico: se publica una versión nueva con la app ya abierta; las piezas viejas desaparecen del servidor y la
@@ -15,7 +16,10 @@ export default class LimiteDeError extends Component {
 
   static getDerivedStateFromError(error) { return { fallo: error }; }
 
-  componentDidCatch(error, info) { console.error('La app se detuvo', error, info?.componentStack); }
+  componentDidCatch(error, info) {
+    console.error('La app se detuvo', error, info?.componentStack);
+    anotaFalla({ tipo: 'pantalla', error });
+  }
 
   render() {
     const { fallo } = this.state;

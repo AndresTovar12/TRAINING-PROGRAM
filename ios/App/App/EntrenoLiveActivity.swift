@@ -105,6 +105,9 @@ public struct EntrenoAtributos: ActivityAttributes {
 /// El aviso que manda el botón redondo de la tarjeta de la carrera a la app (`EntrenoLivePlugin` lo pasa a la página como «accion»).
 public let avisoDeLaTarjeta = Notification.Name("tl.entreno.tarjeta")
 
+/// Lo que se tocó en la tarjeta de entreno (`accion`, `clave`, `t`), para el reloj (24 dic 2026): lo escucha `ReceptorDelReloj`, que solo existe en la app.
+public let toqueDeLaTarjeta = Notification.Name("tl.entreno.tarjeta.toque")
+
 /// El botón redondo de pausa (o de seguir) de la tarjeta de la carrera en la pantalla bloqueada. iOS corre esta acción dentro de la app (no en la extensión),
 /// así que solo avisa; la página pausa o reanuda y la tarjeta se actualiza sola con lo nuevo.
 @available(iOS 17.0, *)
@@ -145,6 +148,9 @@ public enum TarjetaNativa {
     static let llaveAcciones = "tl.tarjeta.acciones"
     static let llaveInicio = "tl.tarjeta.inicio"
     static let llaveSesion = "tl.tarjeta.sesion"
+    /// En pausa (24 dic 2026): la tarjeta que sigue al tocar ▶, con las horas de cuando se pausó, y a qué hora se pausó.
+    static let llaveAlSeguir = "tl.tarjeta.alSeguir"
+    static let llavePausadaEn = "tl.tarjeta.pausadaEn"
     /// Los avisos de 3 segundos (los mismos números que `src/lib/avisosNativos.js`: así uno reemplaza al otro).
     public static let avisoDeDescanso = "41001"
     public static let avisoDeCronometro = "41002"
@@ -154,8 +160,10 @@ public enum TarjetaNativa {
 
     /// La cola de la página (una lista de tarjetas ya armadas, en JSON) y la hora en que empezó el entreno (para los minutos del final).
     /// `sesion`: de qué sesión son los pasos (cada toque se anota con ella: la página solo aplica los de SU sesión).
-    public static func guardaCola(_ datos: Data?, inicioMs: Double?, sesion: String? = nil) {
+    /// `alSeguir` y `pausadaEn`: solo en pausa (ver `sigue`); sin ellas, se borra lo de una pausa anterior.
+    public static func guardaCola(_ datos: Data?, inicioMs: Double?, sesion: String? = nil, alSeguir: Data? = nil, pausadaEn: Double? = nil) {
         let d = UserDefaults.standard
+        if let a = alSeguir, let p = pausadaEn { d.set(a, forKey: llaveAlSeguir); d.set(p, forKey: llavePausadaEn) } else { d.removeObject(forKey: llaveAlSeguir) }
         if let datos = datos { d.set(datos, forKey: llaveCola) } else { d.removeObject(forKey: llaveCola) }
         if let i = inicioMs { d.set(i, forKey: llaveInicio) }
         if let s = sesion { d.set(s, forKey: llaveSesion) }
@@ -195,13 +203,14 @@ public enum TarjetaNativa {
     /// lo que pasa ya se ve en la tarjeta.
     static func programaAviso(_ e: EntrenoAtributos.ContentState) {
         let centro = UNUserNotificationCenter.current()
-        centro.removePendingNotificationRequests(withIdentifiers: [avisoDeDescanso])
-        guard let fin = e.finMs, e.estado == "descanso" else { return }
+        let id = e.estado == "descanso" ? avisoDeDescanso : avisoDeCronometro // un paso por tiempo que sigue de una pausa (24 dic 2026)
+        centro.removePendingNotificationRequests(withIdentifiers: [id])
+        guard let fin = e.finMs, e.estado == "descanso" || e.porTiempo == true else { return }
         let falta = (fin - adelanto) / 1000 - Date().timeIntervalSince1970
         guard falta > 1 else { return }
         let contenido = UNMutableNotificationContent()
         contenido.sound = UNNotificationSound(named: UNNotificationSoundName(sonido))
-        let pedido = UNNotificationRequest(identifier: avisoDeDescanso, content: contenido, trigger: UNTimeIntervalNotificationTrigger(timeInterval: falta, repeats: false))
+        let pedido = UNNotificationRequest(identifier: id, content: contenido, trigger: UNTimeIntervalNotificationTrigger(timeInterval: falta, repeats: false))
         centro.add(pedido)
     }
 
@@ -212,6 +221,7 @@ public enum TarjetaNativa {
         guard e.clave == clave else { return }
         let ahora = Date().timeIntervalSince1970 * 1000
         anota(accion, clave: clave, t: ahora)
+        NotificationCenter.default.post(name: toqueDeLaTarjeta, object: nil, userInfo: ["accion": accion, "clave": clave, "t": ahora])
 
         if accion == "mas15" {
             guard e.estado == "descanso", let fin = e.finMs else { return }
@@ -220,7 +230,69 @@ public enum TarjetaNativa {
             await viva.update(ActivityContent(state: e, staleDate: vence(e)))
             return
         }
+        if accion == "seguir" { await sigue(viva, ahora: ahora); return }
         guard accion == "serieHecha" || accion == "empezarYa" else { return }
+        await pasa(de: clave, viva: viva, ahora: ahora)
+    }
+
+    /* ▶ EN PAUSA (24 dic 2026). La página duerme, así que la tarjeta que sigue ya está guardada tal como iba al pausar. Seguir es correr todas sus horas (y las de la cola, y el
+       inicio del entreno) lo que duró la pausa: el descanso sigue con lo que le faltaba y el tiempo del entreno no cuenta la pausa. */
+    @discardableResult
+    private static func sigue(_ viva: Activity<EntrenoAtributos>, ahora: Double) async -> Bool {
+        let d = UserDefaults.standard
+        guard viva.content.state.tipo == "pausa", let datos = d.data(forKey: llaveAlSeguir),
+              let guardada = try? JSONDecoder().decode(EntrenoAtributos.ContentState.self, from: datos), guardada.clave == viva.content.state.clave else { return false }
+        let duro = max(0, ahora - d.double(forKey: llavePausadaEn))
+        let nueva = corrida(guardada, duro)
+        let inicio = d.double(forKey: llaveInicio)
+        guardaCola(try? JSONEncoder().encode(cola().map { corrida($0, duro) }), inicioMs: inicio > 0 ? inicio + duro : nil)
+        programaAviso(nueva)
+        await viva.update(ActivityContent(state: nueva, staleDate: vence(nueva)))
+        return true
+    }
+
+    private static func corrida(_ e: EntrenoAtributos.ContentState, _ ms: Double) -> EntrenoAtributos.ContentState {
+        var n = e
+        n.finMs = e.finMs.map { $0 + ms }
+        n.inicioMs = e.inicioMs.map { $0 + ms }
+        n.desdeMs = e.desdeMs.map { $0 + ms }
+        return n
+    }
+
+    /// «Pausa» o «Seguir» en el reloj con la app fuera de la vista (24 dic 2026): la tarjeta queda igual que él. No se anota: ese toque ya está guardado aparte.
+    public static func pausaConElReloj(_ pausa: Bool, clave: String, t: Double) async {
+        guard let viva = Activity<EntrenoAtributos>.activities.first(where: { $0.activityState == .active }), viva.content.state.clave == clave else { return }
+        let e = viva.content.state
+        let hora = min(t, Date().timeIntervalSince1970 * 1000)
+        if !pausa { await sigue(viva, ahora: hora); return }
+        guard e.estado == "serie" || e.estado == "descanso", e.abrir != true, let datos = try? JSONEncoder().encode(e) else { return }
+        let d = UserDefaults.standard
+        d.set(datos, forKey: llaveAlSeguir)
+        d.set(hora, forKey: llavePausadaEn)
+        quitaAvisos()
+        var quieta = EntrenoAtributos.ContentState(titulo: e.titulo, detalle: e.detalle.isEmpty ? "En pausa" : "En pausa · \(e.detalle)", tipo: "pausa")
+        quieta.clave = clave
+        await viva.update(ActivityContent(state: quieta, staleDate: nil))
+    }
+
+    /// Se marcó un paso en el reloj con la app fuera de la vista (24 dic 2026): la tarjeta avanza igual que con su propio botón, a la hora en que se tocó allá. No se
+    /// anota nada: el toque del reloj ya está guardado aparte. Si la tarjeta iba más adelante, no regresa.
+    public static func avanzaConElReloj(clave: String, t: Double) async {
+        guard let viva = Activity<EntrenoAtributos>.activities.first(where: { $0.activityState == .active }) else { return }
+        // Estaba en pausa y marcó en el reloj: ya está entrenando, así que primero sigue.
+        if viva.content.state.estado == nil {
+            guard viva.content.state.clave == clave, await sigue(viva, ahora: min(t, Date().timeIntervalSince1970 * 1000)) else { return }
+        }
+        if viva.content.state.clave != clave {
+            let lista = cola()
+            guard let suya = lista.firstIndex(where: { $0.clave == clave }) else { return }
+            if let esta = lista.firstIndex(where: { $0.clave == viva.content.state.clave }), esta >= suya { return }
+        }
+        await pasa(de: clave, viva: viva, ahora: min(t, Date().timeIntervalSince1970 * 1000))
+    }
+
+    /// Pone en la tarjeta lo que sigue del paso `clave`.
+    private static func pasa(de clave: String, viva: Activity<EntrenoAtributos>, ahora: Double) async {
         quitaAvisos()
         let lista = cola()
         let i = lista.firstIndex(where: { $0.clave == clave })
@@ -253,7 +325,7 @@ public enum TarjetaNativa {
     }
 }
 
-/// Los botones de la tarjeta de entreno: «✓» (serieHecha), «+15» (mas15) y «›» (empezarYa). Ver `TarjetaNativa`.
+/// Los botones de la tarjeta de entreno: «✓» (serieHecha), «+15» (mas15), «›» (empezarYa) y, en pausa, «▶» (seguir). Ver `TarjetaNativa`.
 @available(iOS 17.0, *)
 public struct BotonDelEntreno: LiveActivityIntent {
     public static var title: LocalizedStringResource = "Botón del entreno"

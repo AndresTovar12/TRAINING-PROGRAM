@@ -55,6 +55,10 @@ struct EntrenoGuardado: Codable {
     var delGuiado: Bool?
     /// Cuándo tocó «Deshacer» por última vez (ms): una marca del iPhone de antes de esa hora ya no cuenta (si no, volvería a marcar lo que deshizo).
     var deshechoEn: Double?
+    /// Cuándo se pausó o se siguió por última vez, aquí o en el iPhone (24 dic 2026): si los dos no coinciden, manda lo último que tocó la persona.
+    var pausaT: Double?
+    /// Lo que llevaba en pausa el entreno cuando empezó a medir el paso por distancia (24 dic 2026): el tiempo del tramo no cuenta sus pausas.
+    var pausasAlEmpezarPaso: Double?
 
     // MARK: Los pasos
 
@@ -235,6 +239,26 @@ struct EntrenoGuardado: Codable {
         clavePasoConMetros = nil
     }
 
+    /// Salta solo el paso que toca (y los descansos que le seguían), como «Siguiente» en el iPhone (`saltaPaso`).
+    mutating func saltaElPaso(en ahora: Double) {
+        guard let i = indiceActual else { return }
+        if pasos[i].esDescanso { listo(en: ahora); return }
+        saltados[pasos[i].c] = MarcaDelReloj(t: ahora, n: nombreCorto(pasos[i]), reps: nil, kg: nil, seg: nil, p: nil)
+        var j = i + 1
+        while j < pasos.count && pasos[j].esDescanso && marca(de: pasos[j]) == nil {
+            hechos[pasos[j].c] = MarcaDelReloj(t: ahora, n: nil, reps: nil, kg: nil, seg: nil, p: nil)
+            j += 1
+        }
+        metrosAlEmpezarPaso = nil
+        clavePasoConMetros = nil
+    }
+
+    /// Los segundos que llevó el paso por distancia que toca, sin lo que estuvo en pausa.
+    func segundosDelTramo(ahora: Double) -> Int {
+        let enPausa = max(0, pausas - (pausasAlEmpezarPaso ?? pausas)) + (pausadoEn.map { max(0, ahora - $0) } ?? 0)
+        return Int((max(0, ahora - desdeDelActual - enPausa) / 1000).rounded())
+    }
+
     /// «Deshacer el último Listo»: el último paso hecho (y los descansos que le siguieron) vuelve a estar pendiente, con lo que tuviera a medias.
     /// Devuelve la clave del paso que se deshizo, o `nil` si no había ninguno.
     @discardableResult
@@ -295,6 +319,7 @@ struct EntrenoGuardado: Codable {
     mutating func pausa(en ahora: Double) {
         guard pausadoEn == nil else { return }
         pausadoEn = ahora
+        pausaT = ahora
     }
 
     /// Reanudar: si se pausó en un descanso, el descanso se alarga lo que duró la pausa (igual que `pausaDescanso` del iPhone).
@@ -306,6 +331,29 @@ struct EntrenoGuardado: Codable {
             extra[p.c] = (extra[p.c] ?? 0) + Int((duro / 1000).rounded())
         }
         pausadoEn = nil
+        pausaT = ahora
+    }
+
+    /// Lo que se pausó o se siguió en el iPhone mientras el reloj llevaba el entreno (24 dic 2026). Cuenta solo si es más nuevo que lo último de aquí. `true`: cambió.
+    mutating func pausaConElIphone(enPausa: Bool?, en hora: Double?, ahora: Double) -> Bool {
+        guard delGuiado == true, let quiere = enPausa, let t = hora, t > (pausaT ?? 0) else { return false }
+        if quiere, pausadoEn == nil {
+            // Nunca antes de que empezara el paso que toca (el reloj pudo avanzar mientras estaban lejos).
+            pausa(en: max(min(t, ahora), min(desdeDelActual, ahora)))
+        } else if !quiere, let desde = pausadoEn {
+            reanuda(en: max(min(t, ahora), desde))
+        } else {
+            pausaT = t
+            return false
+        }
+        pausaT = t
+        return true
+    }
+
+    /// El descanso se alargó en el iPhone («+30 s»): aquí acaba a la misma hora. Solo se alarga: los dos lados solo suman.
+    mutating func alargaConElIphone(clave: String?, fin: Double?, ahora: Double) {
+        guard delGuiado == true, let fin = fin, let p = actual, p.c == clave, p.esDescanso, let mio = descanso(ahora: ahora)?.fin, fin - mio > 2000 else { return }
+        extra[p.c] = (extra[p.c] ?? 0) + Int(((fin - mio) / 1000).rounded())
     }
 
     // MARK: Lo que se guarda
@@ -334,7 +382,8 @@ struct EntrenoGuardado: Codable {
     /// El avance para el iPhone (`sesión.entreno`).
     func avance(fin: Double) -> AvanceDelReloj {
         // Lo que hizo el iPhone antes de irse no se manda: el iPhone ya lo tiene, con lo que anotó (aplicaSesionDelReloj: la marca del reloj gana en el mismo paso).
-        AvanceDelReloj(v: 1, nombre: sesion?.nombre, inicio: inicio, fin: fin, hechos: hechos.filter { $0.value.iphone != true }, saltados: saltados.filter { $0.value.iphone != true }, extra: extra)
+        AvanceDelReloj(v: 1, nombre: sesion?.nombre, inicio: inicio, fin: fin, hechos: hechos.filter { $0.value.iphone != true }, saltados: saltados.filter { $0.value.iphone != true }, extra: extra,
+                       msEnPausa: pausas + (pausadoEn.map { max(0, fin - $0) } ?? 0))
     }
 }
 
@@ -508,13 +557,74 @@ struct AvanceConElIphone: Equatable {
 /// hora). `nil`: el reloj no se mueve. Avanza solo si
 ///   · el reloj seguía solo después de que guiaba el iPhone, y es la MISMA sesión;
 ///   · esa serie va en el paso del reloj o más adelante (nunca regresa; si las dos marcaron la misma, el reloj ya la pasó y queda una sola);
-///   · es una serie: un descanso que acabó por tiempo con el iPhone en un cajón no prueba que la persona vaya ahí;
+///   · es una serie, o un descanso que la persona cortó («Seguir»): uno que acabó por tiempo con el iPhone en un cajón no prueba que la persona vaya ahí;
 ///   · se marcó después del último «Deshacer» del reloj.
 /// La hora es la del iPhone, no la de llegada (y nunca una que todavía no pasa).
 func avanceConElIphone(_ e: EntrenoGuardado, sesion: String?, marcada: String?, marcadaMs: Double?, ahora: Double) -> AvanceConElIphone? {
     guard e.delGuiado == true, let sesion = sesion, sesion == e.sesion?.id, let clave = marcada, let t = marcadaMs, t > 0, t > (e.deshechoEn ?? 0),
-          let i = e.indiceActual, let j = e.pasos.firstIndex(where: { $0.c == clave }), j >= i, !e.pasos[j].esDescanso else { return nil }
+          let i = e.indiceActual, let j = e.pasos.firstIndex(where: { $0.c == clave }), j >= i else { return nil }
+    if e.pasos[j].esDescanso, j == i, let fin = e.descanso(ahora: ahora)?.fin, t >= fin - 1000 { return nil }
     return AvanceConElIphone(hasta: j, hora: min(t, ahora))
+}
+
+// MARK: - El reloj toma el entreno que guiaba el iPhone
+
+/// Lo último que mandó el iPhone del paso que toca (24 dic 2026): con esto el reloj lo sigue en el mismo punto, con su descanso, su tiempo y su PAUSA.
+struct LoDelIphone {
+    var clave: String
+    /// Cuándo acaba el descanso o el paso por tiempo que corre.
+    var finMs: Double?
+    /// En pausa: desde cuándo.
+    var pausadoMs: Double?
+    /// En pausa: lo que le faltaba al descanso (o al paso por tiempo), en segundos.
+    var restanS: Double?
+    /// Lo que lleva corriendo el paso que toca (un tramo, un límite), en ms. `nil`: no ha empezado, o no se sabe.
+    var corridoMs: Double?
+}
+
+/// El entreno tal como lo sigue el reloj (puro). `base`: uno recién armado, con su sesión y su inicio. `nil`: ese paso no está en la sesión del reloj.
+func entrenoDelIphone(_ base: EntrenoGuardado, _ g: LoDelIphone, ahora: Double) -> EntrenoGuardado? {
+    guard let i = base.pasos.firstIndex(where: { $0.c == g.clave }) else { return nil }
+    var e = base
+    let p = base.pasos[i]
+    let corte = min(g.pausadoMs ?? ahora, ahora)
+    var corrido = g.corridoMs
+    var desde = corte
+    if let seg = p.seg, p.esDescanso || p.porTiempo {
+        // Un descanso con tiempo cuenta hasta la hora en que acababa (la que ya tenía el iPhone, con lo que se le sumó).
+        if g.pausadoMs != nil, let r = g.restanS { corrido = Double(seg) * 1000 - r * 1000 } else if let fin = g.finMs { corrido = Double(seg) * 1000 - (fin - corte) }
+    }
+    if let c = corrido { desde = corte - c }
+    // Lo anterior lo hizo el iPhone: se da por hecho (lleva `iphone`, no se manda en el resultado y no pisa lo que el iPhone anotó).
+    for x in base.pasos[..<i] {
+        e.hechos[x.c] = MarcaDelReloj(t: desde, n: x.esDescanso ? nil : String(x.n.prefix(40)), reps: nil, kg: nil, seg: nil, p: x.esDescanso ? x.seg : nil, iphone: true)
+    }
+    if g.pausadoMs != nil { e.pausadoEn = corte; e.pausaT = corte }
+    // Un paso que ya contaba su tiempo sigue desde donde iba.
+    if p.conCuenta, let c = corrido { e.empezados = [p.c: e.transcurrido(ahora: ahora) - c] }
+    return e
+}
+
+/// Lo que hace un toque cuando el iPhone no contestó y el reloj toma el entreno: lo mismo que habría hecho el iPhone.
+enum LoQueHaceElToque: Equatable { case nada, marca, empieza, salta, pausa, sigue, termina }
+
+/// `boton`: lo que decía el botón que se tocó («Empezar», «Llegué», «Pausa», «Seguir»; `nil` o «Listo» en una serie).
+func loQueHace(_ accion: String, boton: String?, en e: EntrenoGuardado, ahora: Double) -> LoQueHaceElToque {
+    let enPausa = e.pausadoEn != nil
+    switch accion {
+    case "seguir": return enPausa ? .sigue : .nada
+    case "pausa": return enPausa ? .nada : .pausa
+    case "siguiente": return .salta
+    case "terminar": return .termina
+    case "listo":
+        if boton == "Pausa" { return enPausa ? .nada : .pausa }
+        if boton == "Seguir", enPausa { return .sigue }
+        guard let p = e.actual else { return .nada }
+        if p.conCuenta, e.corrido(de: p, ahora: ahora) == nil { return .empieza }
+        // «Empezar» un tramo: el reloj lo cuenta desde que tomó el entreno, que es ahora.
+        return boton == "Empezar" ? .nada : .marca
+    default: return .nada
+    }
 }
 
 /// El toque que viaja al iPhone por una marca del reloj. `reps`, `kg` (en kilos) y `seg` solo van si la marca los tiene: sin ellos, el iPhone anota lo del plan.

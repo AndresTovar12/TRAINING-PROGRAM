@@ -94,7 +94,7 @@ enum RelojDeCarrera {
     static func termina() -> Bool {
         guard ultima != nil else { return false }
         ultima = nil
-        ReceptorDelReloj.compartido.relojAbierto = false
+        ReceptorDelReloj.compartido.olvidaQueSeAbrio()
         ReceptorDelReloj.compartido.mandaGuiado(["orden": "fin"])
         return true
     }

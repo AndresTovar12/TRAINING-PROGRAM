@@ -598,6 +598,8 @@ export function leeAvance(entreno) {
   return {
     nombre: nombre || null, inicio: hora(e.inicio), fin: hora(e.fin), oculto: e.oculto === true, hechos: marcas(e.hechos), saltados: marcas(e.saltados), extra, empezados, pausas,
     enPausaDesde: hora(e.enPausaDesde), msEnPausa,
+    // Cuándo se pausó o se siguió por última vez, aquí o en el reloj (24 dic 2026): si los dos no coinciden, manda lo último que tocó la persona.
+    pausaT: hora(e.pausaT),
     // La última señal de vida (17 dic 2026, ver `ultimaActividad`) y si la sesión se cerró sola por abandonada (`cierreSolo`).
     senal: hora(e.senal), cerradaSola: e.cerradaSola === true,
   };
@@ -617,6 +619,7 @@ const aGuardar = (av) => ({
   ...(Object.keys(av.pausas ?? {}).length ? { pausas: av.pausas } : null),
   ...(av.enPausaDesde != null ? { enPausaDesde: av.enPausaDesde } : null),
   ...(av.msEnPausa > 0 ? { msEnPausa: av.msEnPausa } : null),
+  ...(av.pausaT != null ? { pausaT: av.pausaT } : null),
   ...(av.senal != null ? { senal: av.senal } : null),
   ...(av.cerradaSola ? { cerradaSola: true } : null),
 });
@@ -721,6 +724,14 @@ function sinDescansosSueltos(av, hechos, { i, iActual, pasos }, ahora) {
   return salida;
 }
 
+// Un paso en pausa que se marca o se salta: la pausa se va con él, y queda la hora para que el reloj también la quite.
+function sinLaPausaDe(av, paso, ahora) {
+  if (av.pausas[paso.clave] === undefined) return av;
+  const pausas = { ...av.pausas };
+  delete pausas[paso.clave];
+  return { ...av, pausas, pausaT: ahora };
+}
+
 /**
  * «Listo» en el paso actual (o «Seguir», si es un descanso). Da por hecho lo planeado; `real` solo viaja si el atleta lo
  * CAMBIÓ: `{ reps, kg, seg }`. Si todavía no se había iniciado, esto también inicia.
@@ -742,7 +753,7 @@ export function marcaListo(plan, entreno, ahora, real, clave) {
   delete saltados[o.paso.clave];
   delete empezados[o.paso.clave];
   const hechos = sinDescansosSueltos(av, { ...av.hechos, [o.paso.clave]: dato }, o, ahora);
-  return aGuardar({ ...av, inicio, hechos, saltados, empezados, senal: ahora });
+  return aGuardar({ ...sinLaPausaDe(av, o.paso, ahora), inicio, hechos, saltados, empezados, senal: ahora });
 }
 
 /** «Saltar» el paso actual (o el que se pidió con `clave`): queda saltado; un descanso que se salta cuenta como terminado. Lo ya hecho no se salta. */
@@ -751,12 +762,12 @@ export function saltaPaso(plan, entreno, ahora, clave) {
   const inicio = av.inicio ?? ahora;
   const o = objetivoDe(plan, av, clave);
   if (!o.paso) return aGuardar({ ...av, inicio });
-  if (o.paso.tipo === 'descanso') return aGuardar({ ...av, inicio, hechos: { ...av.hechos, [o.paso.clave]: marcaDeDescanso(o.paso, ahora) }, senal: ahora });
+  if (o.paso.tipo === 'descanso') return aGuardar({ ...sinLaPausaDe(av, o.paso, ahora), inicio, hechos: { ...av.hechos, [o.paso.clave]: marcaDeDescanso(o.paso, ahora) }, senal: ahora });
   if (av.hechos[o.paso.clave]) return aGuardar({ ...av, inicio });
   const empezados = { ...av.empezados };
   delete empezados[o.paso.clave];
   const hechos = sinDescansosSueltos(av, av.hechos, o, ahora);
-  return aGuardar({ ...av, inicio, hechos, saltados: { ...av.saltados, [o.paso.clave]: { t: ahora, n: nombreCorto(o.paso), ...conSet(o.paso) } }, empezados, senal: ahora });
+  return aGuardar({ ...sinLaPausaDe(av, o.paso, ahora), inicio, hechos, saltados: { ...av.saltados, [o.paso.clave]: { t: ahora, n: nombreCorto(o.paso), ...conSet(o.paso) } }, empezados, senal: ahora });
 }
 
 /**
@@ -825,9 +836,9 @@ export function pausaPaso(plan, entreno, ahora, clave) {
   if (!paso || paso.tipo === 'descanso' || av.empezados[paso.clave] === undefined) return aGuardar(av);
   const pausas = { ...av.pausas };
   const desde = pausas[paso.clave];
-  if (desde === undefined) return aGuardar({ ...av, pausas: { ...pausas, [paso.clave]: ahora } });
+  if (desde === undefined) return aGuardar({ ...av, pausas: { ...pausas, [paso.clave]: ahora }, pausaT: ahora });
   delete pausas[paso.clave];
-  return aGuardar({ ...av, pausas, empezados: { ...av.empezados, [paso.clave]: av.empezados[paso.clave] + Math.max(0, ahora - desde) } });
+  return aGuardar({ ...av, pausas, pausaT: ahora, empezados: { ...av.empezados, [paso.clave]: av.empezados[paso.clave] + Math.max(0, ahora - desde) } });
 }
 
 /**
@@ -876,10 +887,10 @@ export function pausaDescanso(plan, entreno, ahora) {
   if (!actual || actual.tipo !== 'descanso' || actual.seg === null) return aGuardar(av);
   const pausas = { ...av.pausas };
   const desde = pausas[actual.clave];
-  if (desde === undefined) return aGuardar({ ...av, pausas: { ...pausas, [actual.clave]: ahora } });
+  if (desde === undefined) return aGuardar({ ...av, pausas: { ...pausas, [actual.clave]: ahora }, pausaT: ahora });
   delete pausas[actual.clave];
   const duro = Math.max(0, Math.round((ahora - desde) / 1000));
-  return aGuardar({ ...av, pausas, extra: duro > 0 ? { ...av.extra, [actual.clave]: (av.extra[actual.clave] ?? 0) + duro } : av.extra });
+  return aGuardar({ ...av, pausas, pausaT: ahora, extra: duro > 0 ? { ...av.extra, [actual.clave]: (av.extra[actual.clave] ?? 0) + duro } : av.extra });
 }
 
 /** El atleta dio por terminado el entreno (aunque falten pasos). */
@@ -914,7 +925,7 @@ export function pausaEntreno(plan, entreno, ahora) {
   const { actual } = posicionDe(plan, av);
   if (actual?.tipo === 'descanso' && actual.seg !== null && pausas[actual.clave] === undefined) pausas[actual.clave] = ahora;
   Object.keys(av.empezados).forEach((k) => { if (pausas[k] === undefined) pausas[k] = ahora; });
-  return aGuardar({ ...av, pausas, enPausaDesde: ahora, senal: ahora });
+  return aGuardar({ ...av, pausas, enPausaDesde: ahora, pausaT: ahora, senal: ahora });
 }
 
 /** Reanuda el entreno: la pausa se suma a `msEnPausa`, y el descanso y las cuentas que estaban en pausa siguen donde iban. Sin pausa, no cambia nada. */
@@ -930,7 +941,24 @@ export function reanudaEntreno(plan, entreno, ahora) {
     if (empezados[k] !== undefined) empezados[k] += duro; // la cuenta de un paso: su arranque se corre (como `pausaPaso`)
     else extra[k] = (extra[k] ?? 0) + Math.round(duro / 1000); // un descanso: se alarga (como `pausaDescanso`)
   });
-  return aGuardar({ ...cierraPausa(av, ahora), pausas, extra, empezados, senal: ahora });
+  return aGuardar({ ...cierraPausa(av, ahora), pausas, extra, empezados, pausaT: ahora, senal: ahora });
+}
+
+/** «Seguir», venga de donde venga (24 dic 2026: el reloj): quita la pausa del entreno completo y, si solo estaba en pausa el descanso o la cuenta del paso, esa. */
+export function sigueDeLaPausa(plan, entreno, ahora) {
+  const av = leeAvance(entreno);
+  if (av.enPausaDesde !== null) return reanudaEntreno(plan, entreno, ahora);
+  const { actual } = posicionDe(plan, av);
+  if (!actual || av.pausas[actual.clave] === undefined) return entreno;
+  return actual.tipo === 'descanso' ? pausaDescanso(plan, entreno, ahora) : pausaPaso(plan, entreno, ahora, actual.clave);
+}
+
+/**
+ * ¿El toque sigue valiendo? (24 dic 2026: el teléfono y el reloj, casi al mismo tiempo). `clave`: el paso que se VEÍA al tocar. Si el avance ya va en otro (lo
+ * marcó el otro aparato, o un segundo toque llegó tarde), ese toque no cuenta: la serie queda una sola vez y no se salta la que sigue.
+ */
+export function siguesEnElPaso(plan, entreno, clave) {
+  return posicionDe(plan, leeAvance(entreno)).actual?.clave === clave;
 }
 
 /**

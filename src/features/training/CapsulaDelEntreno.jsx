@@ -11,6 +11,9 @@ import { abreSesionHecha } from '@/lib/abreSesionHecha';
 import { borraRecorrido } from '@/features/training/useRecorrido';
 import { vibra } from '@/lib/avisosNativos';
 import { useHayPantallaEncima } from '@/lib/pantallasEncima';
+import { avisaAlRelojQueAcompana, terminaEnReloj } from '@/lib/relojApple';
+import { idDeSesionDelReloj } from '@/lib/relojSinTelefono';
+import { useAlDiaConElReloj } from '@/features/training/useAlDiaConElReloj';
 
 /* LA CÁPSULA DEL ENTRENO EN CURSO (16 dic 2026, rediseño de «Entrenar», cambio 3; prototipo «N Cápsula, tal cual»: https://claude.ai/artifact/J93zDCYFTVFnXQRbrjaAZi).
 
@@ -57,16 +60,13 @@ function SubeLosAvisos({ encima }) {
   return null;
 }
 
-export default function CapsulaDelEntreno({ programas, store, setStore, alAbrir }) {
+export default function CapsulaDelEntreno({ programas, store, setStore, alAbrir, oneRMs = {}, unidad = 'kg', salud = false }) {
   const enCurso = useMemo(() => elEntrenoEnCurso(programas, store), [programas, store]);
   const [ahora, setAhora] = useState(() => Date.now());
   const [cuadro, setCuadro] = useState(false);
   const encima = useEncimaDeLaBarra();
-  const plan = useMemo(() => {
-    if (!enCurso) return null;
-    const lugar = diaDeLaSesion(enCurso.programa, enCurso.id);
-    try { return lugar ? pasosDeLaSesion(lugar.dia) : null; } catch { return null; }
-  }, [enCurso]);
+  const dia = useMemo(() => (enCurso ? diaDeLaSesion(enCurso.programa, enCurso.id)?.dia ?? null : null), [enCurso]);
+  const plan = useMemo(() => { try { return dia ? pasosDeLaSesion(dia) : null; } catch { return null; } }, [dia]);
   const entreno = enCurso?.registro?.entreno;
   const pausado = !!enCurso && entrenoEnPausa(entreno);
   useEffect(() => {
@@ -74,6 +74,12 @@ export default function CapsulaDelEntreno({ programas, store, setStore, alAbrir 
     const id = setInterval(() => setAhora(Date.now()), 1000);
     return () => clearInterval(id);
   }, [enCurso, pausado]);
+  // Cómo conoce el reloj esta sesión: si la sigue llevando, lo que se haga ahí llega aquí, y lo de aquí (pausar, finalizar) allá (24 dic 2026).
+  const idDelReloj = enCurso
+    ? idDeSesionDelReloj(claveDeRegistro('wr:sessions', enCurso.programa), enCurso.programa?.llaveEstable ? enCurso.programa.llaveEstable(enCurso.id) : enCurso.id) : null;
+  useAlDiaConElReloj({
+    idDelReloj, dia, plan, registro: enCurso?.registro, escribe: (cambio) => escribeRegistro(setStore, enCurso.programa, enCurso.id, cambio), oneRMs, salud, unidad,
+  });
   // Dentro de la guía, con una ficha abierta o con una hoja encima, no está (ni tapada: VoiceOver la encontraría detrás).
   const tapada = useHayPantallaEncima();
   if (!enCurso || tapada) return null;
@@ -88,11 +94,13 @@ export default function CapsulaDelEntreno({ programas, store, setStore, alAbrir 
     const t = Date.now();
     setAhora(t);
     escribe((prev) => ({ ...prev, entreno: (entrenoEnPausa(prev?.entreno) ? reanudaEntreno : pausaEntreno)(plan, prev?.entreno, t) }));
+    avisaAlRelojQueAcompana({ sesion: idDelReloj, enPausa: !pausado, pausaMs: t });
   };
   // Lo mismo que «Finalizar y guardar» del «···»: guarda, y la página del entreno con su celebración. Estando en pausa, la pausa se cierra primero (`terminaEntreno`).
   // Sin actividad en más de 6 h, con la hora de su última actividad (`finalizaAMano`).
   const finaliza = () => {
     setCuadro(false);
+    terminaEnReloj(idDelReloj, { siempre: true });
     borraRecorrido(id);
     escribe((prev) => finalizaAMano(prev, Date.now()));
     abreSesionHecha({ almacen: claveDeRegistro('wr:sessions', programa), id, recien: true });
@@ -100,6 +108,7 @@ export default function CapsulaDelEntreno({ programas, store, setStore, alAbrir 
   // Lo mismo que «Empezar de nuevo», sin la pregunta: la sesión queda en blanco y no va a `anteriores` (nunca se terminó).
   const descarta = () => {
     setCuadro(false);
+    terminaEnReloj(idDelReloj, { siempre: true });
     borraRecorrido(id);
     escribe((prev) => sesionEnBlanco(prev, { archiva: false }));
   };

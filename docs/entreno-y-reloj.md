@@ -451,3 +451,33 @@ Prototipo aprobado: https://claude.ai/artifact/7V3ct5TvP2NbLXWS1ysKGp (lo elegid
 
 Pruebas: `scripts/prueba-entreno.mjs` (la pausa), `scripts/prueba-ficha-de-series.mjs` (la ficha, la cápsula, el coach). En la app con la base falsa: `node qa-ficha/rediseno.mjs` (local, no se sube).
 
+---
+
+## «Teléfono y reloj» nunca se traba (24 dic 2026)
+
+La regla: con «Teléfono y reloj», el atleta usa cualquiera de los dos cuando quiera. Ninguno espera al otro, y la app no le pide cambiar la opción.
+
+**El teléfono no depende del reloj**
+
+- Ninguna llamada al reloj detiene un botón: todas tienen tope de 3 s (`alReloj` en `lib/relojApple.js`) y nadie las espera para pintar.
+- «Llegué» sale desde el inicio del tramo si el reloj no ha mandado metros (`nadieMide` en `PasoConGps.jsx`). Si el reloj medía y se calla a medio tramo, sale a los 15 s.
+- Un entreno que empezó en el teléfono y siguió en el reloj (`acompana: true`) no bloquea nada. Uno que empezó solo en el reloj muestra «Seguirlo aquí»; si el reloj no contesta, se suelta (`sueltaElEntrenoDelReloj`) y se puede entrenar en el teléfono.
+
+**El reloj no depende del teléfono**
+
+- `ModeloDelEntreno.swift`: sin teléfono, el reloj hace él solo listo, siguiente, pausa, seguir y terminar, también en pausa. Cada toque se guarda y el teléfono lo aplica al volver.
+- La sesión completa se manda al empezar. Si al reloj le falta, la pide (`faltaSesion`) y el teléfono se la manda.
+
+**Coordinados**
+
+- Cada toque del reloj lleva `id`, `clave` del paso y hora. El teléfono lo confirma, y uno repetido o de un paso que ya pasó no cuenta (`lib/relojGuiado.js`).
+- Al despertar, el teléfono aplica lo guardado por su hora antes que cualquier otra cosa. El candado de 0.9 s contra el doble toque cuenta desde la hora del toque en el reloj.
+- `escuchaReloj` deja de oír en el instante en que se cierra la pantalla. Antes un toque podía contar también en la pantalla ya cerrada.
+- La hoja de pausa se ve solo mientras hay pausa: seguir desde el reloj la quita.
+- **▶ en la pantalla bloqueada.** En fuerza, la tarjeta en pausa lleva un botón ▶ (decisión de Andrés: entrenando NO hay botón de pausa). La página duerme, así que manda de antemano `alSeguir` (la tarjeta con las horas de cuando se pausó, `tiemposAlPausar`) y `pausadaEnMs`. `TarjetaNativa.sigue` corre todas las horas lo que duró la pausa, le avisa al reloj y anota `seguir`; la página lo aplica al volver. Si la pausa se hizo en el reloj, la tarjeta también queda en pausa (`pausaConElReloj`). Un tramo o un Set con reloj no llevan ▶: su pausa vive en su pantalla.
+
+**Avisos** (`lib/avisosDelReloj.js`; el nombre sale de `lib/nombreDelDispositivo.js`): no responde al empezar (10 s con la app a la vista, o al instante si iOS dice que no pudo abrirlo), se conecta, se pierde a la mitad (30 s). Solo con «Teléfono y reloj». `scripts/prueba-avisos-del-reloj.mjs` falla si un aviso lleva una marca escrita.
+
+**Fallas de la app**: `lib/fallasDeLaApp.js` guarda en `fallas_de_la_app` los errores y esos avisos, con tope por sesión. `lib/fallaLimpia.js` quita lo que esté entre comillas, correos y números antes de mandar. Solo el dueño lee la tabla (conector: `ver_fallas_de_la_app`).
+
+Pruebas: `prueba-telefono-y-reloj`, `prueba-tarjeta-seguir`, `prueba-reloj-sigue-solo`, `prueba-avisos-del-reloj`, `prueba-fallas-de-la-app` (`.mjs` y `.sql`).
