@@ -75,6 +75,9 @@ export function pantallaDelTramo({ paso, antes = false, enDescanso = false, apar
   if (largo && conReloj) return continua ? 'continua' : 'interactiva';
   // La caminadora sin reloj también va en la negra: el teléfono no avanza, y en Automático la regla de 15 s pone «Llegué» (Andrés, 4 dic).
   if (largo && (!paso.sinGps || paso.caminadora) && gpsDelTelefono && !cerradoGps && !sinGpsElegido) return continua ? 'continua' : 'negra';
+  // El reloj dejó de responder y el teléfono no puede medir (24 dic 2026): se queda la misma pantalla, con su tiempo y «Llegué». Antes se cambiaba a la mitad y el
+  // tramo que ya corría perdía su tiempo.
+  if (largo && relojApagado) return continua ? 'continua' : 'interactiva';
   if (paso.sinGps && paso.termina?.por === 'tiempo' && caraDelPaso(paso) === 'gym' && !sinTiempo) return 'porTiempo';
   return null;
 }

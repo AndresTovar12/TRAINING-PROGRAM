@@ -143,6 +143,22 @@ private struct VistaDeSiempre: View {
     let estado: EntrenoAtributos.ContentState
     let nombre: String
     var body: some View {
+        // Un entreno del plan en pausa trae su `clave`: a la derecha, ▶ para seguir con el teléfono bloqueado (24 dic 2026). Lo demás, igual.
+        if estado.tipo == "pausa", let clave = estado.clave {
+            HStack(spacing: 12) {
+                contenido
+                BotonDeSeguir(clave: clave)
+            }
+            .padding(16)
+            .background(Color(red: 0.07, green: 0.08, blue: 0.11))
+        } else {
+            contenido
+                .padding(16)
+                .background(Color(red: 0.07, green: 0.08, blue: 0.11))
+        }
+    }
+
+    private var contenido: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: icono(estado.tipo)).foregroundStyle(color(estado.tipo))
@@ -167,8 +183,21 @@ private struct VistaDeSiempre: View {
                 Text(estado.detalle).font(.subheadline).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
             }
         }
-        .padding(16)
-        .background(Color(red: 0.07, green: 0.08, blue: 0.11))
+    }
+}
+
+/// ▶ redondo de la tarjeta en pausa. Desde iOS 17 sigue sin abrir la app; antes solo se ve (tocar la tarjeta abre la app).
+private struct BotonDeSeguir: View {
+    let clave: String
+    var body: some View {
+        let dibujo = Circulo(lado: 54, blanco: true) {
+            Image(systemName: "play.fill").font(.system(size: 21, weight: .black)).foregroundStyle(Color(red: 0.07, green: 0.08, blue: 0.11))
+        }
+        if #available(iOS 17.0, *) {
+            Button(intent: BotonDelEntreno(accion: "seguir", clave: clave)) { dibujo }.buttonStyle(.plain).accessibilityLabel("Seguir")
+        } else {
+            dibujo
+        }
     }
 }
 

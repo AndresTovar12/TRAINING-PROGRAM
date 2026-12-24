@@ -45,7 +45,7 @@ public class EntrenoLivePlugin: CAPPlugin, CAPBridgedPlugin {
         if call.getString("estado") != nil, let leido = deJSON(call.options, como: EntrenoAtributos.ContentState.self) {
             return leido
         }
-        return EntrenoAtributos.ContentState(
+        var e = EntrenoAtributos.ContentState(
             titulo: call.getString("titulo") ?? "Entrenando",
             detalle: call.getString("detalle") ?? "",
             tipo: call.getString("tipo") ?? "trabajo",
@@ -58,6 +58,9 @@ public class EntrenoLivePlugin: CAPPlugin, CAPBridgedPlugin {
             etiquetaRitmo: call.getString("etiquetaRitmo"),
             transcurridoS: call.getDouble("transcurridoS")
         )
+        // En pausa con su tarjeta lista para seguir (24 dic 2026): la clave prende el botón ▶.
+        if call.options?["alSeguir"] is [AnyHashable: Any] { e.clave = call.getString("clave") }
+        return e
     }
 
     /// Un diccionario de la página → un tipo de Swift. Los campos que faltan quedan vacíos; los que sobran se ignoran.
@@ -69,11 +72,13 @@ public class EntrenoLivePlugin: CAPPlugin, CAPBridgedPlugin {
     /// La cola de los próximos pasos (para los botones con el teléfono bloqueado: ver `TarjetaNativa`). Viene junto con la tarjeta.
     @available(iOS 16.2, *)
     private func guardaCola(_ call: CAPPluginCall) {
-        guard call.getString("estado") != nil else { return }
+        let alSeguir = call.options?["alSeguir"].flatMap { JSONSerialization.isValidJSONObject($0) ? try? JSONSerialization.data(withJSONObject: $0) : nil }
+        guard call.getString("estado") != nil || alSeguir != nil else { return }
         // La lista tal cual llegó de la página (JSON): se guarda como datos y la lee `TarjetaNativa.cola()`.
         let lista = call.options?["cola"]
         let datos = lista.flatMap { JSONSerialization.isValidJSONObject($0) ? try? JSONSerialization.data(withJSONObject: $0) : nil }
-        TarjetaNativa.guardaCola(datos, inicioMs: call.getDouble("inicioEntrenoMs"), sesion: call.getString("sesion"))
+        TarjetaNativa.guardaCola(datos, inicioMs: call.getDouble("inicioEntrenoMs"), sesion: call.getString("sesion"),
+                                 alSeguir: alSeguir, pausadaEn: call.getDouble("pausadaEnMs"))
     }
 
     @objc func empieza(_ call: CAPPluginCall) {

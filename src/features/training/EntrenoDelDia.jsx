@@ -14,9 +14,14 @@ import {
 } from '@/lib/avisosNativos';
 import { escuchaPantallaBloqueada, leePendientes, muestraEnPantallaBloqueada, quitaDePantallaBloqueada, terminaConResumen } from '@/lib/pantallaBloqueada';
 import {
-  aplicaAcciones, avisoDelDescanso, colaDeLaTarjeta, tarjetaDeDescanso, tarjetaDeSerie, tarjetaDeTerminado,
+  aplicaAcciones, avisoDelDescanso, colaDeLaTarjeta, tarjetaDeDescanso, tarjetaDeSerie, tarjetaDeTerminado, tiemposAlPausar,
 } from '@/lib/tarjetaEnVivo';
-import { accionesGuardadasDelReloj, confirmaAccionesDelReloj, enviaAlReloj, escuchaReloj, terminaEnReloj } from '@/lib/relojApple';
+import {
+  accionesGuardadasDelReloj, confirmaAccionesDelReloj, elRelojTiene, enviaAlReloj, escuchaReloj, mandaSesionAlReloj, ponGuiaAbierta, recibiElToque, reenviaAlReloj, sueltaElReloj, terminaEnReloj,
+} from '@/lib/relojApple';
+import { MAX_PASOS_DE_LA_GUIADA, sesionParaElReloj } from '@/lib/relojSinTelefono';
+import { SENAL_AL_EMPEZAR, avisosDelReloj, cuentaDesde, llegoSenal, noAbrio, revisaSenal } from '@/lib/avisosDelReloj';
+import { anotaFalla } from '@/lib/fallasDeLaApp';
 import { aplicaLoDelReloj, colaDelReloj, descansoAlReloj, leeToqueDelReloj, listoEnElReloj, pasaSoloPorTiempo, ultimaMarcada } from '@/lib/relojGuiado';
 import { preparaAudio, pitido } from '@/lib/pitidos';
 import { isLoadedExercise, sinDuracion } from '@/lib/training-utils';
@@ -31,7 +36,7 @@ import { AMBOS, SOLO_TELEFONO, entrenasCon, useRelojEmparejado } from '@/lib/ent
 import { AUTOMATICO, MANUAL, esTramoLargo, finDeTramoDeLaSesion, finDeTramoGuardado, finDelTramo, guardaFinDeTramo, opcionesDeLaHoja, pastillaDelTramo } from '@/lib/finDeTramo';
 import HojaDeOpciones from '@/components/ui/HojaDeOpciones';
 import {
-  cuentaDe, cuentaDelLimite, empiezaPaso, pausaPaso, esElUltimoPaso, iniciaEntreno, alEntrarAlPrimerPaso, pausaEntreno, reanudaEntreno, entrenoEnPausa, latidoDelEntreno, fechaDelFinal, salidaDelEntreno, sinAvance, marcaListo, masDescanso as sumaDescanso, pausaDescanso, pasosDeLaSesion, quitaCronometro, saltaPaso, terminaEntreno, vistaDelEntreno, vuelveAtras,
+  cuentaDe, cuentaDelLimite, empiezaPaso, siguesEnElPaso, pausaPaso, esElUltimoPaso, iniciaEntreno, alEntrarAlPrimerPaso, pausaEntreno, reanudaEntreno, entrenoEnPausa, latidoDelEntreno, fechaDelFinal, salidaDelEntreno, sinAvance, marcaListo, masDescanso as sumaDescanso, pausaDescanso, pasosDeLaSesion, quitaCronometro, saltaPaso, terminaEntreno, vistaDelEntreno, vuelveAtras,
 } from '@/lib/entreno';
 import { useAviso } from '@/components/AvisoPasajero';
 import {
@@ -169,7 +174,8 @@ export default function EntrenoDelDia({
   const [sinTiempoDe, setSinTiempoDe] = useState(null);
   // Fila 14: un tramo automático se cerró con «Llegué» (se atoró): en esta sesión los siguientes traen «Llegué» desde el inicio.
   const [llegueSiempre, setLlegueSiempre] = useState(false);
-  const noticiaDelReloj = useRef(0);
+  // Cuándo se supo del reloj (`lib/avisosDelReloj.js`): decide los avisos de «no responde», «conectado» y «se perdió la conexión».
+  const senalDelReloj = useRef(SENAL_AL_EMPEZAR);
   const eligioReloj = entrenasCon(sesionId) !== SOLO_TELEFONO && relojEmparejado;
   const aparato = !eligioReloj || relojApagado ? 'telefono' : 'ambos';
   const finSesion = useMemo(() => finDeTramoDeLaSesion(plan), [plan]);
@@ -350,6 +356,11 @@ export default function EntrenoDelDia({
      Con «Teléfono y reloj» el reloj se abre EN CUANTO se abre el entreno (al tocar «Empezar»), no hasta el primer «Listo»: así la primera serie también
      se mide. Antes de empezar recibe el primer paso, sin tiempo. */
   const conElReloj = entrenasCon(sesionId) === AMBOS;
+  // «Antes de empezar» o la hoja «Fin de cada tramo»: el botón del reloj hace lo mismo que el de aquí (24 dic 2026; antes marcaba la primera serie sin haberla hecho).
+  const esperaEmpezar = antes || hojaFin === 'inicio';
+  // Un tramo o un Set en pausa: esa pausa vive en su pantalla, no en el avance. Se guarda cuándo cambió, para que el reloj sepa cuál fue la última.
+  const tramoEnPausa = tramoDelReloj ? !!JSON.parse(tramoDelReloj).pausado : datosDelSet?.tipo === 'pausa';
+  const pausaPropia = useRef({ en: false, t: 0 });
   const ultimoAlReloj = useRef(null); // lo último que se le mandó al reloj (texto), para no reenviar lo mismo
   useEffect(() => {
     if (!paso || vista.completo) return;
@@ -357,7 +368,7 @@ export default function EntrenoDelDia({
       if (conElReloj && !enDescanso) {
         enviaAlReloj({
           nombre: nombreDelEntreno, tipo: tramoDelReloj ? 'tramo' : 'trabajo', titulo: nombreDePaso, detalle: serieTexto,
-          ...(tramoDelReloj ? { tramo: tramoDelReloj } : null), ...(botonDelReloj !== null ? { boton: botonDelReloj } : null), deporte: plan?.deporte ?? 'otro',
+          ...(tramoDelReloj ? { tramo: tramoDelReloj } : null), ...(esperaEmpezar ? { boton: 'Empezar' } : botonDelReloj !== null ? { boton: botonDelReloj } : null), deporte: plan?.deporte ?? 'otro',
         });
       }
       return;
@@ -368,6 +379,9 @@ export default function EntrenoDelDia({
     const inicioVivo = entreno.inicio + (Number(entreno.msEnPausa) || 0);
     let datos = null;
     let tarjeta = null;
+    // En pausa (24 dic 2026): la tarjeta se arma como iba al pausar; no se enseña, se deja lista para el botón ▶ (`alSeguir`, abajo).
+    const alPausar = vista.enPausa || enPausaAhora ? tiemposAlPausar(plan, entreno, enDescanso ? vista.descanso.paso : paso) : null;
+    const cuentaDeLaTarjeta = alPausar ? alPausar.cuenta : finDeLaCuenta ? { desde: cuenta.desde, fin: finDeLaCuenta } : null;
     if (enDescanso) {
       // EN PAUSA (3 dic 2026): el reloj también se queda quieto, en ámbar y con lo que faltaba. Antes, sin hora de fin, recibía la hora de inicio del entreno
       // y se ponía a contar hacia arriba el tiempo total, en verde y diciendo «Descanso».
@@ -377,7 +391,7 @@ export default function EntrenoDelDia({
       const anterior = plan.pasos.slice(0, d.paso.i).reverse().find((p) => p.tipo === 'ejercicio' || p.tipo === 'reloj') ?? null;
       tarjeta = tarjetaDeDescanso(plan, d.paso, {
         anterior, siguiente: vista.siguiente, kilosSiguiente: kilosParaAviso(vista.siguiente),
-        descanso: finDelDescanso ? { fin: finDelDescanso, desde: d.desde } : { desde: d.desde },
+        descanso: alPausar?.descanso ?? (finDelDescanso ? { fin: finDelDescanso, desde: d.desde } : { desde: d.desde }),
       });
       if (finDelDescanso) tarjeta.aviso = { titulo: tituloDescanso, cuerpo: cuerpoDescanso };
     } else if (paso.tipo === 'ejercicio' && paso.deLaLista) {
@@ -387,23 +401,23 @@ export default function EntrenoDelDia({
         nombre, tipo: esPasoConGps(paso) ? 'cardio' : 'trabajo', titulo, detalle: [paso.texto?.split(' · ')[0], paso.meta?.texto].filter(Boolean).join(' · '),
         ...(finDeLaCuenta ? { finMs: finDeLaCuenta } : { inicioMs: inicioVivo }),
       };
-      tarjeta = tarjetaDeSerie(plan, paso, { kilos: null, conPeso: true, ultimo: ultimoAhora, cuenta: finDeLaCuenta ? { desde: cuenta.desde, fin: finDeLaCuenta } : null });
+      tarjeta = tarjetaDeSerie(plan, paso, { kilos: null, conPeso: true, ultimo: ultimoAhora, cuenta: cuentaDeLaTarjeta });
       if (paso.tramos > 1 || paso.sprints > 1) {
         const total = paso.tramos > 1 ? paso.tramos : paso.sprints;
         const k = paso.tramos > 1 ? paso.tramo : paso.sprint;
         tarjeta.pie = titulo;
-        tarjeta.barritas = finDeLaCuenta ? { total, hechas: k - 1, llena: true } : { total, hechas: k, llena: false };
+        tarjeta.barritas = cuentaDeLaTarjeta ? { total, hechas: k - 1, llena: true } : { total, hechas: k, llena: false };
       }
-    } else if (paso.tipo === 'reloj' && datosDelSet) {
-      // Un «Por tiempo»: el ejercicio que toca y su «Listo» en la muñeca (el botón lo registra el reloj del Set con `alReloj`).
-      datos = { nombre, ...datosDelSet };
+    } else if (paso.tipo === 'reloj') {
+      // Un Set con reloj: lo que toca y su botón en la muñeca (lo registra el reloj del Set con `alReloj`). Con su reloj sin abrir, «Empezar» (24 dic 2026).
+      datos = datosDelSet ? { nombre, ...datosDelSet } : { nombre, tipo: 'trabajo', titulo: paso.resumen || 'Tu Set', detalle: '', inicioMs: inicioVivo, ...(registro?.formatos?.[paso.claveFormato] ? null : { boton: 'Empezar' }) };
     } else if (paso.tipo === 'ejercicio') {
       datos = {
         nombre, tipo: 'trabajo', titulo: nombreDePaso, detalle: serieTexto,
         ...(finDeLaCuenta ? { finMs: finDeLaCuenta } : { inicioMs: inicioVivo }),
       };
       tarjeta = tarjetaDeSerie(plan, paso, {
-        kilos: kilosDe(paso), conPeso: conPeso(paso), ultimo: ultimoAhora, cuenta: finDeLaCuenta ? { desde: cuenta.desde, fin: finDeLaCuenta } : null,
+        kilos: kilosDe(paso), conPeso: conPeso(paso), ultimo: ultimoAhora, cuenta: cuentaDeLaTarjeta,
       });
     }
     if (!datos) return;
@@ -411,7 +425,9 @@ export default function EntrenoDelDia({
     if (!enDescanso && cuenta?.pausado) datos = { ...datos, tipo: 'pausa', detalle: datos.detalle ? `En pausa · ${datos.detalle}` : 'En pausa', finMs: undefined, inicioMs: undefined, fijoS: Math.max(0, cuenta.restan) };
     // El entreno completo en pausa (un paso sin cuenta): quieto, con el tiempo del entreno donde se quedó. Sin la tarjeta de la serie, que seguiría contando.
     if (vista.enPausa && datos.tipo !== 'pausa') datos = { ...datos, tipo: 'pausa', detalle: datos.detalle ? `En pausa · ${datos.detalle}` : 'En pausa', finMs: undefined, inicioMs: undefined, fijoS: Math.round((vista.transcurrido ?? 0) / 1000) };
-    if (vista.enPausa) tarjeta = null;
+    // La tarjeta que sigue al tocar ▶ en la pantalla bloqueada: la de ahora, con las horas de cuando se pausó.
+    const alSeguir = alPausar && tarjeta ? tarjeta : null;
+    if (vista.enPausa || alSeguir) tarjeta = null;
     // El reloj recibe lo de siempre, más el deporte (para medir el pulso con el tipo de entreno correcto).
     // La interactiva: el reloj enseña el tramo (tiempo contra la meta, la barra y lo que falta), no el reloj del entreno.
     if (tramoDelReloj && !enDescanso) datos = { ...datos, tipo: 'tramo', tramo: tramoDelReloj, finMs: undefined, inicioMs: undefined };
@@ -421,48 +437,102 @@ export default function EntrenoDelDia({
     const pasoDelReloj = enDescanso ? vista.descanso.paso : paso;
     claveDelReloj.current = pasoDelReloj?.clave ?? null;
     const quieto = datos.tipo === 'pausa';
+    /* EN QUÉ PUNTO VA (24 dic 2026): si está en pausa y desde cuándo, lo que falta, y lo que lleva el paso. Con esto el reloj lo sigue igual si el iPhone se va, también
+       en pausa, y al volver los dos quedan con la última pausa que tocó la persona. */
+    const enPausaPropia = !!tramoEnPausa;
+    if (pausaPropia.current.en !== enPausaPropia) pausaPropia.current = { en: enPausaPropia, t: Date.now() };
+    const enPausa = quieto || enPausaPropia;
+    const pausaMs = Math.max(Number(entreno.pausaT) || 0, pausaPropia.current.t);
+    const empezo = !enDescanso ? Number(entreno.empezados?.[paso.clave]) || 0 : 0;
+    const paradoEn = Number(entreno.pausas?.[paso.clave]) || 0;
+    const restaS = enDescanso ? (vista.descanso?.pausado ? vista.descanso.restan : null) : (cuenta?.pausado ? cuenta.restan : null);
+    const enQuePunto = {
+      enPausa, ...(pausaMs ? { pausaMs } : null), ...(Number.isFinite(restaS) && restaS !== null ? { restaS: Math.max(0, restaS) } : null),
+      ...(empezo ? (paradoEn ? { pasoLlevaMs: Math.max(0, paradoEn - empezo) } : { pasoDesdeMs: empezo }) : null),
+    };
+    const esSet = paso.tipo === 'reloj';
     const alReloj = conElReloj && pasoDelReloj ? {
       clave: pasoDelReloj.clave, inicioEntrenoMs: inicioVivo,
       // Cómo conoce el reloj esta sesión: si el iPhone se va, la sigue él solo, en este mismo paso (11 dic 2026).
       ...(idDelReloj ? { sesion: idDelReloj, ...ultimaMarcada(plan, entreno) } : null),
-      cola: JSON.stringify(colaDelReloj(plan, pasoDelReloj.i, { kilosDe: kilosParaAviso, conPesoDe: conPeso })),
-      sigueSolo: !quieto && !enDescanso && pasaSoloPorTiempo(paso) && !!finDeLaCuenta,
+      ...enQuePunto,
+      // Dentro de un Set lo que sigue lo sabe su reloj: sin cola, si la página duerme el reloj toma el Set entero (no brinca al ejercicio de después).
+      cola: JSON.stringify(esSet ? [] : colaDelReloj(plan, pasoDelReloj.i, { kilosDe: kilosParaAviso, conPesoDe: conPeso })),
+      sigueSolo: esSet ? !!datosDelSet?.sigueSolo : !quieto && !enDescanso && pasaSoloPorTiempo(paso) && !!finDeLaCuenta,
       local: !quieto && (enDescanso || (listoEnElReloj(paso) && !tramoDelReloj && botonDelReloj === null)),
     } : null;
     if (conElReloj) {
       // Lo mismo que ya va en el reloj no se reenvía (11 dic 2026): al vencer el descanso este efecto corre otra vez, pero al reloj no le cambia nada.
-      const alRelojAhora = { ...datos, ...alReloj, ...(botonDelReloj !== null && !enDescanso ? { boton: botonDelReloj } : null), deporte: plan?.deporte ?? 'otro' };
+      const alRelojAhora = { ...datos, ...alReloj, ...(datosDelSet?.pasoLlevaMs != null ? { pasoLlevaMs: datosDelSet.pasoLlevaMs } : datosDelSet?.pasoDesdeMs ? { pasoDesdeMs: datosDelSet.pasoDesdeMs } : null), ...(botonDelReloj !== null && !enDescanso ? { boton: botonDelReloj } : null), deporte: plan?.deporte ?? 'otro' };
       const texto = JSON.stringify(alRelojAhora);
       if (texto !== ultimoAlReloj.current) { ultimoAlReloj.current = texto; enviaAlReloj(alRelojAhora); }
     }
-    if (tarjeta && tarjeta.estado === 'serie' && !tarjeta.finMs) tarjeta.inicioMs = inicioVivo; // la isla chica cuenta el tiempo del entreno
+    if (esSet && !(datosDelSet && vistaDe(paso.formato) === 'portiempo')) return; // la pantalla bloqueada, como siempre: de un Set solo enseña el «Por tiempo»
+    const armada = tarjeta ?? alSeguir;
+    if (armada && armada.estado === 'serie' && !armada.finMs) armada.inicioMs = inicioVivo; // la isla chica cuenta el tiempo del entreno
     const iActual = enDescanso ? vista.descanso.paso.i : paso.i;
     const hechas = plan.pasos.filter((p) => p.tipo === 'ejercicio' && vista.estados[p.i] === 'hecho').length;
-    const cola = tarjeta && Number.isInteger(iActual)
+    const cola = armada && Number.isInteger(iActual)
       ? colaDeLaTarjeta(plan, iActual, { kilosDe: kilosParaAviso, conPesoDe: conPeso, nombre, hechas })
         .map((t) => (t.estado === 'serie' && !t.finMs ? { ...t, inicioMs: inicioVivo } : t))
       : null;
-    muestraEnPantallaBloqueada(tarjeta ? { ...datos, ...tarjeta, cola, inicioEntrenoMs: inicioVivo, sesion: String(sesionId ?? '') } : datos);
+    const paraLosBotones = { cola, inicioEntrenoMs: inicioVivo, sesion: String(sesionId ?? '') };
+    muestraEnPantallaBloqueada(tarjeta ? { ...datos, ...tarjeta, ...paraLosBotones } : alSeguir ? { ...datos, clave: alSeguir.clave, alSeguir, pausadaEnMs: alPausar.pausadaEn, ...paraLosBotones } : datos);
     // Solo cuando cambia algo de lo que se ve; el resto (el entreno entero, el plan) cambia en cada tic y no debe mandar una actualización por segundo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hayEntreno, enDescanso, claveDePaso, nombreDePaso, serieTexto, siguienteNombre, finDelDescanso, finDeLaCuenta, ultimoAhora, cuerpoDescanso, enPausaAhora, botonDelReloj, tramoDelReloj, datosDelSet, vista.enPausa]);
+  }, [hayEntreno, enDescanso, claveDePaso, nombreDePaso, serieTexto, siguienteNombre, finDelDescanso, finDeLaCuenta, ultimoAhora, cuerpoDescanso, enPausaAhora, botonDelReloj, tramoDelReloj, datosDelSet, vista.enPausa, esperaEmpezar, entreno?.pausaT]);
   // Al terminar, la del final la deja `terminarSesion`; aquí solo se quita al cerrar sin terminar.
   // Solo cuando el entreno DEJA de estar en marcha (se deshizo); al abrirlo sin empezar, el reloj ya está abierto con el primer paso y no se cierra.
   const habiaEntreno = useRef(hayEntreno);
   useEffect(() => {
-    if (habiaEntreno.current && !hayEntreno && !vista.completo) { quitaDePantallaBloqueada(); terminaEnReloj(); ultimoAlReloj.current = null; }
+    if (habiaEntreno.current && !hayEntreno && !vista.completo) { quitaDePantallaBloqueada(); terminaEnReloj(idDelReloj); ultimoAlReloj.current = null; }
     habiaEntreno.current = hayEntreno;
-  }, [hayEntreno, vista.completo]);
-  useEffect(() => () => { quitaDePantallaBloqueada(); terminaEnReloj(); }, []);
+  }, [hayEntreno, vista.completo, idDelReloj]);
+  /* AL CERRAR LA GUÍA (24 dic 2026). Terminado, descartado o sin haber hecho nada: el reloj también cierra. A medias: el entreno SIGUE EN EL RELOJ; antes salir de la guía
+     lo apagaba, aunque la persona siguiera entrenando con él. */
+  const terminando = useRef(false);
+  const seTermina = useCallback(() => { terminando.current = true; }, []);
+  const alSalir = useRef({ sigue: false, id: null });
+  useEffect(() => { alSalir.current = { sigue: hayEntreno && !sinAvanceAqui(entreno), id: idDelReloj }; });
+  useEffect(() => () => {
+    quitaDePantallaBloqueada();
+    const { sigue, id } = alSalir.current;
+    if (sigue && !terminando.current) sueltaElReloj(id); else terminaEnReloj(id);
+  }, []);
+  // Con la guía abierta, lo que se toca en el reloj lo aplica ella; cerrada, la cápsula (`useAlDiaConElReloj`).
+  useEffect(() => { ponGuiaAbierta(idDelReloj ?? 'guia'); return () => ponGuiaAbierta(null); }, [idDelReloj]);
+  /* LA SESIÓN, EN EL RELOJ (24 dic 2026): sin ella el reloj no puede seguir solo. Va con el plan del día; si no iba (otro día, no cupo), se manda al empezar, y otra vez si
+     el reloj la pide (`alFaltaSesion`). */
+  const mandaLaSesion = useRef(null);
+  useEffect(() => {
+    mandaLaSesion.current = () => {
+      if (!idDelReloj) return;
+      const corte = idDelReloj.indexOf('|');
+      mandaSesionAlReloj(sesionParaElReloj({
+        almacen: idDelReloj.slice(0, corte), llave: idDelReloj.slice(corte + 1), nombre: dia.name || '', dia: diaDado, deporte: plan?.deporte ?? 'otro',
+      }, { oneRMs, unidad: unidadDePeso, salud, maximo: MAX_PASOS_DE_LA_GUIADA }));
+    };
+  });
+  const porMandar = hayEntreno && conElReloj && eligioReloj && !!idDelReloj;
+  useEffect(() => { if (porMandar && !elRelojTiene(idDelReloj)) mandaLaSesion.current?.(); }, [porMandar, idDelReloj]);
 
   /* LO QUE SE TOCÓ CON EL TELÉFONO BLOQUEADO (1 dic 2026). La parte nativa anota cada «✓», «+15» y «›» con su hora; aquí se aplican al volver (al abrir, al
      regresar a la app o en cuanto avisa, si la página está despierta). Cada serie queda hecha a la hora en que se tocó. Solo las de ESTA sesión. */
   const aplicaLoDeLaTarjeta = useRef(null);
+  const alDia = useRef(null); // la última puesta al día con el reloj (una promesa)
   useEffect(() => {
     aplicaLoDeLaTarjeta.current = async () => {
       const acciones = (await leePendientes()).filter((a) => !a?.sesion || a.sesion === String(sesionId ?? ''));
       if (!acciones.length) return;
-      onRegistro((prev) => aplicaAcciones(plan, prev, acciones, { kilosDe: kilosParaAviso, conPesoDe: conPeso }));
+      // ▶ en la tarjeta: primero lo que se tocó en el reloj, por si la pausa fue de allá.
+      if (acciones.some((a) => a.accion === 'seguir')) { try { await alDia.current; } catch { /* sin reloj */ } }
+      const opciones = { kilosDe: kilosParaAviso, conPesoDe: conPeso };
+      const siguio = acciones.some((a) => a.accion === 'seguir');
+      onRegistro((prev) => {
+        const nuevo = aplicaAcciones(plan, prev, acciones, opciones);
+        // Siguió de la pausa con el teléfono bloqueado: lo que venció desde entonces se cierra a SU hora, como lo hizo el reloj.
+        return siguio ? aplicaLoDelReloj(plan, nuevo, [], Date.now(), opciones).registro : nuevo;
+      });
       setEnfoque(null);
       setAhora(Date.now());
     };
@@ -473,6 +543,10 @@ export default function EntrenoDelDia({
   const ponteAlDia = useRef(null);
   // Mientras se pone al día, el «termina solo» de 350 y 600 ms espera: si no, cerraría el descanso con la hora de ahora y le mandaría al reloj un paso de atrás.
   const despertando = useRef(false);
+  // Los toques que ya se aplicaron (por su id): «+15 s» dos veces sí sumaría dos.
+  const toquesVistos = useRef(new Set());
+  // Cuándo avanzó por un toque del reloj: un toque de aquí justo después era para el paso que ya se marcó.
+  const avanzoElReloj = useRef(0);
   useEffect(() => {
     ponteAlDia.current = async () => {
       const opciones = { kilosDe: kilosParaAviso, conPesoDe: conPeso };
@@ -487,6 +561,9 @@ export default function EntrenoDelDia({
         setLlegando(true);
         setAvanzo(true);
         setAhora(ahoraMs);
+        // La espera cuenta desde que se tocó el RELOJ. Al despertar el teléfono esos toques ya son viejos: solo quedan 0.4 s, lo que tarda la pantalla en cambiar bajo el dedo.
+        const avances = acciones.filter((x) => x.accion === 'listo' || x.accion === 'siguiente').map((x) => Number(x.t) || 0);
+        if (avances.length && document.visibilityState === 'visible') avanzoElReloj.current = Math.min(ahoraMs, Math.max(ahoraMs - 500, ...avances));
         return true;
       };
       if (!conElReloj) { aplica([]); return; }
@@ -494,17 +571,22 @@ export default function EntrenoDelDia({
       try {
         // Lo del reloj y lo que venció, juntos y en una sola vez (cada cosa a su hora).
         const guardadas = await accionesGuardadasDelReloj();
-        const deEste = guardadas.filter((x) => inicio && Number(x.t) >= inicio - 1000 && Number(x.t) <= Date.now() + 60000);
+        // Solo los de ESTA sesión (24 dic 2026): los de otra que sigue en curso se quedan guardados para ella.
+        const suyas = guardadas.filter((x) => !x.sesion || !idDelReloj || x.sesion === idDelReloj);
+        const deEste = suyas.filter((x) => !toquesVistos.current.has(x.id) && inicio && Number(x.t) >= inicio - 1000 && Number(x.t) <= Date.now() + 60000);
+        deEste.forEach((x) => toquesVistos.current.add(x.id));
         aplica(deEste);
-        if (guardadas.length) confirmaAccionesDelReloj(guardadas.map((x) => x.id).filter(Boolean));
+        const viejas = guardadas.filter((x) => Date.now() - Number(x.t) > 12 * 3600 * 1000);
+        const listas = [...new Set([...suyas, ...viejas].map((x) => x.id).filter(Boolean))];
+        if (listas.length && inicio) confirmaAccionesDelReloj(listas);
       } finally {
         despertando.current = false;
       }
     };
   });
   useEffect(() => {
-    ponteAlDia.current?.();
-    const alVolver = () => { if (document.visibilityState === 'visible') ponteAlDia.current?.(); };
+    alDia.current = ponteAlDia.current?.();
+    const alVolver = () => { if (document.visibilityState === 'visible') alDia.current = ponteAlDia.current?.(); };
     document.addEventListener('visibilitychange', alVolver);
     return () => document.removeEventListener('visibilitychange', alVolver);
   }, []);
@@ -609,7 +691,11 @@ export default function EntrenoDelDia({
     setAhora(t);
     escribe((prev) => ({ ...prev, entreno: (entrenoEnPausa(prev?.entreno) ? reanudaEntreno : pausaEntreno)(plan, prev?.entreno, t) }));
   };
-  const listo = (real) => {
+  /* EL TELÉFONO Y EL RELOJ, CASI AL MISMO TIEMPO (24 dic 2026): si el reloj acaba de marcar la serie, el toque de aquí era para esa misma. No cuenta en la que sigue. Lo que
+     trae datos (lo que midió el GPS, un resultado) nunca se tira. */
+  const yaLoMarcoElReloj = () => Date.now() - avanzoElReloj.current < 900;
+  const listo = (real, { solo = false } = {}) => {
+    if (!solo && !real && yaLoMarcoElReloj()) return;
     vibra('listo');
     const t = Date.now();
     setAhora(t);
@@ -633,6 +719,8 @@ export default function EntrenoDelDia({
       if (Object.keys(extra).length) real = { ...(real ?? {}), ...extra };
     }
     escribe((prev) => {
+      // El paso que se veía al tocar ya se marcó (un segundo toque, o el reloj): no se marca el que sigue.
+      if (!clave && prev?.entreno && !siguesEnElPaso(plan, prev.entreno, objetivo.clave)) return prev;
       const siguiente = { ...prev, entreno: marcaListo(plan, sigueSiPausado(prev?.entreno, t), t, real, clave) };
       if (objetivo.tipo !== 'ejercicio' || objetivo.idx === undefined) return siguiente;
       const dato = exDataTrasListo({
@@ -644,12 +732,15 @@ export default function EntrenoDelDia({
     setLlegando(true);
     setAvanzo(true);
   };
-  const saltar = () => {
+  const saltar = ({ solo = false } = {}) => {
+    if (!solo && yaLoMarcoElReloj()) return;
     vibra('listo');
+    const visto = paso?.clave;
     const t = Date.now();
     setAhora(t);
     const clave = enfocado && paso === enfocado ? enfocado.clave : undefined;
-    escribe((prev) => ({ ...prev, entreno: saltaPaso(plan, sigueSiPausado(prev?.entreno, t), t, clave) }));
+    escribe((prev) => (!clave && prev?.entreno && visto && !siguesEnElPaso(plan, prev.entreno, visto) ? prev
+      : { ...prev, entreno: saltaPaso(plan, sigueSiPausado(prev?.entreno, t), t, clave) }));
     setEnfoque(null);
     setLlegando(true);
     setAvanzo(true);
@@ -664,7 +755,7 @@ export default function EntrenoDelDia({
     escribe((prev) => ({ ...prev, entreno: vuelveAtras(plan, prev?.entreno) }));
     setEnfoque(null);
   };
-  const seguirDelDescanso = () => { preparaAudio(); listo(); };
+  const seguirDelDescanso = ({ solo = false } = {}) => { preparaAudio(); listo(undefined, { solo }); };
 
   /* Lo que llega del Apple Watch: el pulso en vivo, y «Listo» / «Siguiente» tocados en la muñeca. Las funciones cambian en cada dibujo; se guardan en una referencia para que
      el oyente (que se arma una sola vez) siempre llame a la de ahora. */
@@ -674,14 +765,44 @@ export default function EntrenoDelDia({
   const accionesDelReloj = useRef({});
   // El paso que el reloj tiene en pantalla (su clave): un toque del reloj de ESTE paso, con la página despierta, va por el camino de siempre.
   const claveDelReloj = useRef(null);
+  const idDelRelojAhora = useRef(idDelReloj);
+  useEffect(() => { idDelRelojAhora.current = idDelReloj; });
+  /* LOS AVISOS DEL RELOJ (24 dic 2026, `lib/avisosDelReloj.js`). Informan: no piden tocar nada ni detienen el entreno. Solo con «Teléfono y reloj». */
+  const senal = useRef(null);
+  useEffect(() => {
+    senal.current = (paso_) => {
+      if (!eligioReloj) return;
+      const { estado, aviso } = paso_(senalDelReloj.current, Date.now());
+      senalDelReloj.current = estado;
+      setRelojApagado(estado.apagado);
+      if (!aviso) return;
+      avisa(avisosDelReloj()[aviso], { arriba: true, ms: 7000, error: aviso !== 'conectado' });
+      anotaFalla({ tipo: 'aviso', que: `reloj: ${aviso}`, pantalla: 'entreno' });
+    };
+  });
   useEffect(() => escuchaReloj({
     // Un toque con clave (el reloj nuevo, 8 dic 2026): si es del paso que va y la página está a la vista, como siempre (y se borra del disco); si no (venía de
     // cuando la página dormía, o el reloj ya iba en otro paso), se aplica a su hora con todo lo demás (`ponteAlDia`). Sin clave (reloj viejo): como siempre.
     alAccion: (a, e) => {
+      /* UN TOQUE EN VIVO (24 dic 2026): el reloj espera 2.5 s a que se le conteste «lo recibí»; si no, lo hace él. Por eso uno que llega tarde aquí ya no se hace: sería dos
+         veces. Uno repetido, o de un paso que ya no toca, se contesta y se le reenvía en qué paso va. */
+      if (e?.vivo) {
+        if (e.sesion && idDelRelojAhora.current && e.sesion !== idDelRelojAhora.current) return;
+        if (Date.now() - Number(e.t) > 2200) return;
+        recibiElToque(e.id);
+        if (toquesVistos.current.has(e.id)) return;
+        toquesVistos.current.add(e.id);
+        const deMarcar = a === 'listo' || a === 'siguiente';
+        if (deMarcar && e.clave && e.clave !== claveDelReloj.current) { reenviaAlReloj(); return; }
+        accionesDelReloj.current[a]?.();
+        return;
+      }
       if (!e?.clave) { accionesDelReloj.current[a]?.(); return; }
       // Si en el reloj cambió reps o kilos, también va por `ponteAlDia`: es el que los anota.
       const conDatos = !!leeToqueDelReloj(e)?.real;
       if (!conDatos && document.visibilityState === 'visible' && e.clave === claveDelReloj.current && (a === 'listo' || a === 'siguiente')) {
+        if (e.id && toquesVistos.current.has(e.id)) return;
+        if (e.id) toquesVistos.current.add(e.id);
         accionesDelReloj.current[a]?.();
         if (e.id) confirmaAccionesDelReloj([e.id]);
         return;
@@ -690,29 +811,24 @@ export default function EntrenoDelDia({
     },
     // Si el reloj vuelve a mandar datos, se regresa a «Teléfono y reloj» (auditoría del 4 dic).
     // El reloj midiendo también es señal de vida del entreno (`latido`).
-    alPulso: (b) => { noticiaDelReloj.current = Date.now(); setRelojApagado(false); setPulsoDelReloj(b); latido(); },
-    alMetros: (m) => { noticiaDelReloj.current = Date.now(); setRelojApagado(false); setMetrosDelReloj(m); latido(); },
+    alPulso: (b) => { senal.current?.(llegoSenal); setPulsoDelReloj(b); latido(); },
+    alMetros: (m) => { senal.current?.(llegoSenal); setMetrosDelReloj(m); latido(); },
+    // Cualquier otro mensaje también cuenta (24 dic 2026): sin permiso del pulso y sin metros, el reloj se daba por perdido aunque se estuviera usando.
+    alSenal: () => senal.current?.(llegoSenal),
+    alFaltaSesion: (id) => { if (!id || id === idDelRelojAhora.current) mandaLaSesion.current?.(); },
+    alNoAbrir: () => senal.current?.(noAbrio),
   }), [latido]);
-  /* Solo cuenta con la app a la vista: mientras el teléfono duerme no llega nada y no es que el reloj se apagó. Al volver, se le dan otros 30 s. */
+  /* Solo cuenta con la app a la vista y desde que se ve el primer paso: mientras el teléfono duerme no llega nada y no es que el reloj no esté. Al volver, se cuenta de nuevo. */
+  const seEsperaAlReloj = eligioReloj && !relojApagado && hayEntreno && !esperaEmpezar;
   useEffect(() => {
-    if (!eligioReloj || relojApagado) return undefined;
-    const alVolver = () => { if (document.visibilityState === 'visible' && noticiaDelReloj.current > 0) noticiaDelReloj.current = Date.now(); };
+    if (!seEsperaAlReloj) return undefined;
+    const desdeAhora = () => { senalDelReloj.current = cuentaDesde(senalDelReloj.current, Date.now()); };
+    desdeAhora();
+    const alVolver = () => { if (document.visibilityState === 'visible') desdeAhora(); };
     document.addEventListener('visibilitychange', alVolver);
-    const id = setInterval(() => {
-      if (document.visibilityState !== 'visible') return;
-      if (noticiaDelReloj.current > 0 && Date.now() - noticiaDelReloj.current > 30000) {
-        setRelojApagado(true);
-        avisa('Tu reloj se apagó. Sigues solo con el teléfono, en Manual.');
-      }
-    }, 5000);
+    const id = setInterval(() => { if (document.visibilityState === 'visible') senal.current?.(revisaSenal); }, 1000);
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', alVolver); };
-  }, [eligioReloj, relojApagado, avisa]);
-  // Y si regresa, se dice.
-  const estabaApagado = useRef(false);
-  useEffect(() => {
-    if (estabaApagado.current && !relojApagado) avisa('Tu reloj volvió. Sigues con teléfono y reloj.');
-    estabaApagado.current = relojApagado;
-  }, [relojApagado, avisa]);
+  }, [seEsperaAlReloj]);
 
   /* UN DESCANSO QUE LLEGA A CERO TERMINA SOLO: el pitido avisa y la app pasa a lo que sigue (un instante después, para que se oiga). Andrés (9 oct 2026,
      «Experiencia de workout 2.0»): el «+0:09» que seguía contando de más «podría perder el punto de que la app guíe en el entrenamiento y podría ser
@@ -723,7 +839,7 @@ export default function EntrenoDelDia({
   useEffect(() => {
     if (!descansoVencido) return undefined;
     let t;
-    const intenta = () => { if (despertando.current) t = setTimeout(intenta, 300); else sigueDelDescanso.current?.(); };
+    const intenta = () => { if (despertando.current) t = setTimeout(intenta, 300); else sigueDelDescanso.current?.({ solo: true }); };
     t = setTimeout(intenta, 350);
     return () => clearTimeout(t);
   }, [descansoVencido]);
@@ -744,7 +860,7 @@ export default function EntrenoDelDia({
   });
   const vencidoSolo = pasoSolo && !!cuenta?.vencido;
   const listoSolo = useRef(null);
-  useEffect(() => { listoSolo.current = () => listo(); });
+  useEffect(() => { listoSolo.current = () => listo(undefined, { solo: true }); });
   useEffect(() => {
     if (!vencidoSolo) return undefined;
     let t;
@@ -780,10 +896,9 @@ export default function EntrenoDelDia({
   };
   /* TERMINAR ES UN SOLO PASO (botones de la sesión, 29 oct 2026): ya no hay pantalla de «Entrenamiento terminado» con su «Terminar sesión». En el último paso, «Listo» es «Mantén para
      terminar» (`terminarManteniendo`), y desde «Ver todo» está «Terminar ahora». Guarda, cierra y abre la página del workout, que pone su celebración (`PaginaDeSesionGlobal`). */
-  const terminando = useRef(false);
   const terminarSesion = ({ conElActual = false } = {}) => {
     if (terminando.current) return;
-    terminando.current = true;
+    seTermina();
     const t = Date.now();
     // La tarjeta del final en la pantalla bloqueada (situación 14): «52 min · 18 series», unos minutos, y se quita sola.
     const series = plan.pasos.filter((p) => p.tipo === 'ejercicio' && vista.estados[p.i] === 'hecho').length
@@ -810,7 +925,7 @@ export default function EntrenoDelDia({
   const yaCompleto = vista.completo && !registro?.completed;
   useEffect(() => { if (yaCompleto) terminarSesion(); });  // `terminarSesion` se cuida sola de correr una vez
   // El último paso: marca «Listo» (con lo real que haya) y termina.
-  const terminarManteniendo = (real) => { listo(real); terminarSesion({ conElActual: true }); };
+  const terminarManteniendo = (real) => { listo(real, { solo: true }); terminarSesion({ conElActual: true }); };
   /* Salir sin terminar: la línea del recorrido también se pasa a la sesión (así no depende solo de este teléfono). Sin avance (16 dic 2026, `salidaDelEntreno`):
      no pasó nada: se quita `inicio`, no se guarda línea, se borra la copia del recorrido de este teléfono y no hay aviso. La tarjeta de la pantalla bloqueada y
      el reloj se quitan al cerrar la pantalla (el efecto que corre al desmontar, junto al de `habiaEntreno`). */
@@ -844,7 +959,7 @@ export default function EntrenoDelDia({
     onFormato(paso.claveFormato, r);
     setReloj(false);
     setAnotando(false);
-    listo();
+    listo(undefined, { solo: true });
   };
 
   // Lo que se dice bajo el título de un Set con reloj: lo que es el formato, o las rondas de unos lapsos.
@@ -866,11 +981,32 @@ export default function EntrenoDelDia({
   };
   // Lo que se toca en el reloj (aquí abajo: ya existen las pausas).
   useEffect(() => { accionesDelReloj.current = {
-    listo: () => (accionDelTramo.current ? accionDelTramo.current() : listo()), siguiente: () => saltar(),
-    // «Seguir» en el reloj quita la pausa que se puso en el teléfono.
-    seguir: () => { if (enDescanso && vista.descanso?.pausado) pausarDescanso(); else if (!enDescanso && cuenta?.pausado) pausarPaso(); else if (pausaDelTramo.current) pausaDelTramo.current(); else accionDelTramo.current?.(); },
-    // Los controles del reloj al deslizar (fila 15): pausa y terminar.
-    pausa: () => { if (enDescanso) pausarDescanso(); else if (pausaDelTramo.current) pausaDelTramo.current(); else if (cuenta) pausarPaso(); },
+    listo: () => {
+      if (antes) { preparaAudio(); setAntes(false); return; }
+      // Con la hoja «Fin de cada tramo» abierta en el teléfono, el «Empezar» del reloj la cierra Y empieza el tramo (24 dic 2026: antes había que tocarlo dos veces).
+      if (hojaFin === 'inicio') { eligeFin(); accionDelTramo.current?.(); return; }
+      if (accionDelTramo.current) { accionDelTramo.current(); return; }
+      // Un Set con reloj sin abrir: su «Empezar» lo abre (antes lo daba por hecho).
+      if (paso?.tipo === 'reloj' && !resultadoDelReloj) { setReloj(true); return; }
+      avanzoElReloj.current = Date.now();
+      listo(undefined, { solo: true });
+    },
+    siguiente: () => { if (esperaEmpezar) return; avanzoElReloj.current = Date.now(); saltar({ solo: true }); },
+    // «Seguir» en el reloj quita la pausa que se puso en el teléfono: la del entreno completo, la del descanso, la del cronómetro o la del tramo.
+    seguir: () => {
+      if (vista.enPausa) alternaPausa();
+      else if (enDescanso && vista.descanso?.pausado) pausarDescanso();
+      else if (!enDescanso && cuenta?.pausado) pausarPaso();
+      else if (pausaDelTramo.current) { if (tramoEnPausa) pausaDelTramo.current(); } else accionDelTramo.current?.();
+    },
+    // Los controles del reloj al deslizar (fila 15): pausa y terminar. «Pausa» solo pausa: si ya está en pausa, no la quita. En una serie de reps, pausa el entreno completo.
+    pausa: () => {
+      if (vista.enPausa || esperaEmpezar) return;
+      if (enDescanso && vista.descanso?.seg != null) { if (!vista.descanso.pausado) pausarDescanso(); return; }
+      if (!enDescanso && cuenta) { if (!cuenta.pausado) pausarPaso(); return; }
+      if (pausaDelTramo.current) { if (!tramoEnPausa) pausaDelTramo.current(); return; }
+      alternaPausa();
+    },
     terminar: () => terminarSesion(),
   }; });
   // En qué va: «Tramo 3 de 8 · 1 km · 4:20–4:30 min/km», «Sprint 2 de 4 · Al máximo», o el nombre de la parte con su intensidad.

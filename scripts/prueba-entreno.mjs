@@ -488,7 +488,7 @@ const lower = {
 
 /* ---- Lo que llega de la base puede venir roto ---- */
 {
-  const vacio = { nombre: null, inicio: null, fin: null, oculto: false, hechos: {}, saltados: {}, extra: {}, empezados: {}, pausas: {}, enPausaDesde: null, msEnPausa: 0, senal: null, cerradaSola: false };
+  const vacio = { nombre: null, inicio: null, fin: null, oculto: false, hechos: {}, saltados: {}, extra: {}, empezados: {}, pausas: {}, enPausaDesde: null, msEnPausa: 0, pausaT: null, senal: null, cerradaSola: false };
   for (const basura of [undefined, null, 'x', 7, [], { hechos: [] }, { hechos: 'a', saltados: 5, inicio: 'ayer', extra: { a: -1, b: 'x', c: 0 } }]) {
     assert.deepEqual(leeAvance(basura), vacio);
   }

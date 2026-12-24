@@ -14,8 +14,9 @@
         «Listo»); uno de un paso que todavía no toca, tampoco (nada se salta).
    Se prueba con `scripts/prueba-reloj-guiado.mjs`. El modo «solo reloj» no pasa por aquí (el reloj entrena solo y ya termina sus descansos). */
 import { colaDeLaTarjeta, textoDePiezas, aplicaAcciones } from './tarjetaEnVivo.js';
-import { empiezaPaso, leeAvance, saltaPaso, vistaDelEntreno, vuelveAtras } from './entreno.js';
+import { empiezaPaso, leeAvance, pausaEntreno, saltaPaso, sigueDeLaPausa, vistaDelEntreno, vuelveAtras } from './entreno.js';
 import { sinLoAnotado } from './porVuelta.js';
+import { limpiaResultado } from './formatos.js';
 
 /**
  * Lo que el reloj enseña durante un descanso (11 dic 2026, «el reloj se queda en Descanso»). Un descanso con tiempo y sin pausa SIEMPRE lleva su hora de
@@ -35,16 +36,24 @@ export function descansoAlReloj(descanso, { nombre, siguiente = '', inicioEntren
 
 /**
  * LA ÚLTIMA SERIE QUE SE MARCÓ (12 dic 2026): `{ marcada, marcadaMs }`, o `{}` si ninguna. Va en cada estado al reloj: si él seguía solo porque el iPhone se fue,
- * al volver avanza con ella. No cuenta un descanso ni un paso que pasa solo por tiempo: la página los cierra con el iPhone guardado en un cajón, y eso no prueba que
- * la persona vaya ahí. La más adelantada del plan, hecha o saltada.
+ * al volver avanza con ella. No cuenta un descanso que acabó a su hora ni un paso que pasa solo por tiempo: la página los cierra con el iPhone guardado en un cajón, y eso no prueba
+ * que la persona vaya ahí. La más adelantada del plan, hecha o saltada.
  */
 export function ultimaMarcada(plan, avance) {
-  const { hechos, saltados } = leeAvance(avance);
+  const { hechos, saltados, extra } = leeAvance(avance);
   const pasos = plan?.pasos ?? [];
+  const horaDe = (p) => Number((hechos[p?.clave] ?? saltados[p?.clave])?.t) || 0;
   for (let i = pasos.length - 1; i >= 0; i -= 1) {
     const p = pasos[i];
-    const t = Number((hechos[p.clave] ?? saltados[p.clave])?.t);
-    if (p.tipo !== 'descanso' && t > 0 && !pasaSoloPorTiempo(p)) return { marcada: p.clave, marcadaMs: t };
+    const t = horaDe(p);
+    if (!(t > 0)) continue;
+    // Un descanso que la persona cortó («Seguir») sí cuenta (24 dic 2026): si no, el reloj se quedaba descansando. Uno que acabó a su hora, no.
+    if (p.tipo === 'descanso') {
+      const antes = horaDe(pasos[i - 1]);
+      if (p.seg == null || (antes > 0 && t < antes + (p.seg + (extra[p.clave] ?? 0)) * 1000 - 1500)) return { marcada: p.clave, marcadaMs: t };
+      continue;
+    }
+    if (!pasaSoloPorTiempo(p)) return { marcada: p.clave, marcadaMs: t };
   }
   return {};
 }
@@ -164,16 +173,20 @@ export function leeToqueDelReloj(a) {
   const accion = String(a?.accion ?? '');
   const clave = String(a?.clave ?? '');
   const t = Number(a?.t);
-  if (!id || !clave || !(t > 0) || !['listo', 'siguiente', 'deshacer'].includes(accion)) return null;
+  if (!id || !clave || !(t > 0) || !['listo', 'siguiente', 'deshacer', 'pausa', 'seguir', 'mas15'].includes(accion)) return null;
   const real = {};
   if (Number(a.reps) > 0) real.reps = String(a.reps);
   if (Number(a.kg) > 0) real.kg = String(a.kg);
   if (Number(a.seg) > 0) real.seg = Number(a.seg);
-  return { id, accion, clave, t, ...(Object.keys(real).length ? { real } : null) };
+  // `sesion` (24 dic 2026): de qué sesión es, si el reloj la llevaba. La guía de OTRA sesión no lo aplica.
+  // El resultado de un Set con reloj que se hizo en el reloj (24 dic 2026): `formato` es su lugar en `registro.formatos`.
+  let resultado = null;
+  if (a?.formato && typeof a.resultado === 'string') { try { resultado = limpiaResultado(JSON.parse(a.resultado)); } catch { /* no se entiende: solo la marca */ } }
+  return { id, accion, clave, t, ...(resultado ? { formato: String(a.formato), resultado } : null), ...(a?.sesion ? { sesion: String(a.sesion) } : null), ...(Object.keys(real).length ? { real } : null) };
 }
 
 /**
- * Los toques del reloj (`[{ accion: 'listo' | 'siguiente' | 'deshacer', clave, t, real? }]`), cada uno a SU hora y en orden, sobre el avance puesto al día (puro). Antes de cada
+ * Los toques del reloj (`[{ accion: 'listo' | 'siguiente' | 'deshacer' | 'pausa' | 'seguir' | 'mas15', clave, t, real? }]`), cada uno a SU hora y en orden, sobre el avance puesto al día (puro). Antes de cada
  * uno, se alcanza lo que venció hasta su hora. Solo cuenta si su paso es el que tocaba a esa hora: uno ya hecho (repetido) o uno que no toca se ignora.
  * Al final, al día hasta `ahora`. Devuelve `{ registro, aplicadas }` (`aplicadas`: cuántas cambiaron algo).
  */
@@ -190,7 +203,26 @@ export function aplicaLoDelReloj(plan, registro, acciones, ahora, { kilosDe = ()
       if (sin) { r = sin; aplicadas += 1; }
       continue;
     }
+    // «Pausa» y «Seguir» del reloj cuando llevaba el entreno (24 dic 2026): los dos quedan igual. Si aquí se pausó o se siguió después, manda lo de aquí.
+    if (a.accion === 'pausa' || a.accion === 'seguir') {
+      if (v.estado !== 'curso' || t <= (leeAvance(r.entreno).pausaT ?? 0)) continue;
+      const entreno = (a.accion === 'pausa' ? pausaEntreno : sigueDeLaPausa)(plan, r.entreno, t);
+      if (entreno !== r.entreno) { r = { ...r, entreno }; aplicadas += 1; }
+      continue;
+    }
     if (v.estado === 'fin' || v.actual?.clave !== a.clave) continue;
+    // «+15 s» del reloj a ese descanso (24 dic 2026).
+    if (a.accion === 'mas15') {
+      const con = aplicaAcciones(plan, r, [{ accion: 'mas15', clave: a.clave, t }], { kilosDe, conPesoDe });
+      if (con !== r) { r = con; aplicadas += 1; }
+      continue;
+    }
+    // Marcó una serie en el reloj después de la pausa de aquí: ya está entrenando, el tiempo vuelve a correr (como al marcarla aquí).
+    if (t > (leeAvance(r.entreno).pausaT ?? 0)) {
+      const entreno = sigueDeLaPausa(plan, r.entreno, t);
+      if (entreno !== r.entreno) r = { ...r, entreno };
+    }
+    if (a.accion === 'listo' && a.resultado && !r.formatos?.[a.formato]) r = { ...r, formatos: { ...(r.formatos ?? {}), [a.formato]: a.resultado } };
     if (a.accion === 'listo') r = aplicaAcciones(plan, r, [{ accion: 'serieHecha', clave: a.clave, t, real: a.real }], { kilosDe, conPesoDe });
     else if (a.accion === 'siguiente') r = { ...r, entreno: saltaPaso(plan, r.entreno, t, a.clave) };
     else continue;

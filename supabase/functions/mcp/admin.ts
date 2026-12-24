@@ -203,6 +203,36 @@ export function herramientasDelAdmin(server: McpServer, quien: Quien) {
     })
   }))
 
+  /* LAS FALLAS QUE LA APP ANOTÓ SOLA (24 dic 2026; docs/sql/2026-12-24-fallas-de-la-app.sql). Solo el dueño: la base le contesta vacío a cualquier otro. */
+  server.registerTool('ver_fallas_de_la_app', {
+    title: 'Ver las fallas de la app',
+    description: 'Las fallas que la app anotó sola (pantallas que no se pudieron mostrar, errores y avisos de que el reloj no respondió): fecha, cuál app, versión, iOS, pantalla, qué falló y de qué cuenta. Solo para el dueño. No trae nada que la persona haya escrito.',
+    inputSchema: {
+      dias: z.number().int().min(1).max(90).optional().describe('De cuántos días hacia atrás. Si no lo dice, 7.'),
+      persona: z.string().optional().describe('Solo las de esta persona: usuario, nombre o id.'),
+      sin_avisos: z.boolean().optional().describe('true para dejar fuera los avisos del reloj y ver solo errores.'),
+    },
+    annotations: SOLO_LEER,
+  }, seguro(async ({ dias = 7, persona, sin_avisos }: any) => {
+    const p = persona ? await buscarPersona(quien, persona) : null
+    let q = quien.db.from('fallas_de_la_app').select('cuenta, creado_en, app, version, ios, pantalla, tipo, que, donde')
+      .gte('recibido_en', new Date(Date.now() - dias * 86400000).toISOString()).order('recibido_en', { ascending: false }).limit(200)
+    if (p) q = q.eq('cuenta', p.id)
+    if (sin_avisos) q = q.neq('tipo', 'aviso')
+    const { data, error } = await q
+    if (error) throw new Error(error.message)
+    const filas = data ?? []
+    const { data: gente } = filas.length
+      ? await quien.db.from('profiles').select('id, username').in('id', [...new Set(filas.map((f: any) => f.cuenta))])
+      : { data: [] }
+    const usuario = new Map((gente ?? []).map((g: any) => [g.id, g.username]))
+    return respuesta({
+      dias,
+      fallas: filas.map(({ cuenta, creado_en, ...f }: any) => ({ cuando: creado_en, cuenta: usuario.get(cuenta) ?? cuenta, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v !== null)) })),
+      ...(filas.length ? (filas.length === 200 ? { mensaje: 'Son las 200 más recientes. Para ver menos, pide menos días o una persona.' } : {}) : { mensaje: 'Sin fallas en esos días.' }),
+    })
+  }))
+
   server.registerTool('hacer_coach', {
     title: 'Hacer coach a una persona',
     description: 'Convierte en coach a alguien que ya tiene cuenta de atleta. Deja de tener coach propio.',

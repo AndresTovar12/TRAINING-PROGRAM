@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
 import { LT, FONT, NUM_STYLE, UI } from '@/lib/theme';
 import { useConfirmacion } from '@/components/Confirmacion';
-import { META_POR_OMISION, expande, etiquetaDeTramo, limpiaResultado, relojTexto, textoDeTiempo, vistaDe } from '@/lib/formatos';
+import { META_POR_OMISION, expande, etiquetaDeTramo, limpiaResultado, nombreDeFormato, relojTexto, textoDeTiempo, vistaDe } from '@/lib/formatos';
 import {
   nuevoReloj, inicia, pausa, avanza, listo, listoConTiempo, termina, vista, sugerido as sugeridoDe, pasoLaMeta,
 } from '@/lib/relojDeFormato';
@@ -326,27 +326,62 @@ export default function RelojDelBloque({ formato, plan: planDado = null, ejercic
 
   /* EL RELOJ DE PULSERA EN UN «POR TIEMPO» (11 dic 2026): enseña el ejercicio que toca, «R1 · 2 de 6», el tiempo de todo el Set y su «Listo» cierra el
      ejercicio (como el del teléfono). Al pasar la meta lleva `alerta: 'meta'`: el reloj vibra. En un tramo por GPS manda la pantalla del tramo. */
-  const hechoAhora = useRef(hecho);
-  useEffect(() => { hechoAhora.current = hecho; });
+  // 24 dic 2026: todos los formatos (AMRAP, EMOM, lapsos…), no solo «Por tiempo». Antes el reloj se quedaba en el paso anterior y su «Listo» cerraba el Set.
   const inicioDelSet = v.fase === 'corriendo' ? est.desde - est.corrido - est.antes : null;
-  const datosDelSet = !porTiempo || !tramo || gpsDelLapso || (v.fase !== 'corriendo' && v.fase !== 'pausa') ? null : JSON.stringify({
-    titulo: tramo.etiqueta || 'Por tiempo',
-    detalle: [`R${tramo.vuelta ?? 1} · ${(tramo.ejercicio ?? 0) + 1} de ${nEj}`, pasoMeta ? 'Pasaste la meta' : null].filter(Boolean).join(' · '),
-    ...(v.fase === 'pausa' ? { tipo: 'pausa', fijoS: v.totalSeg } : { tipo: 'trabajo', inicioMs: inicioDelSet }),
-    ...(pasoMeta ? { alerta: 'meta' } : null),
-  });
+  const inicioDelTramo = v.fase === 'corriendo' ? est.desde - est.corrido : null;
+  const nombreDelSet = resumen || nombreDeFormato(formato) || 'Tu Set';
+  const datosDelSet = (() => {
+    if (gpsDelLapso || sabeTodo) return null; // el tramo lo manda su pantalla; el que se guarda solo ya pasa a lo que sigue
+    if (v.fase === 'listo') return JSON.stringify({ titulo: nombreDelSet, detalle: '', tipo: 'trabajo' });
+    if (v.fase === 'fin') return JSON.stringify({ titulo: 'Tu resultado', detalle: nombreDelSet, tipo: 'trabajo', pasoLlevaMs: v.totalSeg * 1000 });
+    if (!tramo) return null;
+    const conTiempo = tramo.seg !== null;
+    const tiempo = v.fase === 'pausa'
+      ? { tipo: 'pausa', fijoS: porTiempo ? v.totalSeg : (conTiempo ? v.restanteSeg : v.transcurridoSeg), pasoLlevaMs: v.totalSeg * 1000 }
+      // `sigueSolo` en un tramo con tiempo: si la página duerme, el reloj sigue el Set solo en vez de quedarse en cero.
+      : { tipo: 'trabajo', pasoDesdeMs: inicioDelSet, ...(conTiempo ? { finMs: inicioDelTramo + tramo.seg * 1000, sigueSolo: true } : { inicioMs: porTiempo ? inicioDelSet : inicioDelTramo }) };
+    return JSON.stringify({
+      titulo: tramo.etiqueta || (porTiempo ? 'Por tiempo' : tramo.tipo === 'descanso' ? 'Descanso' : nombreDelSet),
+      detalle: porTiempo
+        ? [`R${tramo.vuelta ?? 1} · ${(tramo.ejercicio ?? 0) + 1} de ${nEj}`, pasoMeta ? 'Pasaste la meta' : null].filter(Boolean).join(' · ')
+        : textoDeAvance(id, formato, v, nEj, rondas),
+      ...tiempo,
+      ...(pasoMeta ? { alerta: 'meta' } : null),
+    });
+  })();
   useEffect(() => {
     if (!alRelojDelSet) return undefined;
     alRelojDelSet(datosDelSet ? JSON.parse(datosDelSet) : null);
     return undefined;
   }, [alRelojDelSet, datosDelSet]);
   useEffect(() => () => { alRelojDelSet?.(null); }, [alRelojDelSet]);
-  const conListoEnElReloj = !!datosDelSet && v.fase === 'corriendo';
+  // Su botón hace lo mismo que el grande de aquí. Al final guarda el resultado que ya está escrito; lo demás se puede corregir en el teléfono.
+  const botonDelSet = !datosDelSet ? null : preparando ? '' : v.fase === 'listo' ? 'Empezar' : v.fase === 'pausa' ? 'Seguir' : v.fase === 'fin' || abierto ? 'Listo' : 'Pausa';
+  const accionDelSet = useRef(null);
   useEffect(() => {
-    if (!alReloj || !conListoEnElReloj) return undefined;
-    alReloj(() => hechoAhora.current(), 'Listo');
+    accionDelSet.current = () => {
+      if (preparando) return;
+      if (v.fase === 'listo') arranca();
+      else if (v.fase === 'pausa') empieza();
+      else if (v.fase === 'corriendo') { if (abierto) hecho(); else pausar(); } else if (v.fase === 'fin') {
+        const { completados, rondas: rondasHechas, ...sug } = sugeridoDe(est, plan, { meta });
+        borraReloj(clave);
+        onGuardar(limpiaResultado({
+          ...sug, anota: formato.anota, extra: null, en: new Date().toISOString(),
+          valor: formato.anota === 'tiempo' ? sug.seg : formato.anota === 'cumplido' ? completados : formato.anota === 'rondas' ? (rondasHechas || null) : null,
+        }));
+        onCerrar();
+      }
+    };
+  });
+  const alternaElSet = useRef(null);
+  useEffect(() => { alternaElSet.current = () => { if (v.fase === 'corriendo') pausar(); else if (v.fase === 'pausa') empieza(); }; });
+  const conPausaDelSet = v.fase === 'corriendo' || v.fase === 'pausa';
+  useEffect(() => {
+    if (!alReloj || botonDelSet === null) return undefined;
+    alReloj(() => accionDelSet.current?.(), botonDelSet, null, conPausaDelSet ? () => alternaElSet.current?.() : null);
     return () => alReloj(null);
-  }, [alReloj, conListoEnElReloj]);
+  }, [alReloj, botonDelSet, conPausaDelSet]);
 
   let grande = '00:00';
   if (v.fase === 'fin') grande = relojTexto(v.totalSeg);

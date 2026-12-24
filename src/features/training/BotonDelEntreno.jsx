@@ -20,7 +20,8 @@ import HojaFlotante from '@/components/HojaFlotante';
 import Boton from '@/components/ui/Boton';
 import EntrenoDelDia from '@/features/training/EntrenoDelDia';
 import { borraRecorrido } from '@/features/training/useRecorrido';
-import { useRelojEnCurso } from '@/lib/relojApple';
+import { terminaEnReloj, useRelojEnCurso } from '@/lib/relojApple';
+import { anotaFalla } from '@/lib/fallasDeLaApp';
 import { EntrenoEnElReloj } from '@/features/reloj/RelojSinTelefono';
 import { idDeSesionDelReloj } from '@/lib/relojSinTelefono';
 import { tecnicaCon } from '@/lib/incluye';
@@ -44,6 +45,7 @@ class LimiteDelEntreno extends Component {
 
   componentDidCatch(error) {
     console.error('[entreno] no se pudo dibujar:', error);
+    anotaFalla({ tipo: 'entreno', error, pantalla: 'entreno' });
     this.props.alFallar();
   }
 
@@ -208,12 +210,16 @@ export function useBotonesDeLaSesion({ dia, ejercicios, aspecto = null, registro
      (misma llave) la línea de la vez anterior reaparecería y se mezclaría con la nueva. */
   /* «Finalizar y guardar» y «Descartar entreno»: lo mismo que la bandera de la cápsula (`CapsulaDelEntreno`), sin pregunta. Vuelven al «···» (17 dic 2026): si la
      cápsula no sale (más de 6 h sin actividad, o una segunda sesión a medias), no habría otra manera de cerrarla. */
+  // El reloj que todavía la lleva también cierra (24 dic 2026).
+  const cierraElReloj = () => terminaEnReloj(idDeSesionDelReloj(claveDe ? claveDe('wr:sessions') : 'wr:sessions', programaActivo?.llaveEstable ? programaActivo.llaveEstable(sesionId) : sesionId), { siempre: true });
   const finalizar = () => {
+    cierraElReloj();
     borraRecorrido(sesionId);
     onRegistro((prev) => finalizaAMano(prev, Date.now()));
     abreSesionHecha({ almacen: claveDe ? claveDe('wr:sessions') : 'wr:sessions', id: sesionId, recien: true });
   };
   const descartar = () => {
+    cierraElReloj();
     borraRecorrido(sesionId);
     onRegistro((prev) => sesionEnBlanco(prev, { archiva: false }));
   };
