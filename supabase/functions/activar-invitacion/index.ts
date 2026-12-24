@@ -342,6 +342,19 @@ async function reclamar(admin: any, req: Request, inv: any, relleno: any, origin
     }
   }
 
+  /* Si este coach ya le había armado un plan y se acaba de reabrir (lo había eliminado; al ponerle su coach, la base lo reabre), el que trae la invitación toma su
+     lugar: el anterior queda archivado, no se borra. Igual que `volver_con_invitacion`. Sin esto la base no deja pasar el plan nuevo (solo cabe uno activo por
+     lugar) y la invitación fallaba. En un reclamo que se repite, los planes ya pasaron: la de relleno no tiene ninguno y no se archiva nada. */
+  const activosDe = (id: string) => admin.from('plans').select('id, profesional_id').eq('user_id', id).eq('status', 'active')
+  const [{ data: trae, error: errTrae }, { data: tenia, error: errTenia }] = await Promise.all([activosDe(relleno.id), activosDe(nuevo.id)])
+  const lugares = new Set((trae ?? []).map((x: { profesional_id: string | null }) => x.profesional_id ?? ''))
+  const seArchivan = (tenia ?? []).filter((x: { profesional_id: string | null }) => lugares.has(x.profesional_id ?? '')).map((x: { id: string }) => x.id)
+  const { error: errArchiva } = seArchivan.length ? await admin.from('plans').update({ status: 'archived' }).in('id', seArchivan) : { error: null }
+  if (errTrae || errTenia || errArchiva) {
+    console.error('reclamar: planes de antes:', textoDeError(errTrae ?? errTenia ?? errArchiva))
+    return json({ error: 'No se pudo pasar a tu cuenta lo que tu entrenador ya te preparó. Inténtalo de nuevo.' }, 500, origin)
+  }
+
   // 3. Lo de la cuenta de relleno, a la nueva. Cada tabla por separado: si una falla, se dice y no se marca la invitación (se puede repetir).
   const mover: [string, string][] = [
     ['plans', 'user_id'], ['plan_versiones', 'user_id'], ['user_routines', 'user_id'], ['equipo', 'atleta_id'],
@@ -357,7 +370,7 @@ async function reclamar(admin: any, req: Request, inv: any, relleno: any, origin
     }
   }
 
-  // Si este coach la había quitado (22 dic 2026), la invitación le vuelve a abrir sus planes gratis.
+  // Si este coach la había eliminado, deja de estarlo: puede empezar otra vez los planes gratis de su vitrina (no se reabren solos).
   const { error: errVuelve } = await admin.from('atletas_quitados').delete().eq('coach_id', inv.coach_id).eq('atleta_id', nuevo.id)
   if (errVuelve) console.error('atletas_quitados:', textoDeError(errVuelve))
 

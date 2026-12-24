@@ -9,8 +9,8 @@ import { Fijo } from '@/components/PantallaCompleta';
  *
  * POR QUÉ EXISTE. Andrés, 2 oct 2026: al guardar desde el plan de un atleta la ventana se cerraba y
  * no decía nada; al borrar o mover una carpeta la pantalla tardaba un par de segundos en cambiar sin
- * decir nada. Sin una palabra de vuelta uno no sabe si pasó. Los errores NO van aquí: esos se quedan
- * escritos en la pantalla, donde no desaparecen solos.
+ * decir nada. Sin una palabra de vuelta uno no sabe si pasó. Los errores casi nunca van aquí: se quedan
+ * escritos en la pantalla. Solo cuando esa pantalla ya no está a la vista: `avisa(texto, { error: true })`.
  *
  * CÓMO SE USA.
  *   const { avisa, trabajando } = useAviso();
@@ -86,10 +86,11 @@ export function AvisoProvider({ children }) {
   // Con un botón («Deshacer») el aviso se queda más: da tiempo de verlo y de tocarlo.
   // `ms`: cuánto se queda (el «✓ Serie 1 hecha» del entreno, 1.5 s: pasa muchas veces y no debe estorbar).
   // `arriba`: sale arriba (dentro del entreno, abajo están los botones).
-  const avisa = useCallback((texto, { accion = null, ms = null, arriba = false } = {}) => {
+  // `error`: algo no se pudo (24 dic 2026, «Recuperar»): triángulo en vez de ✓ y más tiempo para leerlo.
+  const avisa = useCallback((texto, { accion = null, ms = null, arriba = false, error = false } = {}) => {
     clearTimeout(reloj.current);
-    setAviso({ texto, ocupado: false, accion, arriba });
-    reloj.current = setTimeout(() => setAviso(null), ms ?? (accion ? 7000 : 2600));
+    setAviso({ texto, ocupado: false, accion, arriba, error });
+    reloj.current = setTimeout(() => setAviso(null), ms ?? (accion || error ? 7000 : 2600));
   }, []);
 
   const trabajando = useCallback(async (texto, hacer, listo) => {
@@ -133,7 +134,7 @@ export function AvisoProvider({ children }) {
           >
             {aviso.ocupado
               ? <Loader2 size={16} className="spin" style={{ flexShrink: 0 }} />
-              : <Check size={16} color="#3DD9A0" style={{ flexShrink: 0 }} />}
+              : aviso.error ? <AlertTriangle size={16} color="#FF8A7A" style={{ flexShrink: 0 }} /> : <Check size={16} color="#3DD9A0" style={{ flexShrink: 0 }} />}
             <span style={{ flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere' }}>{aviso.texto}</span>
             {aviso.accion && (
               <button type="button" onClick={() => { const { alTocar } = aviso.accion; quita(); alTocar(); }} style={BOTON}>

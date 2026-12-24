@@ -750,7 +750,7 @@ export async function quitarAtletaDeMiLista(athleteId) {
   // justo dejar de serlo. Así respondía 403 y el atleta no se iba.
   const { data, error } = await supabase.rpc('quitar_atleta_de_mi_lista', { atleta: athleteId });
   if (error) throw error;
-  return data; // { id, coach_id: null, is_active }
+  return data; // { id, coach_id, is_active, quitado_de }: `quitado_de`, de la lista de qué coach salió (24 dic 2026)
 }
 
 // Los que este coach eliminó: [{ id, nombre, foto, eliminado_en }]. `coachId` solo lo usa el master al entrar a ver a un coach.
