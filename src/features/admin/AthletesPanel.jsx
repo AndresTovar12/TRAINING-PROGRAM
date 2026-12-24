@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import {
   getProgramas, getSesionesPegadas, deletePlan, getAthleteState, listAthletesOverview, listCoaches, setAthleteCoach, promoteToCoach,
-  quitarAtletaDeMiLista, setAtletaActivo, resumenDatosAtleta, eliminarAtletaDefinitivo,
+  quitarAtletaDeMiLista, misEliminados, recuperarAtleta, setAtletaActivo, resumenDatosAtleta, eliminarAtletaDefinitivo,
   invitacionesPendientes, ligaDeInvitacion, cambiarAlta, cambiarAltaDeEquipo, nombresDelEquipo,
   listEquipo, equiposDeMisAtletas, marcarAvisoVisto, primerosPasos, cambiaLoQueIncluye,
 } from '@/lib/api';
@@ -27,7 +27,7 @@ import NotasDeConsulta from '@/features/admin/NotasDeConsulta';
 import AgregarAtleta from '@/features/admin/AgregarAtleta';
 import SinLugares from '@/features/admin/SinLugares';
 import { useLugares } from '@/features/admin/useLugares';
-import { etiquetaDeLugares, sinLugares } from '@/lib/limiteDeAtletas';
+import { ErrorDeLimite, etiquetaDeLugares, sinLugares } from '@/lib/limiteDeAtletas';
 import { AgregarAlEquipo, AvisosDelCoach, FilaDeEquipo, GrupoPlegable } from '@/features/admin/EquipoDeAtleta';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePalabras } from '@/contexts/PalabrasContext';
@@ -467,7 +467,7 @@ function AthletesTable({ rows, coaches, isMaster, selectedId, onPick, ahora, eti
 /* ---------------------- Quitar / desactivar / eliminar ------------------ *
  * Tres acciones, no una. De menor a mayor daño:
  *
- *   Quitar de mi lista  (coach)  → solo rompe la relación. Nada se pierde.
+ *   Eliminar de mis atletas (coach) → rompe la relación y le cierra sus planes. Se puede recuperar completo.
  *   Desactivar          (master) → no puede entrar, conserva todo. Reversible.
  *   Eliminar definitivo (master) → se va todo. Sin vuelta.
  *
@@ -628,13 +628,39 @@ function ConfirmarBorrado({ athlete, onCancelar, onConfirmado }) {
   );
 }
 
-/* «Fuerza base» y «Correr 10K». */
-const nombresDePlanes = (titulos) => titulos.map((x) => `«${x}»`).join(' y ');
+const primerNombre = (nombre) => String(nombre ?? '').trim().split(/\s+/)[0];
+
+/** «Eliminado el 22 de diciembre» (con el año, si no es el de ahora). */
+function fechaDeEliminado(iso) {
+  const d = new Date(iso);
+  const conAnio = d.getFullYear() !== new Date().getFullYear();
+  return `Eliminado el ${d.toLocaleDateString('es-MX', { day: 'numeric', month: 'long', ...(conAnio ? { year: 'numeric' } : {}) })}`;
+}
+
+/** Un renglón de «Eliminados»: foto, nombre, cuándo y «Recuperar». */
+function FilaDeEliminado({ persona, ocupado, onRecuperar }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: UI.tarjeta, borderRadius: 16, padding: '11px 12px', fontFamily: FONT }}>
+      <Iniciales nombre={persona.nombre} foto={persona.foto} tamano={42} />
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: 'block', fontSize: 15, fontWeight: 700, color: T.text, overflowWrap: 'anywhere' }}>{persona.nombre}</span>
+        <span style={{ display: 'block', fontSize: 13, fontWeight: 500, color: T.text2, marginTop: 1 }}>{fechaDeEliminado(persona.eliminado_en)}</span>
+      </span>
+      <button
+        type="button" onClick={onRecuperar} disabled={ocupado} aria-label={`Recuperar a ${persona.nombre}`}
+        style={{
+          display: 'inline-flex', alignItems: 'center', gap: 7, minHeight: 44, padding: '0 15px', borderRadius: 12, border: 'none', flexShrink: 0,
+          background: T.accentBg, color: T.accent, cursor: ocupado ? 'default' : 'pointer', fontFamily: FONT, fontSize: 14, fontWeight: 700, touchAction: 'manipulation',
+        }}
+      >
+        {ocupado && <Loader2 size={14} className="spin" />} Recuperar
+      </button>
+    </div>
+  );
+}
 
 function ZonaAdministracion({ athlete, isMaster, soyElCoach, onCambiado, onEliminado, onQuitado }) {
   const { t } = usePalabras();
-  // Los planes gratis de MI vitrina que tiene: quitarlo de la lista también se los cierra (versión 1, todo gratis; lo hace la base).
-  const deMiVitrina = athlete.deMiVitrina ?? [];
   const pregunta = useConfirmacion();
   const activo = athlete.is_active !== false;
   const [ocupado, setOcupado] = useState('');
@@ -672,18 +698,18 @@ function ZonaAdministracion({ athlete, isMaster, soyElCoach, onCambiado, onElimi
             type="button"
             disabled={!!ocupado}
             onClick={async () => {
-              // Sin preguntar se ejecutaba a la primera (auditoría p114): quitarlo corta la relación, aunque nada se borre.
+              // Sin preguntar se ejecutaba a la primera (auditoría p114).
               const va = await pregunta({
-                titulo: `¿Quitar a ${String(athlete.full_name || athlete.username).trim().split(/\s+/)[0]} de tu lista?`,
-                detalle: `Deja de ser tu atleta${deMiVitrina.length ? ` y deja de ver ${nombresDePlanes(deMiVitrina)}` : ''}. Lo que ya anotó se queda.`,
-                confirmar: 'Sí, quitarlo', peligro: true,
+                titulo: `¿Eliminar a ${primerNombre(athlete.full_name || athlete.username)} de ${t('tus atletas')}?`,
+                detalle: t('Perderá el acceso a tus planes y dejará de aparecer en tu lista. Su cuenta y su historial se conservan.'),
+                confirmar: 'Eliminar', peligro: true,
               });
-              if (va) correr('quitar', async () => { const fila = await quitarAtletaDeMiLista(athlete.id); onQuitado?.(); return fila; });
+              if (va) correr('quitar', async () => { const fila = await quitarAtletaDeMiLista(athlete.id); onQuitado?.(athlete); return fila; });
             }}
             style={btn()}
           >
             {ocupado === 'quitar' ? <Loader2 size={14} className="spin" /> : <UserMinus size={14} />}
-            Quitar de mi lista
+            {t('Eliminar de mis atletas')}
           </button>
         )}
 
@@ -711,13 +737,13 @@ function ZonaAdministracion({ athlete, isMaster, soyElCoach, onCambiado, onElimi
         )}
       </div>
 
-      <div style={{ fontSize: 12, color: T.text3, marginTop: 10, fontWeight: 600, lineHeight: 1.5 }}>
-        {soyElCoach && !isMaster
-          ? t(deMiVitrina.length ? 'Quitarla de tu lista también le cierra tu plan de la vitrina. Lo que ya anotó se queda.' : 'Quitarla de tu lista no borra nada: su plan y su historial siguen guardados.')
-          : activo
+      {isMaster && (
+        <div style={{ fontSize: 12, color: T.text3, marginTop: 10, fontWeight: 600, lineHeight: 1.5 }}>
+          {activo
             ? t('Desactivar no borra nada: deja de entrar, pero conserva su plan y su historial.')
             : 'Esta cuenta está desactivada. No puede entrar a la app.'}
-      </div>
+        </div>
+      )}
 
       {err && (
         <div style={{ marginTop: 10, background: KP.dangerSoft, color: T.danger, borderRadius: 11, padding: '10px 12px', fontSize: 13, fontWeight: 700 }}>
@@ -1000,7 +1026,7 @@ function SemanaDeLaFicha({ dias, fueraDe, alAbrir }) {
   );
 }
 
-function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile, onReassigned, onAltaCambiada, onIncluyeCambiado, onEliminado, onVerComoAtleta, tokenInvitacion, onEquipoCambiado, onIrA }) {
+function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile, onReassigned, onAltaCambiada, onIncluyeCambiado, onEliminado, onVerComoAtleta, tokenInvitacion, onEquipoCambiado, onQuitado, onIrA }) {
   const esCompu = useIsDesktop();
   const pregunta = useConfirmacion();
   const { avisa } = useAviso();
@@ -1429,7 +1455,23 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
     </>
   );
 
-  const cuentaYZona = (
+  // Lo puede eliminar de su lista su coach, quien lo atiende desde el equipo y quien le dio un plan gratis de su vitrina. Quien solo COMPRÓ un plan, no.
+  const loPuedoEliminar = (!!masterProfile?.id && athlete.coach_id === masterProfile.id) || !!athlete.enMiEquipo || athlete.deMiVitrina?.length > 0;
+  const zonaDeAdministracion = (
+    <ZonaAdministracion
+      athlete={athlete}
+      isMaster={isMaster && !deEquipo}
+      soyElCoach={loPuedoEliminar}
+      onCambiado={(row) => onReassigned?.(row)}
+      onQuitado={onQuitado}
+      onEliminado={onEliminado}
+    />
+  );
+  const cuentaYZona = deEquipo ? loPuedoEliminar && (
+    <SeccionFicha titulo="Administrar cuenta" abierta={seccion === 'cuenta'} onToggle={() => setSeccion((s) => (s === 'cuenta' ? null : 'cuenta'))}>
+      {zonaDeAdministracion}
+    </SeccionFicha>
+  ) : (
       <SeccionFicha titulo="Administrar cuenta" abierta={seccion === 'cuenta'} onToggle={() => setSeccion((s) => (s === 'cuenta' ? null : 'cuenta'))}>
         {athlete.role !== 'admin' && !!profile?.id && athlete.coach_id === profile.id && athlete.incluye?.origen !== 'compra' && (
           <IncluyeDelAtleta athlete={athlete} onCambiado={(inc) => onIncluyeCambiado?.(athlete.id, inc)} />
@@ -1484,14 +1526,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
           </button>
         )}
 
-        <ZonaAdministracion
-          athlete={athlete}
-          isMaster={isMaster}
-          soyElCoach={(!!masterProfile?.id && athlete.coach_id === masterProfile.id) || athlete.deMiVitrina?.length > 0}
-          onCambiado={(row) => onReassigned?.(row)}
-          onQuitado={onEquipoCambiado}
-          onEliminado={onEliminado}
-        />
+        {zonaDeAdministracion}
       </SeccionFicha>
   );
 
@@ -1639,7 +1674,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
         />
       )}
 
-      {!deEquipo && cuentaYZona}
+      {cuentaYZona}
     </>
   );
 
@@ -1790,7 +1825,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
           {!deEquipo && (athlete.coach_id === profile?.id || isMaster) && (
             <AgregarAlEquipo atleta={athlete} Seccion={SeccionFicha} abierta={seccion === 'equipo'} onToggle={() => setSeccion((x) => (x === 'equipo' ? null : 'equipo'))} onInvitado={onEquipoCambiado} />
           )}
-          {!deEquipo && cuentaYZona}
+          {cuentaYZona}
         </div>
       </div>
       {ventanas}
@@ -1957,6 +1992,10 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
   const [sinActivar, setSinActivar] = useState({}); // id de atleta -> token
   // Sube de uno en uno para volver a leer la lista cuando algo la cambia.
   const [recarga, setRecarga] = useState(0);
+  // Los que eliminé de mi lista («Eliminados»). Si el dueño entró a ver a un coach, los de ese coach.
+  const [eliminados, setEliminados] = useState([]);
+  const [recuperando, setRecuperando] = useState(null);
+  const { avisa } = useAviso();
   // Cuántos atletas a mano puede agregar todavía (`null` = aún no se sabe: el servidor decide al agregar).
   const lugares = useLugares(recarga);
   const abrirInvitar = () => (sinLugares(lugares) ? setSinLugaresAbierto(true) : setAgregando(true));
@@ -1970,10 +2009,11 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
     (async () => {
       try {
         const yo = profile?.id;
-        const [crudos, filasEquipo, otros] = await Promise.all([
+        const [crudos, filasEquipo, otros, fuera] = await Promise.all([
           listAthletesOverview({ conEstado: salud, yo, esMaster: isMaster }),
           listEquipo().catch(() => []),
           equiposDeMisAtletas().catch(() => []),
+          misEliminados(viendoComo?.id).catch(() => []),
         ]);
         // A quien atiendo desde el EQUIPO (no soy su coach principal) lo marco `deEquipo`, y su
         // alta es la de MI fila del equipo (la del coach principal es otra).
@@ -1982,12 +2022,13 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
           .map((fila) => [fila.atleta_id, fila]));
         const a = crudos.map((x) => {
           const fila = !isMaster && x.coach_id !== yo ? miFilaDe.get(x.id) : null;
-          return fila ? { ...x, deEquipo: true, alta_en: fila.alta_en ?? null } : x;
+          return fila ? { ...x, deEquipo: true, enMiEquipo: fila.origen === 'equipo', alta_en: fila.alta_en ?? null } : x;
         });
         if (!cancelled) {
           setAthletes(a);
           setEquipoFilas(filasEquipo);
           setOtrosDelEquipo(otros);
+          setEliminados(fuera);
           setCargadoEn(Date.now());
           /* Al refrescar se vuelve a abrir la ficha que estaba abierta (ver
              `lugar.js`). Va aquí, junto a la lista y antes de `setLoading`,
@@ -2098,12 +2139,31 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
   }), [equipoFilas, athletes, otrosDelEquipo, yoId]);
   // «Ya no están contigo»: el atleta los quitó de su equipo. Solo queda su nombre y tus notas.
   const yaNoEstan = useMemo(() => equipoFilas
-    .filter((fila) => fila.profesional_id === yoId && fila.estado === 'quitado')
+    .filter((fila) => fila.profesional_id === yoId && fila.estado === 'quitado' && !eliminados.some((x) => x.id === fila.atleta_id))
     .map((fila) => ({
       clave: `${fila.atleta_id}-${fila.profesional_id}`,
       nombre: fila.nombre_atleta || 'Atleta',
       fila,
-    })), [equipoFilas, yoId]);
+    })), [equipoFilas, yoId, eliminados]);
+  /* «Recuperar» y «Deshacer» son lo mismo: el atleta vuelve con sus planes y su avance (`recuperar_atleta`, en la base). */
+  async function recupera(persona) {
+    setRecuperando(persona.id);
+    try {
+      await recuperarAtleta(persona.id, viendoComo?.id);
+      avisa(`${primerNombre(persona.nombre)} volvió a ${t('tus atletas')}.`);
+      setRecarga((n) => n + 1);
+    } catch (e) {
+      if (e instanceof ErrorDeLimite && !__SIN_COBROS__) setSinLugaresAbierto(true);
+      else setErr(e.message || t('No se pudo recuperar al atleta.'));
+    } finally {
+      setRecuperando(null);
+    }
+  }
+  function yaEliminado(a) {
+    const nombre = a.full_name || a.username;
+    avisa(`${primerNombre(nombre)} fue eliminado de ${t('tus atletas')}.`, { accion: { texto: 'Deshacer', alTocar: () => recupera({ id: a.id, nombre }) } });
+    setRecarga((n) => n + 1);
+  }
   // Aviso al coach principal cuando alguien se une al equipo de uno de sus atletas.
   const avisos = useMemo(() => equipoFilas
     .filter((fila) => fila.estado === 'activo' && !fila.aviso_coach_visto_en)
@@ -2413,6 +2473,9 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
             />
           ))}
         </GrupoPlegable>
+        <GrupoPlegable titulo="Eliminados" cuenta={eliminados.length}>
+          {eliminados.map((x) => <FilaDeEliminado key={x.id} persona={x} ocupado={recuperando === x.id} onRecuperar={() => recupera(x)} />)}
+        </GrupoPlegable>
       </div>
       )}
 
@@ -2454,6 +2517,7 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
           }}
           tokenInvitacion={sinActivar[selected.id]}
           onEquipoCambiado={() => setRecarga((n) => n + 1)}
+          onQuitado={yaEliminado}
           onEliminado={(id) => {
             setAthletes((prev) => prev.filter((a) => a.id !== id));
             setSelected(null);

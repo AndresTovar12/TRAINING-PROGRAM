@@ -27,7 +27,7 @@ Ajuste `etapa` en `ajustes_publicos`. Sin la fila vale «Todo gratis».
 - `vitrina_planes.gratis`: precio 0, no pide cuenta de cobro y nunca se vuelve de paga.
 - `empezar_gratis(usuario, slug)` crea la compra de $0 (solo atletas; dos veces es una). Después, «¿Cuándo empiezas?» como siempre.
 - Un plan con precio se queda «Fuera de la vitrina» y conserva su precio. Abierto dentro de la app dice «Actualiza la app».
-- `quitar_atleta_de_mi_lista` también le cierra los planes gratis de ese coach. Lo que ya anotó se queda.
+- `quitar_atleta_de_mi_lista` («Eliminar de mis atletas») también le cierra los planes gratis de ese coach. Lo que ya anotó se queda.
 
 ## Lo que lee cada quien
 - `perfil_vitrina`, `plan_vitrina` y `explorar_vitrina` reciben `p_con_precio`. La web manda `true`; las apps no lo mandan y nunca reciben un precio.
@@ -45,8 +45,18 @@ Base: `docs/sql/2026-12-21-version-1-todo-gratis.sql`.
 ## Ajustes del 22 dic 2026
 - **«¿Cuándo empiezas?» siempre con salida.** La ✕ la cierra y el plan se queda en Mis planes con «Elige cuándo empiezas». Si no carga, se reintenta. Quien ya tenía su fecha no la vuelve a ver.
 - **Un link no da de alta.** `?empezar=1` solo vale si en ese navegador se tocó «Empezar gratis» de ese plan (`tocoEmpezar`, dura una hora). Si no, abre la página del plan. «Volver» lo olvida.
-- **Un atleta quitado no vuelve solo.** `quitar_atleta_de_mi_lista` lo anota en `atletas_quitados` y `empezar_gratis` lo rechaza. Con el código del coach regresa a su lista, pero no a los planes gratis. Los reabre solo una invitación personal nueva, aceptada con su misma cuenta (`volver_con_invitacion`).
+- **Un atleta quitado no vuelve solo.** `quitar_atleta_de_mi_lista` lo anota en `atletas_quitados` y `empezar_gratis` lo rechaza. Regresa solo con una invitación personal nueva, aceptada con su misma cuenta (`volver_con_invitacion`), o si su coach lo recupera (24 dic, abajo).
 - **Usuarios «zz_»**: la base no deja que nadie se ponga uno. Solo los crea el dueño, por `signup` (`pon_usuario_de_prueba`). Los que ya existen se quedan.
 - **Videos sin límite total** y sección «Almacenamiento» del dueño: `docs/espacio-de-videos.md`.
 
 Base: `docs/sql/2026-12-22-ajustes-version-1.sql`.
+
+## Eliminar y recuperar atletas (24 dic 2026)
+- **Palabras de la pantalla:** Eliminar, Eliminados, Recuperar. Las funciones y las herramientas del conector conservan su nombre.
+- **Al eliminar** se cierran el plan que el coach le armó (queda archivado a su nombre, no se borra) y sus planes gratis. Lo pagado nunca se cierra: quien solo tiene un plan pagado no se puede eliminar.
+- **«Eliminados»**, al final de «Mis atletas» (`mis_eliminados`). Cada coach ve solo a los de su lista; el dueño, los de un coach al entrar a verlo.
+- **«Recuperar» y «Deshacer»** son lo mismo (`recuperar_atleta`): vuelve con sus planes, su avance, su chat y su técnica, en la semana donde iba. Con otro coach principal, entra al equipo y el plan del otro no se toca. Si solo tenía un plan gratis de la vitrina, vuelve igual y no ocupa lugar.
+- **Con el código o el usuario del coach ya no vuelve** (`agregar_a_mi_equipo`, `completar_mi_perfil`). Quien se salió solo (`quitar_de_mi_equipo`) no se anota y sí puede volver.
+- **Aviso de 10 GB:** primero revisa si el dueño tiene un teléfono registrado; después cuenta los videos.
+
+Base: `docs/sql/2026-12-24-eliminar-y-recuperar-atletas.sql`. Prueba: `scripts/prueba-eliminar-y-recuperar.sql`, dentro de `begin; … rollback;`.

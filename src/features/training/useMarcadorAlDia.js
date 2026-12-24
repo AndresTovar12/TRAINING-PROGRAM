@@ -64,7 +64,7 @@ export function useMarcadorAlDia({ PLAN, planLoading, kind, estructura, clave, b
     if (!puesto) return;
     if (a && !soloLectura && (reparo.motivo === 'reparado' || reparo.motivo === 'plan-nuevo')) {
       const donde = textoDeSemana({ phases: PLAN, kind, estructura }, nuevo.phaseId, nuevo.weekNum);
-      avisa(reparo.motivo === 'plan-nuevo' ? `Tienes un plan nuevo: empiezas en ${donde}.` : `Tu plan cambió y tu semana ya no estaba: ahora vas en ${donde}.`, {
+      avisa(reparo.motivo === 'plan-nuevo' ? `Plan nuevo: empiezas en ${donde}.` : `Tu plan cambió y tu semana ya no estaba: ahora vas en ${donde}.`, {
         accion: { texto: 'Deshacer', alTocar: () => { sinRepararOtraVez.current = `${clave}|${JSON.stringify(a)}`; setCursor(a); } },
       });
     }
