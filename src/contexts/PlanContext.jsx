@@ -200,7 +200,8 @@ export function PlanProvider({ children }) {
   // Ya se dibujó un plan para esta persona: al refrescarlo (volvió la señal) no se pone «cargando» (la copia se queda a la vista hasta que llega lo nuevo).
   const yaDibujado = useRef(null);
   /* Su coach lo eliminó o lo recuperó con la app abierta (24 dic 2026): el plan se va o vuelve solo, y con él cambia quién es su coach. Sin releer el perfil, la app
-     decía «Laura te está armando tu plan» a quien Laura acaba de eliminar. */
+     decía «Laura te está armando tu plan» a quien Laura acaba de eliminar. Quien aún no tenía plan no recibe ninguna señal de que lo eliminaron: su perfil se relee
+     cada vez que se vuelven a pedir los planes (al regresar a la app, al volver la señal). */
   const teniaPlan = useRef(null);
 
   useEffect(() => {
@@ -236,7 +237,7 @@ export function PlanProvider({ children }) {
         yaDibujado.current = userId;
         if (!deLaCopia && !soloLectura) {
           const tiene = `${userId}|${(rows ?? []).some((r) => !r.profesional_id)}`;
-          if (teniaPlan.current?.startsWith(`${userId}|`) && teniaPlan.current !== tiene) refreshProfile?.();
+          if (teniaPlan.current?.startsWith(`${userId}|`) && (teniaPlan.current !== tiene || tiene.endsWith('|false'))) refreshProfile?.();
           teniaPlan.current = tiene;
         }
       } catch {
