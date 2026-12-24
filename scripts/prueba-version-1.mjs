@@ -87,6 +87,16 @@ assert.doesNotMatch(ajustes, /^\s*drop /mi, 'en la base solo se agrega');
   assert.doesNotMatch(eliminar, /^\s*(drop (table|function|column)|delete from (auth|public\.(profiles|plans|compras)))/mi, 'en la base solo se agrega y no se borra a nadie');
   // Los nombres que usan las apps ya instaladas y el conector no cambian.
   assert.match(lee('supabase/functions/mcp/coach.ts'), /'quitar_atleta_de_mi_lista'/);
+  // Ajustes: el puesto, el aviso al atleta (no en un «Deshacer») y «Deshacer» contra la lista de la que salió.
+  const ajustes = lee('docs/sql/2026-12-24-ajustes-eliminar-y-recuperar.sql');
+  assert.match(ajustes, /add column if not exists puesto text/);
+  assert.match(ajustes, /te agregó de nuevo a sus atletas\./);
+  assert.match(ajustes, /now\(\) - q\.quitado_en > interval '1 minute'/);
+  assert.doesNotMatch(ajustes, /^\s*(drop |delete from (auth|public\.(profiles|plans|compras)))/mi, 'solo agrega');
+  assert.match(panel, /onQuitado\?\.\(athlete, fila\?\.quitado_de\)/);
+  assert.match(panel, /\}, \[eliminadosDe, recarga\]\);/, '«Eliminados» se vuelve a pedir al entrar o salir de ver a un coach');
+  const invita = lee('supabase/functions/activar-invitacion/index.ts');
+  assert.ok(invita.indexOf("status: 'archived'") > 0 && invita.indexOf("status: 'archived'") < invita.indexOf("['plans', 'user_id']"), 'la invitación archiva el plan de antes ANTES de pasar el nuevo');
   // El aviso pasajero se pone arriba de la barra de abajo, no encima.
   assert.match(lee('src/components/AvisoPasajero.jsx'), /altoDeLaBarraALaVista/);
 }

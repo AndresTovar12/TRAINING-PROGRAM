@@ -59,4 +59,10 @@ Base: `docs/sql/2026-12-22-ajustes-version-1.sql`.
 - **Con el código o el usuario del coach ya no vuelve** (`agregar_a_mi_equipo`, `completar_mi_perfil`). Quien se salió solo (`quitar_de_mi_equipo`) no se anota y sí puede volver.
 - **Aviso de 10 GB:** primero revisa si el dueño tiene un teléfono registrado; después cuenta los videos.
 
-Base: `docs/sql/2026-12-24-eliminar-y-recuperar-atletas.sql`. Prueba: `scripts/prueba-eliminar-y-recuperar.sql`, dentro de `begin; … rollback;`.
+- **El puesto** (ajustes del 24 dic): se guarda si era coach principal, del equipo o de la vitrina, y vuelve a ese mismo. Quien era del equipo vuelve al equipo aunque el atleta ya no tenga coach principal.
+- **El aviso:** al recuperarlo, el atleta recibe «[Nombre del coach] te agregó de nuevo a sus atletas.» Si pasó menos de 1 minuto desde que lo eliminó, es un «Deshacer» y no se manda. Lo decide la base, así vale en las apps ya instaladas.
+- **Con una invitación** se reabre el plan que el coach le armó (o entra el que trae la invitación, y el de antes queda archivado). Sus planes gratis no se reabren: los puede empezar otra vez.
+- **No cuenta como cambio:** eliminar y recuperar no gastan las 30 versiones del plan ni mueven la «Última actividad».
+- **Desde la API** el atleta puede leer su plan archivado, pero no reactivarlo. No se cierra esa lectura porque de ella depende que el plan desaparezca en vivo de su app.
+
+Base: `docs/sql/2026-12-24-eliminar-y-recuperar-atletas.sql` y `docs/sql/2026-12-24-ajustes-eliminar-y-recuperar.sql`. Prueba: `scripts/prueba-eliminar-y-recuperar.sql`, dentro de `begin; … rollback;`.
