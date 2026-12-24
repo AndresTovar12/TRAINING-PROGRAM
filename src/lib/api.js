@@ -644,7 +644,7 @@ export async function listAthletesOverview(opciones = {}) {
       enPausa: hayPlan && punteroDeEsteAtleta && !!puntero?.pausa,
       lastSeen: seenByUser.get(p.id) ?? null,
       conCompra: compradores.has(p.id),
-      // Los planes gratis de la vitrina de quien mira: «Quitar de mi lista» también se los cierra.
+      // Los planes gratis de la vitrina de quien mira: «Eliminar de mis atletas» también se los cierra.
       deMiVitrina: comprasVivas.filter((c) => c.atleta_id === p.id && c.coach_id === opciones.yo && Number(c.precio_mxn) === 0).map((c) => c.vitrina_planes?.titulo).filter(Boolean),
       incluye: p.role === 'admin' ? null : incluyeDe({
         atletaId: p.id,
@@ -737,10 +737,11 @@ export async function cambiarAlta(atletaId, alta) {
  * registros son suyos también, no solo de la lista del coach.
  * ----------------------------------------------------------------------- */
 
-// 1. QUITAR DE MI LISTA. La usa el coach. Solo rompe la relación: la persona,
-//    su plan y su historial quedan intactos, y el master la sigue viendo.
-//    También le cierra los planes GRATIS de la vitrina de ese coach (versión 1,
-//    21 dic 2026); lo pagado no se toca. Lo que ya anotó se queda.
+// 1. ELIMINAR DE MIS ATLETAS. La usa el coach. Rompe la relación y le cierra el
+//    acceso a los planes de ese coach: el que le armó (se archiva, no se borra) y
+//    los GRATIS de su vitrina. Lo pagado no se toca. Su cuenta y su historial se
+//    conservan. Queda en «Eliminados», de donde se puede recuperar completo.
+//    (docs/sql/2026-12-24-eliminar-y-recuperar-atletas.sql)
 //    Un coach NO puede borrar cuentas: ese atleta puede ser también del master
 //    o pasar mañana con otro coach, y un clic suyo destruiría trabajo ajeno.
 export async function quitarAtletaDeMiLista(athleteId) {
@@ -750,6 +751,20 @@ export async function quitarAtletaDeMiLista(athleteId) {
   const { data, error } = await supabase.rpc('quitar_atleta_de_mi_lista', { atleta: athleteId });
   if (error) throw error;
   return data; // { id, coach_id: null, is_active }
+}
+
+// Los que este coach eliminó: [{ id, nombre, foto, eliminado_en }]. `coachId` solo lo usa el master al entrar a ver a un coach.
+export async function misEliminados(coachId = null) {
+  const { data, error } = await supabase.rpc('mis_eliminados', coachId ? { p_coach: coachId } : {});
+  if (error) throw error;
+  return data ?? [];
+}
+
+// Lo regresa a la lista con sus planes, su avance, su chat y su técnica. Sin lugares, `ErrorDeLimite`.
+export async function recuperarAtleta(athleteId, coachId = null) {
+  const { data, error } = await supabase.rpc('recuperar_atleta', { p_atleta: athleteId, ...(coachId ? { p_coach: coachId } : {}) });
+  if (error) throw comoErrorDeLimite(error, 'Ya no tienes lugares para más atletas.');
+  return data; // { id, tipo: 'principal' | 'equipo' | 'vitrina' }
 }
 
 // 2. DESACTIVAR / REACTIVAR. Solo el master. No puede entrar y desaparece de

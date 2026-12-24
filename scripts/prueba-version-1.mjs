@@ -77,4 +77,18 @@ assert.match(ajustes, /Solo el administrador puede ver esto/);
 assert.match(ajustes, /profiles_usuario_de_prueba before insert or update on public\.profiles/);
 assert.doesNotMatch(ajustes, /^\s*drop /mi, 'en la base solo se agrega');
 
+/* ---- Eliminar y recuperar atletas (24 dic 2026) ---- */
+{
+  const panel = lee('src/features/admin/AthletesPanel.jsx');
+  for (const t of ['Eliminar de mis atletas', 'Perderá el acceso a tus planes y dejará de aparecer en tu lista. Su cuenta y su historial se conservan.', 'titulo="Eliminados"', "texto: 'Deshacer'", 'fue eliminado de ', 'volvió a ']) assert.ok(panel.includes(t), t);
+  assert.doesNotMatch(panel, /Quitar de mi lista|Sí, quitarlo/);
+  const eliminar = lee('docs/sql/2026-12-24-eliminar-y-recuperar-atletas.sql');
+  assert.equal(eliminar.match(/No puedes unirte con este código\. Solicita una invitación a tu entrenador\./g).length >= 2, true, 'el código, en la app y en la cuenta nueva');
+  assert.doesNotMatch(eliminar, /^\s*(drop (table|function|column)|delete from (auth|public\.(profiles|plans|compras)))/mi, 'en la base solo se agrega y no se borra a nadie');
+  // Los nombres que usan las apps ya instaladas y el conector no cambian.
+  assert.match(lee('supabase/functions/mcp/coach.ts'), /'quitar_atleta_de_mi_lista'/);
+  // El aviso pasajero se pone arriba de la barra de abajo, no encima.
+  assert.match(lee('src/components/AvisoPasajero.jsx'), /altoDeLaBarraALaVista/);
+}
+
 console.log('Versión 1: bien');

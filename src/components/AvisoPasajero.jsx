@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, Check, Loader2 } from 'lucide-react';
 import { FONT, KP } from '@/lib/theme';
@@ -26,6 +26,9 @@ import { Fijo } from '@/components/PantallaCompleta';
  * se resuelva (`quitaFalla()`) o la persona lo cierre con «Entendido» (vuelve a salir si el problema se repite).
  *   falla('No se guardó. Reintentar', { accion: { texto: 'Reintentar', alTocar: () => guardarOtraVez() } });
  *   quitaFalla();
+ *
+ * ENCIMA DE LA BARRA, NUNCA SOBRE ELLA (24 dic 2026). Andrés, con captura: «arregla esto que se ve muy feo». El aviso salía encima de la barra de abajo, se
+ * transparentaba y, con texto largo, era un óvalo de tres renglones. Ahora mide la barra y sale arriba de ella, es sólido y tiene esquinas de tarjeta.
  */
 
 const Ctx = createContext(null);
@@ -35,10 +38,45 @@ const SIN_PROVEEDOR = { avisa: () => {}, trabajando: (_texto, hacer) => hacer(),
 // eslint-disable-next-line react-refresh/only-export-components
 export const useAviso = () => useContext(Ctx) ?? SIN_PROVEEDOR;
 
+// Lo que sobresale el aro del punto ● (Registrar) por encima de la barra.
+const ARO_DEL_PUNTO = 6;
+/** Cuánto ocupa la barra de abajo, en px, si está a la vista (0 si no hay, o si la tapa una pantalla completa o una hoja). */
+function altoDeLaBarraALaVista() {
+  const barra = [...document.querySelectorAll('[data-barra-inferior]:not([data-capsula-del-entreno]):not(.tl-hoy)')].find((b) => {
+    const c = b.getBoundingClientRect();
+    if (!c.height) return false;
+    const encima = document.elementsFromPoint(c.left + c.width / 4, c.top + c.height / 2).find((el) => !el.closest('[data-aviso]'));
+    return b.contains(encima ?? null);
+  });
+  if (!barra) return 0;
+  const r = barra.getBoundingClientRect();
+  const punto = barra.querySelector('[data-recorrido="registrar"]')?.getBoundingClientRect();
+  return Math.max(0, Math.round(window.innerHeight - Math.min(r.top, punto ? punto.top - ARO_DEL_PUNTO : Infinity)));
+}
+const POR_DEFECTO = 'calc(22px + var(--zona-abajo))';
+
+const TARJETA = {
+  display: 'inline-flex', alignItems: 'center', gap: 10, maxWidth: 'min(100%, 440px)', boxSizing: 'border-box', borderRadius: 18,
+  background: KP.ink, color: '#fff', fontFamily: FONT, fontSize: 14, fontWeight: 600, lineHeight: 1.35, boxShadow: KP.shPop,
+};
+const BOTON = {
+  border: 'none', borderRadius: 12, background: 'rgba(255,255,255,0.14)', color: '#fff', cursor: 'pointer', fontFamily: FONT, fontSize: 13.5, fontWeight: 700,
+  minHeight: 40, padding: '0 13px', flexShrink: 0, touchAction: 'manipulation',
+};
+
 export function AvisoProvider({ children }) {
   const [aviso, setAviso] = useState(null); // { texto, ocupado }
   const [fallo, setFallo] = useState(null); // { texto, accion } — el aviso de falla, que no se va solo
   const reloj = useRef(null);
+  const [abajo, setAbajo] = useState(POR_DEFECTO);
+  useLayoutEffect(() => {
+    if (!aviso && !fallo) return undefined;
+    const mide = () => { const alto = altoDeLaBarraALaVista(); setAbajo(alto ? `${alto + 12}px` : POR_DEFECTO); };
+    mide();
+    const otraVez = setTimeout(mide, 350); // la hoja que lo mandó ya se cerró: ahora sí se ve la barra
+    window.addEventListener('resize', mide);
+    return () => { clearTimeout(otraVez); window.removeEventListener('resize', mide); };
+  }, [aviso, fallo]);
 
   const quita = useCallback(() => {
     clearTimeout(reloj.current);
@@ -83,32 +121,22 @@ export function AvisoProvider({ children }) {
       {children}
       {aviso && createPortal(
         <Fijo capa="aviso"
-          role="status" aria-live="polite"
+          data-aviso role="status" aria-live="polite"
           style={{
-            left: 0, right: 0, ...(aviso.arriba ? { top: 'calc(64px + var(--zona-arriba))' } : { bottom: 'var(--sube-aviso, calc(22px + var(--zona-abajo)))' }),
+            left: 0, right: 0, ...(aviso.arriba ? { top: 'calc(64px + var(--zona-arriba))' } : { bottom: `var(--sube-aviso, ${abajo})` }),
             display: 'flex', justifyContent: 'center', padding: '0 16px', pointerEvents: 'none',
           }}
         >
           <div
             className="animate-fade-in"
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 9, maxWidth: '100%', padding: '11px 17px', borderRadius: 999,
-              background: 'rgba(17,19,24,0.94)', color: '#fff', fontFamily: FONT, fontSize: 13.5, fontWeight: 700,
-              boxShadow: KP.shPop, pointerEvents: aviso.accion ? 'auto' : 'none',
-            }}
+            style={{ ...TARJETA, padding: aviso.accion ? '9px 9px 9px 16px' : '13px 18px 13px 16px', pointerEvents: aviso.accion ? 'auto' : 'none' }}
           >
             {aviso.ocupado
               ? <Loader2 size={16} className="spin" style={{ flexShrink: 0 }} />
               : <Check size={16} color="#3DD9A0" style={{ flexShrink: 0 }} />}
-            <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{aviso.texto}</span>
+            <span style={{ flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere' }}>{aviso.texto}</span>
             {aviso.accion && (
-              <button
-                type="button" onClick={() => { const { alTocar } = aviso.accion; quita(); alTocar(); }}
-                style={{
-                  border: 'none', background: 'transparent', cursor: 'pointer', color: '#8FA8FF', fontFamily: FONT,
-                  fontSize: 13.5, fontWeight: 800, padding: '2px 4px', marginLeft: 2, flexShrink: 0,
-                }}
-              >
+              <button type="button" onClick={() => { const { alTocar } = aviso.accion; quita(); alTocar(); }} style={BOTON}>
                 {aviso.accion.texto}
               </button>
             )}
@@ -118,33 +146,23 @@ export function AvisoProvider({ children }) {
       )}
       {fallo && createPortal(
         <Fijo capa="aviso"
-          role="alert"
+          data-aviso role="alert"
           style={{
-            left: 0, right: 0, bottom: 'var(--sube-aviso, calc(78px + var(--zona-abajo)))', display: 'flex', justifyContent: 'center', padding: '0 16px', pointerEvents: 'none',
+            left: 0, right: 0, bottom: `calc(var(--sube-aviso, ${abajo}) + ${aviso && !aviso.arriba ? 78 : 0}px)`, display: 'flex', justifyContent: 'center', padding: '0 16px', pointerEvents: 'none',
           }}
         >
           <div
             className="animate-fade-in"
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 9, maxWidth: '100%', padding: '11px 14px 11px 17px', borderRadius: 999,
-              background: 'rgba(17,19,24,0.96)', color: '#fff', fontFamily: FONT, fontSize: 13.5, fontWeight: 700,
-              boxShadow: KP.shPop, pointerEvents: 'auto',
-            }}
+            style={{ ...TARJETA, flexWrap: 'wrap', justifyContent: 'flex-end', padding: '9px 9px 9px 16px', pointerEvents: 'auto' }}
           >
             <AlertTriangle size={16} color="#FF8A7A" style={{ flexShrink: 0 }} />
-            <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{fallo.texto}</span>
+            <span style={{ flex: '1 1 150px', minWidth: 0, overflowWrap: 'anywhere' }}>{fallo.texto}</span>
             {fallo.accion && (
-              <button
-                type="button" onClick={() => fallo.accion.alTocar()}
-                style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#8FA8FF', fontFamily: FONT, fontSize: 13.5, fontWeight: 800, padding: '2px 4px', flexShrink: 0 }}
-              >
+              <button type="button" onClick={() => fallo.accion.alTocar()} style={BOTON}>
                 {fallo.accion.texto}
               </button>
             )}
-            <button
-              type="button" onClick={() => quitaFalla()}
-              style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'rgba(255,255,255,0.7)', fontFamily: FONT, fontSize: 13.5, fontWeight: 800, padding: '2px 4px', flexShrink: 0 }}
-            >
+            <button type="button" onClick={() => quitaFalla()} style={{ ...BOTON, background: 'transparent', color: 'rgba(255,255,255,0.75)' }}>
               Entendido
             </button>
           </div>

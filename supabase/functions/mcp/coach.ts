@@ -1165,15 +1165,15 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   if (!esMaster) {
     server.registerTool('quitar_atleta_de_mi_lista', {
-      title: 'Quitar un atleta de mi lista',
-      description: 'Deja de ser coach de este atleta y le cierra los planes gratis de tu vitrina que tenga. Su cuenta y lo que ya anotó NO se borran: el administrador lo sigue viendo y puede asignarlo a otro coach.',
+      title: 'Eliminar de mis atletas',
+      description: 'Elimina a este atleta de tus atletas: pierde el acceso a tus planes (el que le armaste y los gratis de tu vitrina) y deja de aparecer en tu lista. Su cuenta y su historial se conservan. Se puede recuperar completo desde la app, en «Eliminados», al final de «Mis atletas».',
       inputSchema: { atleta: ATLETA },
       annotations: BORRA,
     }, seguro(async ({ atleta }: any) => {
       const persona = await buscarPersona(quien, atleta)
       const { error } = await quien.db.rpc('quitar_atleta_de_mi_lista', { atleta: persona.id })
       if (error) throw new Aviso(error.message)
-      return respuesta({ listo: true, atleta: nombreDe(persona), mensaje: 'Ya no está en tu lista y dejó de ver tus planes gratis de la vitrina. Su cuenta y lo que ya anotó siguen.' })
+      return respuesta({ listo: true, atleta: nombreDe(persona), mensaje: `${nombreDe(persona)} fue eliminado de tus atletas. Su cuenta y su historial se conservan. Para regresarlo: en la app, «Mis atletas» → «Eliminados» → «Recuperar».` })
     }))
   }
 
