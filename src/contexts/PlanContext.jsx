@@ -2,6 +2,7 @@ import {
   createContext, useContext, useEffect, useRef, useState, useMemo, useCallback,
 } from 'react';
 import { usePerfilDeLaVista } from '@/contexts/VistaContext';
+import { useAuth } from '@/contexts/AuthContext';
 import {
   getProgramas, getSesionesPegadas, nombresDelEquipo, versionesDelEquipo, listExercises, listExerciseMedia,
   getMasterId, listExerciseOverrides, aplicarOverrides,
@@ -135,6 +136,7 @@ function normalizePlan(phases) {
  */
 export function PlanProvider({ children }) {
   const { userId, perfil, soloLectura } = usePerfilDeLaVista();
+  const { refreshProfile } = useAuth();
   const [filas, setFilas] = useState([]);              // planes activos: principal + equipo
   const [filasPegadas, setFilasPegadas] = useState([]); // sesiones pegadas: una fila por autor
   const [miembros, setMiembros] = useState(null);      // equipo (nombres); null = no se pidió
@@ -197,6 +199,9 @@ export function PlanProvider({ children }) {
   useEffect(() => { setActivoId(null); }, [userId]);
   // Ya se dibujó un plan para esta persona: al refrescarlo (volvió la señal) no se pone «cargando» (la copia se queda a la vista hasta que llega lo nuevo).
   const yaDibujado = useRef(null);
+  /* Su coach lo eliminó o lo recuperó con la app abierta (24 dic 2026): el plan se va o vuelve solo, y con él cambia quién es su coach. Sin releer el perfil, la app
+     decía «Laura te está armando tu plan» a quien Laura acaba de eliminar. */
+  const teniaPlan = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -229,6 +234,11 @@ export function PlanProvider({ children }) {
         setMiembros(nombres ?? null);
         setPlanDeLaBase(!deLaCopia);
         yaDibujado.current = userId;
+        if (!deLaCopia && !soloLectura) {
+          const tiene = `${userId}|${(rows ?? []).some((r) => !r.profesional_id)}`;
+          if (teniaPlan.current?.startsWith(`${userId}|`) && teniaPlan.current !== tiene) refreshProfile?.();
+          teniaPlan.current = tiene;
+        }
       } catch {
         if (!cancelled && yaDibujado.current !== userId) { setFilas([]); setFilasPegadas([]); setMiembros(null); }
       } finally {
@@ -236,7 +246,7 @@ export function PlanProvider({ children }) {
       }
     })();
     return () => { cancelled = true; };
-  }, [userId, conCopia, llaveDeCopia, marcaCopia, vuelta, copiaPrimero]);
+  }, [userId, soloLectura, refreshProfile, conCopia, llaveDeCopia, marcaCopia, vuelta, copiaPrimero]);
 
   /* Los planes que COMPRÓ, aparte y sin hacer esperar al resto: llegan cuando llegan y la app ya está pintada con lo demás. Quien ve la app de otro persona («Ver como»)
      no trae las compras de esa persona: la función solo contesta por quien entró. */
