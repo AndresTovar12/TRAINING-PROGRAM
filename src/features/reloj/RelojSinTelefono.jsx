@@ -8,7 +8,7 @@ import { usePalabras } from '@/contexts/PalabrasContext';
 import { FONT, KP, LT } from '@/lib/theme';
 import { saludDisponible } from '@/lib/saludDelTelefono';
 import { alSubirDeLaCola, pendientesAhora, useCola } from '@/lib/colaDelTelefono';
-import { avisaAlRelojQueSubio, escuchaLoQueLlega, mandaPlanAlReloj, revisaEnCursoDelReloj, sigueloEnElTelefono, useRelojEnCurso } from '@/lib/relojApple';
+import { avisaAlRelojQueSubio, escuchaLoQueLlega, mandaPlanAlReloj, revisaEnCursoDelReloj, sigueloEnElTelefono, sueltaElEntrenoDelReloj, useRelojEnCurso } from '@/lib/relojApple';
 import { recibeLoDelReloj } from '@/lib/relojSinTelefonoApi';
 import { umbralesDe } from '@/lib/metricasApi';
 import {
@@ -19,6 +19,8 @@ import { minutosDelNombre } from '@/lib/sesiones';
 import { deporteDelTipo } from '@/lib/entreno';
 import { propiasDe, tusActividades } from '@/lib/actividades';
 import { useDiaDeHoy } from '@/lib/useDiaDeHoy';
+import { useAviso } from '@/components/AvisoPasajero';
+import { nombreDelDispositivo } from '@/lib/nombreDelDispositivo';
 import { useEntrenosRecientes } from '@/features/libre/useEntrenoLibre';
 
 /* EL APPLE WATCH SIN EL IPHONE, en la app (1 nov 2026, encargo «inicio, sin conexión y reloj», parte 3; ver `lib/relojSinTelefono.js` y `docs/entreno-y-reloj.md`).
@@ -165,11 +167,19 @@ export function EntrenoEnElReloj({ compacta = false }) {
   const enCurso = useRelojEnCurso();
   // «Seguirlo aquí» (4 dic 2026, fila 17 del plan): el reloj cierra su sesión y la manda a medias; aquí sale como «Seguir» y el reloj la acompaña.
   const [pasando, setPasando] = useState(false);
-  const [lejos, setLejos] = useState(false);
+  const { avisa } = useAviso();
+  // El reloj no está (24 dic 2026): el teléfono deja de esperarlo y sale «Iniciar entreno». Antes pedía acercarlo, y sin reloj no había cómo entrenar.
+  const noEsta = useRef(null);
+  useEffect(() => {
+    noEsta.current = () => {
+      sueltaElEntrenoDelReloj();
+      avisa(`${nombreDelDispositivo()} no responde. Ya puedes entrenar en el teléfono.`, { ms: 7000 });
+    };
+  });
   // Si el reloj no contesta en 30 s, el botón vuelve (no se queda «Pasando…» para siempre).
   useEffect(() => {
     if (!pasando) return undefined;
-    const t = setTimeout(() => { setPasando(false); setLejos(true); }, 30000);
+    const t = setTimeout(() => { setPasando(false); noEsta.current?.(); }, 30000);
     return () => clearTimeout(t);
   }, [pasando]);
   if (!enCurso) return null;
@@ -188,10 +198,10 @@ export function EntrenoEnElReloj({ compacta = false }) {
         <b style={{ display: 'block', fontSize: 15, lineHeight: 1.3, color: KP.ink }}>Entreno en curso en tu reloj</b>
         {/* La hora va sola en su renglón: «7:06 p. m.» ya termina en punto. */}
         <span style={{ display: 'block', fontSize: 13, color: KP.ink2, marginTop: 2, lineHeight: 1.35 }}>{`${enCurso.titulo} · desde las ${hora}`}</span>
-        <span style={{ display: 'block', fontSize: 13, color: KP.ink2, lineHeight: 1.35 }}>{pasando ? 'Pasando a tu teléfono…' : lejos ? 'Tu reloj no está cerca. Acércalo y vuelve a tocar.' : 'Termínalo en tu reloj: aquí aparece solo.'}</span>
+        <span style={{ display: 'block', fontSize: 13, color: KP.ink2, lineHeight: 1.35 }}>{pasando ? 'Pasando a tu teléfono…' : 'Termínalo en tu reloj: aquí aparece solo.'}</span>
       </span>
       {sesion && !pasando && (
-        <button type="button" className="kp-press" onClick={async () => { setLejos(false); setPasando(true); if (!(await sigueloEnElTelefono())) { setPasando(false); setLejos(true); } }}
+        <button type="button" className="kp-press" onClick={async () => { setPasando(true); if (!(await sigueloEnElTelefono())) { setPasando(false); noEsta.current?.(); } }}
           style={{ marginLeft: 'auto', flex: 'none', minHeight: 40, padding: '0 14px', borderRadius: 12, border: 'none', background: KP.blue, color: '#fff', fontFamily: FONT, fontSize: 14, fontWeight: 800, cursor: 'pointer' }}>
           Seguirlo aquí
         </button>

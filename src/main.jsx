@@ -11,12 +11,14 @@ import { iniciaCarga } from '@/lib/cargaDeArranque'
 import { iniciaSinZoomAlEscribir } from '@/lib/sinZoomAlEscribir'
 import { iniciaTeclado } from '@/lib/teclado'
 import { iniciaFranjaDeLaHora } from '@/lib/franjaDeLaHora'
+import { iniciaFallas } from '@/lib/fallasDeLaApp'
 import LimiteDeError from '@/components/LimiteDeError'
 import AvisoDeMudanza from '@/components/AvisoDeMudanza'
 // Cómo se sube cada cosa de la cola del teléfono (sin conexión, 1 nov 2026): antes de que entre la cuenta, para que lo que esperaba suba desde el primer momento.
 import '@/lib/tiposDeLaCola'
 
 // Dentro de la app de iPhone: barra de estado, GPS del teléfono, links que abren la app… (en la web no hace nada).
+iniciaFallas() // lo que falla se anota sin datos de la persona; solo lo lee el dueño (24 dic 2026)
 iniciaNativo()
 iniciaSinZoomAlEscribir() // el iPhone no hace zoom al tocar un campo con letra chica (p92)
 iniciaTeclado() // <html class="teclado-abierto"> mientras el teclado está abierto: la barra de abajo se esconde

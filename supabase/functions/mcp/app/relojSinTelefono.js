@@ -50,6 +50,8 @@ export const DIAS_EN_EL_RELOJ = 3;
 /** Topes de sensatez: un día con 30 sesiones o una sesión con 2,000 pasos no cabe en la muñeca (ni en el contexto de WatchConnectivity). */
 export const MAX_SESIONES_POR_DIA = 6;
 export const MAX_PASOS_EN_EL_RELOJ = 150;
+/** Los de la sesión que se está guiando, cuando el reloj no la tiene y va sola, sin los demás días (24 dic 2026). */
+export const MAX_PASOS_DE_LA_GUIADA = 320;
 /** El contexto de WatchConnectivity no promete más de ~64 KB: el plan se queda bajo esto (si no, se aligeran los días de después). */
 export const MAX_BYTES_DEL_PLAN = 48000;
 /** Cuántos de «Tus actividades» viajan (`tusActividades`, máximo 6). */
@@ -238,10 +240,10 @@ export function diaParaEntrenar(entrada) {
 }
 
 /** Los pasos de una sesión para el reloj (con sus kilos y si llevan peso). `[]` si no hay nada que entrenar o son demasiados (el reloj la corre como cronómetro). */
-export function pasosParaElReloj(dia, { oneRMs = {}, unidad = 'kg', salud = false } = {}) {
+export function pasosParaElReloj(dia, { oneRMs = {}, unidad = 'kg', salud = false, maximo = MAX_PASOS_EN_EL_RELOJ } = {}) {
   let plan;
   try { plan = pasosDeLaSesion(dia); } catch { return []; }
-  if (!plan?.pasos?.length || plan.truncado || plan.pasos.length > MAX_PASOS_EN_EL_RELOJ) return [];
+  if (!plan?.pasos?.length || plan.truncado || plan.pasos.length > maximo) return [];
   const ejercicios = Array.isArray(dia?.exercises) ? dia.exercises : [];
   return plan.pasos.map((p) => {
     const ex = p.idx !== undefined ? ejercicios[p.idx] : null;
@@ -434,8 +436,11 @@ export function leeResultado(crudo) {
         v: 1, nombre: texto(e.nombre ?? s.nombre, 60) || null, inicio: numero(e.inicio) ?? inicio, fin: numero(e.fin) ?? fin,
         hechos: marcasDe(e.hechos), saltados: marcasDe(e.saltados),
         extra: Object.fromEntries(Object.entries(esObjeto(e.extra) ? e.extra : {}).filter(([, v]) => entero(v) > 0).map(([k, v]) => [k, entero(v)])),
+        ...(entero(e.msEnPausa) > 0 ? { msEnPausa: entero(e.msEnPausa) } : null),
       },
-      pasos: (Array.isArray(s.pasos) ? s.pasos : []).filter((p) => esObjeto(p) && typeof p.c === 'string' && typeof p.t === 'string').slice(0, MAX_PASOS_EN_EL_RELOJ),
+      // Empezó guiado por el iPhone y el reloj lo siguió (24 dic 2026): es el MISMO entreno que ya tiene el teléfono, no otra vez.
+      ...(s.delGuiado === true ? { delGuiado: true } : null),
+      pasos: (Array.isArray(s.pasos) ? s.pasos : []).filter((p) => esObjeto(p) && typeof p.c === 'string' && typeof p.t === 'string').slice(0, MAX_PASOS_DE_LA_GUIADA),
       // El resultado de cada Set con reloj (las rondas de un AMRAP, el tiempo de un «Por tiempo»), con su `claveFormato`: lo mismo que anota el iPhone.
       formatos: resultadosDe(s.formatos),
     };
@@ -568,19 +573,27 @@ export function aplicaSesionDelReloj(store, r) {
   const antes = esObjeto(registros[s.llave]) ? registros[s.llave] : {};
   const yaEsta = antes.delReloj?.id === r.id || (Array.isArray(antes.anteriores) && antes.anteriores.some((a) => a?.delReloj?.id === r.id));
   if (yaEsta) return store;
-  const hechaAntes = !!(antes.completed || antes.completedAt);
+  /* EL MISMO ENTRENO EN LOS DOS (24 dic 2026): el reloj siguió uno que empezó en el teléfono y el teléfono también lo terminó (estaban lejos). Se JUNTAN: antes lo
+     del teléfono se archivaba y salían dos entrenos. Es el mismo si el del reloj empezó mientras corría el de aquí. */
+  const deAqui = esObjeto(antes.entreno) ? antes.entreno : {};
+  const elMismo = !!s.delGuiado && numero(deAqui.inicio) !== null && s.entreno.inicio >= deAqui.inicio - 1000 && s.entreno.inicio <= (numero(deAqui.fin) ?? Infinity);
+  const hechaAntes = !elMismo && !!(antes.completed || antes.completedAt);
   // Hecha antes: lo de esa vez se archiva (con su `delReloj`, si vino del reloj) y la sesión queda en blanco para la vez nueva.
   const base = hechaAntes ? archivaYLimpia(antes) : antes;
   const previo = esObjeto(base.entreno) ? base.entreno : {};
   const hechos = { ...(esObjeto(previo.hechos) ? previo.hechos : {}), ...s.entreno.hechos };
   const saltados = Object.fromEntries(Object.entries({ ...(esObjeto(previo.saltados) ? previo.saltados : {}), ...s.entreno.saltados }).filter(([k]) => !hechos[k]));
   const inicio = Math.min(...[previo.inicio, s.entreno.inicio, r.inicio].filter((x) => numero(x) !== null));
+  // Lo que estuvo en pausa: lo que ya sabía el teléfono o lo que contó el reloj (su inicio viene corrido por las pausas de antes), lo que sea más.
+  const enPausa = s.delGuiado ? Math.max(entero(previo.msEnPausa) ?? 0, (elMismo ? s.entreno.inicio - deAqui.inicio : 0) + (s.entreno.msEnPausa ?? 0)) : (entero(previo.msEnPausa) ?? 0);
+  const fin = Math.max(s.entreno.fin ?? r.fin, elMismo ? (numero(deAqui.fin) ?? 0) : 0);
   const entreno = {
     v: 1,
     ...(previo.nombre || s.entreno.nombre ? { nombre: previo.nombre || s.entreno.nombre } : null),
     inicio,
     // «Seguirlo aquí»: sigue en curso en el iPhone; sin hora de fin, el tiempo corre y al terminar cuenta toda la sesión (auditoría 4 dic, falla 2).
-    ...(r.pasa ? null : { fin: s.entreno.fin ?? r.fin }),
+    ...(r.pasa ? null : { fin }),
+    ...(enPausa > 0 ? { msEnPausa: enPausa } : null),
     hechos,
     saltados,
     extra: { ...(esObjeto(previo.extra) ? previo.extra : {}), ...s.entreno.extra },
@@ -606,7 +619,7 @@ export function aplicaSesionDelReloj(store, r) {
     exercises,
     ...(formatos ? { formatos } : null),
     ...(ruta ? { ruta } : null),
-    ...(r.pasa ? null : { completed: true, completedAt: new Date(r.fin).toISOString() }),
+    ...(r.pasa ? null : { completed: true, completedAt: new Date(elMismo ? fin : r.fin).toISOString() }),
     delReloj: { id: r.id, en: r.fin, ...(r.hk ? { hk: r.hk } : null) },
   };
   return { ...store, [s.almacen]: { ...registros, [s.llave]: registro } };
@@ -650,6 +663,8 @@ export const llegoDelReloj = (e) => !!(e?.actividad?.metricas?.llego_del_reloj |
 /** El entreno que hay en curso en el reloj (lo que el reloj publica en su contexto), o `null` si no hay o si es de hace más de 8 horas (el reloj se apagó a media sesión). */
 export function enCursoDelReloj(estado, ahora = Date.now()) {
   const e = esObjeto(estado) ? estado.enCurso : null;
+  // `acompana` (24 dic 2026): el reloj sigue uno que empezó en el teléfono. No bloquea nada: el teléfono puede seguirlo cuando quiera, y los dos se ponen al día.
+  if (e?.acompana === true) return null;
   if (!esObjeto(e) || numero(e.desde) === null || ahora - e.desde > 8 * 3600 * 1000 || e.desde - ahora > 10 * 60 * 1000) return null;
   return { id: typeof e.id === 'string' ? e.id : null, titulo: texto(e.titulo, 60) || 'Entreno', modo: e.modo === 'libre' ? 'libre' : 'sesion', sesion: typeof e.sesion === 'string' ? e.sesion : null, desde: e.desde };
 }

@@ -68,13 +68,53 @@ export async function sigueloEnElTelefono() {
   try { return !!(await alReloj('pasaAlTelefono'))?.enviado; } catch { return false; }
 }
 
-/** El entreno terminó o se cerró: el reloj deja de medir y guarda el entreno en Apple Salud. */
-export async function terminaEnReloj() {
+/** Le vuelve a mandar lo último, aunque no haya cambiado (24 dic 2026): el reloj tocó un paso que aquí ya se hizo; así los dos quedan en el mismo. */
+export async function reenviaAlReloj() {
+  if (!enLaApp() || !ultima) return;
+  try { await alReloj('envia', JSON.parse(ultima)); } catch { /* sin reloj */ }
+}
+
+/**
+ * El entreno terminó o se descartó: el reloj deja de medir y guarda el entreno en Apple Salud. `sesion`: cómo la conoce el reloj; así un reloj que lleva OTRA no se cierra.
+ * `siempre`: aunque la guía ya no esté abierta (se finalizó desde la cápsula y el reloj todavía la llevaba).
+ */
+export async function terminaEnReloj(sesion = null, { siempre = false } = {}) {
+  if (!enLaApp() || (!ultima && !siempre)) return;
+  const habia = !!ultima;
+  ultima = '';
+  try { await alReloj('termina', sesion ? { sesion } : {}); } catch { /* ya no estaba */ }
+  if (habia) window.dispatchEvent(new CustomEvent(AVISO_RELOJ_TERMINO, { detail: { fin: Date.now() } }));
+}
+
+/** Se salió de la guía sin terminar (24 dic 2026): el entreno sigue en el reloj. Antes el reloj se cerraba. */
+export async function sueltaElReloj(sesion = null) {
   if (!enLaApp() || !ultima) return;
   ultima = '';
-  try { await alReloj('termina'); } catch { /* ya no estaba */ }
-  window.dispatchEvent(new CustomEvent(AVISO_RELOJ_TERMINO, { detail: { fin: Date.now() } }));
+  try { await alReloj('suelta', sesion ? { sesion } : {}); } catch { /* sin reloj */ }
 }
+
+/** Con la guía cerrada, lo que cambió aquí (pausar, seguir) para el reloj que lleva ese entreno. `datos`: `{ sesion, enPausa, pausaMs, clave?, marcada?, marcadaMs? }`. */
+export async function avisaAlRelojQueAcompana(datos) {
+  if (!enLaApp() || !datos?.sesion) return;
+  try { await alReloj('acompana', datos); } catch { /* sin reloj */ }
+}
+
+/** «Lo recibí» (24 dic 2026): la página hizo lo que se tocó en el reloj. Sin esto en 2.5 s, lo hace el reloj solo. */
+export async function recibiElToque(id) {
+  if (!enLaApp() || !id) return;
+  try { await alReloj('recibida', { id }); } catch { /* el reloj ya no está */ }
+}
+
+/** La sesión que se está entrenando (lo de `sesionParaElReloj`), porque el reloj no la tiene: sin ella no podría seguir solo. */
+export async function mandaSesionAlReloj(sesion) {
+  if (!enLaApp() || !sesion?.pasos?.length) return;
+  try { await alReloj('mandaSesion', { sesion: JSON.stringify(sesion) }); } catch { /* sin reloj */ }
+}
+
+/* LA GUÍA ABIERTA (24 dic 2026): qué sesión tiene la guía en pantalla. Mientras está, ella aplica lo que se toca en el reloj; cerrada, la cápsula. Nunca las dos. */
+let guiaDe = null;
+export const ponGuiaAbierta = (id) => { guiaDe = id ?? null; };
+export const guiaAbierta = () => guiaDe;
 
 /** El reloj ya terminó por fuera (la carrera nativa le dijo «fin» desde el iPhone, Entrega 2): `SincronizaReloj` va por el pulso igual que siempre. */
 export function avisaQueTerminoElReloj(fin = Date.now()) {
@@ -86,14 +126,26 @@ export function avisaQueTerminoElReloj(fin = Date.now()) {
  * `evento` (reloj nuevo, 8 dic 2026): `{ accion, clave, t, id }` en un toque de un paso que el reloj pudo seguir solo; ese toque también queda en disco
  * (`accionesGuardadasDelReloj`) hasta que la página lo confirma.
  */
-export function escuchaReloj({ alAccion, alPulso, alMetros }) {
+export function escuchaReloj({ alAccion, alPulso, alMetros, alSenal, alFaltaSesion, alNoAbrir }) {
   if (!enLaApp()) return () => {};
+  /* DEJAR DE OÍR ES EN ESE INSTANTE (24 dic 2026). El plugin contesta un momento después; si la pantalla se cerraba antes de esa respuesta, su oyente se quedaba vivo y un
+     solo toque del reloj contaba también en la pantalla que ya no estaba (el «Empezar» de un tramo lo daba por hecho). */
+  let oye = true;
   const manejadores = [];
+  const escucha = (que, hace) => {
+    EntrenoWatch.addListener(que, (e) => { if (oye) hace(e); })
+      .then((h) => { if (oye) manejadores.push(h); else h?.remove?.(); })
+      .catch(() => {});
+  };
   // Los metros del entreno del reloj, cada 2 s (4 dic 2026): el iPhone mide cada tramo restando.
-  if (alMetros) EntrenoWatch.addListener('metros', (e) => alMetros(Number(e?.metros) || 0)).then((h) => manejadores.push(h)).catch(() => {});
-  EntrenoWatch.addListener('accion', (e) => alAccion?.(e?.accion, e)).then((h) => manejadores.push(h)).catch(() => {});
-  EntrenoWatch.addListener('pulso', (e) => alPulso?.(e?.bpm ?? null)).then((h) => manejadores.push(h)).catch(() => {});
-  return () => { manejadores.forEach((h) => h?.remove?.()); };
+  if (alMetros) escucha('metros', (e) => alMetros(Number(e?.metros) || 0));
+  escucha('accion', (e) => alAccion?.(e?.accion, e));
+  if (alPulso) escucha('pulso', (e) => alPulso(e?.bpm ?? null));
+  // 24 dic 2026: cualquier mensaje del reloj («aquí sigo»); el reloj no tiene la sesión que se está guiando; el reloj no abrió su app (`{ dominio, codigo }`).
+  if (alSenal) escucha('senal', () => alSenal());
+  if (alFaltaSesion) escucha('faltaSesion', (e) => alFaltaSesion(e?.sesion ?? null));
+  if (alNoAbrir) escucha('relojNoAbre', (e) => alNoAbrir(e));
+  return () => { oye = false; manejadores.forEach((h) => h?.remove?.()); };
 }
 
 /** ¿Hay reloj emparejado con la app instalada? `{ emparejado, instalada }` (en la web, todo falso). Si el plugin no contestó, `sinRespuesta`: no se sabe (no se apunta en la cuenta). */
@@ -128,6 +180,9 @@ export async function confirmaAccionesDelReloj(ids) {
 /* ---- Sin el iPhone (parte 3) ---- */
 
 let firmaMandada = '';
+let sesionesMandadas = new Set(); // los ids de las sesiones del último plan que sí llevan sus pasos
+/** ¿El último plan que se le mandó al reloj trae esta sesión con sus pasos? */
+export const elRelojTiene = (id) => sesionesMandadas.has(id);
 /**
  * Le manda al reloj su plan (lo de `planParaElReloj`). Va por el contexto de WatchConnectivity: llega aunque el reloj esté dormido y el reloj lo guarda.
  * Solo si cambió algo (`firmaDelPlan`), salvo `forzar` (al abrir la app). `true` si se mandó.
@@ -140,6 +195,7 @@ export async function mandaPlanAlReloj(plan, { forzar = false } = {}) {
     const r = await alReloj('mandaPlan', { plan: JSON.stringify(plan) });
     if (r?.enviado === false) return false;
     firmaMandada = firma;
+    sesionesMandadas = new Set((plan.dias ?? []).flatMap((d) => (d.sesiones ?? []).filter((s) => s.pasos?.length).map((s) => s.id)));
     return true;
   } catch { return false; }
 }
@@ -168,10 +224,22 @@ export async function avisaAlRelojQueSubio(id) {
 /* El entreno que hay en curso EN EL RELOJ (uno que se empezó ahí). El reloj lo publica en su contexto; el plugin lo guarda y avisa. */
 let enCurso = null;
 const oyentesEnCurso = new Set();
+/* UN RELOJ QUE NO CONTESTA NO DETIENE AL TELÉFONO (24 dic 2026): si se tocó «Seguirlo aquí» y el reloj no está, ese entreno ya no bloquea. Lo que se haga en el reloj
+   llega solo cuando vuelva, como un entreno aparte: no se pierde. */
+const LLAVE_SUELTO = 'tl:reloj-suelto';
+let ultimoEstado = null;
+export function sueltaElEntrenoDelReloj() {
+  if (!enCurso) return;
+  try { localStorage.setItem(LLAVE_SUELTO, String(enCurso.id ?? enCurso.desde)); } catch { /* sin almacenamiento */ }
+  ponEnCurso(ultimoEstado);
+}
+const estaSuelto = (e) => { try { return !!e && localStorage.getItem(LLAVE_SUELTO) === String(e.id ?? e.desde); } catch { return false; } };
 const ponEnCurso = (crudo) => {
   let estado = crudo;
   if (typeof crudo === 'string') { try { estado = JSON.parse(crudo); } catch { estado = null; } }
-  const nuevo = enCursoDelReloj(estado);
+  ultimoEstado = estado;
+  const leido = enCursoDelReloj(estado);
+  const nuevo = estaSuelto(leido) ? null : leido;
   if (JSON.stringify(nuevo) === JSON.stringify(enCurso)) return;
   enCurso = nuevo;
   oyentesEnCurso.forEach((f) => { try { f(); } catch { /* una pantalla que ya se fue */ } });

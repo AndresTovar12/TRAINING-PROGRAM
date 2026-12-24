@@ -82,7 +82,7 @@ export default function PasoPorTiempo({
         </div>
       )}
       <div style={{ flex: 1 }} />
-      <button type="button" onClick={antes ? onEmpezar : () => { if (!pausado) onPausa(); setHoja(true); }} className="kp-press"
+      <button type="button" onClick={antes ? onEmpezar : () => { if (!pausado) onPausa(); }} className="kp-press"
         style={{ minHeight: 72, borderRadius: 26, border: 'none', background: antes ? LT.blue : '#fff', color: antes ? '#fff' : '#111318', boxShadow: antes ? 'none' : '0 1px 3px rgba(17,19,24,.08)', fontFamily: FONT, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', marginBottom: 'var(--zona-abajo)' }}>
         <span style={{ fontSize: 23, fontWeight: 800 }}>{antes ? '▶ Empezar' : '❚❚ Pausar'}</span>
         {antes && conReloj && <span style={{ fontSize: 12.5, fontWeight: 700, opacity: 0.85 }}>aquí o en tu reloj</span>}

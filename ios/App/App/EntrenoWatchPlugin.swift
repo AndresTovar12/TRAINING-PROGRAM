@@ -35,6 +35,10 @@ final class ReceptorDelReloj: NSObject, WCSessionDelegate {
         if let plan = UserDefaults.standard.string(forKey: llavePlan) { contexto["plan"] = plan }
         WCSession.default.delegate = self
         WCSession.default.activate()
+        NotificationCenter.default.addObserver(forName: toqueDeLaTarjeta, object: nil, queue: .main) { [weak self] aviso in
+            guard let accion = aviso.userInfo?["accion"] as? String, let clave = aviso.userInfo?["clave"] as? String, let t = aviso.userInfo?["t"] as? Double else { return }
+            self?.tocaronLaTarjeta(accion: accion, clave: clave, t: t)
+        }
     }
 
     // MARK: El disco
@@ -131,14 +135,41 @@ final class ReceptorDelReloj: NSObject, WCSessionDelegate {
         WCSession.default.sendMessage(["subido": id], replyHandler: nil, errorHandler: nil)
     }
 
+    /// «Lo recibí» (24 dic 2026): la página hizo lo que se tocó en el reloj. Sin esta respuesta en 2.5 s, lo hace el reloj solo.
+    func avisaRecibida(_ id: String) {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isReachable else { return }
+        WCSession.default.sendMessage(["recibida": id], replyHandler: nil, errorHandler: nil)
+    }
+
+    /// La sesión que se está entrenando, porque el reloj no la tenía (24 dic 2026). Por mensaje; si no se puede, por la fila de WatchConnectivity.
+    func mandaSesion(_ texto: String) {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+        let s = WCSession.default
+        guard s.isPaired, s.isWatchAppInstalled else { return }
+        if s.isReachable {
+            s.sendMessage(["sesionGuiada": texto], replyHandler: nil, errorHandler: { _ in _ = s.transferUserInfo(["sesionGuiada": texto]) })
+        } else {
+            _ = s.transferUserInfo(["sesionGuiada": texto])
+        }
+    }
+
+    /// Un toque en la tarjeta de la pantalla bloqueada (24 dic 2026): la página puede estar dormida, así que se le avisa al reloj desde aquí.
+    private func tocaronLaTarjeta(accion: String, clave: String, t: Double) {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isReachable else { return }
+        WCSession.default.sendMessage(["toque": ["accion": accion, "clave": clave, "t": t] as [String: Any]], replyHandler: nil, errorHandler: nil)
+    }
+
     private let almacen = HKHealthStore()
     /// Ya se le pidió al reloj que abriera su app en este entreno (la página o la carrera nativa, Entrega 2).
     var relojAbierto = false
+    /// Cuándo se le pidió. Si no se pudo, se intenta otra vez, como mucho cada minuto (24 dic 2026).
+    private var pedidoEn = Date.distantPast
 
     /// Pide al reloj que abra su app y empiece a medir (así el pulso fluye sin tener que abrirla a mano). Solo una vez por entreno.
     func abreLaAppDelReloj(deporte: String?) {
-        guard !relojAbierto, WCSession.isSupported(), WCSession.default.isWatchAppInstalled, HKHealthStore.isHealthDataAvailable() else { return }
+        guard !relojAbierto, Date().timeIntervalSince(pedidoEn) >= 60, WCSession.isSupported(), WCSession.default.isWatchAppInstalled, HKHealthStore.isHealthDataAvailable() else { return }
         relojAbierto = true
+        pedidoEn = Date()
         let config = HKWorkoutConfiguration()
         switch deporte {
         case "correr": config.activityType = .running; config.locationType = .outdoor
@@ -153,10 +184,22 @@ final class ReceptorDelReloj: NSObject, WCSessionDelegate {
         case "funcional": config.activityType = .functionalStrengthTraining; config.locationType = .indoor
         default: config.activityType = .other; config.locationType = .indoor
         }
-        // Antes del iPhone con iOS 17 esta llamada no existe: ahí el reloj se abre a mano (el pulso fluye cuando abres la app del reloj).
-        if #available(iOS 17.0, *) {
-            almacen.startWatchApp(with: config) { _, _ in }
+        /* LO QUE CONTESTA (24 dic 2026; antes se ignoraba). La documentación de Apple dice que existe desde iOS 10 y que contesta con un sí o no y un error; no dice cuál
+           error da cuando el reloj no está. Por eso se toma cualquier «no» como «no abrió»: se le avisa a la página y se puede volver a pedir. */
+        almacen.startWatchApp(with: config) { [weak self] abrio, error in
+            guard !abrio else { return }
+            let e = error as NSError?
+            DispatchQueue.main.async {
+                self?.relojAbierto = false
+                self?.plugin?.avisa("relojNoAbre", ["dominio": e?.domain ?? "", "codigo": e?.code ?? 0])
+            }
         }
+    }
+
+    /// Terminó el entreno: el siguiente vuelve a pedirle al reloj que abra su app.
+    func olvidaQueSeAbrio() {
+        relojAbierto = false
+        pedidoEn = .distantPast
     }
 
     // MARK: WCSessionDelegate
@@ -175,10 +218,13 @@ final class ReceptorDelReloj: NSObject, WCSessionDelegate {
         guard let accion = m["accion"] as? String, let clave = m["clave"] as? String, let t = m["t"] as? Double else { return }
         let id = (m["id"] as? String) ?? UUID().uuidString
         var toque: [String: Any] = ["id": id, "accion": accion, "clave": clave, "t": t]
+        if let sesion = m["sesion"] as? String { toque["sesion"] = sesion } // de qué sesión es (24 dic 2026)
         // Lo que se cambió en esa serie en el reloj (12 dic 2026): reps y kilos (texto) y segundos.
         if let reps = m["reps"] as? String { toque["reps"] = reps }
         if let kg = m["kg"] as? String { toque["kg"] = kg }
         if let seg = m["seg"] as? Int { toque["seg"] = seg }
+        // El resultado de un Set con reloj hecho en el reloj (24 dic 2026): su lugar y lo anotado (texto JSON).
+        if let formato = m["formato"] as? String, let resultado = m["resultado"] as? String { toque["formato"] = formato; toque["resultado"] = resultado }
         disco.sync {
             var lista = (UserDefaults.standard.array(forKey: llaveAcciones) as? [[String: Any]]) ?? []
             guard !lista.contains(where: { ($0["id"] as? String) == id }) else { return }
@@ -186,6 +232,15 @@ final class ReceptorDelReloj: NSObject, WCSessionDelegate {
             UserDefaults.standard.set(Array(lista.suffix(200)), forKey: llaveAcciones)
         }
         plugin?.avisa("accion", toque)
+        // Con la app fuera de la vista, la tarjeta de la pantalla bloqueada avanza también (24 dic 2026): lo que se hace en el reloj se ve ahí.
+        if #available(iOS 16.2, *), ["listo", "siguiente", "pausa", "seguir"].contains(accion) {
+            DispatchQueue.main.async {
+                guard UIApplication.shared.applicationState != .active else { return }
+                Task {
+                    if accion == "pausa" || accion == "seguir" { await TarjetaNativa.pausaConElReloj(accion == "pausa", clave: clave, t: t) } else { await TarjetaNativa.avanzaConElReloj(clave: clave, t: t) }
+                }
+            }
+        }
     }
 
     /// Los toques guardados, en orden.
@@ -200,6 +255,17 @@ final class ReceptorDelReloj: NSObject, WCSessionDelegate {
     }
 
     func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        // Cualquier mensaje dice que el reloj está ahí (24 dic 2026): antes solo contaban el pulso y los metros.
+        plugin?.avisa("senal", [:])
+        if let id = message["faltaSesion"] as? String { plugin?.avisa("faltaSesion", ["sesion": id]); return }
+        // Un toque «vivo»: lo decide la página ahora o lo hace el reloj solo. No se guarda: aplicarlo más tarde sería hacerlo dos veces.
+        if message["vivo"] as? Bool == true {
+            var toque: [String: Any] = ["vivo": true]
+            for clave in ["accion", "clave", "id", "sesion"] { if let v = message[clave] as? String { toque[clave] = v } }
+            if let t = message["t"] as? Double { toque["t"] = t }
+            plugin?.avisa("accion", toque)
+            return
+        }
         if message["clave"] != nil, message["accion"] != nil { recibeAccionGuiada(message) }
         else if let accion = message["accion"] as? String { plugin?.avisa("accion", ["accion": accion]) }
         if let bpm = message["pulso"] as? Int {
@@ -238,6 +304,10 @@ public class EntrenoWatchPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "estado", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "envia", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "termina", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "suelta", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "acompana", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "recibida", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "mandaSesion", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "mandaPlan", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pendientes", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "confirma", returnType: CAPPluginReturnPromise),
@@ -278,10 +348,11 @@ public class EntrenoWatchPlugin: CAPPlugin, CAPBridgedPlugin {
         for clave in ["titulo", "detalle", "tipo", "deporte", "boton", "tramo", "clave", "cola", "alerta", "sesion", "marcada"] {
             if let v = call.getString(clave) { datos[clave] = v }
         }
-        for clave in ["finMs", "inicioMs", "fijoS", "inicioEntrenoMs", "marcadaMs"] {
+        // `enPausa`, `pausaMs`, `restaS`, `pasoDesdeMs`, `pasoLlevaMs` (24 dic 2026): en qué punto va, para que el reloj lo tome igual, también en pausa.
+        for clave in ["finMs", "inicioMs", "fijoS", "inicioEntrenoMs", "marcadaMs", "pausaMs", "restaS", "pasoDesdeMs", "pasoLlevaMs"] {
             if let v = call.getDouble(clave) { datos[clave] = v }
         }
-        for clave in ["sigueSolo", "local"] {
+        for clave in ["sigueSolo", "local", "enPausa"] {
             if let v = call.getBool(clave) { datos[clave] = v }
         }
         receptor.mandaGuiado(datos)
@@ -298,8 +369,39 @@ public class EntrenoWatchPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func termina(_ call: CAPPluginCall) {
-        receptor.relojAbierto = false
-        receptor.mandaGuiado(["orden": "fin"])
+        receptor.olvidaQueSeAbrio()
+        var datos: [String: Any] = ["orden": "fin"]
+        if let sesion = call.getString("sesion") { datos["sesion"] = sesion }
+        receptor.mandaGuiado(datos)
+        call.resolve()
+    }
+
+    /// Se salió de la guía sin terminar (24 dic 2026): el entreno sigue en el reloj. Un reloj con la app de antes no conoce `sigue` y lo cierra, como siempre.
+    @objc func suelta(_ call: CAPPluginCall) {
+        receptor.olvidaQueSeAbrio()
+        var datos: [String: Any] = ["orden": "fin", "sigue": true]
+        if let sesion = call.getString("sesion") { datos["sesion"] = sesion }
+        receptor.mandaGuiado(datos)
+        call.resolve()
+    }
+
+    /// Con la guía cerrada, lo que cambió aquí (pausar, seguir, una serie) para el reloj que lleva ese entreno. No abre nada en el reloj.
+    @objc func acompana(_ call: CAPPluginCall) {
+        var datos: [String: Any] = ["orden": "acompana"]
+        for clave in ["sesion", "marcada", "clave"] { if let v = call.getString(clave) { datos[clave] = v } }
+        for clave in ["marcadaMs", "pausaMs", "finMs"] { if let v = call.getDouble(clave) { datos[clave] = v } }
+        if let v = call.getBool("enPausa") { datos["enPausa"] = v }
+        receptor.mandaGuiado(datos)
+        call.resolve()
+    }
+
+    @objc func recibida(_ call: CAPPluginCall) {
+        if let id = call.getString("id") { receptor.avisaRecibida(id) }
+        call.resolve()
+    }
+
+    @objc func mandaSesion(_ call: CAPPluginCall) {
+        if let texto = call.getString("sesion") { receptor.mandaSesion(texto) }
         call.resolve()
     }
 

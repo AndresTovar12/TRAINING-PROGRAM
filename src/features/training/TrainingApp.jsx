@@ -1,4 +1,5 @@
 import { conHibrido } from '@/lib/hibridoAlAtleta';
+import { ponPantalla } from '@/lib/fallasDeLaApp';
 import { Fragment, useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import {
   ChevronRight, ChevronLeft, Calendar, Lock,
@@ -2415,6 +2416,7 @@ export default function TrainingApp() {
     if (lugar && dia) irALaSesion(programa, dia, { phase: lugar.fase, week: lugar.semana, idx: lugar.dayIdx, id });
     else if (lugar) verEnElPlan(programa, lugar);
   };
+  useEffect(() => { ponPantalla(tab); }, [tab]);
   const conCapsula = !esCompu && !soloLectura && !!elEntrenoEnCurso(programas, store);
   const verEnElPlan = (programa, lugar) => {
     const p = programa ?? base;
@@ -2650,7 +2652,7 @@ export default function TrainingApp() {
       </div>
       </div>
       <BottomNav active={tab} onChange={vasA} conExplorar={conExplorar} onRegistrar={puedeRegistrar ? () => setRegistrando(true) : null} />
-      {conCapsula && <CapsulaDelEntreno programas={programas} store={store} setStore={setStore} alAbrir={abreLaGuia} />}
+      {conCapsula && <CapsulaDelEntreno programas={programas} store={store} setStore={setStore} alAbrir={abreLaGuia} oneRMs={oneRMs} unidad={miPerfil?.unidad_peso || 'kg'} salud={salud} />}
       {/* El punto ●: «listo para empezar» con su última actividad (ver `EntrenoLibre`, variante «punto»). */}
       {registrando && puedeRegistrar && <EntrenoLibre userId={user.id} unidadPeso={miPerfil?.unidad_peso || 'kg'} variante="punto" alCerrar={() => { setRegistrando(false); setVecesRegistrado((n) => n + 1); }} />}
       {/* La página de un workout del plan: desde «Tus entrenos», «Ver todos» y al terminarlo (fase 6). */}

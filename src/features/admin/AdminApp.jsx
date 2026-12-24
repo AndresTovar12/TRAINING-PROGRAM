@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ponPantalla } from '@/lib/fallasDeLaApp';
 import TuCodigo from '@/features/admin/TuCodigo';
 import {
   Users, Library, Shield, PanelLeftClose, PanelLeft, Eye, X, Sparkles, FolderOpen, MessageCircle, Store, FlaskConical, Coins, Menu, Flag, HardDrive,
@@ -41,6 +42,7 @@ export default function AdminApp({ onAbrirPerfil }) {
   // de IA que en el teléfono no existe—, así que se comprueba abajo contra
   // las que de verdad hay.
   const [tabGuardada, setTab] = useLugar('admin.tab', 'athletes', (t) => typeof t === 'string');
+  useEffect(() => { ponPantalla(`coach-${tabGuardada}`); }, [tabGuardada]);
   const [menuOpen, setMenuOpen] = useState(true);
   const [verCodigo, setVerCodigo] = useState(false);
   // Lo que cada sección manda a su cabecera: el detalle bajo el título y su botón (ver `useCabeceraDeSeccion`).

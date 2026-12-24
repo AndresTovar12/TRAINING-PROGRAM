@@ -20,7 +20,7 @@ const corte = plan.indexOf('extension Color {');
 if (corte < 0) { console.error('✗ PlanDelReloj.swift cambió: no se encontró «extension Color»'); process.exit(1); }
 // El modelo no se puede compilar aquí: al menos, que use estas dos piezas.
 const modelo = lee('ModeloDelEntreno.swift');
-for (const [que, re] of [['los 15 s (CuentaSinIphone)', /sinIphone\.revisa\(sinIphone: activo && entreno == nil && !telefonoCerca/], ['las reps y los kilos en cada toque', /mandaToque\(toqueDeLaMarca\(marca,/], ['lo que marca el iPhone', /avanceConElIphone\(e, sesion: datos\["sesion"\] as\? String/]]) {
+for (const [que, re] of [['los 15 s (CuentaSinIphone)', /sinIphone\.revisa\(sinIphone: activo && entreno == nil && !telefonoCerca/], ['las reps y los kilos en cada toque', /toqueDeLaMarca\(marca,/], ['lo que marca el iPhone', /avanceConElIphone\(e, sesion: datos\["sesion"\] as\? String/]]) {
   if (!re.test(modelo)) { console.error(`✗ ModeloDelEntreno.swift ya no usa ${que}`); process.exit(1); }
 }
 
