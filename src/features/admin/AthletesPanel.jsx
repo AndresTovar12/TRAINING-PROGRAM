@@ -704,7 +704,7 @@ function ZonaAdministracion({ athlete, isMaster, soyElCoach, onCambiado, onElimi
                 detalle: t('Perderá el acceso a tus planes y dejará de aparecer en tu lista. Su cuenta y su historial se conservan.'),
                 confirmar: 'Eliminar', peligro: true,
               });
-              if (va) correr('quitar', async () => { const fila = await quitarAtletaDeMiLista(athlete.id); onQuitado?.(athlete); return fila; });
+              if (va) correr('quitar', async () => { const fila = await quitarAtletaDeMiLista(athlete.id); onQuitado?.(athlete, fila?.quitado_de); return fila; });
             }}
             style={btn()}
           >
@@ -1993,7 +1993,10 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
   // Sube de uno en uno para volver a leer la lista cuando algo la cambia.
   const [recarga, setRecarga] = useState(0);
   // Los que eliminé de mi lista («Eliminados»). Si el dueño entró a ver a un coach, los de ese coach.
-  const [eliminados, setEliminados] = useState([]);
+  // `de`: de quién es la lista. Al entrar o salir de ver a un coach, la del otro deja de enseñarse en ese momento.
+  const [listaDeEliminados, setListaDeEliminados] = useState({ de: null, filas: [] });
+  const eliminadosDe = viendoComo?.id ?? profile?.id ?? null;
+  const eliminados = useMemo(() => (listaDeEliminados.de === eliminadosDe ? listaDeEliminados.filas : []), [listaDeEliminados, eliminadosDe]);
   const [recuperando, setRecuperando] = useState(null);
   const { avisa } = useAviso();
   // Cuántos atletas a mano puede agregar todavía (`null` = aún no se sabe: el servidor decide al agregar).
@@ -2009,11 +2012,10 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
     (async () => {
       try {
         const yo = profile?.id;
-        const [crudos, filasEquipo, otros, fuera] = await Promise.all([
+        const [crudos, filasEquipo, otros] = await Promise.all([
           listAthletesOverview({ conEstado: salud, yo, esMaster: isMaster }),
           listEquipo().catch(() => []),
           equiposDeMisAtletas().catch(() => []),
-          misEliminados(viendoComo?.id).catch(() => []),
         ]);
         // A quien atiendo desde el EQUIPO (no soy su coach principal) lo marco `deEquipo`, y su
         // alta es la de MI fila del equipo (la del coach principal es otra).
@@ -2028,7 +2030,6 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
           setAthletes(a);
           setEquipoFilas(filasEquipo);
           setOtrosDelEquipo(otros);
-          setEliminados(fuera);
           setCargadoEn(Date.now());
           /* Al refrescar se vuelve a abrir la ficha que estaba abierta (ver
              `lugar.js`). Va aquí, junto a la lista y antes de `setLoading`,
@@ -2062,6 +2063,14 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
     // arrancar; cambiarlos no debe volver a pedir la lista.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMaster, recarga, salud]);
+
+  // «Eliminados» va aparte: cambia con `viendoComo` (la lista de atletas no). Si falla, la lista de atletas se enseña igual.
+  useEffect(() => {
+    if (!eliminadosDe) return undefined;
+    let vigente = true;
+    misEliminados(eliminadosDe).then((filas) => { if (vigente) setListaDeEliminados({ de: eliminadosDe, filas }); }).catch(() => {});
+    return () => { vigente = false; };
+  }, [eliminadosDe, recarga]);
 
   // Se anota qué ficha está abierta. Antes de que llegue la lista NO: en ese
   // momento `selected` todavía es nulo y anotarlo borraría lo que hay que
@@ -2146,22 +2155,23 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
       fila,
     })), [equipoFilas, yoId, eliminados]);
   /* «Recuperar» y «Deshacer» son lo mismo: el atleta vuelve con sus planes y su avance (`recuperar_atleta`, en la base). */
-  async function recupera(persona) {
+  /* `deQuien`: el coach de cuya lista salió. No siempre es la que se está viendo: el dueño puede eliminar desde la suya al atleta de un coach, y al revés. */
+  async function recupera(persona, deQuien) {
     setRecuperando(persona.id);
     try {
-      await recuperarAtleta(persona.id, viendoComo?.id);
+      await recuperarAtleta(persona.id, deQuien);
       avisa(`${primerNombre(persona.nombre)} volvió a ${t('tus atletas')}.`);
       setRecarga((n) => n + 1);
     } catch (e) {
       if (e instanceof ErrorDeLimite && !__SIN_COBROS__) setSinLugaresAbierto(true);
-      else setErr(e.message || t('No se pudo recuperar al atleta.'));
+      else avisa(e.message || t('No se pudo recuperar al atleta.'), { error: true });
     } finally {
       setRecuperando(null);
     }
   }
-  function yaEliminado(a) {
+  function yaEliminado(a, deQuien) {
     const nombre = a.full_name || a.username;
-    avisa(`${primerNombre(nombre)} fue eliminado de ${t('tus atletas')}.`, { accion: { texto: 'Deshacer', alTocar: () => recupera({ id: a.id, nombre }) } });
+    avisa(`${primerNombre(nombre)} fue eliminado de ${t('tus atletas')}.`, { accion: { texto: 'Deshacer', alTocar: () => recupera({ id: a.id, nombre }, deQuien ?? eliminadosDe) } });
     setRecarga((n) => n + 1);
   }
   // Aviso al coach principal cuando alguien se une al equipo de uno de sus atletas.
@@ -2474,7 +2484,7 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
           ))}
         </GrupoPlegable>
         <GrupoPlegable titulo="Eliminados" cuenta={eliminados.length}>
-          {eliminados.map((x) => <FilaDeEliminado key={x.id} persona={x} ocupado={recuperando === x.id} onRecuperar={() => recupera(x)} />)}
+          {eliminados.map((x) => <FilaDeEliminado key={x.id} persona={x} ocupado={recuperando === x.id} onRecuperar={() => recupera(x, eliminadosDe)} />)}
         </GrupoPlegable>
       </div>
       )}
