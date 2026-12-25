@@ -12,6 +12,10 @@ concurrency:
 jobs:
   graba:
     runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        cual: [lenta, repuesto, nueva]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -24,10 +28,10 @@ jobs:
           xcrun simctl list devices available > sale/simuladores.txt
           ID=$(ruby -rjson -e 'd=JSON.parse(`xcrun simctl list devices available -j`)["devices"]; r=d.keys.select{|k| k=~/iOS/ && d[k].any?{|x| x["name"]=~/iPhone.*Pro/}}.max_by{|k| k.scan(/\d+/).map(&:to_i)}; x=d[r].select{|y| y["name"]=~/iPhone \d+ Pro$/}.last || d[r].find{|y| y["name"]=~/iPhone/}; warn r, x["name"]; puts x["udid"]')
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b | tail -1
-          for C in hoy nueva; do
+          for C in ${{ matrix.cual }}; do
             ruby ios/prueba-tarjeta/arma.rb $C
             xcodebuild build-for-testing -project ios/prueba-tarjeta/Prueba-$C.xcodeproj -scheme Prueba -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/d-$C" > sale/arma-$C.log 2>&1 || { grep -E "error|FAILED" sale/arma-$C.log | head -20; continue; }
-            for T in Sola Triserie; do
+            for T in $([ $C = nueva ] && echo Triserie || echo Sola); do
             xcrun simctl io "$ID" recordVideo --codec h264 --force "sale/$C-$T.mp4" 2> sale/video-$C.log & V=$!
             sleep 2
             xcodebuild test-without-building -project ios/prueba-tarjeta/Prueba-$C.xcodeproj -scheme Prueba -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/d-$C" -only-testing:PruebaUI/Toca/test$T > sale/prueba-$C-$T.log 2>&1 || echo "la prueba de $C no pasó"
@@ -42,6 +46,6 @@ jobs:
         run: |
           cd sale
           mkdir -p ../fuera; for F in *.mp4; do split -b 40m $F $F.; mv $F ../fuera/; done
-          tail -c 200000 arma-hoy.log > a && mv a arma-hoy.log || true; tail -c 200000 arma-nueva.log > a && mv a arma-nueva.log || true
+          for F in arma-*.log; do tail -c 100000 $F > a && mv a $F; done
           git init -q -b prueba-tarjeta-video && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Videos de la tarjeta (${GITHUB_SHA::7})"
-          git push -q "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "prueba-tarjeta-video:prueba-tarjeta-video-${GITHUB_RUN_NUMBER}"
+          git push -q "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "prueba-tarjeta-video:prueba-tarjeta-video-${GITHUB_RUN_NUMBER}-${{ matrix.cual }}"

@@ -782,9 +782,11 @@ private struct TarjetaDeEntreno: View {
                 .frame(width: g.size.width, height: a.alto, alignment: .topLeading)
                 .animation(quieto ? nil : Mueve.acomodo, value: momento)
         }
-        // El alto NO se anima aquí: ya lo anima el iPhone. Con los dos a la vez, el contenido subía y bajaba. El fondo sobra por todos lados para que nunca asome otro color.
+        // El alto cambia DE GOLPE aquí (`nil`), y solo el iPhone encoge o estira la tarjeta. Si no se dice, él también anima este alto, centrado: en el iPhone simulado
+        // (25 dic 2026) el contenido brincaba 12 pt y abajo asomaba una franja. Lo de adentro trae su propia animación.
         .frame(height: a.alto, alignment: .top)
         .background { tinte.frame(height: 480).animation(quieto ? nil : Mueve.acomodo, value: momento) }
+        .animation(nil, value: momento)
     }
 
     private func en(_ l: Acomodo.Lugar) -> some ViewModifier { Puesta(l: l) }
@@ -999,11 +1001,20 @@ private struct IslaDeEntreno: View {
     }
 }
 
+/// Mientras la tarjeta se encoge, abajo se ve un instante el fondo que pinta el iPhone. Desde iOS 26 lo pinta con un velo blanco (7 % medido): sin esto se ve una franja más clara.
+private func comoFondoDelSistema(_ c: Color) -> Color {
+    guard #available(iOS 26.0, *) else { return c }
+    var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+    guard UIColor(c).getRed(&r, green: &g, blue: &b, alpha: &a) else { return c }
+    let sin = { (v: CGFloat) in Double(max(0, (v - 0.07) / 0.93)) }
+    return Color(red: sin(r), green: sin(g), blue: sin(b))
+}
+
 struct EntrenoLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: EntrenoAtributos.self) { contexto in
             VistaBloqueada(estado: contexto.state, nombre: contexto.attributes.nombre, vieja: contexto.isStale)
-                .activityBackgroundTint(contexto.state.estado != nil ? colorDeEntreno(contexto.state, vieja: contexto.isStale)
+                .activityBackgroundTint(contexto.state.estado != nil ? comoFondoDelSistema(colorDeEntreno(contexto.state, vieja: contexto.isStale))
                     : (contexto.state.distancia != nil ? negroDeTarjeta : Color(red: 0.07, green: 0.08, blue: 0.11)))
         } dynamicIsland: { contexto in
             let e = contexto.state
