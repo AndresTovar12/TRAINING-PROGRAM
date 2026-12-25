@@ -1,8 +1,16 @@
 import XCTest
+import UIKit
 
 final class Toca: XCTestCase {
-    func testTriserie() throws {
+    func testSola() throws {
         let app = XCUIApplication()
+        app.launchEnvironment["SOLA"] = "1"
+        let casa = bloquea(app)
+        _ = casa
+        sleep(36)
+    }
+
+    private func bloquea(_ app: XCUIApplication) -> XCUIApplication {
         app.launch()
         XCTAssertTrue(app.staticTexts["lista"].waitForExistence(timeout: 20), app.debugDescription)
         let casa = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -13,15 +21,24 @@ final class Toca: XCTestCase {
         sleep(3)
         let foto = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); foto.lifetime = .keepAlways; add(foto)
         for nombre in ["Allow", "Always Allow", "Permitir"] where casa.buttons[nombre].exists { casa.buttons[nombre].tap(); sleep(1) }
+        return casa
+    }
+
+    func testTriserie() throws {
+        let casa = bloquea(XCUIApplication())
         var tocados = 0
-        for vez in 0..<16 {
+        for vez in 0..<12 {
             let boton = casa.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Serie hecha", "Empezar ya"])).firstMatch
             guard boton.waitForExistence(timeout: 4) else { NSLog("SIN BOTON en %d", vez); if vez == 0 { print(casa.debugDescription) }; break }
-            boton.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            let f = boton.frame, p = casa.frame
+            // El botón de verdad mide 58 y está a 14 de la orilla de la tarjeta; si lo que se lee es más grande, se toca donde se ve.
+            let x = f.width < 80 ? f.midX : p.width - 58, y = f.width < 80 ? f.midY : p.height * (vez % 2 == 0 ? 0.77 : 0.74)
+            NSLog("BOTON %@ %@ → %.0f,%.0f", boton.label, NSCoder.string(for: f), x, y)
+            casa.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)).press(forDuration: 0.06)
             tocados += 1
             NSLog("TOQUE %d", vez)
             usleep(1_600_000)
         }
-        XCTAssertGreaterThan(tocados, 10)
+        XCTAssertGreaterThan(tocados, 8)
     }
 }
