@@ -1,0 +1,8 @@
+-rw-r--r--@ 1 runner  staff  57097230 Dec 25 23:02 hoy.mp4
+avconvert completed with error:0.
+
+-rw-r--r--@ 1 runner  staff  57097230 Dec 25 23:02 hoy.mp4
+-rw-r--r--@ 1 runner  staff  101098400 Dec 25 23:05 nueva.mp4
+avconvert completed with error:0.
+
+-rw-r--r--@ 1 runner  staff  101098400 Dec 25 23:05 nueva.mp4
