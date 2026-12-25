@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import ActivityKit
 
 /// Una app de mentira que solo pone la tarjeta del entreno, para grabarla en un iPhone simulado.
@@ -18,6 +19,19 @@ struct Prueba: App {
                     _ = try Activity.request(attributes: EntrenoAtributos(nombre: "Fuerza"), content: ActivityContent(state: caso.primera, staleDate: nil))
                     texto = "lista"
                 } catch { texto = "error \(error)" }
+                if ProcessInfo.processInfo.environment["SOLA"] == "1" {
+                    // Sin toques: el mismo código que corre el botón, con la pantalla ya bloqueada.
+                    let tarea = UIApplication.shared.beginBackgroundTask()
+                    try? await Task.sleep(nanoseconds: 9_000_000_000)
+                    for _ in 0..<15 {
+                        guard let e = Activity<EntrenoAtributos>.activities.first(where: { $0.activityState == .active })?.content.state, let clave = e.clave else { break }
+                        await TarjetaNativa.atiende(e.estado == "descanso" ? "empezarYa" : "serieHecha", clave: clave)
+                        NSLog("SOLA %@ TARDO %.1f ms", clave, TarjetaNativa.tardo)
+                        try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    }
+                    UIApplication.shared.endBackgroundTask(tarea)
+                    return
+                }
                 var antes = -1.0
                 while true { // lo que tardó cada toque, sin contar la espera del destello
                     if TarjetaNativa.tardo != antes { antes = TarjetaNativa.tardo; NSLog("TARDO %.1f ms", antes)

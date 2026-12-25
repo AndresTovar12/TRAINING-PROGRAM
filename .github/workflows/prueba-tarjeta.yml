@@ -27,11 +27,13 @@ jobs:
           for C in hoy nueva; do
             ruby ios/prueba-tarjeta/arma.rb $C
             xcodebuild build-for-testing -project ios/prueba-tarjeta/Prueba-$C.xcodeproj -scheme Prueba -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/d-$C" > sale/arma-$C.log 2>&1 || { grep -E "error|FAILED" sale/arma-$C.log | head -20; continue; }
-            xcrun simctl io "$ID" recordVideo --codec h264 --force "sale/$C.mp4" 2> sale/video-$C.log & V=$!
+            for T in Sola Triserie; do
+            xcrun simctl io "$ID" recordVideo --codec h264 --force "sale/$C-$T.mp4" 2> sale/video-$C.log & V=$!
             sleep 2
-            xcodebuild test-without-building -project ios/prueba-tarjeta/Prueba-$C.xcodeproj -scheme Prueba -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/d-$C" > sale/prueba-$C.log 2>&1 || echo "la prueba de $C no pasó"
+            xcodebuild test-without-building -project ios/prueba-tarjeta/Prueba-$C.xcodeproj -scheme Prueba -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/d-$C" -only-testing:PruebaUI/Toca/test$T > sale/prueba-$C-$T.log 2>&1 || echo "la prueba de $C no pasó"
             kill -INT $V; wait $V || true
-            grep -E "TOQUE|SIN BOTON|TARDO|error:|passed|failed" sale/prueba-$C.log | tail -30
+            xcrun simctl spawn "$ID" log show --last 3m --style compact --predicate 'process == "Prueba" OR (process == "SpringBoard" AND eventMessage CONTAINS[c] "intent")' 2>/dev/null | grep -iE "SOLA|TARDO|intent|error" | tail -200 > sale/registro-$C-$T.log || true
+            done
             cp "$(xcrun simctl get_app_container "$ID" mx.prueba.tarjeta data)/Documents/tardo.txt" sale/tardo-$C.txt || true
             xcrun simctl uninstall "$ID" mx.prueba.tarjeta || true
           done
@@ -39,10 +41,7 @@ jobs:
         if: always()
         run: |
           cd sale
-          for C in hoy nueva; do [ -f $C.mp4 ] || continue; ls -l $C.mp4 >> pesos.txt
-            avconvert --source $C.mp4 --output c-$C.mp4 --preset PresetHEVCHighestQuality --replace >> pesos.txt 2>&1 && [ "$(stat -f%z c-$C.mp4)" -lt "$(stat -f%z $C.mp4)" ] && mv c-$C.mp4 $C.mp4
-            ls -l $C.mp4 >> pesos.txt; split -b 40m $C.mp4 $C.mp4.; mkdir -p ../fuera; mv $C.mp4 ../fuera/; done
-          find . -name 'c-*' -exec mv {} ../fuera/ \;
+          mkdir -p ../fuera; for F in *.mp4; do split -b 40m $F $F.; mv $F ../fuera/; done
           tail -c 200000 arma-hoy.log > a && mv a arma-hoy.log || true; tail -c 200000 arma-nueva.log > a && mv a arma-nueva.log || true
           git init -q -b prueba-tarjeta-video && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Videos de la tarjeta (${GITHUB_SHA::7})"
           git push -q "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "prueba-tarjeta-video:prueba-tarjeta-video-${GITHUB_RUN_NUMBER}"
