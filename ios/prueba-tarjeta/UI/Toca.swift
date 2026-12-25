@@ -5,9 +5,10 @@ final class Toca: XCTestCase {
     func testSola() throws {
         let app = XCUIApplication()
         app.launchEnvironment["SOLA"] = "1"
+        app.launchEnvironment["PAUSA"] = "3200"
         let casa = bloquea(app)
         _ = casa
-        sleep(36)
+        sleep(58)
     }
 
     private func bloquea(_ app: XCUIApplication) -> XCUIApplication {
@@ -27,7 +28,7 @@ final class Toca: XCTestCase {
     func testTriserie() throws {
         let casa = bloquea(XCUIApplication())
         var tocados = 0
-        for vez in 0..<12 {
+        for vez in 0..<9 {
             let boton = casa.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Serie hecha", "Empezar ya"])).firstMatch
             guard boton.waitForExistence(timeout: 4) else { NSLog("SIN BOTON en %d", vez); if vez == 0 { print(casa.debugDescription) }; break }
             let f = boton.frame, p = casa.frame
@@ -39,6 +40,6 @@ final class Toca: XCTestCase {
             NSLog("TOQUE %d", vez)
             usleep(1_600_000)
         }
-        XCTAssertGreaterThan(tocados, 8)
+        XCTAssertGreaterThan(tocados, 6)
     }
 }

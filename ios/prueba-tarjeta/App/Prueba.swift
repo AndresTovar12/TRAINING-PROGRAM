@@ -27,7 +27,7 @@ struct Prueba: App {
                         guard let e = Activity<EntrenoAtributos>.activities.first(where: { $0.activityState == .active })?.content.state, let clave = e.clave else { break }
                         await TarjetaNativa.atiende(e.estado == "descanso" ? "empezarYa" : "serieHecha", clave: clave)
                         NSLog("SOLA %@ TARDO %.1f ms", clave, TarjetaNativa.tardo)
-                        try? await Task.sleep(nanoseconds: 1_500_000_000)
+                        try? await Task.sleep(nanoseconds: UInt64(ProcessInfo.processInfo.environment["PAUSA"] ?? "1500")! * 1_000_000)
                     }
                     UIApplication.shared.endBackgroundTask(tarea)
                     return
