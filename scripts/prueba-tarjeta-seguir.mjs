@@ -1,4 +1,4 @@
-/* ▶ EN LA TARJETA EN PAUSA (24 dic 2026): `node scripts/prueba-tarjeta-seguir.mjs`.
+/* LOS BOTONES DE LA TARJETA con el teléfono bloqueado: ▶ en pausa (24 dic 2026) y el camino completo, los dobles toques y lo que se le avisa al reloj (25 dic 2026): `node scripts/prueba-tarjeta-seguir.mjs`.
    Con el teléfono bloqueado la página duerme: la deja armada `EntrenoDelDia` y la atiende `TarjetaNativa`. Aquí se arma con el código de la página, se toca ▶ en el Swift de
    verdad (con una pantalla bloqueada de mentira) y se revisa que la página, al despertar, quede igual. El botón dibujado solo se ve en un iPhone real. */
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { cuentaDe, empiezaPaso, leeAvance, marcaListo, pasosDeLaSesion, pausaDescanso, pausaEntreno, pausaPaso, vistaDelEntreno } from '../src/lib/entreno.js';
-import { aplicaAcciones, colaDeLaTarjeta, tarjetaDeDescanso, tarjetaDeSerie, tiemposAlPausar } from '../src/lib/tarjetaEnVivo.js';
+import { aplicaAcciones, colaDeLaTarjeta, tarjetaDeDescanso, tarjetaDeSerie, tarjetaEnPausa, tiemposAlPausar } from '../src/lib/tarjetaEnVivo.js';
 
 let n = 0;
 const prueba = (nombre, f) => { f(); n += 1; console.log(`  ✓ ${nombre}`); };
@@ -55,20 +55,23 @@ prueba('luego de ▶, un «✓» de la tarjeta queda a su hora', () => {
 });
 
 /* Lo mismo que manda `EntrenoDelDia`: la tarjeta con las horas de cuando se pausó. */
+const con = (x) => (x.estado === 'serie' && !x.finMs ? { ...x, inicioMs: s(0) } : x);
 const manda = (entreno, p) => {
   const t = tiemposAlPausar(plan, entreno, p);
   const alSeguir = p.tipo === 'descanso'
     ? tarjetaDeDescanso(plan, p, { siguiente: plan.pasos[p.i + 1], descanso: t.descanso })
     : tarjetaDeSerie(plan, p, { cuenta: t.cuenta });
-  const con = (x) => (x.estado === 'serie' && !x.finMs ? { ...x, inicioMs: s(0) } : x);
   const fin = t.descanso?.fin ?? t.cuenta?.fin;
-  return { clave: p.clave, titulo: p.nombre ?? 'Descanso', pausadaEnMs: t.pausadaEn, inicioEntrenoMs: s(0), ...(fin ? { restaS: (fin - t.pausadaEn) / 1000 } : null), alSeguir: con(alSeguir), cola: colaDeLaTarjeta(plan, p.i, { nombre: 'Fuerza' }).map(con) };
+  return { clave: p.clave, enGris: tarjetaEnPausa(alSeguir, { titulo: alSeguir.titulo, detalle: `En pausa · ${alSeguir.detalle}` }, t), titulo: p.nombre ?? 'Descanso', pausadaEnMs: t.pausadaEn, inicioEntrenoMs: s(0), ...(fin ? { restaS: (fin - t.pausadaEn) / 1000 } : null), alSeguir: con(alSeguir), cola: colaDeLaTarjeta(plan, p.i, { nombre: 'Fuerza' }).map(con) };
 };
 const casos = {
   serie: manda(pausaEntreno(plan, enSerie, s(30)), paso('0.1.0')),
   descanso: manda(pausaDescanso(plan, enDescanso, s(80)), paso('d.0.1.0')),
   porTiempo: manda(pausaPaso(plan, enPlancha, s(220), plancha.clave), plancha),
 };
+// El camino completo: cada tarjeta que la página pondría, para compararla con la que pone el botón.
+const todas = plan.pasos.map((p) => con(p.tipo === 'descanso' ? tarjetaDeDescanso(plan, p, { anterior: plan.pasos[p.i - 1], siguiente: plan.pasos[p.i + 1] }) : tarjetaDeSerie(plan, p, { ultimo: p.i === plan.pasos.length - 1 })));
+casos.camino = { clave: '0.1.0', titulo: 'Sentadilla', pausadaEnMs: 0, inicioEntrenoMs: s(0), alSeguir: todas[0], enGris: todas[0], tarjetas: todas, cola: colaDeLaTarjeta(plan, 0, { nombre: 'Fuerza' }).map(con) };
 prueba('lo que se manda lleva lo que faltaba al pausar', () => {
   assert.equal(casos.serie.restaS, undefined);
   assert.equal(casos.descanso.restaS, 70);
@@ -79,9 +82,12 @@ const raiz = path.resolve(import.meta.dirname, '..');
 const lee = (x) => readFileSync(path.join(raiz, x), 'utf8');
 prueba('▶ sale solo en pausa y con la clave; entrenando no hay botón de pausa', () => {
   const widget = lee('ios/App/EntrenoWidget/EntrenoWidget.swift');
-  assert.match(widget, /if estado\.tipo == "pausa", let clave = estado\.clave \{/);
-  const botones = widget.slice(widget.indexOf('private struct BotonesDeEntreno'), widget.indexOf('private struct CuerpoDeEntreno'));
-  assert.doesNotMatch(botones, /pause|"pausa"|"seguir"/);
+  const tarjeta = widget.slice(widget.indexOf('private struct Momento'), widget.indexOf('// MARK: - La isla'));
+  assert.match(tarjeta, /accion = enPausa \? "seguir" : "empezarYa"/);
+  assert.match(tarjeta, /enPausa \? "seguir" : "serieHecha"/);
+  assert.doesNotMatch(tarjeta, /accion: "pausa"|accion = "pausa"/);
+  // En pausa, la isla sigue como siempre.
+  assert.match(widget, /let deEntreno = e\.estado != nil && e\.estado != "pausa"/);
 });
 
 const hay = (() => { try { execFileSync('swiftc', ['--version'], { stdio: 'ignore' }); return process.platform === 'darwin'; } catch { return false; } })();
@@ -89,38 +95,10 @@ if (!hay) { console.log('· lo nativo: esta máquina no es una Mac con Swift; se
   console.log('2. Lo nativo, con el teléfono bloqueado');
   const dir = mkdtempSync(path.join(tmpdir(), 'tarjeta-seguir-'));
   const pon = (nombre, texto) => { writeFileSync(path.join(dir, nombre), texto); return path.join(dir, nombre); };
-  const falso = `import Foundation
-import AppIntents
-public protocol ActivityAttributes { associatedtype ContentState }
-public protocol LiveActivityIntent: AppIntent {}
-public enum ActivityState { case active, ended }
-public struct ActivityContent<S> { public var state: S; public var staleDate: Date?; public init(state: S, staleDate: Date?) { self.state = state; self.staleDate = staleDate } }
-public enum Despedida { case immediate; case after(Date) }
-public final class Activity<A: ActivityAttributes> {
-    public static var activities: [Activity<A>] { get { (todas as? [Activity<A>]) ?? [] } set { todas = newValue } }
-    public var activityState: ActivityState = .active
-    public var content: ActivityContent<A.ContentState>
-    public init(_ s: A.ContentState) { content = ActivityContent(state: s, staleDate: nil) }
-    public func update(_ c: ActivityContent<A.ContentState>) async { content = c }
-    public func end(_ c: ActivityContent<A.ContentState>?, dismissalPolicy: Despedida) async { if let c = c { content = c }; activityState = .ended }
-}
-public var todas: [Any] = []
-public struct UNNotificationSoundName { public init(_ s: String) {} }
-public final class UNNotificationSound { public init(named: UNNotificationSoundName) {} }
-public final class UNMutableNotificationContent { public var sound: UNNotificationSound? ; public init() {} }
-public final class UNTimeIntervalNotificationTrigger { public init(timeInterval: Double, repeats: Bool) {} }
-public final class UNNotificationRequest { let id: String; public init(identifier: String, content: UNMutableNotificationContent, trigger: UNTimeIntervalNotificationTrigger) { id = identifier } }
-public final class UNUserNotificationCenter {
-    static let uno = UNUserNotificationCenter()
-    public static func current() -> UNUserNotificationCenter { uno }
-    var puestos: [String] = []
-    public func add(_ p: UNNotificationRequest) { puestos.append(p.id) }
-    public func removePendingNotificationRequests(withIdentifiers ids: [String]) { puestos.removeAll { ids.contains($0) } }
-}
-`;
+  const falso = readFileSync(path.join(import.meta.dirname, 'tarjeta-falsa.swift'), 'utf8');
   const archivos = [
     pon('falso.swift', falso),
-    pon('EntrenoLiveActivity.swift', lee('ios/App/App/EntrenoLiveActivity.swift').replace('import ActivityKit\n', '').replace('import UserNotifications\n', '')),
+    pon('EntrenoLiveActivity.swift', lee('ios/App/App/EntrenoLiveActivity.swift').replace('import ActivityKit\n', '').replace('import UserNotifications\n', '').replace('import UIKit\n', '')),
     pon('main.swift', readFileSync(path.join(import.meta.dirname, 'tarjeta-seguir.swift'), 'utf8')),
   ];
   const programa = path.join(dir, 'prueba-tarjeta-seguir');
