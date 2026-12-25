@@ -1084,7 +1084,7 @@ export default function EntrenoDelDia({
   // Cómo termina el tramo que toca ('manual' | 'auto'), o `null` (no es un tramo por distancia, o la sesión no los tiene: como siempre).
   const finDelPaso = (finSesion.pregunta || finSesion.fija) && paso && !enDescanso ? finDelTramo(paso, { elegido: relojApagado ? MANUAL : elegido, aparato }) : null;
   const pastillaDelPaso = finSesion.pregunta && finDelPaso
-    ? (relojApagado && esTramoLargo(paso) ? { gris: 'Reloj apagado: manual' }
+    ? (relojApagado && esTramoLargo(paso) ? { gris: avisosDelReloj().sinConexion }
       : pastillaDelTramo(paso, elegido) ? { gris: pastillaDelTramo(paso, elegido) } : { texto: elegido === AUTOMATICO ? 'Automático' : 'Manual', onClick: abreHojaFin })
     : null;
 

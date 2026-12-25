@@ -44,7 +44,7 @@ Cada punto: se construye, se le enseña a Andrés, y solo entonces se marca ✅.
 17. ☐ Quién mide en Automático: primero el reloj; si se mueven ambos, ambos con prioridad del reloj; si solo el teléfono, el teléfono.
 18. ☐ Siempre al menos un botón en el reloj (en Automático, «Pausa»).
 19. ☐ Página de controles al deslizar también cuando acompaña al teléfono (Pausa, Saltar, Terminar, Volver).
-20. ☐ Reloj apagado a mitad: pasa a «Solo teléfono» y Manual, con aviso y pastilla gris «Reloj apagado: manual».
+20. ☐ Reloj apagado a mitad: pasa a «Solo teléfono» y Manual, con aviso y pastilla gris con el nombre del dispositivo y «sin conexión» (25 dic 2026; antes decía «Reloj apagado: manual»).
 
 ## H. La pantalla interactiva (nueva: cuando mide el reloj o el paso es por tiempo)
 21. ☐ Construirla como en el dibujo. Marcada como pendiente de revisión.
