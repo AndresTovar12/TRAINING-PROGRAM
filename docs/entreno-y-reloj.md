@@ -481,3 +481,21 @@ La regla: con «Teléfono y reloj», el atleta usa cualquiera de los dos cuando 
 **Fallas de la app**: `lib/fallasDeLaApp.js` guarda en `fallas_de_la_app` los errores y esos avisos, con tope por sesión. `lib/fallaLimpia.js` quita lo que esté entre comillas, correos y números antes de mandar. Solo el dueño lee la tabla (conector: `ver_fallas_de_la_app`).
 
 Pruebas: `prueba-telefono-y-reloj`, `prueba-tarjeta-seguir`, `prueba-reloj-sigue-solo`, `prueba-avisos-del-reloj`, `prueba-fallas-de-la-app` (`.mjs` y `.sql`).
+
+---
+
+## La tarjeta de la pantalla bloqueada: cómo se ve, se mueve y vibra (25 dic 2026)
+
+Diseño aprobado: https://claude.ai/artifact/KrEoTB2rQiAYm1JbdSCRk7 (doce momentos). Movimiento aprobado: https://claude.ai/artifact/SonaUd7pS9yHG6df9aSrVb («Nueva»). No cambian la tarjeta de la carrera ni la isla.
+
+**Datos** (`lib/tarjetaEnVivo.js`). Campos aparte: `circulos`, `sigue`, `alVencer`, `despues`, `ejercicios`, `resumen`, `queEra`, `quietoS`, `quietoDeS`. Los de antes (`queHacer`, `pie`, `siguiente`, `vencido`, `barritas`) los usan el reloj y la isla: no se tocan. En pausa va la misma tarjeta con `estado: 'pausa'` (`tarjetaEnPausa`); el gemelo nativo es `TarjetaNativa.quieta`.
+
+**Dibujo** (`EntrenoWidget.swift`). Una sola vista para todos los momentos: iOS solo mueve lo que reconoce como la misma pieza, así que nada de if/else ni `ViewThatFits` que cambien la tarjeta entera. `Momento` decide qué dice; `Acomodo` mide los textos y da a cada pieza su lugar y su escala (todo baja junto; tope 160; botón de 44 o más). `node scripts/dibuja-tarjeta.mjs` dibuja 26 casos en una Mac con el Swift de verdad.
+
+**El toque.** `Toggle(isOn:intent:)` cambia al instante; lo que se ve al tocar vive en `AlTocar` (botón verde, destello, círculo lleno). El anillo se llena con el tiempo, no el centro: `ProgressView(timerInterval:)` no acepta otro dibujo. En iOS 16 no hay nada de esto.
+
+**`TarjetaNativa.atiende`:** anota, cambia la tarjeta y al final mueve los avisos. Antes de un descanso o del final espera a los 0.3 s del toque; antes de otra serie, no. Un toque dentro de 0.7 s del cambio anterior no cuenta (el botón nuevo sale en el mismo lugar). Si la página manda lo mismo (`dicenLoMismo`, horas con menos de 1 s de diferencia), solo se guarda la cola.
+
+**Vibración.** En el iPhone, `UIImpactFeedbackGenerator` y nada en su lugar si iOS no la permite con la app dormida. En el reloj, un `.click` al marcar, solo con «Teléfono y reloj» (`conReloj`).
+
+Pruebas: `prueba-tarjeta-en-vivo` (datos) y `prueba-tarjeta-seguir` (el Swift de los botones, de la primera serie al final).
