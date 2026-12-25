@@ -4,11 +4,12 @@
    (`scripts/prueba-avisos-del-reloj.mjs` falla si alguien la escribe). */
 import { nombreDelDispositivo } from './nombreDelDispositivo.js';
 
-/** Los tres avisos. `nombre`: solo para las pruebas. */
+/** Los tres avisos y `sinConexion`, la pastilla gris de un tramo largo mientras el teléfono sigue sin él. `nombre`: solo para las pruebas. */
 export const avisosDelReloj = (nombre = nombreDelDispositivo()) => ({
   noResponde: `${nombre} no responde. Tu entreno continúa en el teléfono.`,
   conectado: `${nombre} conectado. Tu entreno se registra en ambos dispositivos.`,
   perdido: `Se perdió la conexión con ${nombre}. Tu entreno continúa en el teléfono.`,
+  sinConexion: `${nombre} sin conexión`,
 });
 
 /** Al empezar: sin ninguna señal en este tiempo, con la app a la vista, el reloj no responde. */

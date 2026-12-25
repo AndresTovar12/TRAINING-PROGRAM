@@ -12,12 +12,13 @@ const de = (r) => readFileSync(new URL(`../src/${r}`, import.meta.url), 'utf8');
 const MARCA = /apple|watch|garmin|polar|coros|suunto|fitbit|samsung|galaxy|huawei|amazfit|xiaomi|whoop|\btu reloj\b/i;
 
 console.log('Los textos');
-prueba('los tres, tal como se pidieron', () => {
+prueba('los textos, tal como se pidieron', () => {
   assert.equal(nombreDelDispositivo(), 'Apple Watch');
   assert.deepEqual(avisosDelReloj(), {
     noResponde: 'Apple Watch no responde. Tu entreno continúa en el teléfono.',
     conectado: 'Apple Watch conectado. Tu entreno se registra en ambos dispositivos.',
     perdido: 'Se perdió la conexión con Apple Watch. Tu entreno continúa en el teléfono.',
+    sinConexion: 'Apple Watch sin conexión',
   });
 });
 
@@ -40,7 +41,11 @@ prueba('esta prueba sí atrapa una marca escrita, en los textos y en una pantall
   assert.equal(marcasFijas({}, { 'x.jsx': "avisa('Tu Garmin se apagó.')" }).length, 1);
   assert.equal(marcasFijas({}, { 'x.jsx': 'avisa(`${nombre} y tu Apple Watch`, { ms: 1 })' }).length, 1);
 });
-prueba('los textos de antes ya no están', () => { for (const c of Object.values(codigo)) assert.ok(!/Tu reloj se apagó|Tu reloj volvió/.test(c)); });
+prueba('la pastilla de los tramos cambia con el dispositivo (25 dic 2026)', () => {
+  assert.equal(avisosDelReloj('Garmin').sinConexion, 'Garmin sin conexión');
+  assert.match(codigo['features/training/EntrenoDelDia.jsx'], /gris: avisosDelReloj\(\)\.sinConexion/);
+});
+prueba('los textos de antes ya no están', () => { for (const c of Object.values(codigo)) assert.ok(!/Tu reloj se apagó|Tu reloj volvió|Reloj apagado/.test(c)); });
 
 console.log('Cuándo salen');
 const pasa = (estado, desde, hasta) => { // la revisión de cada segundo
