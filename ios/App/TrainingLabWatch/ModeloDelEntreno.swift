@@ -1329,6 +1329,8 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
     private func tocaronEnLaPantallaBloqueada(_ datos: [String: Any]) {
         guard let accion = datos["accion"] as? String, let clave = datos["clave"] as? String, let t = datos["t"] as? Double else { return }
         let ahora = ahoraMs()
+        // Al marcar una serie allá, una sola vibración aquí: la misma que al marcarla en el reloj (25 dic 2026).
+        let marco = accion == "serieHecha"
         if let e = entreno {
             guard e.delGuiado == true else { return }
             if accion == "seguir" {
@@ -1336,7 +1338,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             } else if accion == "mas15" {
                 if e.actual?.c == clave, e.actual?.esDescanso == true { cambia { $0.masTiempo(15) } }
             } else {
-                avanzaConElIphone(["sesion": e.sesion?.id ?? "", "marcada": clave, "marcadaMs": t], ahora)
+                avanzaConElIphone(["sesion": e.sesion?.id ?? "", "marcada": clave, "marcadaMs": t], ahora, vibra: marco ? .click : .notification)
             }
             return
         }
@@ -1347,11 +1349,12 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
             return
         }
         if accion == "mas15" { if let fin = finMs { finMs = max(fin, t) + 15000 }; return }
+        if marco { WKInterfaceDevice.current().play(.click) }
         if !colaGuiada.isEmpty {
             pasaAlSiguiente(desde: min(t, ahora))
             avanzaLoQueVencio()
         } else if seguirSinTelefono(vibra: false), let e = entreno {
-            avanzaConElIphone(["sesion": e.sesion?.id ?? "", "marcada": clave, "marcadaMs": max(t, e.desdeDelActual)], ahora)
+            avanzaConElIphone(["sesion": e.sesion?.id ?? "", "marcada": clave, "marcadaMs": max(t, e.desdeDelActual)], ahora, vibra: marco ? nil : .notification)
         }
     }
 
@@ -1364,7 +1367,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
         WKInterfaceDevice.current().play(.click)
     }
 
-    private func avanzaConElIphone(_ datos: [String: Any], _ ahora: Double) {
+    private func avanzaConElIphone(_ datos: [String: Any], _ ahora: Double, vibra: WKHapticType? = .notification) {
         guard let e = entreno,
               let a = avanceConElIphone(e, sesion: datos["sesion"] as? String, marcada: datos["marcada"] as? String, marcadaMs: datos["marcadaMs"] as? Double, ahora: ahora) else { return }
         // Lo que estuviera a medias en la pantalla era del paso que ya se hizo.
@@ -1374,7 +1377,7 @@ final class ModeloDelEntreno: NSObject, ObservableObject, WCSessionDelegate {
         veredicto = nil
         avanzoElIphoneEn = Date()
         cambia { $0.avanza(con: a, ahora: ahora) }
-        WKInterfaceDevice.current().play(.notification)
+        if let vibra = vibra { WKInterfaceDevice.current().play(vibra) }
         // Era la última: el iPhone ya la tiene completa. El reloj cierra su medición sin mandar la sesión otra vez.
         if entreno?.completo == true { cierraComoAcompana = true; termina() }
     }

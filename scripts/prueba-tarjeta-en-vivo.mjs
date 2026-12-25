@@ -1,10 +1,10 @@
 // La tarjeta en vivo del entreno (1 dic 2026): las 14 situaciones del dibujo de referencia, la cola de la parte nativa y los avisos de 3 segundos.
 // Corre: node scripts/prueba-tarjeta-en-vivo.mjs
 import assert from 'node:assert/strict';
-import { leeAvance, pasosDeLaSesion, vistaDelEntreno } from '../src/lib/entreno.js';
+import { leeAvance, marcaListo, pasosDeLaSesion, pausaDescanso, pausaEntreno, vistaDelEntreno } from '../src/lib/entreno.js';
 import { ponFormato } from '../src/lib/formatos.js';
 import {
-  ESTADOS, aplicaAcciones, avisoDelDescanso, avisoDelPasoPorTiempo, chipsDe, colaDeLaTarjeta, enCorto, lineaDelPaso, queHacerDe, tarjetaDeDescanso, tarjetaDeSerie, tarjetaDeTerminado, textoDePiezas,
+  ESTADOS, aplicaAcciones, avisoDelDescanso, avisoDelPasoPorTiempo, chipsDe, colaDeLaTarjeta, ejerciciosDistintos, enCorto, lineaDelPaso, queHacerDe, tarjetaDeDescanso, tarjetaDeSerie, tarjetaDeTerminado, tarjetaEnPausa, textoDePiezas, tiemposAlPausar,
 } from '../src/lib/tarjetaEnVivo.js';
 
 let n = 0;
@@ -256,6 +256,112 @@ const plan = pasosDeLaSesion(dia);
   // Un paso que ya no existe se ignora.
   assert.deepEqual(aplicaAcciones(plan, r, [{ accion: 'serieHecha', clave: '99.1.0', t: t0 }]).entreno, r.entreno);
   ok('lo tocado en la pantalla bloqueada se aplica con su hora, una sola vez');
+}
+
+/* ------------------------------------------------------------------ */
+/* El rediseño del 25 dic 2026: los campos nuevos, sin tocar los de antes
+/* ------------------------------------------------------------------ */
+
+const planDe = (...exercises) => pasosDeLaSesion({ day: 'Lun', name: 'Fuerza', cat: 'gym', exercises });
+const deDescanso = (pl, clave, o = {}) => { const d = paso(pl, clave); return tarjetaDeDescanso(pl, d, { anterior: pl.pasos[d.i - 1], siguiente: pl.pasos[d.i + 1], ...o }); };
+
+/* Los círculos: series, nunca ejercicios del día */
+{
+  assert.deepEqual(tarjetaDeSerie(plan, paso(plan, '0.2.0')).circulos, { total: 4, ahora: 2, llena: false });
+  assert.deepEqual(tarjetaDeSerie(plan, paso(plan, '10.1.0')).circulos, { total: 1, ahora: 1, llena: false }, 'una sola serie: un círculo, no los 11 ejercicios');
+  assert.deepEqual(tarjetaDeSerie(plan, paso(plan, '8.2.0')).circulos, { total: 4, ahora: 2, llena: false, que: 'Vuelta' });
+  assert.deepEqual(tarjetaDeSerie(plan, paso(plan, '6.2.0'), { cuenta: { desde: 1000, fin: 46000 } }).circulos, { total: 3, ahora: 2, llena: true });
+  const quince = planDe(ex('Split Muscle Up', { sets: '15', reps: '3', descanso: '60 seg' }));
+  assert.deepEqual(tarjetaDeSerie(quince, paso(quince, '0.6.0')).circulos, { total: 15, ahora: 6, llena: false }, 'más de 12: la barra la decide el dibujo');
+  const tramo = { ...paso(plan, '0.1.0'), vueltas: 1, tramos: 8, tramo: 3, deLaLista: true };
+  assert.deepEqual(tarjetaDeSerie(plan, tramo).circulos, { total: 8, ahora: 3, llena: false, que: 'Tramo' });
+  ok('círculos: series, vueltas y tramos; una sola serie lleva uno');
+}
+
+/* «Por lado» con kilos */
+{
+  const pl = planDe(ex('Bulgarian Squat Jumps', { sets: '3', reps: '5', porLado: true, descanso: '90 seg' }));
+  const p = paso(pl, '0.2.0');
+  assert.equal(enCorto(p, kg(20)), '5 por lado × 20 kg');
+  assert.equal(enCorto(p), '5 reps por lado');
+  assert.equal(textoDePiezas(tarjetaDeSerie(pl, p, { kilos: kg(20) }).queHacer), '5 reps por lado · 20 kg', '«/lado» solo lo escribe la tarjeta');
+  assert.equal(deDescanso(pl, 'd.0.1.0', { kilosSiguiente: kg(20) }).siguiente, 'Sigue: Bulgarian Squat Jumps · 5 por lado × 20 kg');
+  ok('por lado con kilos: «5 por lado × 20 kg»');
+}
+
+/* El descanso: el nombre solo, y lo que toca al vencer */
+{
+  const pl = planDe(ex('Sentadilla', { sets: '2', reps: '8', descanso: '90 seg', descansoSet: '2 min' }), ex('Peso muerto', { sets: '3', reps: '5', descanso: '2 min' }));
+  const igual = deDescanso(pl, 'd.0.1.0', { kilosSiguiente: kg(80), descanso: { desde: 0, fin: 90000 } });
+  assert.equal(igual.sigue, 'Sentadilla');
+  assert.deepEqual(igual.circulos, { total: 2, ahora: 2, llena: true });
+  assert.equal(igual.alVencer.nombre, 'Sentadilla');
+  assert.equal(textoDePiezas(igual.alVencer.queHacer), '8 reps · 80 kg');
+  assert.deepEqual(igual.alVencer.circulos, { total: 2, ahora: 2, llena: false });
+  const cambio = pl.pasos.find((p) => p.tipo === 'descanso' && pl.pasos[p.i + 1]?.nombre === 'Peso muerto');
+  const otro = deDescanso(pl, cambio.clave, { kilosSiguiente: kg(100) });
+  assert.equal(otro.sigue, 'Peso muerto');
+  assert.deepEqual(otro.alVencer.circulos, { total: 3, ahora: 1, llena: false }, 'los del ejercicio que sigue');
+  const tiempo = tarjetaDeSerie(plan, paso(plan, '6.2.0'), { cuenta: { desde: 1000, fin: 46000 } });
+  assert.deepEqual([tiempo.alVencer.nombre, textoDePiezas(tiempo.alVencer.queHacer)], ['Plancha', '45 seg'], 'al acabar un paso por tiempo dice lo que pedía');
+  ok('descanso y cambio de ejercicio: nombre solo, y al vencer ya va lo que toca');
+}
+
+/* Qué viene después de la serie: decide el movimiento */
+{
+  const pl = planDe(ex('A', { sets: '2', reps: '5', descanso: '60 seg' }), ex('B', { sets: '2', reps: '5' }));
+  assert.equal(tarjetaDeSerie(pl, paso(pl, '0.1.0')).despues, 'descanso');
+  assert.equal(tarjetaDeSerie(pl, pl.pasos.at(-1)).despues, 'final');
+  assert.equal(tarjetaDeSerie(plan, paso(plan, '8.2.0')).despues, 'serie', 'superserie: al siguiente, sin descanso');
+  for (const [q, pl2] of [['el día', plan], ['A y B', pl]]) {
+    for (const p of pl2.pasos.filter((x) => x.tipo === 'ejercicio' && !x.opcional)) {
+      const sigue = colaDeLaTarjeta(pl2, p.i, {})[0].estado;
+      assert.equal(tarjetaDeSerie(pl2, p).despues, sigue === 'terminado' ? 'final' : sigue, `${q}, ${p.clave}: igual que la cola`);
+    }
+  }
+  const sin = planDe(ex('Movilidad', { sets: '3', reps: '5' }));
+  if (!sin.pasos.some((p) => p.tipo === 'descanso')) assert.equal(tarjetaDeSerie(sin, sin.pasos[0]).despues, 'serie', 'sin descanso escrito');
+  ok('después: descanso, serie o final, igual que la cola');
+}
+
+/* En pausa: la misma tarjeta, quieta */
+{
+  const t0 = 1_800_000_000_000;
+  const e0 = { v: 1, inicio: t0 };
+  const p = paso(plan, '0.1.0');
+  const enSerie = pausaEntreno(plan, e0, t0 + 30_000);
+  const serie = tarjetaDeSerie(plan, p, { kilos: kg(80) });
+  const a = tarjetaEnPausa({ ...serie, inicioMs: t0 }, { titulo: 'Sentadilla', detalle: 'En pausa · Serie 1 de 4' }, tiemposAlPausar(plan, enSerie, p));
+  assert.deepEqual([a.estado, a.queEra, a.tipo, a.clave, a.ejercicio], ['pausa', 'serie', 'pausa', '0.1.0', 'Sentadilla']);
+  assert.deepEqual([a.circulos, a.queHacer], [serie.circulos, serie.queHacer]);
+  assert.ok(!('finMs' in a) && !('inicioMs' in a) && !('quietoS' in a), 'nada corre');
+  const enDescanso = pausaDescanso(plan, marcaListo(plan, e0, t0 + 60_000), t0 + 80_000);
+  const d = paso(plan, 'd.0.1.0');
+  const t = tiemposAlPausar(plan, enDescanso, d);
+  const b = tarjetaEnPausa(tarjetaDeDescanso(plan, d, { siguiente: paso(plan, '0.2.0'), descanso: t.descanso }), { titulo: 'En pausa', detalle: 'Sigue: Sentadilla' }, t);
+  assert.deepEqual([b.queEra, b.quietoS, b.quietoDeS, b.sigue], ['descanso', 70, 90, 'Sentadilla'], 'el reloj se queda en 1:10');
+  ok('pausa en serie y en descanso: la misma tarjeta, con el tiempo detenido');
+}
+
+/* El final: los ejercicios que hizo, no los planeados */
+{
+  const pl = planDe(ex('Sentadilla', { sets: '2', reps: '8' }), ex('Remo', { sets: '2', reps: '8' }), ex('Plancha', { sets: '1', reps: '45 seg' }), ex('sentadilla', { sets: '1', reps: '20' }));
+  const dos = pl.pasos.filter((p) => ['0.1.0', '1.1.0', '1.2.0'].includes(p.clave));
+  assert.equal(ejerciciosDistintos(dos), 2, 'una serie de Sentadilla y dos de Remo: 2 de 3');
+  assert.equal(ejerciciosDistintos(pl.pasos), 3, 'el mismo ejercicio dos veces en el día cuenta uno');
+  assert.equal(tarjetaDeTerminado('Fuerza', { minutos: 52, series: 18, ejercicios: 9 }).resumen, '9 ejercicios · 52 min');
+  assert.equal(tarjetaDeTerminado('Fuerza', { minutos: 5, series: 1, ejercicios: 1 }).resumen, '1 ejercicio · 5 min');
+  const ultimo = pl.pasos.at(-1);
+  assert.equal(colaDeLaTarjeta(pl, ultimo.i, { hechas: 2, pasosHechos: dos.slice(1) }).at(-1).ejercicios, 2, 'Remo y la Sentadilla del final; la Plancha no se hizo');
+  ok('final: «9 ejercicios · 52 min», los que hizo');
+}
+
+/* El tope de 4 KB, con lo peor */
+{
+  const letra = 'Incline Single Arm Dumbbell Bench Press with Slow Eccentric and Pause';
+  const pl = planDe(ex(letra, { sets: '12', reps: '8-10', porLado: true, intensity: 'RPE 8', notes: 'ñ'.repeat(5000), descanso: '90 seg', set: 1 }), ex(letra, { sets: '12', reps: '8-10', porLado: true, set: 1, descanso: '90 seg' }));
+  for (const t of colaDeLaTarjeta(pl, 0, { kilosDe: () => kg(22.5) })) assert.ok(Buffer.byteLength(JSON.stringify(t)) < 3000, 'cabe con espacio de sobra');
+  ok('cada tarjeta cabe en 4 KB, aun con una nota enorme');
 }
 
 console.log(`\nTodo bien: ${n} grupos de la tarjeta en vivo`);

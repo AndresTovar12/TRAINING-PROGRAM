@@ -45,7 +45,7 @@ public class EntrenoLivePlugin: CAPPlugin, CAPBridgedPlugin {
         if call.getString("estado") != nil, let leido = deJSON(call.options, como: EntrenoAtributos.ContentState.self) {
             return leido
         }
-        var e = EntrenoAtributos.ContentState(
+        return EntrenoAtributos.ContentState(
             titulo: call.getString("titulo") ?? "Entrenando",
             detalle: call.getString("detalle") ?? "",
             tipo: call.getString("tipo") ?? "trabajo",
@@ -58,9 +58,6 @@ public class EntrenoLivePlugin: CAPPlugin, CAPBridgedPlugin {
             etiquetaRitmo: call.getString("etiquetaRitmo"),
             transcurridoS: call.getDouble("transcurridoS")
         )
-        // En pausa con su tarjeta lista para seguir (24 dic 2026): la clave prende el botón ▶.
-        if call.options?["alSeguir"] is [AnyHashable: Any] { e.clave = call.getString("clave") }
-        return e
     }
 
     /// Un diccionario de la página → un tipo de Swift. Los campos que faltan quedan vacíos; los que sobran se ignoran.
@@ -78,7 +75,7 @@ public class EntrenoLivePlugin: CAPPlugin, CAPBridgedPlugin {
         let lista = call.options?["cola"]
         let datos = lista.flatMap { JSONSerialization.isValidJSONObject($0) ? try? JSONSerialization.data(withJSONObject: $0) : nil }
         TarjetaNativa.guardaCola(datos, inicioMs: call.getDouble("inicioEntrenoMs"), sesion: call.getString("sesion"),
-                                 alSeguir: alSeguir, pausadaEn: call.getDouble("pausadaEnMs"))
+                                 alSeguir: alSeguir, pausadaEn: call.getDouble("pausadaEnMs"), conReloj: call.getBool("conReloj") ?? false)
     }
 
     @objc func empieza(_ call: CAPPluginCall) {
@@ -107,7 +104,8 @@ public class EntrenoLivePlugin: CAPPlugin, CAPBridgedPlugin {
         guardaCola(call)
         Task {
             let vivas = Activity<EntrenoAtributos>.activities
-            for a in vivas { await a.update(contenido) }
+            // Un botón de la tarjeta ya la dejó así: no se vuelve a cambiar (se veía cambiar dos veces). La cola nueva ya quedó guardada arriba.
+            for a in vivas where !TarjetaNativa.dicenLoMismo(a.content.state, e) { await a.update(contenido) }
             call.resolve(["disponible": !vivas.isEmpty])
         }
     }

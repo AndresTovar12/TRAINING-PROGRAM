@@ -14,7 +14,7 @@ import {
 } from '@/lib/avisosNativos';
 import { escuchaPantallaBloqueada, leePendientes, muestraEnPantallaBloqueada, quitaDePantallaBloqueada, terminaConResumen } from '@/lib/pantallaBloqueada';
 import {
-  aplicaAcciones, avisoDelDescanso, colaDeLaTarjeta, tarjetaDeDescanso, tarjetaDeSerie, tarjetaDeTerminado, tiemposAlPausar,
+  aplicaAcciones, avisoDelDescanso, colaDeLaTarjeta, ejerciciosDistintos, tarjetaDeDescanso, tarjetaDeSerie, tarjetaDeTerminado, tarjetaEnPausa, tiemposAlPausar,
 } from '@/lib/tarjetaEnVivo';
 import {
   accionesGuardadasDelReloj, confirmaAccionesDelReloj, elRelojTiene, enviaAlReloj, escuchaReloj, mandaSesionAlReloj, ponGuiaAbierta, recibiElToque, reenviaAlReloj, sueltaElReloj, terminaEnReloj,
@@ -425,8 +425,9 @@ export default function EntrenoDelDia({
     if (!enDescanso && cuenta?.pausado) datos = { ...datos, tipo: 'pausa', detalle: datos.detalle ? `En pausa · ${datos.detalle}` : 'En pausa', finMs: undefined, inicioMs: undefined, fijoS: Math.max(0, cuenta.restan) };
     // El entreno completo en pausa (un paso sin cuenta): quieto, con el tiempo del entreno donde se quedó. Sin la tarjeta de la serie, que seguiría contando.
     if (vista.enPausa && datos.tipo !== 'pausa') datos = { ...datos, tipo: 'pausa', detalle: datos.detalle ? `En pausa · ${datos.detalle}` : 'En pausa', finMs: undefined, inicioMs: undefined, fijoS: Math.round((vista.transcurrido ?? 0) / 1000) };
-    // La tarjeta que sigue al tocar ▶ en la pantalla bloqueada: la de ahora, con las horas de cuando se pausó.
+    // La tarjeta que sigue al tocar ▶ en la pantalla bloqueada: la de ahora, con las horas de cuando se pausó. Se enseña la misma, quieta y en gris (25 dic 2026).
     const alSeguir = alPausar && tarjeta ? tarjeta : null;
+    const enGris = alSeguir ? tarjetaEnPausa(alSeguir, datos, alPausar) : null;
     if (vista.enPausa || alSeguir) tarjeta = null;
     // El reloj recibe lo de siempre, más el deporte (para medir el pulso con el tipo de entreno correcto).
     // La interactiva: el reloj enseña el tramo (tiempo contra la meta, la barra y lo que falta), no el reloj del entreno.
@@ -471,13 +472,15 @@ export default function EntrenoDelDia({
     const armada = tarjeta ?? alSeguir;
     if (armada && armada.estado === 'serie' && !armada.finMs) armada.inicioMs = inicioVivo; // la isla chica cuenta el tiempo del entreno
     const iActual = enDescanso ? vista.descanso.paso.i : paso.i;
-    const hechas = plan.pasos.filter((p) => p.tipo === 'ejercicio' && vista.estados[p.i] === 'hecho').length;
+    const pasosHechos = plan.pasos.filter((p) => vista.estados[p.i] === 'hecho');
+    const hechas = pasosHechos.filter((p) => p.tipo === 'ejercicio').length;
     const cola = armada && Number.isInteger(iActual)
-      ? colaDeLaTarjeta(plan, iActual, { kilosDe: kilosParaAviso, conPesoDe: conPeso, nombre, hechas })
+      ? colaDeLaTarjeta(plan, iActual, { kilosDe: kilosParaAviso, conPesoDe: conPeso, nombre, hechas, pasosHechos })
         .map((t) => (t.estado === 'serie' && !t.finMs ? { ...t, inicioMs: inicioVivo } : t))
       : null;
-    const paraLosBotones = { cola, inicioEntrenoMs: inicioVivo, sesion: String(sesionId ?? '') };
-    muestraEnPantallaBloqueada(tarjeta ? { ...datos, ...tarjeta, ...paraLosBotones } : alSeguir ? { ...datos, clave: alSeguir.clave, alSeguir, pausadaEnMs: alPausar.pausadaEn, ...paraLosBotones } : datos);
+    // `conReloj`: solo con «Teléfono y reloj» la parte nativa le avisa al reloj lo que se toca en la tarjeta.
+    const paraLosBotones = { cola, inicioEntrenoMs: inicioVivo, sesion: String(sesionId ?? ''), conReloj: conElReloj };
+    muestraEnPantallaBloqueada(tarjeta ? { ...datos, ...tarjeta, ...paraLosBotones } : enGris ? { nombre, ...enGris, alSeguir, pausadaEnMs: alPausar.pausadaEn, ...paraLosBotones } : datos);
     // Solo cuando cambia algo de lo que se ve; el resto (el entreno entero, el plan) cambia en cada tic y no debe mandar una actualización por segundo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hayEntreno, enDescanso, claveDePaso, nombreDePaso, serieTexto, siguienteNombre, finDelDescanso, finDeLaCuenta, ultimoAhora, cuerpoDescanso, enPausaAhora, botonDelReloj, tramoDelReloj, datosDelSet, vista.enPausa, esperaEmpezar, entreno?.pausaT]);
@@ -900,13 +903,13 @@ export default function EntrenoDelDia({
     if (terminando.current) return;
     seTermina();
     const t = Date.now();
-    // La tarjeta del final en la pantalla bloqueada (situación 14): «52 min · 18 series», unos minutos, y se quita sola.
-    const series = plan.pasos.filter((p) => p.tipo === 'ejercicio' && vista.estados[p.i] === 'hecho').length
-      + (conElActual && paso?.tipo === 'ejercicio' && vista.estados[paso.i] !== 'hecho' ? 1 : 0);
+    // La tarjeta del final en la pantalla bloqueada: «9 ejercicios · 52 min», unos minutos, y se quita sola. Los que hizo, no los planeados.
+    const hechos = plan.pasos.filter((p) => vista.estados[p.i] === 'hecho' || (conElActual && p.i === paso?.i));
+    const series = hechos.filter((p) => p.tipo === 'ejercicio').length;
     // Lo que duró, sin las pausas (y cerrando la que esté abierta, como `terminaEntreno`). Sin actividad en más de 6 h, termina en su última actividad (`fechaDelFinal`).
     const cuando = fechaDelFinal(registro, t);
     const duro = vistaDelEntreno(plan, terminaEntreno(entreno, cuando), cuando).transcurrido ?? 0;
-    terminaConResumen({ nombre: nombreDelEntreno, tipo: 'trabajo', titulo: nombreDelEntreno, detalle: '', ...tarjetaDeTerminado(nombreDelEntreno, { minutos: Math.round(duro / 60000), series }) });
+    terminaConResumen({ nombre: nombreDelEntreno, tipo: 'trabajo', titulo: nombreDelEntreno, detalle: '', ...tarjetaDeTerminado(nombreDelEntreno, { minutos: Math.round(duro / 60000), series, ejercicios: ejerciciosDistintos(hechos) }) });
     const ruta = recorrido.ruta();
     recorrido.limpia();
     escribe((prev) => ({

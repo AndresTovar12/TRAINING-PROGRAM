@@ -12,7 +12,10 @@
  * pasar de una serie a su descanso y al ejercicio que sigue sin despertar la página, la página le deja de antemano los próximos pasos ya armados
  * (`colaDeLaTarjeta`). Lo que se toca allá queda anotado y la página lo aplica al volver (ver `EntrenoDelDia`).
  *
- * REGLA: se dice SOLO lo que el coach escribió (igual que `entrenoDatos.js`). Sin reps ni peso, no hay línea de «qué hacer» y el nombre crece.
+ * REGLA: se dice SOLO lo que el coach escribió (igual que `entrenoDatos.js`). Sin reps ni peso, no hay línea de «qué hacer».
+ *
+ * EL DISEÑO DEL 25 DIC 2026 (https://claude.ai/artifact/KrEoTB2rQiAYm1JbdSCRk7) lee campos APARTE: `circulos`, `sigue`, `alVencer`, `despues`, `resumen` y los de la pausa
+ * (`queEra`, `quietoS`, `quietoDeS`). Los de antes (`queHacer`, `pie`, `siguiente`, `vencido`, `barritas`) no se tocan: los usan el reloj (`relojGuiado.js`) y la isla.
  */
 
 import { medida as infoMedida } from './medidas.js';
@@ -20,7 +23,7 @@ import { cuentaDe, leeAvance, marcaListo, masDescanso, sigueDeLaPausa, vistaDelE
 import { exDataTrasListo } from './entrenoDatos.js';
 
 /** Los estados de la tarjeta. El naranja (descanso vencido) no es un estado que se mande: lo pinta el iPhone al pasar `finMs` (`staleDate`). */
-export const ESTADOS = { serie: 'serie', descanso: 'descanso', terminado: 'terminado' };
+export const ESTADOS = { serie: 'serie', descanso: 'descanso', terminado: 'terminado', pausa: 'pausa' };
 
 /** Cuántos pasos se le dejan de antemano a la parte nativa (series y descansos). Cada uno ocupa poco; la tarjeta en sí tiene un tope de 4 KB. */
 export const PASOS_EN_COLA = 24;
@@ -63,12 +66,12 @@ export function queHacerDe(paso, kilos = null) {
 /** Las piezas en una línea de texto: «8 reps · 80 kg». */
 export const textoDePiezas = (piezas) => (piezas ?? []).map((p) => p.t).join('');
 
-/** Lo planeado en corto, para «Sigue:» y el aviso: «8 × 80 kg», «8 reps», «500 m», «45 s», «80 kg». Vacío si no hay nada. */
+/** Lo planeado en corto, para «Sigue:» y el aviso: «8 × 80 kg», «5 por lado × 20 kg», «8 reps», «500 m», «45 s», «80 kg». Vacío si no hay nada. */
 export function enCorto(paso, kilos = null) {
   const t = paso?.termina;
   const cant = t && t.por !== 'boton' && t.cantidad ? String(t.cantidad).replace('-', '–') : null;
   const kg = kilos && kilos.valor !== undefined && kilos.valor !== null && kilos.valor !== '' ? `${kilos.aprox ? '≈' : ''}${kilos.valor} ${kilos.unidad}` : null;
-  if (cant && kg && (t.unidad === 'reps' || t.unidad === 'cluster')) return `${cant} × ${kg}`;
+  if (cant && kg && (t.unidad === 'reps' || t.unidad === 'cluster')) return `${cant}${paso.porLado ? ' por lado' : ''} × ${kg}`;
   const cantidad = piezasDeCantidad(paso);
   return [cantidad ? cantidad.map((x) => x.t).join(' ') : null, kg].filter(Boolean).join(' · ');
 }
@@ -154,9 +157,54 @@ function pieDeDescanso(plan, siguiente, cambia) {
   return { pie: `Ejercicio ${k + 1} de ${Math.max(1, lista.length)}`, barritas: { total: Math.max(1, lista.length), hechas: k, llena: true } };
 }
 
+/**
+ * LOS CÍRCULOS (25 dic 2026): `{ total, ahora, llena }`. Cuentan series, vueltas o tramos del ejercicio, NUNCA ejercicios del día: uno de una sola serie lleva un círculo.
+ * `ahora`: la que toca, desde 1 (las de antes van hechas). `llena`: se llena con el tiempo (`desdeMs` a `finMs`). `que`: cómo se llama si no es «Serie» (VoiceOver).
+ */
+export function circulosDe(paso, llena = false) {
+  if (!paso) return null;
+  const [total, ahora, que] = paso.tramos > 1 ? [paso.tramos, paso.tramo, 'Tramo']
+    : paso.sprints > 1 ? [paso.sprints, paso.sprint, paso.pieza === 'int:series' ? null : 'Sprint']
+      : (paso.vueltas ?? 1) > 1 ? [paso.vueltas, paso.vuelta, esSuperserie(paso) ? 'Vuelta' : null] : [1, 1, null];
+  return { total, ahora: ahora ?? 1, llena, ...(que ? { que } : null) };
+}
+
+/** Los ejercicios distintos de unos pasos ya hechos (con al menos una serie). El mismo nombre dos veces en el día cuenta uno; la lista (Running…) cuenta uno por renglón. */
+export function ejerciciosDistintos(pasos) {
+  const vistos = new Set();
+  for (const p of pasos ?? []) {
+    if (!esEjercicio(p)) continue;
+    const suyos = p.tipo === 'reloj' && p.miembros?.length ? p.miembros : [p];
+    for (const x of suyos) {
+      const nombre = String(x.nombre ?? '').trim().toLowerCase();
+      vistos.add(p.deLaLista || !nombre ? `i.${x.idx ?? p.clave}` : `n.${nombre}`);
+    }
+  }
+  return vistos.size;
+}
+
+/** Lo de abajo en el final: «9 ejercicios · 52 min». */
+export const resumenDelFinal = ({ minutos = 0, ejercicios = 0 } = {}) => [
+  ejercicios > 0 ? `${ejercicios} ${ejercicios === 1 ? 'ejercicio' : 'ejercicios'}` : null, minutos > 0 ? `${minutos} min` : null,
+].filter(Boolean).join(' · ');
+
 /* ------------------------------------------------------------------ */
 /* Las tarjetas
 /* ------------------------------------------------------------------ */
+
+/** Qué viene al marcar este paso: 'descanso' | 'serie' | 'final'. En el mismo orden que `colaDeLaTarjeta`; decide el movimiento de la tarjeta. */
+function despuesDe(plan, paso) {
+  for (let k = (paso.i ?? plan.pasos.indexOf(paso)) + 1; k < plan.pasos.length; k += 1) {
+    const p = plan.pasos[k];
+    if (p.opcional) continue;
+    if (esEjercicio(p)) return 'serie';
+    if (p.tipo === 'descanso' && trabajoDespuesDe(plan, k)) return 'descanso';
+  }
+  return 'final';
+}
+
+/** La nota va en un renglón: con esto sobra, y una muy larga no se acerca al tope de 4 KB. */
+const enUnRenglon = (nota) => { const t = String(nota ?? '').trim().split('\n')[0]; return t.length > 120 ? `${t.slice(0, 119)}…` : t; };
 
 /** El siguiente paso de trabajo después de `i` (se salta descansos y notas). */
 function trabajoDespuesDe(plan, i) {
@@ -199,7 +247,7 @@ export function tarjetaDeSerie(plan, paso, { kilos = null, conPeso = true, ultim
     // Por tiempo y corriendo, lo grande es la cuenta (`finMs`); si aún no corre, «45 s» como cualquier cantidad.
     queHacer: corriendo ? [] : queHacerDe(paso, kilos),
     chips: chipsDe(paso, { kilos, conPeso }),
-    nota: String(paso.nota ?? '').trim().split('\n')[0] || null,
+    nota: enUnRenglon(paso.nota) || null,
     siguiente: luego ? `Luego: ${[luego.nombre, enCorto(luego)].filter(Boolean).join(' · ')}` : null,
     pie,
     barritas,
@@ -208,8 +256,11 @@ export function tarjetaDeSerie(plan, paso, { kilos = null, conPeso = true, ultim
     superserie: !!luego,
     // Lo que dice el naranja cuando se acaba un paso por tiempo (situación 12, «lo mismo cuando acaba un paso por tiempo»).
     vencido: corriendo ? lineaDelPaso(paso, kilos) : null,
+    circulos: circulosDe(paso, !!corriendo),
+    despues: despuesDe(plan, paso),
   };
-  if (corriendo) { tarjeta.finMs = corriendo.fin; tarjeta.desdeMs = corriendo.desde; }
+  // Al vencer, el iPhone pinta el naranja con la app dormida: lo que pedía («45 seg») ya va aquí.
+  if (corriendo) { tarjeta.finMs = corriendo.fin; tarjeta.desdeMs = corriendo.desde; tarjeta.alVencer = { nombre: tarjeta.ejercicio, queHacer: queHacerDe(paso, kilos), circulos: circulosDe(paso) }; }
   return conLoDeSiempre(tarjeta);
 }
 
@@ -235,19 +286,37 @@ export function tarjetaDeDescanso(plan, paso, { anterior = null, siguiente = nul
     porTiempo: false,
     superserie: false,
     vencido: siguiente ? lineaDelPaso(siguiente, kilosSiguiente) : 'Sigue lo que toca',
+    sigue: siguiente ? siguiente.nombre || 'Ejercicio' : null,
+    circulos: circulosDe(siguiente, !!descanso?.fin || !!paso.seg),
+    alVencer: siguiente ? { nombre: siguiente.nombre || 'Ejercicio', queHacer: siguiente.tipo === 'reloj' ? [] : queHacerDe(siguiente, kilosSiguiente), circulos: circulosDe(siguiente) } : null,
   };
   if (descanso?.fin) { tarjeta.finMs = descanso.fin; tarjeta.desdeMs = descanso.desde ?? null; } else if (descanso?.desde) tarjeta.inicioMs = descanso.desde;
   return conLoDeSiempre(tarjeta);
 }
 
-/** La tarjeta del final (gris): «52 min · 18 series». Se queda unos minutos en la pantalla bloqueada y se quita sola. */
-export function tarjetaDeTerminado(nombre, { minutos = 0, series = 0 } = {}) {
+/**
+ * La misma tarjeta, EN PAUSA (gris, con ▶). `datos`: lo que la isla dice en pausa (`titulo`, `detalle`). `tiempos`: los de `tiemposAlPausar`. Sin horas que corran: el
+ * tiempo va fijo donde se quedó (`quietoS`, de `quietoDeS` en total).
+ */
+export function tarjetaEnPausa(tarjeta, datos, tiempos) {
+  const { finMs, inicioMs, desdeMs, aviso: _aviso, alVencer: _alVencer, ...quieta } = tarjeta;
+  const desde = desdeMs ?? (tarjeta.estado === ESTADOS.descanso ? inicioMs : null);
+  const seg = (ms) => Math.max(0, Math.round(ms / 1000));
+  return {
+    ...quieta, estado: ESTADOS.pausa, queEra: tarjeta.estado, titulo: datos.titulo, detalle: datos.detalle, tipo: 'pausa',
+    ...(finMs ? { quietoS: seg(finMs - tiempos.pausadaEn), ...(desde ? { quietoDeS: seg(finMs - desde) } : null) } : desde ? { quietoS: seg(tiempos.pausadaEn - desde) } : null),
+  };
+}
+
+/** La tarjeta del final (gris): «9 ejercicios · 52 min» (`ejercicios`: los que hizo, no los planeados). Se queda unos minutos en la pantalla bloqueada y se quita sola. */
+export function tarjetaDeTerminado(nombre, { minutos = 0, series = 0, ejercicios = 0 } = {}) {
   const queHacer = [];
   if (minutos > 0) queHacer.push({ t: String(minutos) }, { t: ' min', u: true });
   if (series > 0) { if (queHacer.length) queHacer.push({ t: ' · ' }); queHacer.push({ t: String(series) }, { t: series === 1 ? ' serie' : ' series', u: true }); }
   return conLoDeSiempre({
     estado: ESTADOS.terminado, clave: 'fin', ejercicio: nombre || 'Entreno', queHacer, chips: [], nota: null, siguiente: 'Toca para ver tu resumen',
     pie: '', barritas: null, etiqueta: 'Entreno terminado', porTiempo: false, superserie: false, vencido: null,
+    ejercicios, resumen: resumenDelFinal({ minutos, ejercicios }),
   });
 }
 
@@ -255,12 +324,14 @@ export function tarjetaDeTerminado(nombre, { minutos = 0, series = 0 } = {}) {
  * La cola para la parte nativa: los próximos pasos DESPUÉS del actual (`desde`, su índice en `plan.pasos`), ya armados y en orden. Un descanso lleva
  * `seg` (el iPhone le pone la hora de fin al tocar «✓») y su `aviso` (título y texto del aviso de 3 segundos). Un Set con reloj no se lleva desde la
  * pantalla bloqueada: su tarjeta va con `abrir` (el botón abre la app) y ahí se acaba la cola. Si se llega al final, va la tarjeta del terminado con
- * `series` (las que habrá hecho); los minutos los pone el iPhone. `hechas`: las series que ya lleva. `kilosDe(p)` y `conPesoDe(p)`: como en la página.
+ * `series` y `ejercicios` (los que habrá hecho); los minutos los pone el iPhone. `hechas`: las series que ya lleva; `pasosHechos`: sus pasos. `kilosDe(p)` y `conPesoDe(p)`: como en la página.
  */
-export function colaDeLaTarjeta(plan, desde, { kilosDe = () => null, conPesoDe = () => true, nombre = 'Entreno', hechas = 0 } = {}) {
+export function colaDeLaTarjeta(plan, desde, { kilosDe = () => null, conPesoDe = () => true, nombre = 'Entreno', hechas = 0, pasosHechos = [] } = {}) {
   const cola = [];
+  const suyos = [...pasosHechos];
   const actual = plan.pasos[desde];
   let series = hechas + (esEjercicio(actual) ? 1 : 0);
+  if (esEjercicio(actual)) suyos.push(actual);
   for (let k = desde + 1; k < plan.pasos.length; k += 1) {
     if (cola.length >= PASOS_EN_COLA) return cola;
     const p = plan.pasos[k];
@@ -271,6 +342,7 @@ export function colaDeLaTarjeta(plan, desde, { kilosDe = () => null, conPesoDe =
     }
     if (esEjercicio(p)) {
       series += 1;
+      suyos.push(p);
       cola.push(tarjetaDeSerie(plan, p, { kilos: kilosDe(p), conPeso: conPesoDe(p), ultimo: esElUltimoDelPlan(plan, p) }));
     } else if (p.tipo === 'descanso') {
       const anterior = [...plan.pasos.slice(0, k)].reverse().find(esEjercicio) ?? null;
@@ -282,7 +354,7 @@ export function colaDeLaTarjeta(plan, desde, { kilosDe = () => null, conPesoDe =
       cola.push(t);
     }
   }
-  cola.push({ ...tarjetaDeTerminado(nombre, { series }), series });
+  cola.push({ ...tarjetaDeTerminado(nombre, { series, ejercicios: ejerciciosDistintos(suyos) }), series });
   return cola;
 }
 
