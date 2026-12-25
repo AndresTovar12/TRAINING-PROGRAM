@@ -1,0 +1,51 @@
+Command line invocation:
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project ios/prueba-tarjeta/Prueba-nueva.xcodeproj -scheme Prueba -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /Users/runner/work/_temp/d-nueva "-only-testing:PruebaUI/Toca/testSola"
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+2026-12-25 23:39:07.686447+0000 PruebaUI-Runner[19763:60559] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-25 23:39:12.895.
+Test Suite 'PruebaUI.xctest' started at 2026-12-25 23:39:12.897.
+Test Suite 'Toca' started at 2026-12-25 23:39:12.897.
+Test Case '-[PruebaUI.Toca testSola]' started.
+    t =     0.00s Start Test at 2026-12-25 23:39:12.898
+    t =     0.10s Set Up
+    t =     0.13s Open mx.prueba.tarjeta
+    t =     0.13s     Launch mx.prueba.tarjeta
+    t =     8.74s         Setting up automation session
+    t =    10.95s         Wait for mx.prueba.tarjeta to idle
+    t =    13.03s Waiting 20.0s for "lista" StaticText to exist
+    t =    14.08s     Checking `Expect predicate `existsNoRetry == 1` for object "lista" StaticText`
+    t =    14.08s         Checking existence of `"lista" StaticText`
+    t =    16.46s Pressing lock button
+    t =    21.51s Pressing Home button
+    t =    25.82s Added attachment named 'Screenshot of main screen (ID 1).png'
+    t =    25.83s Checking existence of `"Allow" Button`
+    t =    26.13s Tap "Allow" Button
+    t =    26.13s     Wait for com.apple.springboard to idle
+    t =    26.14s     Find the "Allow" Button
+    t =    26.31s     Check for interrupting elements affecting "swipe-action-button-identifier" Button
+    t =    26.51s     Synthesize event
+    t =    26.86s     Wait for com.apple.springboard to idle
+    t =    28.84s Checking existence of `"Always Allow" Button`
+    t =    28.94s Checking existence of `"Permitir" Button`
+    t =    65.07s Tear Down
+Test Case '-[PruebaUI.Toca testSola]' passed (65.798 seconds).
+Test Suite 'Toca' passed at 2026-12-25 23:40:18.697.
+	 Executed 1 test, with 0 failures (0 unexpected) in 65.798 (65.800) seconds
+Test Suite 'PruebaUI.xctest' passed at 2026-12-25 23:40:18.697.
+	 Executed 1 test, with 0 failures (0 unexpected) in 65.798 (65.801) seconds
+Test Suite 'Selected tests' passed at 2026-12-25 23:40:18.698.
+	 Executed 1 test, with 0 failures (0 unexpected) in 65.798 (65.803) seconds
+2026-12-25 23:40:20.626 xcodebuild[19124:58787] [MT] IDETestOperationsObserverDebug: 87.038 elapsed -- Testing started completed.
+2026-12-25 23:40:20.626 xcodebuild[19124:58787] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-25 23:40:20.626 xcodebuild[19124:58787] [MT] IDETestOperationsObserverDebug: 87.038 sec, +87.038 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/_temp/d-nueva/Logs/Test/Test-Prueba-2026.12.25_23-38-46-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started

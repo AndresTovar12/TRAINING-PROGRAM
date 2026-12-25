@@ -1,0 +1,200 @@
+2026-12-25 23:42:42.222 Df Prueba[23437:12aa3] [com.apple.appintents:Execution] [PerformAction <<N:61410A872299>>] Invoking BotonDelEntreno.perform()
+2026-12-25 23:42:42.229 Df Prueba[23437:12aa3] [com.apple.appintents:Execution] [PerformAction <<N:61410A872299>>] BotonDelEntreno.perform() finished
+2026-12-25 23:42:42.229 Df Prueba[23437:12aa3] [com.apple.appintents:Execution] [PerformAction <<N:61410A872299>>] Verifying that the returned type matches the expected types from metadata
+2026-12-25 23:42:42.232 Df Prueba[23437:12aa3] [com.apple.appintents:Execution] Ending PerformAction <<SE:61410A872299>>
+2026-12-25 23:42:42.249 Df Prueba[23437:11c86] (Foundation) TARDO 4.6 ms
+2026-12-25 23:42:45.364 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Invalidating client connection
+2026-12-25 23:42:48.775 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning PerformAction <<SB:BE95C41E9A01>>
+2026-12-25 23:42:48.775 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning InitializeAction <<SB:2C262BE26BCB>>
+2026-12-25 23:42:48.775 Df Prueba[23437:123fd] [com.apple.appintents:Execution] [InitializeAction <<N:2C262BE26BCB>>] Found BotonDelEntreno matching BotonDelEntreno registered with AppManager
+2026-12-25 23:42:48.776 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Prepared accion to String(serieHecha))
+2026-12-25 23:42:48.776 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Prepared clave to String(1.1.0))
+2026-12-25 23:42:48.776 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending InitializeAction <<SE:2C262BE26BCB>>
+2026-12-25 23:42:48.776 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning ResolveParameters <<SB:F5AEF2C56976>>
+2026-12-25 23:42:48.776 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Building resolver for parameter accion<String> = serieHecha
+2026-12-25 23:42:48.776 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Building resolver: String → String:BotonDelEntreno:accion
+2026-12-25 23:42:48.776 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Building resolver for parameter clave<String> = 1.1.0
+2026-12-25 23:42:48.777 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Building resolver: String → String:BotonDelEntreno:clave
+2026-12-25 23:42:48.777 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending ResolveParameters <<SE:F5AEF2C56976>>
+2026-12-25 23:42:48.777 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning ProcessPresentation <<SB:D3B32A85A3E9>>
+2026-12-25 23:42:48.777 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending ProcessPresentation <<SE:D3B32A85A3E9>>
+2026-12-25 23:42:48.777 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning LocateActionPerformer <<SB:7DFB38956D66>>
+2026-12-25 23:42:48.778 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending LocateActionPerformer <<SE:7DFB38956D66>>
+2026-12-25 23:42:48.778 Df Prueba[23437:123fd] [com.apple.appintents:Execution] [PerformAction <<N:BE95C41E9A01>>] Invoking BotonDelEntreno.perform()
+2026-12-25 23:42:48.781 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] [PerformAction <<N:BE95C41E9A01>>] BotonDelEntreno.perform() finished
+2026-12-25 23:42:48.781 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] [PerformAction <<N:BE95C41E9A01>>] Verifying that the returned type matches the expected types from metadata
+2026-12-25 23:42:48.785 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Ending PerformAction <<SE:BE95C41E9A01>>
+2026-12-25 23:42:50.598 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Beginning PerformAction <<SB:0F99DCB0EF3E>>
+2026-12-25 23:42:50.598 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Beginning InitializeAction <<SB:D1CE344DF4CE>>
+2026-12-25 23:42:50.598 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] [InitializeAction <<N:D1CE344DF4CE>>] Found BotonDelEntreno matching BotonDelEntreno registered with AppManager
+2026-12-25 23:42:50.599 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Prepared accion to String(serieHecha))
+2026-12-25 23:42:50.599 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Prepared clave to String(2.1.0))
+2026-12-25 23:42:50.599 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Ending InitializeAction <<SE:D1CE344DF4CE>>
+2026-12-25 23:42:50.599 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Beginning ResolveParameters <<SB:B736862239CC>>
+2026-12-25 23:42:50.599 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Building resolver for parameter accion<String> = serieHecha
+2026-12-25 23:42:50.599 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Building resolver: String → String:BotonDelEntreno:accion
+2026-12-25 23:42:50.600 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Building resolver for parameter clave<String> = 2.1.0
+2026-12-25 23:42:50.600 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Building resolver: String → String:BotonDelEntreno:clave
+2026-12-25 23:42:50.600 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Ending ResolveParameters <<SE:B736862239CC>>
+2026-12-25 23:42:50.600 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Beginning ProcessPresentation <<SB:31FC4688984C>>
+2026-12-25 23:42:50.600 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Ending ProcessPresentation <<SE:31FC4688984C>>
+2026-12-25 23:42:50.600 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Beginning LocateActionPerformer <<SB:8F0CDB09D84D>>
+2026-12-25 23:42:50.601 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Ending LocateActionPerformer <<SE:8F0CDB09D84D>>
+2026-12-25 23:42:50.601 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] [PerformAction <<N:0F99DCB0EF3E>>] Invoking BotonDelEntreno.perform()
+2026-12-25 23:42:50.684 Df Prueba[23437:11c86] (Foundation) TARDO 4.1 ms
+2026-12-25 23:42:50.927 Df Prueba[23437:123fa] [com.apple.appintents:Execution] [PerformAction <<N:0F99DCB0EF3E>>] BotonDelEntreno.perform() finished
+2026-12-25 23:42:50.927 Df Prueba[23437:123fa] [com.apple.appintents:Execution] [PerformAction <<N:0F99DCB0EF3E>>] Verifying that the returned type matches the expected types from metadata
+2026-12-25 23:42:50.930 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Ending PerformAction <<SE:0F99DCB0EF3E>>
+2026-12-25 23:42:50.934 Df Prueba[23437:123fa] [com.apple.UserNotifications:Connections] [mx.prueba.tarjeta] Added notification request: [ hasError: 0 hasCompletionHandler: 1 ]
+2026-12-25 23:42:51.002 Df Prueba[23437:11c86] (Foundation) TARDO 19.9 ms
+2026-12-25 23:42:51.910 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Invalidating client connection
+2026-12-25 23:42:54.124 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Invalidating client connection
+2026-12-25 23:42:56.214 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning PerformAction <<SB:428C9FE219C1>>
+2026-12-25 23:42:56.214 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning InitializeAction <<SB:95D4F6FA7B61>>
+2026-12-25 23:42:56.214 Df Prueba[23437:123fd] [com.apple.appintents:Execution] [InitializeAction <<N:95D4F6FA7B61>>] Found BotonDelEntreno matching BotonDelEntreno registered with AppManager
+2026-12-25 23:42:56.215 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Prepared accion to String(serieHecha))
+2026-12-25 23:42:56.215 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Prepared clave to String(2.1.0))
+2026-12-25 23:42:56.215 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending InitializeAction <<SE:95D4F6FA7B61>>
+2026-12-25 23:42:56.215 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning ResolveParameters <<SB:F6B5EFE2BDB4>>
+2026-12-25 23:42:56.215 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Building resolver for parameter accion<String> = serieHecha
+2026-12-25 23:42:56.216 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Building resolver: String → String:BotonDelEntreno:accion
+2026-12-25 23:42:56.216 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Building resolver for parameter clave<String> = 2.1.0
+2026-12-25 23:42:56.216 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Building resolver: String → String:BotonDelEntreno:clave
+2026-12-25 23:42:56.217 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending ResolveParameters <<SE:F6B5EFE2BDB4>>
+2026-12-25 23:42:56.217 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning ProcessPresentation <<SB:AC4BD78D1D17>>
+2026-12-25 23:42:56.217 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending ProcessPresentation <<SE:AC4BD78D1D17>>
+2026-12-25 23:42:56.218 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning LocateActionPerformer <<SB:F724065A7EB3>>
+2026-12-25 23:42:56.219 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending LocateActionPerformer <<SE:F724065A7EB3>>
+2026-12-25 23:42:56.219 Df Prueba[23437:123fd] [com.apple.appintents:Execution] [PerformAction <<N:428C9FE219C1>>] Invoking BotonDelEntreno.perform()
+2026-12-25 23:42:56.221 Df Prueba[23437:123fd] [com.apple.appintents:Execution] [PerformAction <<N:428C9FE219C1>>] BotonDelEntreno.perform() finished
+2026-12-25 23:42:56.222 Df Prueba[23437:123fd] [com.apple.appintents:Execution] [PerformAction <<N:428C9FE219C1>>] Verifying that the returned type matches the expected types from metadata
+2026-12-25 23:42:56.223 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending PerformAction <<SE:428C9FE219C1>>
+2026-12-25 23:42:59.460 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Invalidating client connection
+2026-12-25 23:43:03.401 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Beginning PerformAction <<SB:960127D0EC42>>
+2026-12-25 23:43:03.401 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Beginning InitializeAction <<SB:A29E892E00FF>>
+2026-12-25 23:43:03.402 Df Prueba[23437:123fa] [com.apple.appintents:Execution] [InitializeAction <<N:A29E892E00FF>>] Found BotonDelEntreno matching BotonDelEntreno registered with AppManager
+2026-12-25 23:43:03.402 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Prepared accion to String(empezarYa))
+2026-12-25 23:43:03.402 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Prepared clave to String(d.2.1.0))
+2026-12-25 23:43:03.402 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Ending InitializeAction <<SE:A29E892E00FF>>
+2026-12-25 23:43:03.402 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Beginning ResolveParameters <<SB:0035DB62DC4C>>
+2026-12-25 23:43:03.402 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Building resolver for parameter accion<String> = empezarYa
+2026-12-25 23:43:03.403 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Building resolver: String → String:BotonDelEntreno:accion
+2026-12-25 23:43:03.403 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Building resolver for parameter clave<String> = d.2.1.0
+2026-12-25 23:43:03.403 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Building resolver: String → String:BotonDelEntreno:clave
+2026-12-25 23:43:03.403 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Ending ResolveParameters <<SE:0035DB62DC4C>>
+2026-12-25 23:43:03.404 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Beginning ProcessPresentation <<SB:ABAC72C82C90>>
+2026-12-25 23:43:03.404 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Ending ProcessPresentation <<SE:ABAC72C82C90>>
+2026-12-25 23:43:03.404 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Beginning LocateActionPerformer <<SB:E8F1905DA1F6>>
+2026-12-25 23:43:03.404 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Ending LocateActionPerformer <<SE:E8F1905DA1F6>>
+2026-12-25 23:43:03.405 Df Prueba[23437:123fa] [com.apple.appintents:Execution] [PerformAction <<N:960127D0EC42>>] Invoking BotonDelEntreno.perform()
+2026-12-25 23:43:03.416 Df Prueba[23437:11c86] (Foundation) TARDO 10.3 ms
+2026-12-25 23:43:03.426 Df Prueba[23437:123fa] [com.apple.appintents:Execution] [PerformAction <<N:960127D0EC42>>] BotonDelEntreno.perform() finished
+2026-12-25 23:43:03.426 Df Prueba[23437:123fa] [com.apple.appintents:Execution] [PerformAction <<N:960127D0EC42>>] Verifying that the returned type matches the expected types from metadata
+2026-12-25 23:43:03.428 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Ending PerformAction <<SE:960127D0EC42>>
+2026-12-25 23:43:07.395 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Invalidating client connection
+2026-12-25 23:43:15.437 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning PerformAction <<SB:8B8D65905F62>>
+2026-12-25 23:43:15.437 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning InitializeAction <<SB:13E2617CE619>>
+2026-12-25 23:43:15.437 Df Prueba[23437:123fd] [com.apple.appintents:Execution] [InitializeAction <<N:13E2617CE619>>] Found BotonDelEntreno matching BotonDelEntreno registered with AppManager
+2026-12-25 23:43:15.438 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Prepared accion to String(empezarYa))
+2026-12-25 23:43:15.439 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Prepared clave to String(d.2.1.0))
+2026-12-25 23:43:15.439 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending InitializeAction <<SE:13E2617CE619>>
+2026-12-25 23:43:15.440 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning ResolveParameters <<SB:F6BAAC25709D>>
+2026-12-25 23:43:15.440 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Building resolver for parameter accion<String> = empezarYa
+2026-12-25 23:43:15.441 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Building resolver: String → String:BotonDelEntreno:accion
+2026-12-25 23:43:15.441 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Building resolver for parameter clave<String> = d.2.1.0
+2026-12-25 23:43:15.441 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Building resolver: String → String:BotonDelEntreno:clave
+2026-12-25 23:43:15.442 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending ResolveParameters <<SE:F6BAAC25709D>>
+2026-12-25 23:43:15.442 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning ProcessPresentation <<SB:C71793D0F547>>
+2026-12-25 23:43:15.442 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending ProcessPresentation <<SE:C71793D0F547>>
+2026-12-25 23:43:15.442 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning LocateActionPerformer <<SB:7BC56A382EE7>>
+2026-12-25 23:43:15.443 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending LocateActionPerformer <<SE:7BC56A382EE7>>
+2026-12-25 23:43:15.443 Df Prueba[23437:123fd] [com.apple.appintents:Execution] [PerformAction <<N:8B8D65905F62>>] Invoking BotonDelEntreno.perform()
+2026-12-25 23:43:15.446 Df Prueba[23437:123fd] [com.apple.appintents:Execution] [PerformAction <<N:8B8D65905F62>>] BotonDelEntreno.perform() finished
+2026-12-25 23:43:15.446 Df Prueba[23437:123fd] [com.apple.appintents:Execution] [PerformAction <<N:8B8D65905F62>>] Verifying that the returned type matches the expected types from metadata
+2026-12-25 23:43:15.449 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending PerformAction <<SE:8B8D65905F62>>
+2026-12-25 23:43:18.608 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Invalidating client connection
+2026-12-25 23:43:20.863 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning PerformAction <<SB:43A25AB4F71F>>
+2026-12-25 23:43:20.863 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning InitializeAction <<SB:6A8347D0E09D>>
+2026-12-25 23:43:20.863 Df Prueba[23437:123fd] [com.apple.appintents:Execution] [InitializeAction <<N:6A8347D0E09D>>] Found BotonDelEntreno matching BotonDelEntreno registered with AppManager
+2026-12-25 23:43:20.863 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Prepared accion to String(empezarYa))
+2026-12-25 23:43:20.863 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Prepared clave to String(d.2.1.0))
+2026-12-25 23:43:20.863 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending InitializeAction <<SE:6A8347D0E09D>>
+2026-12-25 23:43:20.864 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning ResolveParameters <<SB:6327DAC0582D>>
+2026-12-25 23:43:20.864 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Building resolver for parameter accion<String> = empezarYa
+2026-12-25 23:43:20.864 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Building resolver: String → String:BotonDelEntreno:accion
+2026-12-25 23:43:20.864 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Building resolver for parameter clave<String> = d.2.1.0
+2026-12-25 23:43:20.864 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Building resolver: String → String:BotonDelEntreno:clave
+2026-12-25 23:43:20.864 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending ResolveParameters <<SE:6327DAC0582D>>
+2026-12-25 23:43:20.864 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning ProcessPresentation <<SB:4B259DBE7462>>
+2026-12-25 23:43:20.864 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending ProcessPresentation <<SE:4B259DBE7462>>
+2026-12-25 23:43:20.864 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Beginning LocateActionPerformer <<SB:CA2A4D445EEA>>
+2026-12-25 23:43:20.864 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending LocateActionPerformer <<SE:CA2A4D445EEA>>
+2026-12-25 23:43:20.864 Df Prueba[23437:123fd] [com.apple.appintents:Execution] [PerformAction <<N:43A25AB4F71F>>] Invoking BotonDelEntreno.perform()
+2026-12-25 23:43:20.865 Df Prueba[23437:123fd] [com.apple.appintents:Execution] [PerformAction <<N:43A25AB4F71F>>] BotonDelEntreno.perform() finished
+2026-12-25 23:43:20.865 Df Prueba[23437:123fd] [com.apple.appintents:Execution] [PerformAction <<N:43A25AB4F71F>>] Verifying that the returned type matches the expected types from metadata
+2026-12-25 23:43:20.868 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending PerformAction <<SE:43A25AB4F71F>>
+2026-12-25 23:43:21.481 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Beginning PerformAction <<SB:E5A09C19B483>>
+2026-12-25 23:43:21.481 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Beginning InitializeAction <<SB:C7F5BFF9A65F>>
+2026-12-25 23:43:21.481 Df Prueba[23437:123fa] [com.apple.appintents:Execution] [InitializeAction <<N:C7F5BFF9A65F>>] Found BotonDelEntreno matching BotonDelEntreno registered with AppManager
+2026-12-25 23:43:21.481 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Prepared accion to String(serieHecha))
+2026-12-25 23:43:21.481 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Prepared clave to String(0.2.0))
+2026-12-25 23:43:21.481 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Ending InitializeAction <<SE:C7F5BFF9A65F>>
+2026-12-25 23:43:21.481 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Beginning ResolveParameters <<SB:B51A9E7BD9CB>>
+2026-12-25 23:43:21.481 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Building resolver for parameter accion<String> = serieHecha
+2026-12-25 23:43:21.482 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Building resolver: String → String:BotonDelEntreno:accion
+2026-12-25 23:43:21.482 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Building resolver for parameter clave<String> = 0.2.0
+2026-12-25 23:43:21.482 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Building resolver: String → String:BotonDelEntreno:clave
+2026-12-25 23:43:21.482 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Ending ResolveParameters <<SE:B51A9E7BD9CB>>
+2026-12-25 23:43:21.482 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Beginning ProcessPresentation <<SB:0DB7F849827D>>
+2026-12-25 23:43:21.482 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Ending ProcessPresentation <<SE:0DB7F849827D>>
+2026-12-25 23:43:21.482 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Beginning LocateActionPerformer <<SB:F264CD37C8C9>>
+2026-12-25 23:43:21.482 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Ending LocateActionPerformer <<SE:F264CD37C8C9>>
+2026-12-25 23:43:21.482 Df Prueba[23437:123fa] [com.apple.appintents:Execution] [PerformAction <<N:E5A09C19B483>>] Invoking BotonDelEntreno.perform()
+2026-12-25 23:43:21.492 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] [PerformAction <<N:E5A09C19B483>>] BotonDelEntreno.perform() finished
+2026-12-25 23:43:21.492 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] [PerformAction <<N:E5A09C19B483>>] Verifying that the returned type matches the expected types from metadata
+2026-12-25 23:43:21.494 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Ending PerformAction <<SE:E5A09C19B483>>
+2026-12-25 23:43:21.556 Df Prueba[23437:11c86] (Foundation) TARDO 5.8 ms
+2026-12-25 23:43:23.225 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Beginning PerformAction <<SB:6CE4DA245274>>
+2026-12-25 23:43:23.225 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Beginning InitializeAction <<SB:E5DD373FB634>>
+2026-12-25 23:43:23.225 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] [InitializeAction <<N:E5DD373FB634>>] Found BotonDelEntreno matching BotonDelEntreno registered with AppManager
+2026-12-25 23:43:23.225 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Prepared accion to String(serieHecha))
+2026-12-25 23:43:23.225 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Prepared clave to String(0.2.0))
+2026-12-25 23:43:23.225 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Ending InitializeAction <<SE:E5DD373FB634>>
+2026-12-25 23:43:23.227 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Beginning ResolveParameters <<SB:3241266BD934>>
+2026-12-25 23:43:23.227 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Building resolver for parameter accion<String> = serieHecha
+2026-12-25 23:43:23.228 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Building resolver: String → String:BotonDelEntreno:accion
+2026-12-25 23:43:23.228 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Building resolver for parameter clave<String> = 0.2.0
+2026-12-25 23:43:23.228 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Building resolver: String → String:BotonDelEntreno:clave
+2026-12-25 23:43:23.228 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Ending ResolveParameters <<SE:3241266BD934>>
+2026-12-25 23:43:23.228 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Beginning ProcessPresentation <<SB:3F0E709ACA6F>>
+2026-12-25 23:43:23.228 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Ending ProcessPresentation <<SE:3F0E709ACA6F>>
+2026-12-25 23:43:23.228 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Beginning LocateActionPerformer <<SB:5414407007E1>>
+2026-12-25 23:43:23.228 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Ending LocateActionPerformer <<SE:5414407007E1>>
+2026-12-25 23:43:23.228 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] [PerformAction <<N:6CE4DA245274>>] Invoking BotonDelEntreno.perform()
+2026-12-25 23:43:23.231 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] [PerformAction <<N:6CE4DA245274>>] BotonDelEntreno.perform() finished
+2026-12-25 23:43:23.231 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] [PerformAction <<N:6CE4DA245274>>] Verifying that the returned type matches the expected types from metadata
+2026-12-25 23:43:23.235 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Ending PerformAction <<SE:6CE4DA245274>>
+2026-12-25 23:43:24.022 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Invalidating client connection
+2026-12-25 23:43:24.642 Df Prueba[23437:12aa8] [com.apple.appintents:Execution] Invalidating client connection
+2026-12-25 23:43:26.158 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Beginning PerformAction <<SB:60CD545A1DDE>>
+2026-12-25 23:43:26.158 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Beginning InitializeAction <<SB:16F2D8545906>>
+2026-12-25 23:43:26.158 Df Prueba[23437:123fa] [com.apple.appintents:Execution] [InitializeAction <<N:16F2D8545906>>] Found BotonDelEntreno matching BotonDelEntreno registered with AppManager
+2026-12-25 23:43:26.158 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Prepared accion to String(serieHecha))
+2026-12-25 23:43:26.158 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Prepared clave to String(1.2.0))
+2026-12-25 23:43:26.158 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Ending InitializeAction <<SE:16F2D8545906>>
+2026-12-25 23:43:26.158 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Beginning ResolveParameters <<SB:6799CD7FCDA8>>
+2026-12-25 23:43:26.158 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Building resolver for parameter accion<String> = serieHecha
+2026-12-25 23:43:26.159 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Building resolver: String → String:BotonDelEntreno:accion
+2026-12-25 23:43:26.159 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Building resolver for parameter clave<String> = 1.2.0
+2026-12-25 23:43:26.159 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Building resolver: String → String:BotonDelEntreno:clave
+2026-12-25 23:43:26.159 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Ending ResolveParameters <<SE:6799CD7FCDA8>>
+2026-12-25 23:43:26.159 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Beginning ProcessPresentation <<SB:0AA9116995A8>>
+2026-12-25 23:43:26.159 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Ending ProcessPresentation <<SE:0AA9116995A8>>
+2026-12-25 23:43:26.159 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Beginning LocateActionPerformer <<SB:6A5F2A00861C>>
+2026-12-25 23:43:26.160 Df Prueba[23437:123fa] [com.apple.appintents:Execution] Ending LocateActionPerformer <<SE:6A5F2A00861C>>
+2026-12-25 23:43:26.160 Df Prueba[23437:123fa] [com.apple.appintents:Execution] [PerformAction <<N:60CD545A1DDE>>] Invoking BotonDelEntreno.perform()
+2026-12-25 23:43:26.170 Df Prueba[23437:123fd] [com.apple.appintents:Execution] [PerformAction <<N:60CD545A1DDE>>] BotonDelEntreno.perform() finished
+2026-12-25 23:43:26.171 Df Prueba[23437:123fd] [com.apple.appintents:Execution] [PerformAction <<N:60CD545A1DDE>>] Verifying that the returned type matches the expected types from metadata
+2026-12-25 23:43:26.172 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Ending PerformAction <<SE:60CD545A1DDE>>
+2026-12-25 23:43:26.197 Df Prueba[23437:11c86] (Foundation) TARDO 6.9 ms
+2026-12-25 23:43:26.347 Df Prueba[23437:123fd] [com.apple.appintents:Execution] Invalidating client connection
