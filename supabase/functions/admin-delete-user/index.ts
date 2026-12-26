@@ -70,6 +70,25 @@ function json(body: unknown, status: number, origin: string | null) {
   })
 }
 
+/** El permiso que se le da a una IA (conector) trae `client_id`; la sesión de la app, no. El token ya lo comprobó Supabase Auth. */
+function esPermisoDeIA(token: string): boolean {
+  try { return !!JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).client_id } catch { return false }
+}
+
+/** Desde dónde llega: el permiso de una IA trae `client_id`; la app del iPhone, su propio origen. */
+function desdeDonde(token: string, origin: string | null): 'conector' | 'app' | 'web' {
+  if (esPermisoDeIA(token)) return 'conector'
+  return origin?.startsWith('capacitor://') ? 'app' : 'web'
+}
+/** Lo deja en el registro de actividad. Si no se puede, la acción sigue y el fallo queda en los registros del servidor. */
+// deno-lint-ignore no-explicit-any
+async function anotaActividad(bd: any, datos: Record<string, unknown>) {
+  try {
+    const { error } = await bd.rpc('anota_actividad', datos)
+    if (error) console.error('registro_de_actividad:', error.message)
+  } catch (e) { console.error('registro_de_actividad:', e instanceof Error ? e.message : e) }
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get('Origin')
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(origin) })
@@ -194,6 +213,10 @@ Deno.serve(async (req) => {
     console.error('admin-delete-user falló:', error.message)
     return json({ error: `No se pudo eliminar: ${error.message}` }, 500, origin)
   }
+
+  await anotaActividad(admin, {
+    p_quien: quienPide, p_accion: 'eliminar_cuenta', p_a_quien: objetivo, p_a_quien_nombre: victima.full_name || victima.username, p_desde: desdeDonde(token, origin),
+  })
 
   return json({
     ok: true,

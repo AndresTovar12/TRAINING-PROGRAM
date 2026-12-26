@@ -2,6 +2,22 @@
 
 **Auditoría del 10 oct 2026** (pedido de Andrés: «arregla los temas de ciberseguridad»). Se revisó la base (Supabase), las funciones del servidor, el repositorio público, las dependencias y las cabeceras de la web.
 
+## 26 dic 2026: lo que cambió y cómo se cuida
+
+Base: `docs/sql/2026-12-26-seguridad.sql` (ya aplicada). Todo se agrega; las apps instaladas siguen igual.
+
+- **Códigos de 6 dígitos** (`correo-previo`, `correo-de-la-cuenta`): el intento se gasta en la base ANTES de comparar (`gasta_intento_previo`, `gasta_intento_de_correo`). De 50 a la vez se comparan 5, y el bueno sirve una vez.
+- **Frenos** (`frenos_de_uso`): contar y apartar es un solo paso con candado (`aparta_usos`). `login` aparta el lugar antes de la contraseña y lo suelta si no fue culpa de la persona. Siguen 8, 60 y 40 en 15 min.
+- **Subidas** (`r2-upload`): la extensión la pone el servidor según el tipo, el tipo va firmado y hay 300 archivos por hora por cuenta (lo más que se ha visto en una hora son 9; el conector sube hasta 50 por lote).
+- **Conector**: `supabase/functions/mcp/cuidado.ts` envuelve a todas las herramientas: límite de 1,000 por hora por cuenta, registro de cada cambio y marca en el texto de otras personas. Lo que toca cuentas pide una clave de un solo uso que vence en 10 minutos (`pideClave`).
+- **El permiso de una IA** (trae `client_id`) no entra a `restablecer-contrasena`, `correo-de-la-cuenta`, `mi-cuenta` (exportar y eliminar), `mi-dinero` ni `comprar`. Supabase Auth tampoco le deja cambiar contraseña ni correo.
+- **Registro de actividad** (`registro_de_actividad`): lo escriben la base y las funciones, solo lo lee el dueño, nadie lo edita y se borra a los 12 meses. Una herramienta nueva del conector necesita su frase en `src/lib/registroDeActividad.js` (lo cuida `scripts/prueba-registro-de-actividad.mjs`). El correo al dueño lo manda `avisa-actividad`.
+- **Tipo de cuenta**: una sesión normal no puede volver a abrir su registro (`cuida_perfil_completo`).
+- **Contraseñas en el código**: `.gitleaks.toml` + `.githooks/pre-push` (en la Mac, necesita `gitleaks`) + `.github/workflows/secretos.yml` (solo lo nuevo de cada subida). Nunca imprimen el valor.
+- **Pendiente**: `supabase/migrations-pendientes/01_perfiles_sin_correo_ajeno.sql`, desde el 24 ene 2027 (cuando ya no abra ninguna versión de TestFlight anterior al 25 oct 2026).
+
+Pruebas: `npm run pruebas` (base y pantalla); `scripts/simultaneo-seguridad.mjs` (50 a la vez en un Postgres local); `scripts/prueba-seguridad-funciones.ts` y `scripts/prueba-mcp-seguridad.ts` (Deno, el comando está arriba de cada una).
+
 ## Lo que ya estaba bien (no tocar)
 
 - **RLS prendido en las 20 tablas**, con políticas por dueño / coach que lo atiende / master. El conector de IA habla con la sesión de quien lo usa (no con la llave de servicio).

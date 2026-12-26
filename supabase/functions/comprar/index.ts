@@ -66,20 +66,21 @@ function ipDe(req: Request): string {
 // deno-lint-ignore no-explicit-any
 async function pasaElFreno(bd: any, ambito: string, clave: string, limite: number, segundos = 3600): Promise<boolean> {
   try {
-    const desde = new Date(Date.now() - segundos * 1000).toISOString()
-    const { count, error } = await bd.from('frenos_de_uso').select('id', { count: 'exact', head: true }).eq('ambito', ambito).eq('clave', clave).gte('creado_en', desde)
-    if (error) { console.error('frenos_de_uso (contar):', error.message); return true }
-    if ((count ?? 0) >= limite) return false
-    const { error: errInsert } = await bd.from('frenos_de_uso').insert({ ambito, clave })
-    if (errInsert) console.error('frenos_de_uso (anotar):', errInsert.message)
-    // De vez en cuando se tiran las filas de hace mas de un dia, para que el libro no crezca sin fin.
-    if (Math.random() < 0.02) await bd.from('frenos_de_uso').delete().lt('creado_en', new Date(Date.now() - 24 * 3600 * 1000).toISOString())
-    return true
+    // Cuenta y anota en un solo paso, con candado por clave (26 dic 2026): antes, muchas peticiones a la vez leían la misma cuenta y pasaban todas.
+    const { data, error } = await bd.rpc('aparta_usos', { p_usos: [{ ambito, clave, limite, segundos }] })
+    if (error) { console.error('frenos_de_uso:', error.message); return true }
+    return data?.ok !== false
   } catch (e) {
     console.error('frenos_de_uso:', e instanceof Error ? e.message : e)
     return true
   }
 }
+
+/** El permiso que se le da a una IA (conector) trae `client_id`; la sesión de la app, no. El token ya lo comprobó Supabase Auth. */
+function esPermisoDeIA(token: string): boolean {
+  try { return !!JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).client_id } catch { return false }
+}
+const SOLO_EN_LA_APP = 'Esto solo se puede hacer desde la app de Training Lab.'
 
 Deno.serve(async (req) => {
   const origen = req.headers.get('Origin')
@@ -96,6 +97,7 @@ Deno.serve(async (req) => {
   if (token) {
     const { data: sesion } = await bd.auth.getUser(token)
     uid = sesion?.user?.id ?? null
+    if (uid && esPermisoDeIA(token)) return json({ error: SOLO_EN_LA_APP }, 403, origen)
   }
 
   let p: { usuario?: string; slug?: string; correo?: string; modo?: string }
