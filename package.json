@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
@@ -54,6 +55,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.5.3",
+    "@electric-sql/pglite": "0.6.4",
     "@eslint/js": "^10.0.1",
     "@oxlint/plugins": "1.83.0",
     "@tailwindcss/vite": "^4.3.0",

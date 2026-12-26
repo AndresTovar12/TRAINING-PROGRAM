@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Quien } from './sesion.ts'
 import { ZONA } from './config.ts'
 import { esDeSalud, traduce } from './app/palabras.js'
@@ -214,6 +215,15 @@ const CAMPOS_PERSONA = 'id, username, full_name, role, is_owner, coach_id, is_ac
  * base ni lo devuelve, y para la IA simplemente no existe.
  */
 export async function buscarPersona(quien: Quien, ref: string, soloAtletas = true): Promise<Persona> {
+  const p = await encuentra(quien, ref, soloAtletas)
+  llamada.getStore()?.push(p)
+  return p
+}
+
+/** Las personas que tocó la llamada que se está atendiendo: `cuidado.ts` las lee para anotar a quién se le hizo el cambio. */
+export const llamada = new AsyncLocalStorage<Persona[]>()
+
+async function encuentra(quien: Quien, ref: string, soloAtletas: boolean): Promise<Persona> {
   const texto = String(ref ?? '').trim()
   if (!texto) throw new Aviso('Falta decir a quién: su nombre o su usuario.')
   let q = quien.db.from('profiles').select(CAMPOS_PERSONA).neq('id', quien.id)

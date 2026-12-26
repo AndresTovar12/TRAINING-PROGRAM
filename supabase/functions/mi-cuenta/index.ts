@@ -92,6 +92,26 @@ async function cierraElCobro(clave: string, suscripcion: string, fin: number | n
   try { await llamaStripe(clave, 'POST', `/v1/subscriptions/${suscripcion}`, datos) } catch (e) { if (!yaTerminada(e)) throw e }
 }
 
+/** El permiso que se le da a una IA (conector) trae `client_id`; la sesión de la app, no. El token ya lo comprobó Supabase Auth. */
+function esPermisoDeIA(token: string): boolean {
+  try { return !!JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).client_id } catch { return false }
+}
+const SOLO_EN_LA_APP = 'Esto solo se puede hacer desde la app de Training Lab.'
+
+/** Desde dónde llega: el permiso de una IA trae `client_id`; la app del iPhone, su propio origen. */
+function desdeDonde(token: string, origin: string | null): 'conector' | 'app' | 'web' {
+  if (esPermisoDeIA(token)) return 'conector'
+  return origin?.startsWith('capacitor://') ? 'app' : 'web'
+}
+/** Lo deja en el registro de actividad. Si no se puede, la acción sigue y el fallo queda en los registros del servidor. */
+// deno-lint-ignore no-explicit-any
+async function anotaActividad(bd: any, datos: Record<string, unknown>) {
+  try {
+    const { error } = await bd.rpc('anota_actividad', datos)
+    if (error) console.error('registro_de_actividad:', error.message)
+  } catch (e) { console.error('registro_de_actividad:', e instanceof Error ? e.message : e) }
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get('Origin')
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(origin) })
@@ -109,6 +129,8 @@ Deno.serve(async (req) => {
 
   let p: { accion?: string; confirmacion?: string; contrasena?: string }
   try { p = await req.json() } catch { return json({ error: 'JSON inválido' }, 400, origin) }
+
+  if ((p.accion === 'exportar' || p.accion === 'eliminar') && esPermisoDeIA(token)) return json({ error: SOLO_EN_LA_APP }, 403, origin)
 
   const { data: perfil } = await bd.from('profiles').select('*').eq('id', yo).maybeSingle()
   if (!perfil) return json({ error: 'No encontramos tu perfil.' }, 404, origin)
@@ -174,6 +196,7 @@ Deno.serve(async (req) => {
       pagos_recibidos: esCoach ? await leer('pagos', 'pagos', (q) => q.eq('coach_id', yo)) : [],
       ...(errores.length ? { no_se_pudo_leer: errores } : {}),
     }
+    await anotaActividad(bd, { p_quien: yo, p_accion: 'exportar_mis_datos', p_desde: desdeDonde(token, origin) })
     return json(datos, 200, origin)
   }
 
@@ -293,6 +316,8 @@ Deno.serve(async (req) => {
       console.error('mi-cuenta: deleteUser falló:', errAuth.message)
       return json({ error: 'No se pudo eliminar tu cuenta. Inténtalo de nuevo o escríbenos a contacto@traininglabapp.com.' }, 500, origin)
     }
+    const nombre = perfil.full_name || perfil.username
+    await anotaActividad(bd, { p_quien: yo, p_accion: 'eliminar_mi_cuenta', p_a_quien: yo, p_a_quien_nombre: nombre, p_desde: desdeDonde(token, origin), p_quien_nombre: nombre })
     return json({ ok: true }, 200, origin)
   }
 

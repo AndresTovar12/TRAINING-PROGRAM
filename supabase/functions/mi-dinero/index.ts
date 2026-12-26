@@ -48,6 +48,12 @@ const json = (cuerpo: unknown, estado: number, origen: string | null) =>
   new Response(JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cabeceras(origen) } })
 const NO_DISPONIBLE = 'Los cobros todavía no están activos. Pronto.'
 
+/** El permiso que se le da a una IA (conector) trae `client_id`; la sesión de la app, no. El token ya lo comprobó Supabase Auth. */
+function esPermisoDeIA(token: string): boolean {
+  try { return !!JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).client_id } catch { return false }
+}
+const SOLO_EN_LA_APP = 'Esto solo se puede hacer desde la app de Training Lab.'
+
 Deno.serve(async (req) => {
   const origen = req.headers.get('Origin')
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cabeceras(origen) })
@@ -59,6 +65,7 @@ Deno.serve(async (req) => {
   const { data: sesion, error: errSesion } = await bd.auth.getUser(token)
   const usuario = sesion?.user
   if (errSesion || !usuario) return json({ error: 'Tu sesión expiró. Vuelve a entrar.' }, 401, origen)
+  if (esPermisoDeIA(token)) return json({ error: SOLO_EN_LA_APP }, 403, origen)
 
   let p: { accion?: string; compra_id?: string; clabe?: string; titular?: string; monto?: number | null; mes?: string; recibido?: number }
   try { p = await req.json() } catch { return json({ error: 'Datos inválidos.' }, 400, origen) }
