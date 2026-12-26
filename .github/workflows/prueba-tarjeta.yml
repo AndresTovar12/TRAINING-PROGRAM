@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cual: [lenta7]
+        cual: [altoa]
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
