@@ -1,0 +1,60 @@
+Command line invocation:
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project ios/prueba-tarjeta/Prueba-lenta3.xcodeproj -scheme Prueba -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /Users/runner/work/_temp/d-lenta3 "-only-testing:PruebaUI/Toca/testSola"
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+2026-12-26 02:35:30.581489+0000 PruebaUI-Runner[12153:38079] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-26 02:35:40.224.
+Test Suite 'PruebaUI.xctest' started at 2026-12-26 02:35:40.225.
+Test Suite 'Toca' started at 2026-12-26 02:35:40.225.
+Test Case '-[PruebaUI.Toca testSola]' started.
+    t =     0.00s Start Test at 2026-12-26 02:35:40.226
+    t =     0.88s Set Up
+    t =     0.89s Open mx.prueba.tarjeta
+    t =     0.90s     Launch mx.prueba.tarjeta
+    t =    26.64s         Setting up automation session
+    t =    30.61s         Wait for mx.prueba.tarjeta to idle
+    t =    32.97s Waiting 20.0s for "lista" StaticText to exist
+    t =    33.97s     Checking `Expect predicate `existsNoRetry == 1` for object "lista" StaticText`
+    t =    33.98s         Checking existence of `"lista" StaticText`
+    t =    36.27s Pressing lock button
+    t =    39.64s Pressing Home button
+    t =    43.60s Added attachment named 'Screenshot of main screen (ID 1).png'
+    t =    43.60s Checking existence of `"Allow" Button`
+    t =    44.17s Checking existence of `"Always Allow" Button`
+    t =    44.25s Checking existence of `"Permitir" Button`
+    t =    44.31s Waiting 25.0s for Any (First Match) to exist
+    t =    45.34s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    45.34s         Checking existence of `Any (First Match)`
+    t =    66.19s         Capturing element debug description
+    t =    66.33s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    66.33s         Checking existence of `Any (First Match)`
+    t =    67.16s Ignoring failure to get hierarchy for remote element in process 13256 (Error getting main window kAXErrorInvalidUIElement)
+    t =    67.20s Waiting 25.0s for Any (First Match) to exist
+    t =    68.23s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    68.23s         Checking existence of `Any (First Match)`
+    t =    68.38s Waiting 20.0s for Any (First Match) to exist
+    t =    69.41s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    69.42s         Checking existence of `Any (First Match)`
+    t =    69.67s Checking existence of `Any (First Match)`
+2026-12-26 02:36:50.203617+0000 PruebaUI-Runner[12153:38079] SE VE 1
+    t =   118.16s Tear Down
+Test Case '-[PruebaUI.Toca testSola]' passed (122.502 seconds).
+Test Suite 'Toca' passed at 2026-12-26 02:37:42.729.
+	 Executed 1 test, with 0 failures (0 unexpected) in 122.502 (122.504) seconds
+Test Suite 'PruebaUI.xctest' passed at 2026-12-26 02:37:42.732.
+	 Executed 1 test, with 0 failures (0 unexpected) in 122.502 (122.507) seconds
+Test Suite 'Selected tests' passed at 2026-12-26 02:37:42.734.
+	 Executed 1 test, with 0 failures (0 unexpected) in 122.502 (122.510) seconds
+2026-12-26 02:37:44.922 xcodebuild[10775:34283] [MT] IDETestOperationsObserverDebug: 162.412 elapsed -- Testing started completed.
+2026-12-26 02:37:44.922 xcodebuild[10775:34283] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-26 02:37:44.922 xcodebuild[10775:34283] [MT] IDETestOperationsObserverDebug: 162.412 sec, +162.412 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/_temp/d-lenta3/Logs/Test/Test-Prueba-2026.12.26_02-34-56-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
