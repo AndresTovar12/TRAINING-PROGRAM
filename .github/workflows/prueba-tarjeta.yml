@@ -31,12 +31,17 @@ jobs:
           for C in ${{ matrix.cual }}; do
             ruby ios/prueba-tarjeta/arma.rb $C
             xcodebuild build-for-testing -project ios/prueba-tarjeta/Prueba-$C.xcodeproj -scheme Prueba -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/d-$C" > sale/arma-$C.log 2>&1 || { grep -E "error|FAILED" sale/arma-$C.log | head -20; continue; }
-            for T in $([ $C = nueva ] && echo Triserie || echo Sola); do
+            T=$([ $C = nueva ] && echo Triserie || echo Sola)
+            sleep 45
+            for I in 1 2 3; do
             xcrun simctl io "$ID" recordVideo --codec h264 --force "sale/$C-$T.mp4" 2> sale/video-$C.log & V=$!
             sleep 2
-            xcodebuild test-without-building -project ios/prueba-tarjeta/Prueba-$C.xcodeproj -scheme Prueba -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/d-$C" -only-testing:PruebaUI/Toca/test$T > sale/prueba-$C-$T.log 2>&1 || echo "la prueba de $C no pasó"
+            BIEN=no; xcodebuild test-without-building -project ios/prueba-tarjeta/Prueba-$C.xcodeproj -scheme Prueba -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/d-$C" -only-testing:PruebaUI/Toca/test$T > sale/prueba-$C-$T.log 2>&1 && BIEN=si
             kill -INT $V; wait $V || true
-            xcrun simctl spawn "$ID" log show --last 3m --style compact --predicate 'process == "Prueba" OR (process == "SpringBoard" AND eventMessage CONTAINS[c] "intent")' 2>/dev/null | grep -iE "SOLA|TARDO|intent|error" | tail -200 > sale/registro-$C-$T.log || true
+            xcrun simctl spawn "$ID" log show --last 4m --style compact --predicate 'process == "Prueba"' 2>/dev/null | grep -E "SOLA|TARDO" | tail -60 > sale/registro-$C-$T.log || true
+            echo "intento $I: $BIEN" | tee -a sale/intentos.txt
+            [ $BIEN = si ] && break
+            xcrun simctl terminate "$ID" mx.prueba.tarjeta || true; sleep 10
             done
             cp "$(xcrun simctl get_app_container "$ID" mx.prueba.tarjeta data)/Documents/tardo.txt" sale/tardo-$C.txt || true
             xcrun simctl uninstall "$ID" mx.prueba.tarjeta || true

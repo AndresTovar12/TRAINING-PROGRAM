@@ -9,7 +9,11 @@ final class Toca: XCTestCase {
         app.launchEnvironment["PAUSA"] = "3200"
         let casa = bloquea(app)
         let texto = casa.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Serie hecha' OR label CONTAINS[c] 'Back Squat' OR label CONTAINS[c] 'Allow Live'")).firstMatch
-        if !texto.waitForExistence(timeout: 60) { NSLog("NO SE VE"); print(casa.debugDescription) }
+        for _ in 0..<2 where !texto.waitForExistence(timeout: 25) {
+            NSLog("NO SE VE")
+            XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); sleep(3); XCUIDevice.shared.press(.home)
+        }
+        XCTAssertTrue(texto.waitForExistence(timeout: 20))
         NSLog("SE VE %d", texto.exists ? 1 : 0)
         sleep(3)
         var ficha: Int32 = 0
