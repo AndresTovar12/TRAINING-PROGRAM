@@ -1,0 +1,36 @@
+# Candado contra contraseñas y llaves en el código (26 dic 2026). Lo usan `.githooks/pre-push` (en la Mac) y `.github/workflows/secretos.yml` (en GitHub).
+# Siempre con --redact: el valor nunca se imprime. El repositorio es público.
+title = "Training Lab"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "La llave publicable de Supabase viaja en la app y es pública a propósito"
+regexes = ['''sb_publishable_[A-Za-z0-9_-]+''']
+
+# Una contraseña escrita en el código: `password: 'algo1234'`, `contrasena = "…"`, `clave: '…'`, `PASS='…'`, o el usuario y la contraseña juntos en una llamada.
+[[rules]]
+id = "contrasena-en-el-codigo"
+description = "Contraseña escrita en el código"
+regex = '''(?i)(?:password|passwd|passw|\bpass|contrase(?:n|ñ)a|contrasena|\bclave|\bpwd)[a-z0-9_]{0,20}['"`]?\s{0,5}(?:=|:|=>|\?\?|\|\|)\s{0,5}(?:[\w.]{1,60}\s{0,3}(?:\|\||\?\?)\s{0,3})?['"`]([^'"`\s$<>{}]{8,72})['"`]'''
+secretGroup = 1
+keywords = ["pass", "contrase", "clave", "pwd"]
+
+  [[rules.allowlists]]
+  description = "Palabras de pantalla y nombres de campos, no contraseñas: sin ningún número ni signo"
+  regexTarget = "secret"
+  regexes = ['''^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ_.,:;…¿?¡!/-]+$''', '''^(?:tl|wr)[.:]''', '''^\*\*''']
+
+# Usuario y contraseña juntos, como iban en scripts/smoke.mjs: `entra('usuario', 'algo1234')`.
+[[rules]]
+id = "usuario-y-contrasena"
+description = "Usuario y contraseña juntos en el código"
+regex = '''(?i)(?:login|entra|entrar|signin|inicia|sesion|cuenta|user|usuario)[a-z0-9_]{0,20}\s{0,3}\(?[^\n'"`]{0,30}['"`][a-z0-9_.@-]{3,40}['"`]\s{0,3},\s{0,3}(?:pass(?:word)?\s{0,3}:\s{0,3})?['"`]([^'"`\s$<>{}]{8,72})['"`]'''
+secretGroup = 1
+entropy = 2.5
+
+  [[rules.allowlists]]
+  description = "Sin números no parece una contraseña"
+  regexTarget = "secret"
+  regexes = ['''^[^0-9]+$''', '''^[0-9:.,/ -]+$''', '''^/''']

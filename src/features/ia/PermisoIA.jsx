@@ -91,8 +91,14 @@ export default function PermisoIA({ authorizationId, onTerminar }) {
   }
 
   const cliente = detalles?.client?.name || 'Tu IA';
+  /* La dirección a la que se manda el permiso, armada de sus partes: sin lo que va después de «?» y sin un «usuario@» delante, que serviría para disfrazarla. */
   let regresaA = '';
-  try { regresaA = new URL(detalles?.redirect_uri).host; } catch { /* sin dirección */ }
+  let enEsteEquipo = false;
+  try {
+    const u = new URL(detalles?.redirect_uri);
+    regresaA = `${u.protocol}//${u.host}${u.pathname}`;
+    enEsteEquipo = ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname);
+  } catch { /* sin dirección */ }
   const { puede, noPuede } = queHaceLaIA(profile);
 
   return (
@@ -144,6 +150,15 @@ export default function PermisoIA({ authorizationId, onTerminar }) {
               <button type="button" onClick={cambiarDeCuenta} style={enlace}>¿No eres tú?</button>
             </p>
 
+            {/* El nombre lo escribe quien registró la aplicación: cualquiera puede llamarse «Claude». La dirección sí es de verdad (26 dic 2026). */}
+            <div style={{ background: KP.surfaceMuted, border: 'none', borderRadius: 18, padding: '14px 16px', marginBottom: 14 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: KP.ink2, marginBottom: 4 }}>El permiso se enviará a</div>
+              <div style={{ fontSize: 14.5, fontWeight: 700, color: KP.ink, lineHeight: 1.4, overflowWrap: 'anywhere' }}>{regresaA || 'Dirección no disponible'}{enEsteEquipo && ' (una aplicación en esta computadora)'}</div>
+              <div style={{ fontSize: 13.5, fontWeight: 500, color: KP.ink2, lineHeight: 1.45, marginTop: 8 }}>
+                El nombre "{cliente}" lo eligió la aplicación y no está verificado. Permite el acceso solo si tú iniciaste esta conexión y reconoces la dirección.
+              </div>
+            </div>
+
             <div style={{ background: KP.surfaceMuted, border: 'none', borderRadius: 18, padding: '14px 16px', marginBottom: 14 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: KP.ink2, marginBottom: 10 }}>
                 Podrá
@@ -170,11 +185,6 @@ export default function PermisoIA({ authorizationId, onTerminar }) {
               </button>
             </div>
 
-            {regresaA && (
-              <div style={{ fontSize: 12, color: KP.ink3, textAlign: 'center', marginTop: 14, fontWeight: 600 }}>
-                Al terminar te regresa a {regresaA}
-              </div>
-            )}
           </>
         )}
       </div>
