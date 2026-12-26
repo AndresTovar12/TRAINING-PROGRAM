@@ -1,7 +1,6 @@
 import Foundation
 import ActivityKit
 import AppIntents
-import UIKit
 import UserNotifications
 
 /// Lo que se ve en la pantalla bloqueada y en la isla dinámica mientras se entrena (Live Activity).
@@ -74,6 +73,10 @@ public struct EntrenoAtributos: ActivityAttributes {
         /// El final: los ejercicios que hizo, y lo que dice («9 ejercicios · 52 min»).
         public var ejercicios: Int? = nil
         public var resumen: String? = nil
+        /// Biserie, triserie o circuito: cuál es, los nombres de sus ejercicios y el renglón de abajo, que ahí sale siempre («Luego: descanso»).
+        public var grupo: String? = nil
+        public var nombresDelGrupo: [String]? = nil
+        public var luego: String? = nil
         /// En pausa: qué era ("serie" | "descanso") y el tiempo detenido donde se quedó, en segundos (`quietoDeS`: de cuántos).
         public var queEra: String? = nil
         public var quietoS: Double? = nil
@@ -271,9 +274,6 @@ public enum TarjetaNativa {
     /// Cuánto pasó entre el toque y la tarjeta nueva (ms), sin contar esa espera. Para medirlo.
     public private(set) static var tardo: Double = 0
 
-    /// El toquecito corto y seco. No es seguro que iPhone lo permita con la app dormida; si no, se queda sin vibración (nada de avisos ni sonidos en su lugar).
-    private static func vibra() { Task { @MainActor in UIImpactFeedbackGenerator(style: .rigid).impactOccurred() } }
-
     /// Un botón de la tarjeta. `clave`: el paso que se veía al tocar (si la tarjeta ya cambió, el toque no vale: era de una tarjeta vieja).
     /// El orden importa: primero se anota, luego cambia la tarjeta y al final se mueven los avisos.
     public static func atiende(_ accion: String, clave: String) async {
@@ -292,7 +292,6 @@ public enum TarjetaNativa {
             return
         }
         anota(accion, clave: clave, t: ahora)
-        if accion == "serieHecha" { vibra() }
         // Al reloj, sin esperar a que se mande.
         if UserDefaults.standard.bool(forKey: llaveConReloj) {
             DispatchQueue.main.async { NotificationCenter.default.post(name: toqueDeLaTarjeta, object: nil, userInfo: ["accion": accion, "clave": clave, "t": ahora]) }

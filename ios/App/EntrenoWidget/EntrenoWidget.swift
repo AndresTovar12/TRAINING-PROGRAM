@@ -179,7 +179,7 @@ private struct VistaDeSiempre: View {
 //
 // UNA SOLA VISTA para todos los momentos. iOS anima entre la tarjeta de antes y la nueva solo lo que reconoce como la MISMA pieza; si la vista cambia con if/else o
 // `ViewThatFits`, la trata como otra y la desvanece. Por eso cada pieza (nombre, círculos, botón…) está siempre en su mismo lugar del código, se dibuja a su tamaño base
-// y `Acomodo` dice dónde va y a qué escala. `Acomodo` mide los textos antes de dibujar: así todo baja junto cuando algo no cabe.
+// y `Acomodo` dice dónde va y a qué escala. Lo que cambia de texto con el ejercicio va en `Pasa`. `Acomodo` mide los textos antes de dibujar: así todo baja junto cuando algo no cabe.
 
 private let azulSerie = Color(red: 47 / 255, green: 84 / 255, blue: 235 / 255)        // #2F54EB
 private let verdeDescanso = Color(red: 23 / 255, green: 166 / 255, blue: 115 / 255)   // #17A673
@@ -242,6 +242,14 @@ private struct Momento {
     var accion: String?
     var mas15 = false
     var despues = "serie"
+    /// Biserie, triserie o circuito: mientras sea el mismo, la tarjeta mide igual y los círculos no se cambian.
+    var grupo: String?
+    var nombresDelGrupo: [String] = []
+    /// Lo que tiene que cambiar para que el recuadro se mueva: mismas reps y kilos, se queda quieto. Un tiempo es siempre el mismo recuadro (corre, se pausa y se acaba ahí).
+    var llaveDeLaCaja: String {
+        let deTiempo = cuenta != nil || (numeros.count == 1 && (numeros[0].unidad.hasPrefix("seg") || numeros[0].unidad.hasPrefix("min")))
+        return deTiempo ? "tiempo" : numeros.map { "\($0.n) \($0.unidad)" }.joined(separator: " · ")
+    }
 
     init(_ e: EntrenoAtributos.ContentState, vieja: Bool) {
         let enPausa = e.estado == "pausa"
@@ -253,6 +261,8 @@ private struct Momento {
             trazo = .abre
             return
         }
+        grupo = e.grupo
+        nombresDelGrupo = e.nombresDelGrupo ?? []
         circulos = e.circulos
         if let c = circulos, c.llena {
             if let f = e.finMs, let d = e.desdeMs, f > d { corre = hora(d)...hora(f) }
@@ -281,13 +291,14 @@ private struct Momento {
             mas15 = !enPausa && e.finMs != nil
             return
         }
-        etiqueta = enPausa ? "En pausa" : e.etiqueta
+        // En un grupo, «Última serie del entreno» ya lo dice el renglón de abajo («Luego: fin del entreno»): con los dos habría que achicar todo.
+        etiqueta = enPausa ? "En pausa" : grupo == nil ? e.etiqueta : nil
         nombre = e.ejercicio ?? e.titulo
         numeros = Momento.numeros(e.queHacer)
         if e.porTiempo == true { cuenta = enPausa ? e.quietoS.map { .quieta($0) } : e.finMs.map { .baja($0) } }
         chips = e.chips ?? []
         nota = e.nota.flatMap { $0.isEmpty ? nil : $0 }
-        if e.superserie == true || e.abrir == true { abajo = e.siguiente }
+        if e.abrir == true { abajo = e.siguiente } else { abajo = e.luego }
         despues = e.despues ?? "serie"
         trazo = e.abrir == true ? .abre : enPausa ? .play : .listo
         accion = e.abrir == true ? nil : enPausa ? "seguir" : "serieHecha"
@@ -372,7 +383,7 @@ private struct Acomodo {
             anchoDelNombre = (W - 45 - Acomodo.derecha) / k
             circulos = Lugar(x: Acomodo.izquierda, y: 119)
             if let c = m.circulos { fila = FilaDeCirculos(total: c.total, ahora: c.ahora, en: util) }
-            alto = m.nombre.isEmpty ? 99 : 156
+            alto = m.grupo != nil ? Acomodo.tope : m.nombre.isEmpty ? 99 : 156
         case .serie:
             deSerie(m, W, util)
         }
@@ -396,10 +407,12 @@ private struct Acomodo {
             let nombreCabe = r == 1 ? entero * q <= util : Acomodo.parte(palabras, en: util / q) <= 2
             return nombreCabe && (anchoDeLaCaja - 9) * q <= util - boton(q) - 8 && mide(q, r) <= Acomodo.tope
         }
+        // En un grupo, los nombres que caben en un renglón van todos del tamaño del más largo: al cambiar de ejercicio, lo demás no se mueve.
+        let deTodos = m.nombresDelGrupo.map { min(1, util / Acomodo.mideNombre($0)) }.filter { $0 >= 0.9 }.min() ?? 1
         // Todo baja junto: un renglón hasta 90 %; si no, dos, con el tamaño más grande que quepa.
         var q: CGFloat = 0.55
         renglones = 2
-        let unRenglon = stride(from: CGFloat(1), through: 0.899, by: -0.01).first { cabe($0, 1) }
+        let unRenglon = stride(from: min(1, max(0.9, (deTodos * 100).rounded(.down) / 100)), through: 0.899, by: -0.01).first { cabe($0, 1) }
         if let s = unRenglon { q = s; renglones = 1 } else if let s = stride(from: CGFloat(1), through: 0.55, by: -0.01).first(where: { cabe($0, 2) }) { q = s }
         lado = boton(q)
 
@@ -436,7 +449,7 @@ private struct Acomodo {
         if enOtroRenglon { chips = Lugar(x: x, y: y + 6 * q, k: q); y += 28 * q }
         if m.abajo != nil { renglon = Lugar(x: x, y: y + 5 * q, k: q); y += 22 * q }
         if conNota { nota = Lugar(x: x, y: y + 5 * q, k: q); y += 22 * q }
-        alto = min(Acomodo.tope, y + Acomodo.abajo)
+        alto = m.grupo != nil ? Acomodo.tope : min(Acomodo.tope, y + Acomodo.abajo)
     }
 
     static func mideNombre(_ t: String) -> CGFloat { ancho(t, 31, .black, -0.9) + 1 }
@@ -518,23 +531,44 @@ private struct Dibujo: View {
 
 // MARK: Los movimientos
 
-/// Las curvas del prototipo. En iOS 16 el sistema las ignora y usa la suya. `nil`: nada se desplaza («Reducir movimiento», o la pantalla siempre encendida atenuada).
+/// Las curvas del prototipo. En iOS 16 el sistema las ignora y usa la suya. `nil`: nada se desplaza («Reducir movimiento»).
 private enum Mueve {
     static let acomodo = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.3)
     static let destello = Animation.timingCurve(0.3, 0.7, 0.2, 1, duration: 0.46)
-    static func entra(_ quieto: Bool) -> AnyTransition {
-        quieto ? .opacity : .asymmetric(insertion: .opacity.animation(acomodo.delay(0.09)), removal: .opacity.animation(.easeOut(duration: 0.1)))
+    /// Lo que aparece o se quita al pasar a un descanso y de regreso. Sin `.animation` pegada a la transición: con ella, después de un descanso el iPhone dejaba de mover lo que va
+    /// en `Pasa` y los nombres se encimaban (visto en el iPhone simulado, 25 dic 2026).
+    static let entra = AnyTransition.opacity
+}
+
+/// LO QUE CAMBIA CON EL EJERCICIO (arreglo del 25 dic 2026): lo viejo se va de golpe y lo nuevo entra desde la derecha. Nunca se ven los dos.
+/// Se probó `.push(from:)`, que además saca lo viejo por la izquierda: en el iPhone simulado a veces no animaba lo que entra y los dos nombres quedaban encimados. Así, lo peor que
+/// puede pasar es que lo nuevo aparezca sin moverse. `.push` dentro de `.asymmetric` entra por el lado contrario; por eso va `.move`. Si `llave` no cambia, no se mueve nada.
+private struct Pasa<V: View>: View {
+    let llave: String
+    let ancho: CGFloat
+    let quieto: Bool
+    @ViewBuilder let vista: () -> V
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            vista().frame(width: ancho, alignment: .topLeading)
+                .id(llave).transition(quieto ? .identity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .identity))
+        }
+        .animation(quieto ? nil : Mueve.acomodo, value: llave)
     }
-    /// Cambio de ejercicio: lo anterior sale a la izquierda y lo nuevo entra desde la derecha.
-    static func cambia(_ quieto: Bool) -> AnyTransition {
-        quieto ? .opacity : .asymmetric(
-            insertion: .opacity.combined(with: .offset(x: 16)).animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.26).delay(0.09)),
-            removal: .opacity.combined(with: .offset(x: -14)).animation(.easeOut(duration: 0.1)))
-    }
+}
+
+/// El círculo que se llena al tocar «✓».
+private struct DelCirculo {
+    /// Dónde está, desde el centro del botón; lo que mide lleno y lo que mide con su anillo.
+    let dx: CGFloat, dy: CGFloat, lado: CGFloat, anillo: CGFloat
+    /// Faltan ejercicios de la vuelta: al entrar el que sigue, regresa a su anillo. Si no, la tarjeta nueva ya lo trae lleno en el mismo lugar.
+    let regresa: Bool
+    var alCambiar: AnyTransition { .asymmetric(insertion: .identity, removal: regresa ? .opacity : .identity) }
 }
 
 /// EL TOQUE RESPONDE AL INSTANTE (iOS 17). Apple cambia el aspecto de un `Toggle` en cuanto se toca, sin esperar a la app; por eso lo que se ve al tocar vive en su estilo.
 /// Con descanso (o el final) después: el botón se pone verde con ✓ blanco y sale el destello. Sin descanso: solo se hunde, y sale el destello. La tarjeta nueva lo apaga.
+/// El círculo de esa serie (o vuelta) se llena ahí mismo con su ✓ y un latido; así se ve la respuesta mientras el iPhone cambia la tarjeta.
 @available(iOS 17.0, *)
 private struct AlTocar: ToggleStyle {
     let lado: CGFloat
@@ -543,7 +577,7 @@ private struct AlTocar: ToggleStyle {
     let marca: Bool
     let despues: String
     /// Dónde está el círculo de esta serie, desde el centro del botón, y su tamaño.
-    let circulo: (dx: CGFloat, dy: CGFloat, lado: CGFloat)?
+    let circulo: DelCirculo?
     let clave: String
     let quieto: Bool
 
@@ -555,6 +589,12 @@ private struct AlTocar: ToggleStyle {
             .contentShape(Circle())
             .overlay {
                 ZStack {
+                    // Tapa el anillo de abajo. Va detrás del destello para que no se note.
+                    if marca, let c = circulo {
+                        Circle().fill(tinte).frame(width: c.anillo + 1.5, height: c.anillo + 1.5).offset(x: c.dx, y: c.dy)
+                            .opacity(on ? 1 : 0).animation(nil, value: on)
+                            .id("a.\(clave)").transition(c.alCambiar)
+                    }
                     if marca && !quieto {
                         Circle().fill(.white).frame(width: 760, height: 760)
                             .scaleEffect(on ? 1 : 0.001).opacity(on ? 0 : 0.34)
@@ -579,8 +619,12 @@ private struct AlTocar: ToggleStyle {
                             if c.lado >= 14 { Dibujo(cual: .listo, lado: c.lado * 2 / 3, grueso: 4.8, color: tinte) }
                         }
                         .frame(width: c.lado, height: c.lado)
+                        // El latido, en 0.3 s: crece de más y regresa a su tamaño (1.28 × 0.78 = 1).
+                        .scaleEffect(on || quieto ? 1.28 : 0.4).animation(quieto ? nil : .easeOut(duration: 0.15), value: on)
+                        .scaleEffect(on || quieto ? 1 / 1.28 : 1).animation(quieto ? nil : .easeInOut(duration: 0.15).delay(0.15), value: on)
                         .offset(x: c.dx, y: c.dy)
-                        .opacity(on ? 1 : 0)
+                        .opacity(on ? 1 : 0).animation(quieto ? nil : .easeOut(duration: 0.08), value: on)
+                        .id("c.\(clave)").transition(c.alCambiar)
                     }
                 }
                 .fixedSize()
@@ -675,6 +719,8 @@ private struct Circulos: View {
                 if fila.lado >= 14 { Dibujo(cual: .listo, lado: fila.lado * 2 / 3, grueso: 4.8, color: tinte) }
             }
             .frame(width: fila.lado, height: fila.lado).opacity(hecha ? 1 : 0)
+            // El que se acaba de llenar al tocar no se vuelve a pintar: cambia de golpe, debajo de la palomita que ya se ve.
+            .animation(hecha ? nil : Mueve.acomodo, value: c.ahora)
             ZStack {
                 Circle().fill(.white.opacity(0.3)).frame(width: fila.lado - 4, height: fila.lado - 4)
                 Circle().strokeBorder(.white.opacity(tiempo ? 0.3 : 1), lineWidth: fila.grueso)
@@ -688,6 +734,7 @@ private struct Circulos: View {
                 }
             }
             .frame(width: fila.anillo, height: fila.anillo).opacity(ahora ? 1 : 0)
+            .animation(hecha ? nil : Mueve.acomodo, value: c.ahora)
         }
     }
 }
@@ -698,7 +745,7 @@ private struct BotonGrande: View {
     let clave: String
     let lado: CGFloat
     let tinte: Color
-    let circulo: (dx: CGFloat, dy: CGFloat, lado: CGFloat)?
+    let circulo: DelCirculo?
     let quieto: Bool
     var body: some View {
         ZStack {
@@ -722,21 +769,27 @@ private struct TarjetaDeEntreno: View {
     /// El ancho con el que se decide qué cabe. La tarjeta de verdad mide lo mismo o un poco más: nunca se sale nada.
     var anchoSeguro: CGFloat = min(UIScreen.main.bounds.width, UIScreen.main.bounds.height, 430) - 32
     @Environment(\.accessibilityReduceMotion) private var reducir
-    @Environment(\.isLuminanceReduced) private var atenuada
 
     var body: some View {
         let m = Momento(estado, vieja: vieja)
         let a = Acomodo(m, ancho: anchoSeguro)
-        let quieto = reducir || atenuada
+        // Solo «Reducir movimiento». NUNCA `isLuminanceReduced` (la pantalla siempre encendida): el iPhone guarda la tarjeta en sus dos versiones, clara y atenuada, y tomaba las
+        // transiciones de la atenuada; por eso los nombres solo se desvanecían en su lugar (visto en el iPhone simulado, 25 dic 2026). Atenuado, el sistema ya no anima nada.
+        let quieto = reducir
         let tinte = colorDeEntreno(estado, vieja: vieja)
+        let momento = "\(estado.estado ?? "")\(estado.clave ?? "")\(vieja)"
         GeometryReader { g in
             piezas(m, a, g.size.width, tinte, quieto)
                 .frame(width: g.size.width, height: a.alto, alignment: .topLeading)
+                .animation(quieto ? nil : Mueve.acomodo, value: momento)
+                .modifier(PegadoArriba())
         }
-        .frame(height: a.alto)
-        .background(tinte)
-        .clipped()
-        .animation(quieto ? nil : Mueve.acomodo, value: "\(estado.estado ?? "")\(estado.clave ?? "")\(vieja)")
+        // El alto cambia DE GOLPE aquí (`nil`), y solo el iPhone encoge o estira la tarjeta. Si no se dice, él también anima este alto, centrado: en el iPhone simulado
+        // (25 dic 2026) el contenido brincaba 12 pt y abajo asomaba una franja. Lo de adentro trae su propia animación.
+        .frame(height: a.alto, alignment: .top)
+        // Si cambia el alto, el color también cambia de golpe: el que pone el iPhone detrás ya cambió, y abajo se vería una franja de otro color.
+        .background { tinte.frame(height: 480).animation(nil, value: a.alto).animation(quieto ? nil : Mueve.acomodo, value: momento) }
+        .animation(nil, value: momento)
     }
 
     private func en(_ l: Acomodo.Lugar) -> some ViewModifier { Puesta(l: l) }
@@ -749,64 +802,72 @@ private struct TarjetaDeEntreno: View {
         let descansa = m.clase == .descanso, final = m.clase == .final
         ZStack(alignment: .topLeading) {
             if let c = m.circulos, let f = a.fila {
-                Circulos(c: c, fila: f, corre: m.corre, lleno: m.lleno, tinte: tinte).modifier(en(a.circulos)).id("s.\(m.nombre)").transition(Mueve.cambia(quieto))
+                Pasa(llave: m.grupo ?? m.nombre, ancho: util / a.circulos.k, quieto: quieto) { Circulos(c: c, fila: f, corre: m.corre, lleno: m.lleno, tinte: tinte) }
+                    .modifier(en(a.circulos)).transition(Mueve.entra)
             }
             // El botón va antes que los textos para que su destello quede detrás de ellos, y después de los círculos para llenar el de esta serie al tocar.
             BotonGrande(m: m, clave: clave, lado: a.lado, tinte: tinte, circulo: delCirculo(m, a, xb), quieto: quieto).offset(x: xb, y: a.yDelBoton)
 
             if final {
                 ZStack { Circle().fill(verdeDescanso); Dibujo(cual: .listo, lado: 34, grueso: 4.2, color: .white) }
-                    .frame(width: 62, height: 62).offset(x: Acomodo.izquierda, y: 27).transition(Mueve.entra(quieto)).accessibilityHidden(true)
+                    .frame(width: 62, height: 62).offset(x: Acomodo.izquierda, y: 27).transition(Mueve.entra).accessibilityHidden(true)
             }
             if let t = m.etiqueta {
-                etiqueta(t, m.deMas).frame(width: util / a.etiqueta.k, height: 15, alignment: .leading).modifier(en(a.etiqueta)).transition(Mueve.entra(quieto))
+                etiqueta(t, m.deMas).frame(width: util / a.etiqueta.k, height: 15, alignment: .leading).modifier(en(a.etiqueta)).transition(Mueve.entra)
             }
             if !m.nombre.isEmpty {
-                Text(m.nombre).font(.system(size: final ? 27 : 31, weight: .black)).tracking(final ? -0.7 : -0.9)
-                    .foregroundStyle(.white).lineLimit(final ? 2 : a.renglones).truncationMode(.tail).multilineTextAlignment(.leading).contentTransition(.identity)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(width: a.anchoDelNombre, alignment: .topLeading)
-                    .modifier(en(a.nombre))
-                    .id("n.\(m.nombre)").transition(Mueve.cambia(quieto))
+                Pasa(llave: m.nombre, ancho: util / a.nombre.k, quieto: quieto) {
+                    Text(m.nombre).font(.system(size: final ? 27 : 31, weight: .black)).tracking(final ? -0.7 : -0.9)
+                        .foregroundStyle(.white).lineLimit(final ? 2 : a.renglones).truncationMode(.tail).multilineTextAlignment(.leading).contentTransition(.identity)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: a.anchoDelNombre, alignment: .topLeading)
+                }
+                .modifier(en(a.nombre)).transition(Mueve.entra)
             }
             if m.clase == .serie, a.anchoDeLaCaja > 0 {
-                CajaDeNumeros(m: m, ancho: a.anchoDeLaCaja).modifier(en(a.caja)).id("c.\(m.nombre)").transition(Mueve.cambia(quieto))
+                let columna = (util - a.lado) / a.caja.k
+                Pasa(llave: m.llaveDeLaCaja, ancho: columna, quieto: quieto) { CajaDeNumeros(m: m, ancho: a.anchoDeLaCaja) }
+                    // Al entrar no pasa por encima del botón.
+                    .mask(alignment: .topLeading) { Rectangle().frame(width: columna + 60, height: 60).offset(x: -60, y: -12) }
+                    .modifier(en(a.caja)).transition(Mueve.entra)
             }
             if descansa, let c = m.cuenta {
                 TextoDeCuenta(cuenta: c).font(.system(size: 60, weight: .black)).tracking(-2.4).monospacedDigit().foregroundStyle(.white)
                     .lineLimit(1).minimumScaleFactor(0.6).multilineTextAlignment(.leading).contentTransition(.identity)
                     .frame(width: xb - (m.mas15 ? 54 : 0) - 10 - a.reloj.x, height: 72, alignment: .leading)
-                    .modifier(en(a.reloj)).transition(Mueve.entra(quieto))
+                    .modifier(en(a.reloj)).transition(Mueve.entra)
             }
             if m.mas15 {
-                masQuince(clave).offset(x: xb - 54, y: a.yDelBoton + 7).transition(Mueve.entra(quieto))
+                masQuince(clave).offset(x: xb - 54, y: a.yDelBoton + 7).transition(Mueve.entra)
             }
             if descansa, !m.nombre.isEmpty {
-                Dibujo(cual: .baja, lado: 20, grueso: 3.2, color: .white.opacity(0.8)).offset(x: Acomodo.izquierda, y: 90).transition(Mueve.entra(quieto)).accessibilityLabel("Sigue")
+                Dibujo(cual: .baja, lado: 20, grueso: 3.2, color: .white.opacity(0.8)).offset(x: Acomodo.izquierda, y: 90).transition(Mueve.entra).accessibilityLabel("Sigue")
             }
             if !a.losChips.isEmpty {
-                HStack(spacing: 6) {
+                Pasa(llave: a.losChips.joined(separator: "·"), ancho: util / a.chips.k, quieto: quieto) { HStack(spacing: 6) {
                     ForEach(a.losChips, id: \.self) { c in
                         Text(c).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white).lineLimit(1).fixedSize()
                             .padding(.horizontal, 8).frame(height: 22).background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.18)))
                     }
-                }
-                .modifier(en(a.chips)).transition(Mueve.entra(quieto))
+                } }
+                .modifier(en(a.chips)).transition(Mueve.entra)
             }
             if let t = m.abajo {
-                renglon(t, final ? 14.5 : 13.5, fuerte: true).frame(width: (final ? xb - 103 : util) / a.renglon.k, alignment: .leading).modifier(en(a.renglon)).transition(Mueve.entra(quieto))
+                let largo = (final ? xb - 103 : util) / a.renglon.k
+                Pasa(llave: t, ancho: largo, quieto: quieto) { renglon(t, final ? 14.5 : 13.5, fuerte: true).frame(width: largo, alignment: .leading) }.modifier(en(a.renglon)).transition(Mueve.entra)
             }
             if a.conNota, let t = m.nota {
-                renglon(t, 13.5, fuerte: false).frame(width: util / a.nota.k, alignment: .leading).modifier(en(a.nota)).transition(Mueve.entra(quieto))
+                Pasa(llave: t, ancho: util / a.nota.k, quieto: quieto) { renglon(t, 13.5, fuerte: false).frame(width: util / a.nota.k, alignment: .leading) }.modifier(en(a.nota)).transition(Mueve.entra)
             }
         }
     }
 
-    /// El círculo de la serie que se marca, desde el centro del botón. En una superserie la vuelta no acaba con el primer ejercicio: no se llena.
-    private func delCirculo(_ m: Momento, _ a: Acomodo, _ xb: CGFloat) -> (dx: CGFloat, dy: CGFloat, lado: CGFloat)? {
-        guard estado.superserie != true, let c = m.circulos, let f = a.fila, !f.barra, f.centros.indices.contains(c.ahora - 1) else { return nil }
+    /// El círculo de la serie que se marca, desde el centro del botón. En un grupo es el de la vuelta, y se llena con cada ejercicio.
+    private func delCirculo(_ m: Momento, _ a: Acomodo, _ xb: CGFloat) -> DelCirculo? {
+        guard let c = m.circulos, let f = a.fila, !f.barra, f.centros.indices.contains(c.ahora - 1) else { return nil }
         let k = a.circulos.k
-        return (a.circulos.x + f.centros[c.ahora - 1] * k - (xb + a.lado / 2), a.circulos.y + 12 * k - (a.yDelBoton + a.lado / 2), f.lado * k)
+        return DelCirculo(dx: a.circulos.x + f.centros[c.ahora - 1] * k - (xb + a.lado / 2), dy: a.circulos.y + 12 * k - (a.yDelBoton + a.lado / 2),
+                          lado: f.lado * k, anillo: f.anillo * k, regresa: estado.superserie == true)
     }
 
     private func etiqueta(_ t: String, _ deMas: Double?) -> some View {
@@ -827,6 +888,13 @@ private struct TarjetaDeEntreno: View {
         } else {
             dibujo
         }
+    }
+}
+
+/// Al cambiar el alto, el iPhone movía cada pieza desde el centro: el contenido subía y bajaba. Con `geometryGroup` se queda pegado arriba (visto en el iPhone simulado, 25 dic 2026).
+private struct PegadoArriba: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 17.0, *) { content.geometryGroup() } else { content }
     }
 }
 
@@ -947,7 +1015,7 @@ struct EntrenoLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: EntrenoAtributos.self) { contexto in
             VistaBloqueada(estado: contexto.state, nombre: contexto.attributes.nombre, vieja: contexto.isStale)
-                .activityBackgroundTint(contexto.state.estado != nil ? colorDeEntreno(contexto.state, vieja: contexto.isStale)
+                .activityBackgroundTint(contexto.state.estado != nil ? comoFondoDelSistema(colorDeEntreno(contexto.state, vieja: contexto.isStale))
                     : (contexto.state.distancia != nil ? negroDeTarjeta : Color(red: 0.07, green: 0.08, blue: 0.11)))
         } dynamicIsland: { contexto in
             let e = contexto.state
@@ -994,4 +1062,13 @@ struct EntrenoLiveActivity: Widget {
             }
         }
     }
+}
+
+/// Mientras la tarjeta se encoge, abajo se ve un instante el fondo que pinta el iPhone. Desde iOS 26 lo pinta con un velo blanco (7 % medido): sin esto se ve una franja más clara.
+private func comoFondoDelSistema(_ c: Color) -> Color {
+    guard #available(iOS 26.0, *) else { return c }
+    var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+    guard UIColor(c).getRed(&r, green: &g, blue: &b, alpha: &a) else { return c }
+    let sin = { (v: CGFloat) in Double(max(0, (v - 0.07) / 0.93)) }
+    return Color(red: sin(r), green: sin(g), blue: sin(b))
 }

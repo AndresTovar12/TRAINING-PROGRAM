@@ -1,4 +1,4 @@
-/* Una pantalla bloqueada, unos avisos y una vibración de mentira: con esto el Swift de la tarjeta corre en una Mac sin Xcode.
+/* Una pantalla bloqueada, y unos avisos de mentira: con esto el Swift de la tarjeta corre en una Mac sin Xcode.
    Lo usan `prueba-tarjeta-seguir.mjs` (los toques) y `dibuja-tarjeta.mjs` (cómo se ve). */
 import Foundation
 import AppIntents
@@ -29,4 +29,3 @@ public final class UNUserNotificationCenter {
     public func add(_ p: UNNotificationRequest) { puestos.append(p.id) }
     public func removePendingNotificationRequests(withIdentifiers ids: [String]) { puestos.removeAll { ids.contains($0) } }
 }
-public class UIImpactFeedbackGenerator { public enum Estilo { case rigid }; public static var veces = 0; public init(style: Estilo) {}; public func impactOccurred() { Self.veces += 1 } }
