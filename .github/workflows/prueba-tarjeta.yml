@@ -3,19 +3,19 @@
 name: Grabar la tarjeta en un iPhone simulado
 on:
   push:
-    branches: [prueba-tarjeta]
+    branches: [prueba-tarjeta-2]
 permissions:
   contents: write
 concurrency:
-  group: prueba-tarjeta
+  group: prueba-tarjeta-2
   cancel-in-progress: true
 jobs:
   graba:
-    runs-on: macos-26
+    runs-on: macos-15
     strategy:
       fail-fast: false
       matrix:
-        cual: [seis2]
+        cual: [formas4]
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
