@@ -57,6 +57,26 @@ const sorteo = (alfabeto: string, n: number) => {
 }
 const generaContrasena = () => `${sorteo(LETRAS, 4)}-${sorteo(DIGITOS, 4)}${sorteo(LETRAS, 2)}`
 
+/** El permiso que se le da a una IA (conector) trae `client_id`; la sesión de la app, no. El token ya lo comprobó Supabase Auth. */
+function esPermisoDeIA(token: string): boolean {
+  try { return !!JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).client_id } catch { return false }
+}
+const SOLO_EN_LA_APP = 'Esto solo se puede hacer desde la app de Training Lab.'
+
+/** Desde dónde llega: el permiso de una IA trae `client_id`; la app del iPhone, su propio origen. */
+function desdeDonde(token: string, origin: string | null): 'conector' | 'app' | 'web' {
+  if (esPermisoDeIA(token)) return 'conector'
+  return origin?.startsWith('capacitor://') ? 'app' : 'web'
+}
+/** Lo deja en el registro de actividad. Si no se puede, la acción sigue y el fallo queda en los registros del servidor. */
+// deno-lint-ignore no-explicit-any
+async function anotaActividad(bd: any, datos: Record<string, unknown>) {
+  try {
+    const { error } = await bd.rpc('anota_actividad', datos)
+    if (error) console.error('registro_de_actividad:', error.message)
+  } catch (e) { console.error('registro_de_actividad:', e instanceof Error ? e.message : e) }
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get('Origin')
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(origin) })
@@ -68,6 +88,7 @@ Deno.serve(async (req) => {
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { autoRefreshToken: false, persistSession: false } })
   const { data: sesion, error: errAuth } = await admin.auth.getUser(token)
   if (errAuth || !sesion?.user) return json({ error: 'El servidor no reconoció tu sesión. Vuelve a entrar e inténtalo otra vez.' }, 401, origin)
+  if (esPermisoDeIA(token)) return json({ error: SOLO_EN_LA_APP }, 403, origin)
   const quienPide = sesion.user.id
 
   // Candado 1: solo el dueño.
@@ -99,6 +120,8 @@ Deno.serve(async (req) => {
     console.error('updateUserById falló:', errPon.message)
     return json({ error: `No se pudo poner la contraseña nueva: ${errPon.message}` }, 400, origin)
   }
+
+  await anotaActividad(admin, { p_quien: quienPide, p_accion: 'restablecer_contrasena', p_a_quien: objetivo, p_desde: desdeDonde(token, origin) })
 
   // Una cuenta de prueba (usuario zz_…) guarda la nueva a la vista del dueño; una real, NUNCA.
   let guardada = false

@@ -92,18 +92,26 @@ function ipDe(req: Request): string {
   if (cf) return cf
   return (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'sin-ip'
 }
+/* El lugar se APARTA antes de mirar la contraseña y se devuelve si no fue un fallo (26 dic 2026): antes, muchos intentos a la vez leían la misma cuenta y pasaban todos. */
 // deno-lint-ignore no-explicit-any
-async function fallosEn(bd: any, ambito: string, clave: string): Promise<number> {
-  const desde = new Date(Date.now() - VENTANA_FALLOS_S * 1000).toISOString()
-  const { count, error } = await bd.from('frenos_de_uso').select('id', { count: 'exact', head: true }).eq('ambito', ambito).eq('clave', clave).gte('creado_en', desde)
-  if (error) { console.error('frenos_de_uso (contar):', error.message); return 0 }
-  return count ?? 0
+async function apartaIntento(bd: any, idMin: string, ip: string): Promise<{ ok: boolean; ids: number[] }> {
+  const uso = (ambito: string, clave: string, limite: number) => ({ ambito, clave, limite, segundos: VENTANA_FALLOS_S })
+  try {
+    const { data, error } = await bd.rpc('aparta_usos', { p_usos: [uso('login_id_ip', `${idMin}|${ip}`, 8), uso('login_ip', ip, 60), uso('login_id', idMin, 40)] })
+    if (error) console.error('frenos_de_uso (apartar):', error.message)
+    return { ok: data?.ok !== false, ids: data?.ids ?? [] }
+  } catch (e) {
+    console.error('frenos_de_uso (apartar):', e instanceof Error ? e.message : e)
+    return { ok: true, ids: [] }
+  }
 }
 // deno-lint-ignore no-explicit-any
-async function anotaFallo(bd: any, claves: [string, string][]) {
-  const { error } = await bd.from('frenos_de_uso').insert(claves.map(([ambito, clave]) => ({ ambito, clave })))
-  if (error) console.error('frenos_de_uso (anotar):', error.message)
-  if (Math.random() < 0.02) await bd.from('frenos_de_uso').delete().lt('creado_en', new Date(Date.now() - 24 * 3600 * 1000).toISOString())
+async function sueltaIntento(bd: any, ids: number[]) {
+  if (!ids.length) return
+  try {
+    const { error } = await bd.rpc('suelta_usos', { p_ids: ids })
+    if (error) console.error('frenos_de_uso (soltar):', error.message)
+  } catch (e) { console.error('frenos_de_uso (soltar):', e instanceof Error ? e.message : e) }
 }
 
 Deno.serve(async (req) => {
@@ -143,8 +151,8 @@ Deno.serve(async (req) => {
   const frenos = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } })
   const ip = ipDe(req)
   const idMin = identificador.toLowerCase().slice(0, 120)
-  const [fIdIp, fIp, fId] = await Promise.all([fallosEn(frenos, 'login_id_ip', `${idMin}|${ip}`), fallosEn(frenos, 'login_ip', ip), fallosEn(frenos, 'login_id', idMin)])
-  if (fIdIp >= 8 || fIp >= 60 || fId >= 40) return json({ error: BLOQUEADO }, 429, origin)
+  const lugar = await apartaIntento(frenos, idMin, ip)
+  if (!lugar.ok) return json({ error: BLOQUEADO }, 429, origin)
 
   // 1. Usuario → correo. Con permisos de servicio, y el correo se queda aquí.
   let email = identificador
@@ -155,14 +163,11 @@ Deno.serve(async (req) => {
 
     if (error) {
       console.error('no se pudo resolver el usuario:', error.message)
-
+      await sueltaIntento(frenos, lugar.ids)
       return json({ error: SERVIDOR }, 500, origin)
     }
 
-    if (!data) {
-      await anotaFallo(frenos, [['login_id_ip', `${idMin}|${ip}`], ['login_ip', ip], ['login_id', idMin]])
-      return json({ error: INCORRECTO }, 400, origin)
-    }
+    if (!data) return json({ error: INCORRECTO }, 400, origin) // el lugar apartado se queda: cuenta como fallo
 
     email = String(data)
   }
@@ -184,6 +189,8 @@ Deno.serve(async (req) => {
     signal: AbortSignal.timeout(10_000),
   }).catch(() => null)
 
+  // Solo una contraseña equivocada cuenta como fallo. Si entró, o si el que falló fue el servidor, el lugar se devuelve.
+  if (!r || r.ok || r.status === 429 || r.status >= 500) await sueltaIntento(frenos, lugar.ids)
   if (!r) return json({ error: SERVIDOR }, 502, origin)
 
   if (!r.ok) {
@@ -194,7 +201,6 @@ Deno.serve(async (req) => {
 
     if (r.status >= 500) return json({ error: SERVIDOR }, 502, origin)
 
-    await anotaFallo(frenos, [['login_id_ip', `${idMin}|${ip}`], ['login_ip', ip], ['login_id', idMin]])
     return json({ error: INCORRECTO }, 400, origin)
   }
 

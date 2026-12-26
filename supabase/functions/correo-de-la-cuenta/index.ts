@@ -12,7 +12,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2'
  *   { accion: 'pedir', correo, contrasena? }  → manda el código al correo nuevo (vale 15 minutos, 5 intentos).
  *   { accion: 'confirmar', codigo }           → si coincide, el correo queda puesto.
  *
- * El código no se guarda: se guarda su huella (SHA-256), en `codigos_de_correo`, que solo ve esta función.
+ * El código no se guarda: se guarda su huella (HMAC con la llave de servicio), en `codigos_de_correo`, que solo ve esta función.
  *
  * CORREO SALIENTE: hoy por la API de Resend (la llave en el secreto `RESEND_API_KEY`, o `SMTP_PASSWORD`, que es la misma).
  * Para cambiar de proveedor (Amazon SES al crecer) se cambia SOLO `enviarCorreo`. Ver docs/correos.md.
@@ -67,9 +67,43 @@ const VIGENCIA_MIN = 15
 const MAX_INTENTOS = 5
 const ESPERA_SEG = 60
 
+// Topes de envío: por cuenta y por conexión.
+const TOPE_POR_CUENTA_AL_DIA = 10
+const TOPE_POR_CONEXION_AL_DIA = 30
+
+/** Huella con la llave de servicio, atada a la cuenta y al correo: sin la llave no se puede calcular. Lleva marca: un código guardado con la forma anterior se reconoce y se pide otro. */
+const MARCA = 'v2:'
 async function huella(texto: string): Promise<string> {
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto))
-  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  return MARCA + Array.from(new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(texto))), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+// Comparación que no se detiene en la primera letra distinta.
+function iguales(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  let r = 0
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return r === 0
+}
+
+// La IP sale de `cf-connecting-ip`: la pone Cloudflare y el cliente no la puede cambiar (ver `signup`).
+function ipDe(req: Request): string {
+  const cf = (req.headers.get('cf-connecting-ip') ?? '').trim()
+  if (cf) return cf
+  return (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'sin-ip'
+}
+
+/** Un freno que, si el libro de frenos falla, NO deja pasar: aquí cada paso manda un correo. */
+// deno-lint-ignore no-explicit-any
+async function pasanLosFrenos(bd: any, usos: { ambito: string; clave: string; limite: number; segundos: number }[]): Promise<boolean> {
+  try {
+    const { data, error } = await bd.rpc('aparta_usos', { p_usos: usos })
+    if (error) console.error('frenos_de_uso:', error.message)
+    return data?.ok === true
+  } catch (e) {
+    console.error('frenos_de_uso:', e instanceof Error ? e.message : e)
+    return false
+  }
 }
 
 function codigoAlAzar(): string {
@@ -143,6 +177,12 @@ async function cierraLaSesionDeLaPrueba(urlSb: string, prueba: Response) {
   } catch { /* se queda como estaba */ }
 }
 
+/** El permiso que se le da a una IA (conector) trae `client_id`; la sesión de la app, no. El token ya lo comprobó Supabase Auth. */
+function esPermisoDeIA(token: string): boolean {
+  try { return !!JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).client_id } catch { return false }
+}
+const SOLO_EN_LA_APP = 'Esto solo se puede hacer desde la app de Training Lab.'
+
 Deno.serve(async (req) => {
   const origin = req.headers.get('Origin')
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(origin) })
@@ -156,6 +196,7 @@ Deno.serve(async (req) => {
   const { data: sesion, error: errSesion } = await admin.auth.getUser(token)
   const usuario = sesion?.user
   if (errSesion || !usuario) return json({ error: 'Tu sesión expiró. Vuelve a entrar.' }, 401, origin)
+  if (esPermisoDeIA(token)) return json({ error: SOLO_EN_LA_APP }, 403, origin)
 
   let p: { accion?: string; correo?: string; contrasena?: string; codigo?: string }
   try { p = await req.json() } catch { return json({ error: 'JSON inválido' }, 400, origin) }
@@ -202,9 +243,14 @@ Deno.serve(async (req) => {
       return json({ error: previo?.correo === correo ? 'Ya te mandamos un código hace poco. Espera un minuto para pedir otro.' : 'Espera unos segundos para mandarlo a otro correo.' }, 429, origin)
     }
 
+    if (!(await pasanLosFrenos(admin, [
+      { ambito: 'correo_cuenta', clave: usuario.id, limite: TOPE_POR_CUENTA_AL_DIA, segundos: 86400 },
+      { ambito: 'correo_cuenta_ip', clave: (await huella(`ip:${ipDe(req)}`)).slice(0, 35), limite: TOPE_POR_CONEXION_AL_DIA, segundos: 86400 },
+    ]))) return json({ error: 'Ya pediste muchos códigos hoy. Inténtalo mañana.', codigo: 'MUCHOS_INTENTOS' }, 429, origin)
+
     const codigo = codigoAlAzar()
     const { error: errGuarda } = await admin.from('codigos_de_correo').upsert({
-      user_id: usuario.id, correo, codigo_hash: await huella(`${usuario.id}:${codigo}`),
+      user_id: usuario.id, correo, codigo_hash: await huella(`codigo:${usuario.id}:${correo}:${codigo}`),
       expira_en: new Date(Date.now() + VIGENCIA_MIN * 60_000).toISOString(), intentos: 0, creado_en: new Date().toISOString(),
     })
     if (errGuarda) return json({ error: 'No se pudo preparar el código. Inténtalo de nuevo.' }, 500, origin)
@@ -224,35 +270,39 @@ Deno.serve(async (req) => {
   if (p.accion === 'confirmar') {
     const codigo = String(p.codigo ?? '').replace(/\D/g, '')
     if (codigo.length !== 6) return json({ error: 'El código tiene 6 números.' }, 400, origin)
-    const { data: fila } = await admin.from('codigos_de_correo').select('*').eq('user_id', usuario.id).maybeSingle()
-    if (!fila || new Date(fila.expira_en).getTime() < Date.now()) {
-      if (fila) await admin.from('codigos_de_correo').delete().eq('user_id', usuario.id)
+    // El intento se gasta ANTES de comparar, en un solo paso (`gasta_intento_de_correo`): con 50 códigos a la vez solo se comparan 5.
+    const { data: gastado, error: errGasto } = await admin.rpc('gasta_intento_de_correo', { p_cuenta: usuario.id })
+    if (errGasto) { console.error('gasta_intento_de_correo:', errGasto.message); return json({ error: 'No se pudo confirmar. Inténtalo de nuevo.' }, 500, origin) }
+    const fila = gastado?.[0]
+    // Sin fila (vencido, o con los 5 intentos gastados) o guardado con la forma anterior: hace falta otro. El borrado lleva su condición: un código recién pedido no se toca.
+    if (!fila) {
+      const { data: agotado } = await admin.from('codigos_de_correo').delete().eq('user_id', usuario.id).gte('intentos', MAX_INTENTOS).select('user_id')
+      return json({ error: agotado?.length ? 'Demasiados intentos. Pide otro código.' : 'El código ya venció. Pide otro.', codigo: 'VENCIDO' }, 400, origin)
+    }
+    if (!String(fila.codigo_hash).startsWith(MARCA)) {
+      await admin.from('codigos_de_correo').delete().eq('user_id', usuario.id).eq('codigo_hash', fila.codigo_hash)
       return json({ error: 'El código ya venció. Pide otro.', codigo: 'VENCIDO' }, 400, origin)
     }
-    if (fila.intentos >= MAX_INTENTOS) {
-      await admin.from('codigos_de_correo').delete().eq('user_id', usuario.id)
-      return json({ error: 'Demasiados intentos. Pide otro código.', codigo: 'VENCIDO' }, 400, origin)
-    }
-    if (await huella(`${usuario.id}:${codigo}`) !== fila.codigo_hash) {
-      await admin.from('codigos_de_correo').update({ intentos: fila.intentos + 1 }).eq('user_id', usuario.id)
-      const quedan = MAX_INTENTOS - fila.intentos - 1
+    if (!iguales(await huella(`codigo:${usuario.id}:${fila.correo}:${codigo}`), String(fila.codigo_hash))) {
+      const quedan = MAX_INTENTOS - fila.intentos
       return json({ error: quedan > 0 ? `Código incorrecto. Te quedan ${quedan} intento${quedan === 1 ? '' : 's'}.` : 'Código incorrecto. Pide otro.' }, 400, origin)
     }
+    // Código bueno: se gasta AQUÍ. De dos peticiones a la vez, solo una lo encuentra.
+    const { data: gastada } = await admin.from('codigos_de_correo').delete().eq('user_id', usuario.id).eq('codigo_hash', fila.codigo_hash).select('user_id')
+    if (!gastada?.length) return json({ error: 'El código ya venció. Pide otro.', codigo: 'VENCIDO' }, 400, origin)
 
     // Por si otra cuenta lo tomó mientras tanto.
     const { data: ocupado } = await admin.rpc('usuario_por_correo', { p_correo: fila.correo })
     if (Array.isArray(ocupado) && ocupado.length && ocupado[0].id !== usuario.id) {
-      await admin.from('codigos_de_correo').delete().eq('user_id', usuario.id)
       return json({ error: 'Ese correo ya lo usa otra cuenta.' }, 409, origin)
     }
 
     const { error: errAuth } = await admin.auth.admin.updateUserById(usuario.id, { email: fila.correo, email_confirm: true })
     if (errAuth) {
       console.error('updateUserById falló:', errAuth.message)
-      return json({ error: 'No se pudo guardar el correo. Inténtalo de nuevo.' }, 500, origin)
+      return json({ error: 'No se pudo guardar el correo. Pide otro código.' }, 500, origin)
     }
     await admin.from('profiles').update({ email: fila.correo }).eq('id', usuario.id)
-    await admin.from('codigos_de_correo').delete().eq('user_id', usuario.id)
     return json({ ok: true, correo: fila.correo }, 200, origin)
   }
 

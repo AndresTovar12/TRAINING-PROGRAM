@@ -101,15 +101,10 @@ function ipDe(req: Request): string {
 // deno-lint-ignore no-explicit-any
 async function pasaElFreno(bd: any, ambito: string, clave: string, limite: number, segundos = 3600): Promise<boolean> {
   try {
-    const desde = new Date(Date.now() - segundos * 1000).toISOString()
-    const { count, error } = await bd.from('frenos_de_uso').select('id', { count: 'exact', head: true }).eq('ambito', ambito).eq('clave', clave).gte('creado_en', desde)
-    if (error) { console.error('frenos_de_uso (contar):', error.message); return true }
-    if ((count ?? 0) >= limite) return false
-    const { error: errInsert } = await bd.from('frenos_de_uso').insert({ ambito, clave })
-    if (errInsert) console.error('frenos_de_uso (anotar):', errInsert.message)
-    // De vez en cuando se tiran las filas de hace mas de un dia, para que el libro no crezca sin fin.
-    if (Math.random() < 0.02) await bd.from('frenos_de_uso').delete().lt('creado_en', new Date(Date.now() - 24 * 3600 * 1000).toISOString())
-    return true
+    // Cuenta y anota en un solo paso, con candado por clave (26 dic 2026): antes, muchas peticiones a la vez leían la misma cuenta y pasaban todas.
+    const { data, error } = await bd.rpc('aparta_usos', { p_usos: [{ ambito, clave, limite, segundos }] })
+    if (error) { console.error('frenos_de_uso:', error.message); return true }
+    return data?.ok !== false
   } catch (e) {
     console.error('frenos_de_uso:', e instanceof Error ? e.message : e)
     return true
@@ -137,6 +132,25 @@ async function fichaDelCorreo(admin: any, correo: string, ficha: string): Promis
   if (!iguales(await hmac(`ficha:${correo}:${ficha}`), String(f.ficha_hash))) return 'no'
   if (Date.now() - new Date(f.verificado_en).getTime() > VIGENCIA_FICHA_MS) return 'vencida'
   return 'ok'
+}
+
+/** El permiso que se le da a una IA (conector) trae `client_id`; la sesión de la app, no. El token ya lo comprobó Supabase Auth. */
+function esPermisoDeIA(token: string): boolean {
+  try { return !!JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).client_id } catch { return false }
+}
+
+/** Desde dónde llega: el permiso de una IA trae `client_id`; la app del iPhone, su propio origen. */
+function desdeDonde(token: string, origin: string | null): 'conector' | 'app' | 'web' {
+  if (esPermisoDeIA(token)) return 'conector'
+  return origin?.startsWith('capacitor://') ? 'app' : 'web'
+}
+/** Lo deja en el registro de actividad. Si no se puede, la acción sigue y el fallo queda en los registros del servidor. */
+// deno-lint-ignore no-explicit-any
+async function anotaActividad(bd: any, datos: Record<string, unknown>) {
+  try {
+    const { error } = await bd.rpc('anota_actividad', datos)
+    if (error) console.error('registro_de_actividad:', error.message)
+  } catch (e) { console.error('registro_de_actividad:', e instanceof Error ? e.message : e) }
 }
 
 Deno.serve(async (req) => {
@@ -384,6 +398,10 @@ Deno.serve(async (req) => {
   if (correoVerificado) {
     const { error: errGasta } = await admin.from('codigos_previos').update({ usado_en: new Date().toISOString(), ficha_hash: null }).eq('correo', email)
     if (errGasta) console.error('codigos_previos (gastar la ficha):', errGasta.message)
+  }
+
+  if (dueno && isCoach && userId) {
+    await anotaActividad(admin, { p_quien: dueno, p_accion: 'crear_coach', p_a_quien: userId, p_a_quien_nombre: fullName || username, p_desde: desdeDonde(portador, origin) })
   }
 
   return json({ ok: true, user_id: userId, email, role, coach_id: coachId, correo_pendiente: null }, 200, origin)
