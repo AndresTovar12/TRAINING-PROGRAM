@@ -3,11 +3,11 @@
 name: Grabar la tarjeta en un iPhone simulado
 on:
   push:
-    branches: [prueba-tarjeta-2]
+    branches: [prueba-tarjeta]
 permissions:
   contents: write
 concurrency:
-  group: prueba-tarjeta-2
+  group: prueba-tarjeta
   cancel-in-progress: true
 jobs:
   graba:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cual: [formas2]
+        cual: [lenta2]
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
