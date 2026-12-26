@@ -496,6 +496,15 @@ Diseño aprobado: https://claude.ai/artifact/KrEoTB2rQiAYm1JbdSCRk7 (doce moment
 
 **`TarjetaNativa.atiende`:** anota, cambia la tarjeta y al final mueve los avisos. Antes de un descanso o del final espera a los 0.3 s del toque; antes de otra serie, no. Un toque dentro de 0.7 s del cambio anterior no cuenta (el botón nuevo sale en el mismo lugar). Si la página manda lo mismo (`dicenLoMismo`, horas con menos de 1 s de diferencia), solo se guarda la cola.
 
-**Vibración.** En el iPhone, `UIImpactFeedbackGenerator` y nada en su lugar si iOS no la permite con la app dormida. En el reloj, un `.click` al marcar, solo con «Teléfono y reloj» (`conReloj`).
+**Biseries, triseries y circuitos** (arreglos del 25 dic, movimiento en https://claude.ai/artifact/NpECbHwNzyRB5dLUaaBLVm). `grupo` y `nombresDelGrupo` dicen a qué set pertenece; `luego` es el renglón de abajo, que ahí sale siempre («Luego: descanso», «Luego: fin del entreno»). La tarjeta mide 160 en todo el grupo. Los círculos cuentan vueltas; con cada ✓ el de la vuelta se llena con un latido y, si faltan ejercicios, regresa a su anillo.
+
+**Lo que cambia de texto** va en `Pasa` (`.id` + `.transition` + `.animation(_:value:)` en la vista): lo viejo se va de golpe y lo nuevo entra desde la derecha. Se probó `.push(from:)`, que también saca lo viejo por la izquierda, y a veces el iPhone no animaba lo que entra: los dos nombres quedaban encimados. Se graba en el iPhone simulado con la pantalla bloqueada; en la Mac no se ve. Lo que enseñó (25 dic):
+
+- **Nada que mueva la tarjeta puede depender de `isLuminanceReduced`.** El iPhone guarda la tarjeta clara y la atenuada, y usaba las transiciones de la atenuada: los nombres se desvanecían encimados. Atenuado, el sistema ya no anima nada.
+- **Ninguna transición lleva su propia `.animation`.** Lo que entraba así al volver de un descanso dejaba sin movimiento los cambios siguientes. La animación va en la vista, con `value:`.
+- **El alto cambia de golpe** (`.animation(nil, value: momento)` después del `.frame` de la raíz). Si no, iOS lo anima centrado: el contenido brinca y abajo asoma una franja. El contenido va en `geometryGroup` (iOS 17) para quedarse pegado arriba, y si cambia el alto el color cambia de golpe.
+- **`activityBackgroundTint` se ve un poco más claro en iOS 26** (el sistema le pone un velo blanco cerca del 7 %). `comoFondoDelSistema` lo compensa.
+
+**Vibración.** En el iPhone no hay: se probó `UIImpactFeedbackGenerator` y con el teléfono bloqueado no se siente. En el reloj, un `.click` al marcar, solo con «Teléfono y reloj» (`conReloj`).
 
 Pruebas: `prueba-tarjeta-en-vivo` (datos) y `prueba-tarjeta-seguir` (el Swift de los botones, de la primera serie al final).
