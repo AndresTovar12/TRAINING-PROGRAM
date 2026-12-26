@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import notify
 import ActivityKit
 
 /// Una app de mentira que solo pone la tarjeta del entreno, para grabarla en un iPhone simulado.
@@ -20,14 +21,21 @@ struct Prueba: App {
                     texto = "lista"
                 } catch { texto = "error \(error)" }
                 if ProcessInfo.processInfo.environment["SOLA"] == "1" {
-                    // Sin toques: el mismo código que corre el botón, con la pantalla ya bloqueada.
+                    // Sin toques: el mismo código que corre el botón. Avanza cuando la prueba ya ve la tarjeta y lo pide.
                     let tarea = UIApplication.shared.beginBackgroundTask()
-                    try? await Task.sleep(nanoseconds: 9_000_000_000)
-                    for _ in 0..<15 {
+                    var visto: UInt64 = 0
+                    var ficha: Int32 = 0
+                    notify_register_check("mx.prueba.paso", &ficha)
+                    notify_get_state(ficha, &visto)
+                    for _ in 0..<1200 {
+                        try? await Task.sleep(nanoseconds: 100_000_000)
+                        var ahora: UInt64 = 0
+                        notify_get_state(ficha, &ahora)
+                        if ahora == visto { continue }
+                        visto = ahora
                         guard let e = Activity<EntrenoAtributos>.activities.first(where: { $0.activityState == .active })?.content.state, let clave = e.clave else { break }
                         await TarjetaNativa.atiende(e.estado == "descanso" ? "empezarYa" : "serieHecha", clave: clave)
                         NSLog("SOLA %@ TARDO %.1f ms", clave, TarjetaNativa.tardo)
-                        try? await Task.sleep(nanoseconds: UInt64(ProcessInfo.processInfo.environment["PAUSA"] ?? "1500")! * 1_000_000)
                     }
                     UIApplication.shared.endBackgroundTask(tarea)
                     return

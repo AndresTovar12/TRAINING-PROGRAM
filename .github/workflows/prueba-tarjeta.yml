@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cual: [formas3]
+        cual: [seis]
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4

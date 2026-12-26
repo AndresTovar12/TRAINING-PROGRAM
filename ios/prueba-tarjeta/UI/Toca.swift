@@ -1,5 +1,6 @@
 import XCTest
 import UIKit
+import notify
 
 final class Toca: XCTestCase {
     func testSola() throws {
@@ -7,8 +8,17 @@ final class Toca: XCTestCase {
         app.launchEnvironment["SOLA"] = "1"
         app.launchEnvironment["PAUSA"] = "3200"
         let casa = bloquea(app)
-        _ = casa
-        sleep(58)
+        let texto = casa.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "Back Squat")).firstMatch
+        for vez in 0..<4 where !texto.waitForExistence(timeout: 10) { NSLog("NO SE VE %d", vez); XCUIDevice.shared.press(.home) }
+        NSLog("SE VE %d", texto.exists ? 1 : 0)
+        sleep(3)
+        var ficha: Int32 = 0
+        notify_register_check("mx.prueba.paso", &ficha)
+        for vez in 1...15 {
+            notify_set_state(ficha, UInt64(vez) + 1000)
+            notify_post("mx.prueba.paso")
+            usleep(3_000_000)
+        }
     }
 
     private func bloquea(_ app: XCUIApplication) -> XCUIApplication {
