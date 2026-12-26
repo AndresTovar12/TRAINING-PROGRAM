@@ -1,5 +1,4 @@
 import { supabase } from '@/lib/supabase';
-import { COLUMNAS_PERFIL } from '@/lib/perfilColumnas';
 
 /* LUGARES PARA AGREGAR ATLETAS, contra la base (14 oct 2026; ver `lib/limiteDeAtletas.js`). */
 
@@ -77,17 +76,27 @@ export async function ajustesDeMonetizacion() {
   };
 }
 
+/** Los poderes de un profesional tal como nacen. */
+const DE_FABRICA = { limite_atletas: null, comision_especial: null, vitrina_suspendida: false };
+
+/** Los poderes de un profesional. La base solo contesta al dueño y a ese mismo profesional; sin fila, son los de fábrica. */
+export async function leePoderes(profesionalId) {
+  const { data, error } = await supabase.from('poderes_del_profesional').select('limite_atletas, comision_especial, vitrina_suspendida').eq('profesional_id', profesionalId).maybeSingle();
+  if (error) throw error;
+  return data ?? DE_FABRICA;
+}
+
 /**
  * Los tres poderes que solo tiene el dueño sobre un profesional:
  *  - `limite_atletas`: `null` = el de fábrica, `-1` = sin tope, un número = ese tope.
  *  - `comision_especial`: `null` = la normal de la app, un número = ese porcentaje.
  *  - `vitrina_suspendida`: la tienda del profesional deja de verse y de vender.
- * Un profesional no puede cambiarse estos campos (los cuida `guardar_campos_de_poder`).
+ * No van en el perfil porque sus atletas pueden leerlo (26 dic 2026). La base revisa que quien guarda sea el dueño.
  */
 export async function guardaPoderes(profesionalId, parche) {
   const permitido = {};
-  for (const k of ['limite_atletas', 'comision_especial', 'vitrina_suspendida']) if (k in parche) permitido[k] = parche[k];
-  const { data, error } = await supabase.from('profiles').update(permitido).eq('id', profesionalId).select(COLUMNAS_PERFIL).single();
+  for (const k of Object.keys(DE_FABRICA)) if (k in parche) permitido[k] = parche[k];
+  const { data, error } = await supabase.rpc('guarda_poderes', { p_profesional: profesionalId, p_parche: permitido });
   if (error) throw error;
   return data;
 }

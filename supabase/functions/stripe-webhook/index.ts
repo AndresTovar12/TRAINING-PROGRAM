@@ -102,10 +102,12 @@ async function registraPago(c: Obj, { bruto, cobro, factura, tipo = 'venta' }: {
     if (errSin && errSin.code !== '23505') throw errSin
     return
   }
-  const { data: coach, error: errCoach } = await bd.from('profiles').select('is_owner, comision_especial').eq('id', c.coach_id).maybeSingle()
+  const { data: coach, error: errCoach } = await bd.from('profiles').select('is_owner').eq('id', c.coach_id).maybeSingle()
   if (errCoach) throw errCoach
+  const { data: poderes, error: errPoderes } = await bd.from('poderes_del_profesional').select('comision_especial').eq('profesional_id', c.coach_id).maybeSingle()
+  if (errPoderes) throw errPoderes
   const esDueno = !!coach?.is_owner
-  const r = repartoDeUnCobro({ bruto, tasa: tasaDeComision({ esDueno, comisionEspecial: coach?.comision_especial }) })
+  const r = repartoDeUnCobro({ bruto, tasa: tasaDeComision({ esDueno, comisionEspecial: poderes?.comision_especial }) })
   let transferencia: string | null = null
   let listoEstimado: string | null = null
   if (!esDueno && r.parte_coach_centavos > 0 && cobro) {

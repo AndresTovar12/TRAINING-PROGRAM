@@ -37,6 +37,14 @@ Andrés las llama «TL Completa» y «Training Lab». Usa **esas mismas palabras
 - `scripts/revisa-sin-cobros.mjs` y un candado en los dos armados detienen la subida si algo de cobro se cuela.
 - `compra_apple` no se prende. `ventas_abiertas` lo mueve la etapa; nadie lo cambia a mano.
 
+## Regla de lectura (26 dic 2026, para siempre)
+
+**Una cuenta solo puede leer de la base y del servidor lo que esa misma cuenta puede ver en las pantallas de la app.** Vale para las dos apps, la web, las funciones y el conector.
+
+- Tabla, vista o función nueva: nace cerrada, con una regla que revise quién pregunta. `scripts/prueba-tablas-abiertas.mjs` (en `npm run pruebas`) falla si una queda abierta sin estar en su lista con el porqué.
+- Una columna que solo ve el dueño o su profesional NO va en una tabla que otros leen: va en su propia tabla (como `poderes_del_profesional`).
+- Un dato nuevo que haga aparecer un ejercicio en pantalla tiene que quedar en `claves_de_planes`; si no, el ejercicio sale vacío. El detalle está en `docs/seguridad.md`.
+
 ## Regla del servidor compartido (las dos apps usan el MISMO Supabase)
 
 Training Lab (la pública) puede ir semanas atrás de TL Completa, con atletas reales usándola. Por eso, desde el 17 dic 2026:

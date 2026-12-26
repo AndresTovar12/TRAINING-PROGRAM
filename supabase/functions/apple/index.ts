@@ -195,8 +195,11 @@ Deno.serve(async (req) => {
       if (yo.role !== 'user') return json({ error: 'Para comprar necesitas una cuenta de atleta.' }, 403)
       const usuario = String(p.usuario ?? '').toLowerCase().trim()
       const slug = String(p.slug ?? '').toLowerCase().trim()
-      const { data: coach } = await bd.from('profiles').select('id, full_name, is_active, vitrina_suspendida').eq('username', usuario).eq('role', 'admin').maybeSingle()
-      if (!coach || coach.is_active === false || coach.vitrina_suspendida) return json({ error: 'Este plan ya no está disponible.' }, 404)
+      const { data: coach } = await bd.from('profiles').select('id, full_name, is_active').eq('username', usuario).eq('role', 'admin').maybeSingle()
+      if (!coach || coach.is_active === false) return json({ error: 'Este plan ya no está disponible.' }, 404)
+      const { data: poderes, error: errPoderes } = await bd.from('poderes_del_profesional').select('vitrina_suspendida').eq('profesional_id', coach.id).maybeSingle()
+      if (errPoderes) throw errPoderes
+      if (poderes?.vitrina_suspendida) return json({ error: 'Este plan ya no está disponible.' }, 404)
       const { data: plan } = await bd.from('vitrina_planes').select('id, titulo, tipo, precio_mxn, version_n').eq('coach_id', coach.id).eq('slug', slug).eq('estado', 'publicado').maybeSingle()
       if (!plan || plan.tipo === 'personalizado') return json({ error: 'Este plan ya no está disponible.' }, 404)
       const producto = PRODUCTO[plan.tipo as 'pago_unico' | 'membresia']
