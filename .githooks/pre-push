@@ -1,0 +1,20 @@
+#!/bin/sh
+# Antes de subir: que en lo NUEVO no vaya ninguna contraseña ni llave (docs/seguridad.md). Nunca imprime el valor.
+# Se activa solo con `npm install` (core.hooksPath). Una falsa alarma se arregla en .gitleaks.toml.
+PATH="$PATH:$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin"
+if ! command -v gitleaks >/dev/null; then
+  echo "No se subió: falta gitleaks, que revisa que no vayan contraseñas. Instálalo con: brew install gitleaks" >&2
+  exit 1
+fi
+raiz=$(git rev-parse --show-toplevel)
+while read -r _ local _ remoto; do
+  case "$local" in *[!0]*) ;; *) continue ;; esac # borrar una rama no sube nada
+  rango="$local --not --remotes"
+  case "$remoto" in *[!0]*) git cat-file -e "$remoto^{commit}" 2>/dev/null && rango="$remoto..$local --not --remotes" ;; esac
+  reporte=$(mktemp)
+  if ! gitleaks git --log-opts="$rango" -c "$raiz/.gitleaks.toml" --redact=100 --no-banner --log-level error --report-format json --report-path "$reporte" "$raiz"; then
+    grep -E '"(RuleID|File|StartLine|Commit)"' "$reporte" >&2 # nunca el valor
+    echo "No se subió: hay una contraseña o llave en el archivo de arriba. Quítala también de los commits, no solo del archivo." >&2
+    exit 1
+  fi
+done

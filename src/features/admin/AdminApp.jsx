@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ponPantalla } from '@/lib/fallasDeLaApp';
 import TuCodigo from '@/features/admin/TuCodigo';
 import {
-  Users, Library, Shield, PanelLeftClose, PanelLeft, Eye, X, Sparkles, FolderOpen, MessageCircle, Store, FlaskConical, Coins, Menu, Flag, HardDrive,
+  Users, Library, Shield, PanelLeftClose, PanelLeft, Eye, X, Sparkles, FolderOpen, MessageCircle, Store, FlaskConical, Coins, Menu, Flag, HardDrive, History,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useMensajes } from '@/contexts/MensajesContext';
@@ -18,6 +18,7 @@ import CuentasDePrueba from '@/features/admin/CuentasDePrueba';
 import Monetizacion from '@/features/admin/Monetizacion';
 import ReportesDeMensajes from '@/features/admin/ReportesDeMensajes';
 import Almacenamiento from '@/features/admin/Almacenamiento';
+import RegistroDeActividad from '@/features/admin/RegistroDeActividad';
 import AvisosDelTelefono from '@/features/profile/AvisosDelTelefono';
 import MisPlanesPanel from '@/features/misplanes/MisPlanesPanel';
 import MiVitrina from '@/features/vitrina/MiVitrina';
@@ -121,6 +122,8 @@ export default function AdminApp({ onAbrirPerfil }) {
     ...(isMaster && !viendoComo ? [{ id: 'reportes', label: 'Reportes', icon: Flag }] : []),
     // Almacenamiento (22 dic 2026): los coaches con más de 10 GB de videos. Solo el dueño; el coach no se entera.
     ...(isMaster && !viendoComo ? [{ id: 'almacenamiento', label: 'Almacenamiento', icon: HardDrive }] : []),
+    // Registro de actividad (26 dic 2026): quién cambió qué en las cuentas y lo que se hizo con una IA. Solo el dueño.
+    ...(isMaster && !viendoComo ? [{ id: 'actividad', label: 'Registro de actividad', icon: History }] : []),
     // Monetización (14 oct 2026): la «Etapa» de los cobros, atletas gratis y paquetes de lugares. Solo el dueño y solo en la web: las dos apps no traen cobros.
     ...(conMonetizacion && !viendoComo ? [{ id: 'monetizacion', label: 'Monetización', icon: Coins }] : []),
     /* Conectar con la IA: en la compu vive aquí, en el menú lateral. En el
@@ -183,6 +186,7 @@ export default function AdminApp({ onAbrirPerfil }) {
       {tab === 'monetizacion' && conMonetizacion && !viendoComo && <Monetizacion />}
       {tab === 'reportes' && isMaster && !viendoComo && <ReportesDeMensajes />}
       {tab === 'almacenamiento' && isMaster && !viendoComo && <Almacenamiento key={avisoTocado} />}
+      {tab === 'actividad' && isMaster && !viendoComo && <RegistroDeActividad />}
       {tab === 'pruebas' && isMaster && !viendoComo && <CuentasDePrueba onVerComoCoach={entrarComo} onVerComoAtleta={entrarComoAtleta} />}
       {tab === 'ia' && isDesktop && !viendoComo && <ConectarIA />}
     </>
@@ -209,7 +213,7 @@ export default function AdminApp({ onAbrirPerfil }) {
      Reestructura visual (15 oct 2026), como «Coach · Teléfono» de las capturas de Andrés: arriba la banda azul con el saludo y la
      tarjeta blanca con el nombre de la sección; abajo la barra azul. Ya no hay pestañas que se deslizan de lado (Andrés: «medio confuso»).
      La barra lleva cinco como mucho: el coach ve Atletas · Mensajes · Ejercicios · Planes · Vitrina. El dueño tiene además lo de
-     administrar, así que su quinta es «Más» (Mi vitrina, Profesionales, Cuentas de prueba, Reportes, Almacenamiento, Monetización), como la de Ajustes del iPhone. */
+     administrar, así que su quinta es «Más» (Mi vitrina, Profesionales, Cuentas de prueba, Reportes, Almacenamiento, Registro de actividad, Monetización), como la de Ajustes del iPhone. */
   if (!isDesktop) {
     const CORTOS = { athletes: t('Atletas'), messages: 'Mensajes', exercises: 'Ejercicios', misplanes: 'Planes', vitrina: 'Vitrina' };
     const EN_BARRA = ['athletes', 'messages', 'exercises', 'misplanes', 'vitrina'];
