@@ -1,0 +1,60 @@
+Command line invocation:
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project ios/prueba-tarjeta/Prueba-altoa.xcodeproj -scheme Prueba -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /Users/runner/work/_temp/d-altoa "-only-testing:PruebaUI/Toca/testSola"
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+2026-12-26 03:40:15.863740+0000 PruebaUI-Runner[10382:33550] [Default] Running tests...
+2026-12-26 03:40:15.956956+0000 PruebaUI-Runner[10382:34199] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-26 03:40:16.001564+0000 PruebaUI-Runner[10382:34199] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-26 03:40:22.521.
+Test Suite 'PruebaUI.xctest' started at 2026-12-26 03:40:22.522.
+Test Suite 'Toca' started at 2026-12-26 03:40:22.522.
+Test Case '-[PruebaUI.Toca testSola]' started.
+    t =     0.00s Start Test at 2026-12-26 03:40:22.524
+    t =     0.58s Set Up
+    t =     0.59s Open mx.prueba.tarjeta
+    t =     0.59s     Launch mx.prueba.tarjeta
+    t =    11.40s         Setting up automation session
+    t =    11.45s         Wait for mx.prueba.tarjeta to idle
+    t =    13.12s Waiting 20.0s for "lista" StaticText to exist
+    t =    14.16s     Checking `Expect predicate `existsNoRetry == 1` for object "lista" StaticText`
+    t =    14.17s         Checking existence of `"lista" StaticText`
+    t =    16.26s Pressing lock button
+    t =    20.01s Pressing Home button
+    t =    23.92s Added attachment named 'Screenshot of main screen (ID 1).png'
+    t =    23.92s Checking existence of `"Allow" Button`
+    t =    85.22s Checking existence of `"Allow" Button` (retry 1)
+    t =    86.22s Checking existence of `"Always Allow" Button`
+    t =    87.69s Checking existence of `"Permitir" Button`
+    t =    87.97s Ignoring failure to get hierarchy for remote element in process 11232 (Error getting main window kAXErrorInvalidUIElement)
+    t =    87.97s Waiting 25.0s for Any (First Match) to exist
+    t =    88.98s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    88.98s         Checking existence of `Any (First Match)`
+    t =    89.16s Waiting 25.0s for Any (First Match) to exist
+    t =    90.22s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    90.23s         Checking existence of `Any (First Match)`
+    t =    90.47s Waiting 20.0s for Any (First Match) to exist
+    t =    91.52s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    91.52s         Checking existence of `Any (First Match)`
+    t =    91.83s Checking existence of `Any (First Match)`
+2026-12-26 03:41:54.546901+0000 PruebaUI-Runner[10382:33550] SE VE 1
+    t =   140.41s Tear Down
+Test Case '-[PruebaUI.Toca testSola]' passed (143.038 seconds).
+Test Suite 'Toca' passed at 2026-12-26 03:42:45.563.
+	 Executed 1 test, with 0 failures (0 unexpected) in 143.038 (143.041) seconds
+Test Suite 'PruebaUI.xctest' passed at 2026-12-26 03:42:45.565.
+	 Executed 1 test, with 0 failures (0 unexpected) in 143.038 (143.043) seconds
+Test Suite 'Selected tests' passed at 2026-12-26 03:42:45.566.
+	 Executed 1 test, with 0 failures (0 unexpected) in 143.038 (143.044) seconds
+2026-12-26 03:42:49.394 xcodebuild[9394:30585] [MT] IDETestOperationsObserverDebug: 178.588 elapsed -- Testing started completed.
+2026-12-26 03:42:49.394 xcodebuild[9394:30585] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-26 03:42:49.394 xcodebuild[9394:30585] [MT] IDETestOperationsObserverDebug: 178.588 sec, +178.588 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/_temp/d-altoa/Logs/Test/Test-Prueba-2026.12.26_03-39-43-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
