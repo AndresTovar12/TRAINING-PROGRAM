@@ -1,0 +1,58 @@
+Command line invocation:
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project ios/prueba-tarjeta/Prueba-lenta4.xcodeproj -scheme Prueba -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /Users/runner/work/_temp/d-lenta4 "-only-testing:PruebaUI/Toca/testSola"
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+2026-12-26 02:42:00.774743+0000 PruebaUI-Runner[13806:45223] [Default] Running tests...
+2026-12-26 02:42:00.920724+0000 PruebaUI-Runner[13806:45727] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-26 02:42:00.962949+0000 PruebaUI-Runner[13806:45722] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-26 02:42:10.519.
+Test Suite 'PruebaUI.xctest' started at 2026-12-26 02:42:10.520.
+Test Suite 'Toca' started at 2026-12-26 02:42:10.520.
+Test Case '-[PruebaUI.Toca testSola]' started.
+    t =     0.00s Start Test at 2026-12-26 02:42:10.521
+    t =     0.85s Set Up
+    t =     0.86s Open mx.prueba.tarjeta
+    t =     0.86s     Launch mx.prueba.tarjeta
+    t =    15.87s         Setting up automation session
+    t =    19.06s         Wait for mx.prueba.tarjeta to idle
+    t =    21.43s Waiting 20.0s for "lista" StaticText to exist
+    t =    22.49s     Checking `Expect predicate `existsNoRetry == 1` for object "lista" StaticText`
+    t =    22.50s         Checking existence of `"lista" StaticText`
+    t =    24.61s Pressing lock button
+    t =    29.60s Pressing Home button
+    t =    34.41s Added attachment named 'Screenshot of main screen (ID 1).png'
+    t =    34.48s Checking existence of `"Allow" Button`
+    t =    47.84s Checking existence of `"Always Allow" Button`
+    t =    48.39s Checking existence of `"Permitir" Button`
+    t =    48.60s Waiting 25.0s for Any (First Match) to exist
+    t =    49.65s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    49.79s         Checking existence of `Any (First Match)`
+    t =    50.31s Waiting 25.0s for Any (First Match) to exist
+    t =    51.36s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    51.36s         Checking existence of `Any (First Match)`
+    t =    51.65s Waiting 20.0s for Any (First Match) to exist
+    t =    52.69s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    52.70s         Checking existence of `Any (First Match)`
+    t =    53.05s Checking existence of `Any (First Match)`
+2026-12-26 02:43:03.871699+0000 PruebaUI-Runner[13806:45223] SE VE 1
+    t =   101.56s Tear Down
+Test Case '-[PruebaUI.Toca testSola]' passed (103.369 seconds).
+Test Suite 'Toca' passed at 2026-12-26 02:43:53.890.
+	 Executed 1 test, with 0 failures (0 unexpected) in 103.369 (103.370) seconds
+Test Suite 'PruebaUI.xctest' passed at 2026-12-26 02:43:53.891.
+	 Executed 1 test, with 0 failures (0 unexpected) in 103.369 (103.371) seconds
+Test Suite 'Selected tests' passed at 2026-12-26 02:43:53.892.
+	 Executed 1 test, with 0 failures (0 unexpected) in 103.369 (103.373) seconds
+2026-12-26 02:43:55.146 xcodebuild[11313:35414] [MT] IDETestOperationsObserverDebug: 187.083 elapsed -- Testing started completed.
+2026-12-26 02:43:55.146 xcodebuild[11313:35414] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-26 02:43:55.146 xcodebuild[11313:35414] [MT] IDETestOperationsObserverDebug: 187.083 sec, +187.083 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/_temp/d-lenta4/Logs/Test/Test-Prueba-2026.12.26_02-40-41-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
