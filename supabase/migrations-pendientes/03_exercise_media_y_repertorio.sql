@@ -1,4 +1,4 @@
--- PENDIENTE DE APROBACIÓN DE ANDRÉS. NO SE HA APLICADO. Lleva DROP (parte A) y una decisión de producto (parte B).
+-- YA RESUELTO el 26 dic 2026 (partes A y B), con el OK de Andrés, en docs/sql/2026-12-26-lectura.sql. NO aplicar este archivo: queda como historia.
 -- p137 (resto) y p138 · ETAPA 2, grupo 1 (25 oct 2026).
 --
 -- ───────── PARTE A · limpiar lo que ya no sirve (recomendado aplicarla) ─────────

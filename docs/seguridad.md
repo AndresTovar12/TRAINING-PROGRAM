@@ -2,6 +2,20 @@
 
 **Auditoría del 10 oct 2026** (pedido de Andrés: «arregla los temas de ciberseguridad»). Se revisó la base (Supabase), las funciones del servidor, el repositorio público, las dependencias y las cabeceras de la web.
 
+## Regla de lectura (26 dic 2026, para siempre)
+
+**Una cuenta solo puede leer de la base y del servidor lo que esa misma cuenta puede ver en las pantallas de la app.**
+
+Base: `docs/sql/2026-12-26-lectura.sql` (aplicada por pasos; para regresar cualquiera, `docs/sql/2026-12-26-lectura-regresar.sql`).
+
+- **Ejercicios, videos y portadas** (`exercises`, `exercise_media`, `video_posters`): se leen los propios, los de Training Lab, los de tu coach y su equipo, y los que salen en tus planes, tus guardados, tu historial, tus compras o los de un atleta que atiendes. `claves_de_planes` es el índice de qué ejercicios salen en cada plan; lo llenan disparadores `zz_anota_claves`. **Si una tabla nueva guarda planes o entrenos, necesita su disparador.**
+- **Límite de atletas, comisión y vitrina suspendida**: viven en `poderes_del_profesional` (los leen el dueño y ese profesional). Las tres columnas de `profiles` siguen, vacías; si una app vieja escribe ahí, un disparador lo pasa a la tabla.
+- **Compras**: con sesión solo se leen las columnas que usa la app. El correo de quien compra y los números de Stripe no.
+- **Solo el dueño**: `apple_calendario`, `diagnosticos_salud`, `historial_del_marcador` y el ajuste de los depósitos. Los paquetes de lugares, solo profesionales.
+- **`perfil_publico` y `plan_publico`** (apps de antes) ya no entregan los planes con precio que esas apps esconden.
+- **Pruebas**: `scripts/prueba-lectura-base.mjs` (quién ve qué, con cuentas inventadas) y `scripts/prueba-tablas-abiertas.mjs` (le pregunta a la base de verdad si algo quedó abierto).
+- **Falta**: el correo de otra persona (archivo 01, desde el 24 ene 2027) y las direcciones de los videos, que son públicas y permanentes.
+
 ## 26 dic 2026: lo que cambió y cómo se cuida
 
 Base: `docs/sql/2026-12-26-seguridad.sql` (ya aplicada). Todo se agrega; las apps instaladas siguen igual.

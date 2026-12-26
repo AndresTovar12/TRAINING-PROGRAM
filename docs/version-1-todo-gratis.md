@@ -32,7 +32,7 @@ Ajuste `etapa` en `ajustes_publicos`. Sin la fila vale «Todo gratis».
 ## Lo que lee cada quien
 - `perfil_vitrina`, `plan_vitrina` y `explorar_vitrina` reciben `p_con_precio`. La web manda `true`; las apps no lo mandan y nunca reciben un precio.
 - `explorar_vitrina` no enseña a los coaches `zz_` a una cuenta normal.
-- `explorar_publico`, `perfil_publico` y `plan_publico` se quedan como estaban para las apps de antes.
+- `explorar_publico`, `perfil_publico` y `plan_publico` siguen para las apps de antes; desde el 26 dic 2026 las dos últimas ya no entregan los planes con precio que esas apps escondían.
 - La función `comprar` revisa la etapa: en `gratis` rechaza todo.
 - Conector de IA: publica sin precio (`supabase/functions/mcp/misvitrina.ts`).
 
