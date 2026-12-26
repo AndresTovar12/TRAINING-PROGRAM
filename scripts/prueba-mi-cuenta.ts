@@ -29,6 +29,10 @@ globalThis.fetch = (async (url: any, init: any = {}) => {
 await import('../supabase/functions/mi-cuenta/index.ts')
 
 const hoy = new Date().toISOString().slice(0, 10)
+// Compró hace una semana; su plan de 10 semanas acaba el lunes de esa semana + 70 días. (Con fecha fija la prueba caducó el 21 dic 2026.)
+const mas = (d: string, n: number) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10)
+const COMPRO = mas(hoy, -7)
+const FIN = mas(COMPRO, 70 - ((new Date(COMPRO).getUTCDay() + 6) % 7))
 const semana = (n: number) => ({ num: n, days: [{ day: 'Lun', exercises: [{ name: `E${n}` }] }] })
 const plan10 = { kind: 'periodized', phases: [{ id: 'f1', weekData: [1, 2, 3, 4].map(semana) }, { id: 'f2', weekData: [1, 2, 3, 4, 5, 6].map(semana) }] }
 const planSemanal = { kind: 'weekly', phases: [{ id: 'w', weekData: [semana(1)] }] }
@@ -58,9 +62,9 @@ function nuevoMundo(extra: Record<string, any[]> = {}) {
         { vitrina_plan_id: 'vp3', n: 1, data: planSemanal },
       ],
       compras: [
-        { id: 'c1', vitrina_plan_id: 'vp1', coach_id: 'coach1', atleta_id: 'atleta1', tipo: 'membresia', estado: 'activa', inicio: '2026-10-15', fase_de_entrada: null, semana_de_entrada: null, version_n: 1, stripe_subscription_id: 'sub_c1' },
-        { id: 'c2', vitrina_plan_id: 'vp3', coach_id: 'coach1', atleta_id: 'otro', tipo: 'membresia', estado: 'activa', inicio: '2026-10-15', version_n: 1, stripe_subscription_id: 'sub_c2' },
-        { id: 'c3', vitrina_plan_id: 'vp1', coach_id: 'coach1', atleta_id: 'otro2', tipo: 'pago_unico', estado: 'activa', inicio: '2026-10-15', version_n: 1, stripe_subscription_id: null },
+        { id: 'c1', vitrina_plan_id: 'vp1', coach_id: 'coach1', atleta_id: 'atleta1', tipo: 'membresia', estado: 'activa', inicio: COMPRO, fase_de_entrada: null, semana_de_entrada: null, version_n: 1, stripe_subscription_id: 'sub_c1' },
+        { id: 'c2', vitrina_plan_id: 'vp3', coach_id: 'coach1', atleta_id: 'otro', tipo: 'membresia', estado: 'activa', inicio: COMPRO, version_n: 1, stripe_subscription_id: 'sub_c2' },
+        { id: 'c3', vitrina_plan_id: 'vp1', coach_id: 'coach1', atleta_id: 'otro2', tipo: 'pago_unico', estado: 'activa', inicio: COMPRO, version_n: 1, stripe_subscription_id: null },
         { id: 'c4', vitrina_plan_id: 'vp1', coach_id: 'coach1', atleta_id: null, tipo: 'membresia', estado: 'pendiente', stripe_subscription_id: null },
       ],
       plans: [{ id: 'pl1', user_id: 'coach1' }],
@@ -90,7 +94,7 @@ assert.ok(borro(), 'la cuenta se borró')
 const s1 = stripe().find((l) => l.url.endsWith('/sub_c1'))!
 assert.equal(s1.metodo, 'POST', 'se programa el fin del cobro, no se cancela ya')
 assert.equal(new URLSearchParams(s1.cuerpo).get('proration_behavior'), 'none', 'sin prorrateos')
-assert.equal(diaDeCancelAt(s1.cuerpo), '2026-12-21', 'el cobro se cierra al final de la semana 10 de SU plan (compró el 15 oct)')
+assert.equal(diaDeCancelAt(s1.cuerpo), FIN, 'el cobro se cierra al final de la semana 10 de SU plan')
 const s2 = stripe().find((l) => l.url.endsWith('/sub_c2'))!
 assert.equal(new URLSearchParams(s2.cuerpo).get('cancel_at_period_end'), 'true', 'plan semanal (se repite): se cierra al terminar el periodo pagado')
 assert.equal(stripe().filter((l) => l.metodo === 'DELETE').length, 0, 'a los compradores NO se les cancela ya')

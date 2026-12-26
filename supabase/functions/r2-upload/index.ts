@@ -65,10 +65,16 @@ function json(body: unknown, status: number, origin: string | null) {
 
 // Tipos permitidos. Se valida aqui y no solo en el navegador, porque cualquiera
 // puede llamar a esta funcion sin pasar por la app.
-const TIPOS_OK = new Set([
-  'image/jpeg', 'image/png', 'image/webp', 'image/gif',
-  'video/mp4', 'video/quicktime', 'video/webm',
-])
+// La extension la pone el SERVIDOR segun el tipo (26 dic 2026): la que mande la app se ignora. Antes
+// se aceptaba cualquiera, y un `.html` con tipo «image/png» podia abrirse como pagina en el dominio de videos.
+const EXTENSION: Record<string, string> = {
+  'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif',
+  'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm',
+}
+
+// Por cuenta y por hora. Lo mas que alguien ha subido en una hora son 9 archivos, y un lote del conector lleva
+// hasta 50: 300 deja trabajar a cualquiera y corta a quien quiera llenar el almacenamiento.
+const SUBIDAS_POR_HORA = 300
 
 const CARPETAS_OK = new Set(['covers', 'videos', 'media'])
 
@@ -208,14 +214,13 @@ Deno.serve(async (req) => {
   }
 
   const tipo = (p.tipo ?? '').trim().toLowerCase()
-  if (!TIPOS_OK.has(tipo)) {
+  if (!Object.hasOwn(EXTENSION, tipo)) {
     return json({ error: `Tipo de archivo no permitido (${tipo || 'desconocido'}).` }, 400, origin)
   }
 
   const carpeta = CARPETAS_OK.has((p.carpeta ?? '').trim()) ? p.carpeta!.trim() : 'media'
-  const ext = (p.extension ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'bin'
   const id = crypto.randomUUID()
-  const ruta = `${carpeta}/${id}.${ext}`
+  const ruta = `${carpeta}/${id}.${EXTENSION[tipo]}`
 
   /* --- Cuanto pesa ---------------------------------------------------------
    * Los videos no tienen limite total (22 dic 2026): solo el maximo por archivo. El peso se anota en
@@ -245,6 +250,12 @@ Deno.serve(async (req) => {
       error: `Esta imagen pesa ${gb(bytes)} y el máximo para fotos es ${gb(TOPE_IMAGEN_BYTES)}.`,
     }, 413, origin)
   }
+  // Si el freno falla, se deja subir: no se bloquea a nadie por un problema nuestro.
+  const { data: freno, error: errFreno } = await admin.rpc('aparta_usos', { p_usos: [{ ambito: 'r2_subida', clave: usuario.user.id, limite: SUBIDAS_POR_HORA, segundos: 3600 }] })
+  if (errFreno) console.error('frenos_de_uso:', errFreno.message)
+  if (freno?.ok === false) {
+    return json({ codigo: 'muchas_subidas', error: 'Subiste muchos archivos en la última hora. Espera un poco e inténtalo de nuevo.' }, 429, origin)
+  }
   if (bytes > 0) {
     const { error: errPeso } = await admin.from('medios_peso').insert({ ruta, coach_id: usuario.user.id, bytes, tipo })
     if (errPeso) console.error('medios_peso:', errPeso.message)
@@ -254,11 +265,12 @@ Deno.serve(async (req) => {
   const aws = clienteR2()
 
   // `content-length` va FIRMADO con el tamaño declarado: R2 rechaza la subida si el cuerpo real mide otra cosa.
-  // (`allHeaders: true` es lo que lo mete en la firma; `content-type` no se firma porque no se manda aqui.)
+  // `content-type` tambien (26 dic 2026): todas las versiones de la app y el conector mandan el mismo tipo que declaran, y asi
+  // el archivo se guarda como lo que se dijo que era. (`allHeaders: true` es lo que los mete en la firma.)
   const destino = `https://${accountId}.r2.cloudflarestorage.com/${bucket}/${ruta}?X-Amz-Expires=${SEGUNDOS_DE_PERMISO}`
   const firmada = await aws.sign(
     new Request(destino, { method: 'PUT' }),
-    { aws: { signQuery: true, allHeaders: true }, headers: { 'content-length': String(bytes) } },
+    { aws: { signQuery: true, allHeaders: true }, headers: { 'content-length': String(bytes), 'content-type': tipo } },
   )
 
   return json({

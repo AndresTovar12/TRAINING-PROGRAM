@@ -102,14 +102,10 @@ function ipDe(req: Request): string {
 // deno-lint-ignore no-explicit-any
 async function pasaElFreno(bd: any, ambito: string, clave: string, limite: number, segundos: number): Promise<boolean> {
   try {
-    const desde = new Date(Date.now() - segundos * 1000).toISOString()
-    const { count, error } = await bd.from('frenos_de_uso').select('id', { count: 'exact', head: true }).eq('ambito', ambito).eq('clave', clave).gte('creado_en', desde)
-    if (error) { console.error('frenos_de_uso (contar):', error.message); return false }
-    if ((count ?? 0) >= limite) return false
-    const { error: errInsert } = await bd.from('frenos_de_uso').insert({ ambito, clave })
-    if (errInsert) { console.error('frenos_de_uso (anotar):', errInsert.message); return false }
-    if (Math.random() < 0.02) await bd.from('frenos_de_uso').delete().lt('creado_en', new Date(Date.now() - 24 * 3600 * 1000).toISOString())
-    return true
+    // Cuenta y anota en un solo paso, con candado por clave (26 dic 2026): antes, muchas peticiones a la vez leían la misma cuenta y pasaban todas.
+    const { data, error } = await bd.rpc('aparta_usos', { p_usos: [{ ambito, clave, limite, segundos }] })
+    if (error) { console.error('frenos_de_uso:', error.message); return false }
+    return data?.ok === true
   } catch (e) {
     console.error('frenos_de_uso:', e instanceof Error ? e.message : e)
     return false
@@ -243,27 +239,27 @@ Deno.serve(async (req) => {
     const codigo = String(p.codigo ?? '').replace(/\D/g, '')
     if (codigo.length !== 6) return json({ error: 'El código tiene 6 números.' }, 400, origin)
 
-    const { data: fila } = await admin.from('codigos_previos').select('*').eq('correo', correo).maybeSingle()
-    if (!fila || fila.usado_en || new Date(fila.expira_en).getTime() < Date.now()) {
-      if (fila && !fila.verificado_en) await admin.from('codigos_previos').delete().eq('correo', correo)
-      return json({ error: 'El código ya venció. Pide otro.', codigo: 'VENCIDO' }, 400, origin)
+    // El intento se gasta ANTES de comparar, en un solo paso (`gasta_intento_previo`): con 50 códigos a la vez solo se comparan 5.
+    const { data: gastado, error: errGasto } = await admin.rpc('gasta_intento_previo', { p_correo: correo })
+    if (errGasto) { console.error('gasta_intento_previo:', errGasto.message); return json({ error: 'No se pudo confirmar. Inténtalo de nuevo.' }, 500, origin) }
+    const intento = gastado?.[0]
+    if (!intento) {
+      // Con los 5 gastados se tira, para que pueda pedir otro enseguida. Las condiciones van en el borrado: un código recién pedido no se toca.
+      const { data: agotado } = await admin.from('codigos_previos').delete().eq('correo', correo).gte('intentos', MAX_INTENTOS).is('verificado_en', null).select('correo')
+      return json({ error: agotado?.length ? 'Demasiados intentos. Pide otro código.' : 'El código ya venció. Pide otro.', codigo: 'VENCIDO' }, 400, origin)
     }
-    if (fila.intentos >= MAX_INTENTOS) {
-      await admin.from('codigos_previos').delete().eq('correo', correo)
-      return json({ error: 'Demasiados intentos. Pide otro código.', codigo: 'VENCIDO' }, 400, origin)
-    }
-    if (!iguales(await hmac(`codigo:${correo}:${codigo}`), String(fila.codigo_hash))) {
-      await admin.from('codigos_previos').update({ intentos: fila.intentos + 1 }).eq('correo', correo)
-      const quedan = MAX_INTENTOS - fila.intentos - 1
+    if (!iguales(await hmac(`codigo:${correo}:${codigo}`), String(intento.codigo_hash))) {
+      const quedan = MAX_INTENTOS - intento.intentos
       return json({ error: quedan > 0 ? `Código incorrecto. Te quedan ${quedan} intento${quedan === 1 ? '' : 's'}.` : 'Código incorrecto. Pide otro.' }, 400, origin)
     }
 
-    // Código bueno: se entrega la ficha (solo se guarda su huella) y el código ya no sirve otra vez.
+    // Código bueno: se entrega la ficha (solo se guarda su huella) y el código ya no sirve otra vez. De dos peticiones a la vez con el código bueno, solo una encuentra su huella.
     const ficha = aHex(crypto.getRandomValues(new Uint8Array(32)))
-    const { error: errFicha } = await admin.from('codigos_previos').update({
-      verificado_en: new Date().toISOString(), ficha_hash: await hmac(`ficha:${correo}:${ficha}`), expira_en: new Date().toISOString(), intentos: 0,
-    }).eq('correo', correo)
+    const { data: listo, error: errFicha } = await admin.from('codigos_previos').update({
+      codigo_hash: 'usado', verificado_en: new Date().toISOString(), ficha_hash: await hmac(`ficha:${correo}:${ficha}`), expira_en: new Date().toISOString(), intentos: 0,
+    }).eq('correo', correo).eq('codigo_hash', intento.codigo_hash).is('verificado_en', null).select('correo')
     if (errFicha) { console.error('codigos_previos (ficha):', errFicha.message); return json({ error: 'No se pudo confirmar. Inténtalo de nuevo.' }, 500, origin) }
+    if (!listo?.length) return json({ error: 'El código ya venció. Pide otro.', codigo: 'VENCIDO' }, 400, origin)
     return json({ ok: true, ficha }, 200, origin)
   }
 
