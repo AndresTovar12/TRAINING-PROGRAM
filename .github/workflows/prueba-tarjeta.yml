@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cual: [seis2]
+        cual: [lenta3]
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
