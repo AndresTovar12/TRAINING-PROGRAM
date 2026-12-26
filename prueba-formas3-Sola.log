@@ -1,0 +1,47 @@
+Command line invocation:
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project ios/prueba-tarjeta/Prueba-formas3.xcodeproj -scheme Prueba -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /Users/runner/work/_temp/d-formas3 "-only-testing:PruebaUI/Toca/testSola"
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+2026-12-26 00:37:21.632734+0000 PruebaUI-Runner[9286:30442] [Default] Running tests...
+2026-12-26 00:37:21.820298+0000 PruebaUI-Runner[9286:31051] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-26 00:37:21.861430+0000 PruebaUI-Runner[9286:31048] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-26 00:37:30.401.
+Test Suite 'PruebaUI.xctest' started at 2026-12-26 00:37:30.404.
+Test Suite 'Toca' started at 2026-12-26 00:37:30.405.
+Test Case '-[PruebaUI.Toca testSola]' started.
+    t =     0.00s Start Test at 2026-12-26 00:37:30.406
+    t =     0.92s Set Up
+    t =     0.93s Open mx.prueba.tarjeta
+    t =     0.93s     Launch mx.prueba.tarjeta
+    t =    10.26s         Setting up automation session
+    t =    11.72s         Wait for mx.prueba.tarjeta to idle
+    t =    13.86s Waiting 20.0s for "lista" StaticText to exist
+    t =    14.91s     Checking `Expect predicate `existsNoRetry == 1` for object "lista" StaticText`
+    t =    14.91s         Checking existence of `"lista" StaticText`
+    t =    17.02s Pressing lock button
+    t =    23.50s Pressing Home button
+    t =    28.00s Added attachment named 'Screenshot of main screen (ID 1).png'
+    t =    28.01s Checking existence of `"Allow" Button`
+    t =    72.39s Checking existence of `"Always Allow" Button`
+    t =    73.00s Checking existence of `"Permitir" Button`
+    t =   131.46s Tear Down
+Test Case '-[PruebaUI.Toca testSola]' passed (133.809 seconds).
+Test Suite 'Toca' passed at 2026-12-26 00:39:44.218.
+	 Executed 1 test, with 0 failures (0 unexpected) in 133.809 (133.813) seconds
+Test Suite 'PruebaUI.xctest' passed at 2026-12-26 00:39:44.220.
+	 Executed 1 test, with 0 failures (0 unexpected) in 133.809 (133.816) seconds
+Test Suite 'Selected tests' passed at 2026-12-26 00:39:44.221.
+	 Executed 1 test, with 0 failures (0 unexpected) in 133.809 (133.820) seconds
+2026-12-26 00:39:46.260 xcodebuild[7980:26825] [MT] IDETestOperationsObserverDebug: 175.497 elapsed -- Testing started completed.
+2026-12-26 00:39:46.261 xcodebuild[7980:26825] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-26 00:39:46.261 xcodebuild[7980:26825] [MT] IDETestOperationsObserverDebug: 175.497 sec, +175.497 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/_temp/d-formas3/Logs/Test/Test-Prueba-2026.12.26_00-36-42-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
