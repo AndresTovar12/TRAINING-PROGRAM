@@ -1,0 +1,59 @@
+Command line invocation:
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project ios/prueba-tarjeta/Prueba-final8.xcodeproj -scheme Prueba -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /Users/runner/work/_temp/d-final8 "-only-testing:PruebaUI/Toca/testSola"
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+2026-12-26 04:14:27.645562+0000 PruebaUI-Runner[11831:36972] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-26 04:14:37.162.
+Test Suite 'PruebaUI.xctest' started at 2026-12-26 04:14:37.163.
+Test Suite 'Toca' started at 2026-12-26 04:14:37.163.
+Test Case '-[PruebaUI.Toca testSola]' started.
+    t =     0.00s Start Test at 2026-12-26 04:14:37.164
+    t =     0.62s Set Up
+    t =     0.63s Open mx.prueba.tarjeta
+    t =     0.63s     Launch mx.prueba.tarjeta
+    t =    11.54s         Setting up automation session
+    t =    13.14s         Wait for mx.prueba.tarjeta to idle
+    t =    15.30s Waiting 20.0s for "lista" StaticText to exist
+    t =    16.30s     Checking `Expect predicate `existsNoRetry == 1` for object "lista" StaticText`
+    t =    16.30s         Checking existence of `"lista" StaticText`
+    t =    18.54s Pressing lock button
+    t =    23.03s Pressing Home button
+    t =    27.81s Added attachment named 'Screenshot of main screen (ID 1).png'
+    t =    27.84s Checking existence of `"Allow" Button`
+    t =    28.52s Checking existence of `"Always Allow" Button`
+    t =    28.60s Checking existence of `"Permitir" Button`
+    t =    28.67s Waiting 25.0s for Any (First Match) to exist
+    t =    29.76s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    29.76s         Checking existence of `Any (First Match)`
+    t =    30.84s         Capturing element debug description
+    t =    31.73s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    31.73s         Checking existence of `Any (First Match)`
+    t =    32.13s Waiting 25.0s for Any (First Match) to exist
+    t =    33.20s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    33.20s         Checking existence of `Any (First Match)`
+    t =    33.36s Waiting 20.0s for Any (First Match) to exist
+    t =    34.41s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    34.41s         Checking existence of `Any (First Match)`
+    t =    34.69s Checking existence of `Any (First Match)`
+2026-12-26 04:15:12.107779+0000 PruebaUI-Runner[11831:36972] SE VE 1
+    t =    83.11s Tear Down
+Test Case '-[PruebaUI.Toca testSola]' passed (85.855 seconds).
+Test Suite 'Toca' passed at 2026-12-26 04:16:03.028.
+	 Executed 1 test, with 0 failures (0 unexpected) in 85.855 (85.865) seconds
+Test Suite 'PruebaUI.xctest' passed at 2026-12-26 04:16:03.032.
+	 Executed 1 test, with 0 failures (0 unexpected) in 85.855 (85.870) seconds
+Test Suite 'Selected tests' passed at 2026-12-26 04:16:03.033.
+	 Executed 1 test, with 0 failures (0 unexpected) in 85.855 (85.871) seconds
+2026-12-26 04:16:09.023 xcodebuild[10525:33227] [MT] IDETestOperationsObserverDebug: 128.454 elapsed -- Testing started completed.
+2026-12-26 04:16:09.023 xcodebuild[10525:33227] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-26 04:16:09.023 xcodebuild[10525:33227] [MT] IDETestOperationsObserverDebug: 128.454 sec, +128.454 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/_temp/d-final8/Logs/Test/Test-Prueba-2026.12.26_04-13-52-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
