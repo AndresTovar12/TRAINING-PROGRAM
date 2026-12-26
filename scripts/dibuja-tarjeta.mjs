@@ -28,12 +28,21 @@ const pausa = (entreno, p, o) => { const t = tiemposAlPausar(planB, entreno, p);
 const plancha = planB.pasos.find((p) => p.nombre === 'Side Plank');
 const superserie = planDe(ex('Goblet Squat', { sets: '4', reps: '12', set: 9 }), ex('Push Ups', { sets: '4', reps: '15', set: 9 }));
 const largo = 'Incline Single Arm Dumbbell Bench Press';
+const grupo = (...ejercicios) => planDe(...ejercicios.map(([n, reps], i) => ex(n, { reps, set: 5, descanso: i === ejercicios.length - 1 ? '60 seg' : undefined })));
+const triserie = grupo(['Back Squat', '8-10'], ['Bulgarian Squat Jumps', '8-10'], ['Bicep Curl', '12']);
+const conTiempo = grupo(['Back Squat', '8-10'], ['Side Plank', '45 seg'], ['Bicep Curl', '12']);
+const conLargo = grupo(['Back Squat', '8-10'], [largo, '8-10'], ['Bicep Curl', '12'], ['Remo', '12']);
 
 const momentos = [
   ['Una serie', serie(bulgara, 2, { kilos: kg(20) })],
   ['Con RPE y nota', serie({ ...bulgara, intensity: 'RPE 8', notes: 'Baja lento y explota hacia arriba' }, 2, { kilos: kg(20) })],
   ['Por tiempo', serie(ex('Side Plank', { reps: '45 seg' }), 2, { cuenta: { desde: ahora - 13_000, fin: ahora + 32_000 } })],
   ['Superserie', tarjetaDeSerie(superserie, paso(superserie, '0.2.0'), { kilos: kg(24) })],
+  ...[['Triserie 1', '0.2.0'], ['Triserie 2', '1.2.0'], ['Triserie 3', '2.2.0'], ['Triserie, último de todos', '2.3.0']].map(([n, c], i) => [n, tarjetaDeSerie(triserie, paso(triserie, c), { ultimo: i === 3 })]),
+  ['Triserie, al tocar', tarjetaDeSerie(triserie, paso(triserie, '0.2.0')), false, true],
+  ['Triserie, descanso', descansoDe(triserie, 'd.2.1.0', '0.2.0', { kilosSiguiente: null })],
+  ['Triserie, por tiempo', tarjetaDeSerie(conTiempo, paso(conTiempo, '1.1.0'), { cuenta: { desde: ahora - 13_000, fin: ahora + 32_000 } })],
+  ['Circuito, nombre largo', tarjetaDeSerie(conLargo, paso(conLargo, '1.1.0'))],
   ['Última', serie(ex('Split Muscle Up', { reps: '3' }), 3, { ultimo: true })],
   ['Una sola serie', serie(ex('Broad Jumps', { sets: '1', reps: '10' }), 1, {})],
   ['Descanso', descansoDe(planB, 'd.0.2.0', '0.3.0')],
@@ -100,6 +109,6 @@ const casos = momentos.map(([titulo, estado, vieja = false, tocado = false]) => 
 for (const c of casos) { const n = Buffer.byteLength(JSON.stringify(c.estado)); if (n > 3500) throw new Error(`${c.titulo}: ${n} bytes`); }
 const programa = path.join(dir, 'dibuja');
 execFileSync('swiftc', ['-swift-version', '5', '-suppress-warnings', '-target', `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos14`, '-o', programa,
-  pon('falso.swift', lee('scripts/tarjeta-falsa.swift')), pon('datos.swift', lee('ios/App/App/EntrenoLiveActivity.swift').replace(/import (ActivityKit|UserNotifications|UIKit)\n/g, '')), pon('widget.swift', widget), pon('main.swift', dibujo)], { stdio: 'inherit' });
+  pon('falso.swift', lee('scripts/tarjeta-falsa.swift')), pon('datos.swift', lee('ios/App/App/EntrenoLiveActivity.swift').replace(/import (ActivityKit|UserNotifications)\n/g, '')), pon('widget.swift', widget), pon('main.swift', dibujo)], { stdio: 'inherit' });
 execFileSync(programa, [pon('casos.json', JSON.stringify(casos)), path.join(salida, 'tarjetas.png')], { stdio: 'inherit' });
 console.log(path.join(salida, 'tarjetas.png'));
