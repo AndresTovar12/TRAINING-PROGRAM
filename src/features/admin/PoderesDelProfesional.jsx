@@ -3,7 +3,7 @@ import { Check, Loader2, Store } from 'lucide-react';
 import { T, FONT, UI } from '@/lib/theme';
 import { botonPrincipal, campo, etiquetaChica } from '@/features/misplanes/estilos';
 import { useConfirmacion } from '@/components/Confirmacion';
-import { guardaPoderes, lugaresDe } from '@/lib/lugaresApi';
+import { guardaPoderes, leePoderes, lugaresDe } from '@/lib/lugaresApi';
 import { COMISION_BASE_PORCIENTO, comisionATexto, comisionParaGuardar, etiquetaDeLugares, limiteParaGuardar, modoDeLimite } from '@/lib/limiteDeAtletas';
 
 /* LO QUE SOLO EL DUEÑO PUEDE FIJAR DE UN PROFESIONAL (14 oct 2026), en su ficha:
@@ -21,7 +21,30 @@ const chip = (activo) => ({
 
 const fila = { display: 'flex', flexDirection: 'column', gap: 8 };
 
-export default function PoderesDelProfesional({ coach, onCambiado }) {
+export default function PoderesDelProfesional({ coach }) {
+  const [poderes, setPoderes] = useState(null);
+  const [falla, setFalla] = useState(false);
+  const [vez, setVez] = useState(0);
+
+  useEffect(() => {
+    let vivo = true;
+    leePoderes(coach.id).then((p) => { if (vivo) setPoderes(p); }).catch(() => { if (vivo) setFalla(true); });
+    return () => { vivo = false; };
+  }, [coach.id, vez]);
+
+  if (falla) {
+    return (
+      <div style={{ marginTop: 20, paddingTop: 16, borderTop: `1px solid ${T.border}`, fontFamily: FONT, fontSize: 13.5, fontWeight: 700, color: T.text2 }}>
+        No se pudieron cargar sus límites.{' '}
+        <button type="button" onClick={() => { setFalla(false); setVez((n) => n + 1); }} style={{ border: 'none', background: 'none', minHeight: 44, padding: '0 6px', cursor: 'pointer', fontFamily: FONT, fontSize: 13.5, fontWeight: 800, color: T.accent }}>Reintentar</button>
+      </div>
+    );
+  }
+  if (!poderes) return null;
+  return <Formulario coach={{ ...coach, ...poderes }} onCambiado={setPoderes} />;
+}
+
+function Formulario({ coach, onCambiado }) {
   const pregunta = useConfirmacion();
   const [modo, setModo] = useState(modoDeLimite(coach.limite_atletas));
   const [numero, setNumero] = useState(coach.limite_atletas > 0 ? String(coach.limite_atletas) : '');

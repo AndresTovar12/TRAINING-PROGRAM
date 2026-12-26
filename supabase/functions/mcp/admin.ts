@@ -175,7 +175,7 @@ export function herramientasDelAdmin(server: McpServer, quien: Quien) {
     }
     if (esCoach) {
       // Un coach que ya vendió: sus compras son de personas que pagaron y desde aquí no se cierran sus cobros (eso lo hace `mi-cuenta` cuando la persona borra su propia cuenta). Se desactiva (auditoría p121).
-      const { count } = await quien.db.from('compras').select('*', { count: 'exact', head: true }).eq('coach_id', p.id)
+      const { count } = await quien.db.from('compras').select('id', { count: 'exact', head: true }).eq('coach_id', p.id)
       if ((count ?? 0) > 0) throw new Aviso(`${nombreDe(p)} tiene ${count} plan(es) de su vitrina en la cuenta de otras personas. Desde aquí no se elimina: desactívalo con activar_o_desactivar_cuenta, o que él mismo elimine su cuenta desde Mi perfil (ahí se cierra lo que tengan abierto con él).`)
     }
     const antes = await pideClave(quien, 'eliminar_cuenta', [p.id, opciones], `Se eliminará PARA SIEMPRE la cuenta de ${conUsuario(p)}, ${esCoach ? 'coach' : 'atleta'}: su acceso, su perfil, su plan, sus sesiones, pesos y bienestar.${ademas} No se puede deshacer.`, clave)

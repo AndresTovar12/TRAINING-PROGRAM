@@ -7,6 +7,7 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import { useLugares } from '@/features/admin/useLugares';
 import { etiquetaDeLugares } from '@/lib/limiteDeAtletas';
+import { leePoderes } from '@/lib/lugaresApi';
 import SinLugares from '@/features/admin/SinLugares';
 import { Boton, Campo, Fila, Grupo, IconoDeFila, Pastilla, Segmentado, TarjetaHeroe } from '@/components/ui';
 import { Aviso } from '@/features/profile/piezas';
@@ -75,7 +76,8 @@ function FilaDeVenta({ r, hoy, onClick, sinPastilla = false }) {
 }
 
 export default function MisCobros() {
-  const { profile } = useAuth();
+  const { user } = useAuth();
+  const [suspendida, setSuspendida] = useState(false);
   const lugares = useLugares();
   const [g, setG] = useState(undefined);
   const [error, setError] = useState('');
@@ -91,6 +93,12 @@ export default function MisCobros() {
     try { setG(await leeGanancias()); setError(''); } catch (e) { setError(e.codigo === 'NO_DISPONIBLE' ? 'Los cobros se activan muy pronto.' : e.message); setG({ libro: [], retiros: [], hoy: new Date().toISOString().slice(0, 10) }); }
   }, []);
   useEffect(() => { lee(); }, [lee]);
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    let vivo = true;
+    leePoderes(user.id).then((p) => { if (vivo) setSuspendida(!!p.vitrina_suspendida); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [user?.id]);
   const hoy = g?.hoy ?? new Date().toISOString().slice(0, 10);
   const libro = useMemo(() => g?.libro ?? [], [g]);
   const s = useMemo(() => saldos(libro, hoy), [libro, hoy]);
@@ -281,7 +289,7 @@ export default function MisCobros() {
   /* ---------- La principal ---------- */
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontFamily: FONT }}>
-      {profile?.vitrina_suspendida && <Aviso tono="aviso">Tu vitrina está suspendida: tus planes no se ven ni se venden por ahora. Escríbenos a contacto@traininglabapp.com.</Aviso>}
+      {suspendida && <Aviso tono="aviso">Tu vitrina está suspendida: tus planes no se ven ni se venden por ahora. Escríbenos a contacto@traininglabapp.com.</Aviso>}
       {error && <Aviso tono="malo" role="alert">{error}</Aviso>}
       <TarjetaHeroe etiqueta={`Ganaste en ${MESES[new Date().getMonth()]}`} titulo={pesos(ganadoEnMes(libro, mesDe(new Date().toISOString())))} onClick={() => ve('ventas')} />
       {aviso && <div role="status" style={{ display: 'flex', gap: 10, background: KP.mintSoft, color: KP.mint, borderRadius: 16, padding: '14px 16px', fontSize: 16, fontWeight: 700 }}><Check size={20} />Listo. Tus {pesos(aviso.monto)} llegan a tu banco{aviso.llega_estimado ? ` el ${fechaLarga(aviso.llega_estimado).replace(/ de \w+$/, '')} (aprox.)` : ' en unos días'}.</div>}

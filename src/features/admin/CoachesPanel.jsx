@@ -515,7 +515,7 @@ function FichaCoach({ coach, atletas, otrosCoaches, master, onCerrar, onVerComo,
       )}
 
       {/* Tope de atletas, comisión y suspender la vitrina: solo el dueño (14 oct 2026). */}
-      <PoderesDelProfesional coach={coach} onCambiado={onCambiado} />
+      <PoderesDelProfesional key={coach.id} coach={coach} />
 
       {/* LO QUE PUEDE HACER EL ADMIN, de menor a mayor daño.
           Andrés, 20 sep 2026: "no puedo eliminar coaches, y opciones así; a

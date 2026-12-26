@@ -142,9 +142,12 @@ Deno.serve(async (req) => {
       if ((deTodos ?? 0) >= 1000) return json({ error: 'Hay muchas compras en este momento. Espera unos minutos y vuelve a probar.', codigo: 'muchos_intentos' }, 429, origen)
     }
 
-    const { data: coach } = await bd.from('profiles').select('id, is_owner, is_active, vitrina_suspendida').eq('username', usuario).eq('role', 'admin').maybeSingle()
+    const { data: coach } = await bd.from('profiles').select('id, is_owner, is_active').eq('username', usuario).eq('role', 'admin').maybeSingle()
     // Vitrina suspendida por el dueño: no se vende (14 oct 2026).
-    if (!coach || coach.is_active === false || coach.vitrina_suspendida) return json({ error: 'Este plan ya no está disponible.' }, 404, origen)
+    if (!coach || coach.is_active === false) return json({ error: 'Este plan ya no está disponible.' }, 404, origen)
+    const { data: poderes, error: errPoderes } = await bd.from('poderes_del_profesional').select('vitrina_suspendida').eq('profesional_id', coach.id).maybeSingle()
+    if (errPoderes) throw errPoderes
+    if (poderes?.vitrina_suspendida) return json({ error: 'Este plan ya no está disponible.' }, 404, origen)
     const { data: plan } = await bd.from('vitrina_planes').select('id, coach_id, titulo, tipo, precio_mxn, gratis, version_n, estado').eq('coach_id', coach.id).eq('slug', slug).eq('estado', 'publicado').maybeSingle()
     if (!plan) return json({ error: 'Este plan ya no está disponible.' }, 404, origen)
     if (plan.gratis) return json({ error: 'Este plan es gratis.', codigo: 'es_gratis' }, 409, origen)
