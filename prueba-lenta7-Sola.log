@@ -1,0 +1,83 @@
+Command line invocation:
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project ios/prueba-tarjeta/Prueba-lenta7.xcodeproj -scheme Prueba -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /Users/runner/work/_temp/d-lenta7 "-only-testing:PruebaUI/Toca/testSola"
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+2026-12-26 03:22:27.117752+0000 PruebaUI-Runner[13774:42950] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-26 03:22:36.146.
+Test Suite 'PruebaUI.xctest' started at 2026-12-26 03:22:36.146.
+Test Suite 'Toca' started at 2026-12-26 03:22:36.147.
+Test Case '-[PruebaUI.Toca testSola]' started.
+    t =     0.00s Start Test at 2026-12-26 03:22:36.149
+    t =     0.71s Set Up
+    t =     0.72s Open mx.prueba.tarjeta
+    t =     0.73s     Launch mx.prueba.tarjeta
+    t =    11.38s         Setting up automation session
+    t =    13.51s         Wait for mx.prueba.tarjeta to idle
+    t =    15.78s Waiting 20.0s for "lista" StaticText to exist
+    t =    16.80s     Checking `Expect predicate `existsNoRetry == 1` for object "lista" StaticText`
+    t =    16.80s         Checking existence of `"lista" StaticText`
+    t =    18.95s Pressing lock button
+    t =    22.75s Pressing Home button
+    t =    27.63s Added attachment named 'Screenshot of main screen (ID 1).png'
+    t =    27.63s Checking existence of `"Allow" Button`
+    t =    28.70s Checking existence of `"Always Allow" Button`
+    t =    28.79s Checking existence of `"Permitir" Button`
+    t =    28.93s Waiting 25.0s for Any (First Match) to exist
+    t =    30.03s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    30.06s         Checking existence of `Any (First Match)`
+    t =    30.34s         Capturing element debug description
+    t =    30.94s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    30.95s         Checking existence of `Any (First Match)`
+    t =    31.43s         Capturing element debug description
+    t =    31.99s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    31.99s         Checking existence of `Any (First Match)`
+    t =    32.39s         Capturing element debug description
+    t =    32.93s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    32.93s         Checking existence of `Any (First Match)`
+    t =    33.27s         Capturing element debug description
+    t =    34.01s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    34.01s         Checking existence of `Any (First Match)`
+    t =    34.29s         Capturing element debug description
+    t =    35.03s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    35.03s         Checking existence of `Any (First Match)`
+    t =    35.29s         Capturing element debug description
+    t =    35.97s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    35.97s         Checking existence of `Any (First Match)`
+    t =    36.26s         Capturing element debug description
+    t =    36.97s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    36.98s         Checking existence of `Any (First Match)`
+    t =    37.20s         Capturing element debug description
+    t =    37.96s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    37.96s         Checking existence of `Any (First Match)`
+    t =    40.14s         Capturing element debug description
+    t =    41.03s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    41.06s         Checking existence of `Any (First Match)`
+    t =    41.90s Waiting 25.0s for Any (First Match) to exist
+    t =    42.91s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    42.91s         Checking existence of `Any (First Match)`
+    t =    43.21s Waiting 20.0s for Any (First Match) to exist
+    t =    44.24s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    44.24s         Checking existence of `Any (First Match)`
+    t =    44.63s Checking existence of `Any (First Match)`
+2026-12-26 03:23:21.097272+0000 PruebaUI-Runner[13774:42950] SE VE 1
+    t =    93.11s Tear Down
+Test Case '-[PruebaUI.Toca testSola]' passed (94.961 seconds).
+Test Suite 'Toca' passed at 2026-12-26 03:24:11.111.
+	 Executed 1 test, with 0 failures (0 unexpected) in 94.961 (94.964) seconds
+Test Suite 'PruebaUI.xctest' passed at 2026-12-26 03:24:11.113.
+	 Executed 1 test, with 0 failures (0 unexpected) in 94.961 (94.967) seconds
+Test Suite 'Selected tests' passed at 2026-12-26 03:24:11.114.
+	 Executed 1 test, with 0 failures (0 unexpected) in 94.961 (94.968) seconds
+2026-12-26 03:24:15.347 xcodebuild[10693:34669] [MT] IDETestOperationsObserverDebug: 155.856 elapsed -- Testing started completed.
+2026-12-26 03:24:15.347 xcodebuild[10693:34669] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-26 03:24:15.347 xcodebuild[10693:34669] [MT] IDETestOperationsObserverDebug: 155.856 sec, +155.856 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/_temp/d-lenta7/Logs/Test/Test-Prueba-2026.12.26_03-21-30-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
