@@ -1,0 +1,37 @@
+Command line invocation:
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project ios/prueba-tarjeta/Prueba-seis.xcodeproj -scheme Prueba -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /Users/runner/work/_temp/d-seis "-only-testing:PruebaUI/Toca/testSola"
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+2026-12-26 01:15:02.311923+0000 PruebaUI-Runner[8452:28488] [Default] Running tests...
+2026-12-26 01:15:02.404645+0000 PruebaUI-Runner[8452:29305] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-26 01:15:02.448768+0000 PruebaUI-Runner[8452:29304] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-26 01:15:13.774.
+Test Suite 'PruebaUI.xctest' started at 2026-12-26 01:15:13.780.
+Test Suite 'Toca' started at 2026-12-26 01:15:13.782.
+Test Case '-[PruebaUI.Toca testSola]' started.
+    t =     0.01s Start Test at 2026-12-26 01:15:13.788
+    t =     0.76s Set Up
+    t =     0.78s Open mx.prueba.tarjeta
+    t =     0.78s     Launch mx.prueba.tarjeta
+/Users/runner/work/TRAINING-PROGRAM/TRAINING-PROGRAM/ios/prueba-tarjeta/UI/Toca.swift:25: error: -[PruebaUI.Toca testSola] : Failed to get background assertion for target app with pid 9243: Timed out while acquiring background assertion.
+    t =    56.61s Tear Down
+Test Case '-[PruebaUI.Toca testSola]' failed (56.825 seconds).
+Test Suite 'Toca' failed at 2026-12-26 01:16:10.613.
+	 Executed 1 test, with 1 failure (0 unexpected) in 56.825 (56.831) seconds
+Test Suite 'PruebaUI.xctest' failed at 2026-12-26 01:16:10.618.
+	 Executed 1 test, with 1 failure (0 unexpected) in 56.825 (56.838) seconds
+Test Suite 'Selected tests' failed at 2026-12-26 01:16:10.622.
+	 Executed 1 test, with 1 failure (0 unexpected) in 56.825 (56.848) seconds
+2026-12-26 01:16:55.138 xcodebuild[7452:25335] [MT] IDETestOperationsObserverDebug: 135.090 elapsed -- Testing started completed.
+2026-12-26 01:16:55.139 xcodebuild[7452:25335] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-26 01:16:55.139 xcodebuild[7452:25335] [MT] IDETestOperationsObserverDebug: 135.090 sec, +135.090 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/_temp/d-seis/Logs/Test/Test-Prueba-2026.12.26_01-14-34-+0000.xcresult
+
+** TEST EXECUTE FAILED **
+
+Testing started
