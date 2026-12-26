@@ -1,0 +1,45 @@
+Command line invocation:
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project ios/prueba-tarjeta/Prueba-lenta2.xcodeproj -scheme Prueba -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /Users/runner/work/_temp/d-lenta2 "-only-testing:PruebaUI/Toca/testSola"
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+2026-12-26 00:43:22.823187+0000 PruebaUI-Runner[8621:29876] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-26 00:43:34.417.
+Test Suite 'PruebaUI.xctest' started at 2026-12-26 00:43:34.432.
+Test Suite 'Toca' started at 2026-12-26 00:43:34.432.
+Test Case '-[PruebaUI.Toca testSola]' started.
+    t =     0.00s Start Test at 2026-12-26 00:43:34.434
+    t =     0.82s Set Up
+    t =     0.84s Open mx.prueba.tarjeta
+    t =     0.84s     Launch mx.prueba.tarjeta
+    t =    17.28s         Setting up automation session
+    t =    19.07s         Wait for mx.prueba.tarjeta to idle
+    t =    21.60s Waiting 20.0s for "lista" StaticText to exist
+    t =    22.64s     Checking `Expect predicate `existsNoRetry == 1` for object "lista" StaticText`
+    t =    22.64s         Checking existence of `"lista" StaticText`
+    t =    24.74s Pressing lock button
+    t =    28.64s Pressing Home button
+    t =    33.04s Added attachment named 'Screenshot of main screen (ID 1).png'
+    t =    33.04s Checking existence of `"Allow" Button`
+    t =    33.63s Checking existence of `"Always Allow" Button`
+    t =    33.69s Checking existence of `"Permitir" Button`
+    t =    91.81s Tear Down
+Test Case '-[PruebaUI.Toca testSola]' passed (92.644 seconds).
+Test Suite 'Toca' passed at 2026-12-26 00:45:07.078.
+	 Executed 1 test, with 0 failures (0 unexpected) in 92.644 (92.646) seconds
+Test Suite 'PruebaUI.xctest' passed at 2026-12-26 00:45:07.080.
+	 Executed 1 test, with 0 failures (0 unexpected) in 92.644 (92.648) seconds
+Test Suite 'Selected tests' passed at 2026-12-26 00:45:07.080.
+	 Executed 1 test, with 0 failures (0 unexpected) in 92.644 (92.664) seconds
+2026-12-26 00:45:10.166 xcodebuild[7385:26456] [MT] IDETestOperationsObserverDebug: 138.743 elapsed -- Testing started completed.
+2026-12-26 00:45:10.167 xcodebuild[7385:26456] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-26 00:45:10.167 xcodebuild[7385:26456] [MT] IDETestOperationsObserverDebug: 138.743 sec, +138.743 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/_temp/d-lenta2/Logs/Test/Test-Prueba-2026.12.26_00-42-45-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
