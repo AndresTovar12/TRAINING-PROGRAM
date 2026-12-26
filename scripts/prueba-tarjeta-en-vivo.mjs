@@ -356,6 +356,47 @@ const deDescanso = (pl, clave, o = {}) => { const d = paso(pl, clave); return ta
   ok('final: «9 ejercicios · 52 min», los que hizo');
 }
 
+/* Biserie, triserie y circuito de 4 (arreglos del 25 dic 2026): «Luego: …» sale siempre, y todos son el mismo grupo */
+{
+  const nombres = ['Back Squat', 'Bench Press', 'Bicep Curl', 'Incline Single Arm Dumbbell Bench Press'];
+  const deGrupo = (n, { descanso, reps = () => '8-10', despues = [] } = {}) =>
+    planDe(...nombres.slice(0, n).map((x, i) => ex(x, { sets: '3', reps: reps(i), set: 1, descanso: i === n - 1 ? descanso : undefined })), ...despues);
+  for (const n of [2, 3, 4]) {
+    for (const descanso of [null, '60 seg']) {
+      const pl = deGrupo(n, { descanso });
+      const pasos = pl.pasos.filter((p) => p.tipo === 'ejercicio');
+      assert.equal(pasos.length, n * 3);
+      const hayDescanso = pl.pasos.some((p) => p.tipo === 'descanso');
+      assert.equal(hayDescanso, !!descanso);
+      pasos.forEach((p, i) => {
+        const t = tarjetaDeSerie(pl, p, { ultimo: i === pasos.length - 1 });
+        const vuelta = Math.floor(i / n) + 1;
+        assert.deepEqual(t.circulos, { total: 3, ahora: vuelta, llena: false, que: 'Vuelta' }, 'los círculos cuentan vueltas');
+        assert.deepEqual([t.grupo, t.nombresDelGrupo], ['s1', nombres.slice(0, n)]);
+        const cierra = i % n === n - 1;
+        const debe = i === pasos.length - 1 ? 'Luego: fin del entreno' : cierra && descanso ? 'Luego: descanso' : `Luego: ${pasos[i + 1].nombre} · 8–10 reps`;
+        assert.equal(t.luego, debe, `${n} ejercicios, ${descanso ?? 'sin descanso'}, paso ${i + 1}`);
+        assert.equal(t.superserie, !cierra, 'los campos de siempre no cambian');
+        assert.equal(t.siguiente, cierra ? null : debe);
+      });
+      // Lo que manda la cola nativa es lo mismo que pone la página.
+      const cola = colaDeLaTarjeta(pl, 0, {});
+      assert.ok(cola.filter((t) => t.estado === 'serie').every((t) => t.grupo === 's1' && t.luego));
+      for (const t of cola.filter((x) => x.estado === 'descanso')) assert.equal(t.grupo, 's1', 'el descanso entre vueltas es del mismo grupo');
+    }
+  }
+  const tri = deGrupo(3, { reps: (i) => ['8-10', '45 seg', '12'][i], descanso: '60 seg', despues: [ex('Remo', { sets: '2', reps: '8', descanso: '90 seg' })] });
+  const p = tri.pasos.filter((x) => x.tipo === 'ejercicio');
+  assert.equal(tarjetaDeSerie(tri, p[0]).luego, 'Luego: Bench Press · 45 seg');
+  const corre = tarjetaDeSerie(tri, p[1], { cuenta: { desde: 1000, fin: 46000 } });
+  assert.deepEqual([corre.luego, corre.circulos.llena, corre.grupo], ['Luego: Bicep Curl · 12 reps', true, 's1'], 'por tiempo dentro de la triserie');
+  const normal = tarjetaDeSerie(tri, p.find((x) => x.nombre === 'Remo'));
+  assert.ok(!('grupo' in normal) && !('luego' in normal), 'un ejercicio normal no lleva nada de esto');
+  const pausada = tarjetaEnPausa(tarjetaDeSerie(tri, p[0]), { titulo: 'x', detalle: 'En pausa' }, { pausadaEn: 1 });
+  assert.deepEqual([pausada.grupo, pausada.luego], ['s1', 'Luego: Bench Press · 45 seg']);
+  ok('biserie, triserie y circuito: «Luego: …» siempre, un círculo por vuelta y el mismo grupo');
+}
+
 /* El tope de 4 KB, con lo peor */
 {
   const letra = 'Incline Single Arm Dumbbell Bench Press with Slow Eccentric and Pause';

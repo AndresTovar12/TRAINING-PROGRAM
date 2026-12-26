@@ -15,7 +15,7 @@
  * REGLA: se dice SOLO lo que el coach escribió (igual que `entrenoDatos.js`). Sin reps ni peso, no hay línea de «qué hacer».
  *
  * EL DISEÑO DEL 25 DIC 2026 (https://claude.ai/artifact/KrEoTB2rQiAYm1JbdSCRk7) lee campos APARTE: `circulos`, `sigue`, `alVencer`, `despues`, `resumen` y los de la pausa
- * (`queEra`, `quietoS`, `quietoDeS`). Los de antes (`queHacer`, `pie`, `siguiente`, `vencido`, `barritas`) no se tocan: los usan el reloj (`relojGuiado.js`) y la isla.
+ * (`queEra`, `quietoS`, `quietoDeS`). Biseries, triseries y circuitos (arreglos del 25 dic): `grupo`, `nombresDelGrupo` y `luego`. Los de antes (`queHacer`, `pie`, `siguiente`, `vencido`, `barritas`) no se tocan: los usan el reloj (`relojGuiado.js`) y la isla.
  */
 
 import { medida as infoMedida } from './medidas.js';
@@ -192,15 +192,31 @@ export const resumenDelFinal = ({ minutos = 0, ejercicios = 0 } = {}) => [
 /* Las tarjetas
 /* ------------------------------------------------------------------ */
 
-/** Qué viene al marcar este paso: 'descanso' | 'serie' | 'final'. En el mismo orden que `colaDeLaTarjeta`; decide el movimiento de la tarjeta. */
+/** Qué viene al marcar este paso: `{ que: 'descanso' | 'serie' | 'final', paso? }`. En el mismo orden que `colaDeLaTarjeta`; `que` decide el movimiento de la tarjeta. */
 function despuesDe(plan, paso) {
   for (let k = (paso.i ?? plan.pasos.indexOf(paso)) + 1; k < plan.pasos.length; k += 1) {
     const p = plan.pasos[k];
     if (p.opcional) continue;
-    if (esEjercicio(p)) return 'serie';
-    if (p.tipo === 'descanso' && trabajoDespuesDe(plan, k)) return 'descanso';
+    if (esEjercicio(p)) return { que: 'serie', paso: p };
+    if (p.tipo === 'descanso' && trabajoDespuesDe(plan, k)) return { que: 'descanso' };
   }
-  return 'final';
+  return { que: 'final' };
+}
+
+/**
+ * BISERIE, TRISERIE O CIRCUITO: a qué grupo pertenece el paso (`{}` si es un ejercicio normal). Mientras `grupo` no cambie, la tarjeta mide lo mismo y los círculos son los
+ * mismos; `nombresDelGrupo` sirve para escribir todos los nombres del mismo tamaño.
+ */
+function grupoDe(plan, paso) {
+  if (paso?.tipo !== 'ejercicio' || !esSuperserie(paso)) return {};
+  const suyos = plan.pasos.filter((p) => p.tipo === 'ejercicio' && p.serie === paso.serie).map((p) => p.nombre || 'Ejercicio');
+  return { grupo: `s${paso.serie}`, nombresDelGrupo: [...new Set(suyos)] };
+}
+
+/** El renglón de abajo en un grupo, siempre: «Luego: Back Squat · 8–10 reps», «Luego: descanso» o «Luego: fin del entreno». */
+function luegoDe({ que, paso }) {
+  if (que === 'descanso') return 'Luego: descanso';
+  return paso ? `Luego: ${[paso.nombre || 'Ejercicio', enCorto(paso)].filter(Boolean).join(' · ')}` : 'Luego: fin del entreno';
 }
 
 /** La nota va en un renglón: con esto sobra, y una muy larga no se acerca al tope de 4 KB. */
@@ -240,6 +256,8 @@ export function tarjetaDeSerie(plan, paso, { kilos = null, conPeso = true, ultim
   const sigueEnGrupo = esSuperserie(paso) ? trabajoDespuesDe(plan, paso.i ?? plan.pasos.indexOf(paso)) : null;
   const luego = sigueEnGrupo && sigueEnGrupo.serie === paso.serie && sigueEnGrupo.vuelta === paso.vuelta ? sigueEnGrupo : null;
   const { pie, barritas } = pieDeSerie(plan, paso, { porTiempo: !!corriendo });
+  const despues = despuesDe(plan, paso);
+  const grupo = grupoDe(plan, paso);
   const tarjeta = {
     estado: ESTADOS.serie,
     clave: paso.clave,
@@ -257,7 +275,9 @@ export function tarjetaDeSerie(plan, paso, { kilos = null, conPeso = true, ultim
     // Lo que dice el naranja cuando se acaba un paso por tiempo (situación 12, «lo mismo cuando acaba un paso por tiempo»).
     vencido: corriendo ? lineaDelPaso(paso, kilos) : null,
     circulos: circulosDe(paso, !!corriendo),
-    despues: despuesDe(plan, paso),
+    despues: despues.que,
+    ...grupo,
+    ...(grupo.grupo ? { luego: luegoDe(despues) } : null),
   };
   // Al vencer, el iPhone pinta el naranja con la app dormida: lo que pedía («45 seg») ya va aquí.
   if (corriendo) { tarjeta.finMs = corriendo.fin; tarjeta.desdeMs = corriendo.desde; tarjeta.alVencer = { nombre: tarjeta.ejercicio, queHacer: queHacerDe(paso, kilos), circulos: circulosDe(paso) }; }
@@ -288,6 +308,7 @@ export function tarjetaDeDescanso(plan, paso, { anterior = null, siguiente = nul
     vencido: siguiente ? lineaDelPaso(siguiente, kilosSiguiente) : 'Sigue lo que toca',
     sigue: siguiente ? siguiente.nombre || 'Ejercicio' : null,
     circulos: circulosDe(siguiente, !!descanso?.fin || !!paso.seg),
+    ...grupoDe(plan, siguiente),
     alVencer: siguiente ? { nombre: siguiente.nombre || 'Ejercicio', queHacer: siguiente.tipo === 'reloj' ? [] : queHacerDe(siguiente, kilosSiguiente), circulos: circulosDe(siguiente) } : null,
   };
   if (descanso?.fin) { tarjeta.finMs = descanso.fin; tarjeta.desdeMs = descanso.desde ?? null; } else if (descanso?.desde) tarjeta.inicioMs = descanso.desde;

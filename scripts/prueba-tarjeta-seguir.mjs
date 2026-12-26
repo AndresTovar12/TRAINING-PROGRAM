@@ -98,7 +98,7 @@ if (!hay) { console.log('· lo nativo: esta máquina no es una Mac con Swift; se
   const falso = readFileSync(path.join(import.meta.dirname, 'tarjeta-falsa.swift'), 'utf8');
   const archivos = [
     pon('falso.swift', falso),
-    pon('EntrenoLiveActivity.swift', lee('ios/App/App/EntrenoLiveActivity.swift').replace('import ActivityKit\n', '').replace('import UserNotifications\n', '').replace('import UIKit\n', '')),
+    pon('EntrenoLiveActivity.swift', lee('ios/App/App/EntrenoLiveActivity.swift').replace('import ActivityKit\n', '').replace('import UserNotifications\n', '')),
     pon('main.swift', readFileSync(path.join(import.meta.dirname, 'tarjeta-seguir.swift'), 'utf8')),
   ];
   const programa = path.join(dir, 'prueba-tarjeta-seguir');

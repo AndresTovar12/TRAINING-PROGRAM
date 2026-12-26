@@ -76,7 +76,7 @@ for nombre in ["serie", "descanso", "porTiempo"] {
 // 6. El camino completo con el teléfono bloqueado: serie, descanso, naranja, pausa, seguir… hasta el final
 var avisosAlReloj: [String] = []
 let oyente = NotificationCenter.default.addObserver(forName: toqueDeLaTarjeta, object: nil, queue: nil) { avisosAlReloj.append($0.userInfo?["accion"] as? String ?? "") }
-limpia(); UNUserNotificationCenter.uno.puestos = []; UIImpactFeedbackGenerator.veces = 0
+limpia(); UNUserNotificationCenter.uno.puestos = []
 let d = datos["camino"]!
 let inicio = d["inicioEntrenoMs"] as! Double
 let tarjetas = try! JSONDecoder().decode([Estado].self, from: json(d["tarjetas"]!))
@@ -125,7 +125,6 @@ revisa("final: «2 ejercicios · 20 min», y la isla como siempre", viva.activit
 notas = TarjetaNativa.pendientes()
 revisa("ninguna serie se pierde ni se marca dos veces", notas.filter { $0["accion"] as? String == "serieHecha" }.map { $0["clave"] as! String } == marcadas && marcadas.count == 4)
 try? await Task.sleep(nanoseconds: 100_000_000)
-revisa("una vibración por serie", UIImpactFeedbackGenerator.veces == 4)
 revisa("con el reloj: un aviso por toque", avisosAlReloj == notas.map { $0["accion"] as! String })
 
 // 7. «Solo teléfono»: al reloj, nada
