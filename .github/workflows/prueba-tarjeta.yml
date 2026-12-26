@@ -15,8 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cual: [lenta, repuesto, nueva]
-    timeout-minutes: 30
+        cual: [formas]
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Grabar
