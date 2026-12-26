@@ -2,6 +2,7 @@
 import type { McpServer } from './tipos.ts'
 import { z } from 'npm:zod@^4.2.0'
 import type { Quien } from './sesion.ts'
+import { MARCA } from './cuidado.ts'
 import { Aviso, buscarPersona, nombreDe, respuesta, seguro } from './util.ts'
 import { SOLO_LEER } from './coach.ts'
 
@@ -42,7 +43,7 @@ export function herramientasDeMensajes(server: McpServer, quien: Quien) {
       de: mio ? 'yo' : nombreDe(persona),
       cuando: cuando(m.creado_en),
       tipo: m.tipo,
-      ...(m.eliminado_en ? { borrado: true } : (m.texto ? { texto: m.texto } : {})),
+      ...(m.eliminado_en ? { borrado: true } : (m.texto ? { texto: m.texto, ...(mio ? {} : { sobre_este_texto: MARCA }) } : {})),
       ...(!m.eliminado_en && DE_ARCHIVO[m.tipo] ? { archivo: DE_ARCHIVO[m.tipo], ...(m.adjunto?.segundos ? { segundos: m.adjunto.segundos } : {}), ...(m.adjunto_borrado ? { archivo_ya_borrado: true } : {}) } : {}),
       ...(t ? { tecnica: { id: t.id, ejercicio: t.ejercicio, ...(t.detalle ? { detalle: t.detalle } : {}), estado: t.estado, ...(t.segundos ? { segundos: t.segundos } : {}), ...(t.video_borrado ? { video_ya_borrado: true } : {}) } } : {}),
       ...(m.marca_s != null ? { marca_en_el_video_s: m.marca_s } : {}),
