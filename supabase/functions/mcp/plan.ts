@@ -1,4 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
+import './neutro.ts'
 import { llamarFuncion, type Quien } from './sesion.ts'
 import {
   Aviso, type Dia, NOMBRE_DIA, type Persona, mismoNombre, mismoTexto, nombreCorto, nombreDe, rolDeOficio, sinAcentos,
@@ -41,6 +42,7 @@ export interface Plan {
   status: string
   /** `foto` y `ciencia` son del PLAN (no de una fase): la foto de Home y los recuadros de «Ciencia», que desde el 26 oct 2026 ya no se muestran ni se editan (solo se conservan). */
   data: { kind?: string; phases?: any[]; foto?: string; ciencia?: any[] }
+  created_at?: string
   updated_at: string
   /** De quién es el programa: null = el coach principal; si no, un profesional del equipo del atleta. */
   profesional_id?: string | null
@@ -49,7 +51,7 @@ export interface Plan {
 export const tipoDePlan = (plan: Plan | null) => (plan?.data?.kind === 'weekly' ? 'weekly' : 'periodized')
 export const fasesDe = (plan: Plan | null): any[] => plan?.data?.phases ?? []
 
-const CAMPOS_PLAN = 'id, user_id, title, status, data, updated_at, profesional_id'
+const CAMPOS_PLAN = 'id, user_id, title, status, data, created_at, updated_at, profesional_id'
 
 /**
  * El plan del COACH PRINCIPAL de esta persona (`profesional_id` null): el de
@@ -83,17 +85,17 @@ export interface Miembro {
   esPrincipal: boolean
   /** 'activo', o 'pendiente' (lo invitaron y aún no acepta). El principal siempre es activo. */
   estado: string
-  /** Cuándo le dio de alta un profesional del equipo. */
+  /** Cuándo terminó de mandarle sesiones un profesional del equipo. */
   altaEn: string | null
-  /** «Beto (coach)», «Juan (fisio)»: así se dice de quién es cada cosa. */
+  /** «Beto (coach)»: así se dice de quién es cada cosa. */
   de: string
 }
 
-const etiquetaDe = (nombre: string, rol: string) => (nombreCorto(nombre) ? `${nombreCorto(nombre)} (${rol})` : rol)
+const etiquetaDe = (nombre: string) => (nombreCorto(nombre) ? `${nombreCorto(nombre)} (coach)` : 'coach')
 
 /** Cómo se dice de quién es algo: «Beto (coach)». */
-export const etiquetaDeProfesional = (nombre: string | null | undefined, oficio: string | null | undefined) =>
-  etiquetaDe(nombre ?? '', rolDeOficio(oficio))
+export const etiquetaDeProfesional = (nombre: string | null | undefined) =>
+  etiquetaDe(nombre ?? '')
 
 /**
  * El coach principal y el equipo (activo y pendiente) de un atleta. La base
@@ -108,7 +110,7 @@ export async function equipoDe(quien: Quien, atletaId: string): Promise<Miembro[
     const rol = rolDeOficio(m.profesion)
     return {
       profesionalId: m.profesional_id, nombre, usuario: m.username, oficio: m.profesion ?? null, rol,
-      esPrincipal: !!m.es_principal, estado: m.estado, altaEn: m.alta_en ?? null, de: etiquetaDe(nombre, rol),
+      esPrincipal: !!m.es_principal, estado: m.estado, altaEn: m.alta_en ?? null, de: etiquetaDe(nombre),
     }
   })
   return lista.sort((a, b) => Number(b.esPrincipal) - Number(a.esPrincipal) || a.nombre.localeCompare(b.nombre))
@@ -196,7 +198,7 @@ export async function programasComprados(quien: Quien): Promise<Programa[]> {
         } as Plan,
         profesionalId: v.id ?? null, clave: `compra:${c.compra_id}`, cursorBase: c.programa.cursorInicial ?? null,
         compra: { id: c.compra_id, estado: c.estado, tipo: c.tipo, periodoHasta: c.periodo_hasta ?? null },
-        de: etiquetaDe(nombre, 'coach'), rol: 'coach', nombre, usuario: v.usuario ?? '', esPrincipal: false, altaEn: null,
+        de: etiquetaDe(nombre), rol: 'coach', nombre, usuario: v.usuario ?? '', esPrincipal: false, altaEn: null,
       }
     })
 }
@@ -290,7 +292,7 @@ export const miProgramaCon = (quien: Quien, persona: Pick<Persona, 'coach_id'>):
 export interface ProgramaQueEdito {
   /** null = el del coach principal. */
   profesionalId: string | null
-  /** «Juan (fisio)»: el profesional dueño del programa. */
+  /** «Juan (coach)»: el profesional dueño del programa. */
   de: string
 }
 
@@ -306,7 +308,7 @@ export async function programaQueEdito(quien: Quien, persona: Persona, de?: stri
   const esMaster = quien.rol === 'master'
   const miPrograma = persona.coach_id === quien.id ? null : quien.id
   let profesionalId: string | null = miProgramaCon(quien, persona)
-  let etiqueta = etiquetaDe(quien.nombre, rolDeOficio(quien.profesion))
+  let etiqueta = etiquetaDe(quien.nombre)
   if (de && String(de).trim()) {
     const miembros = (await equipoDe(quien, persona.id)).filter((m) => m.esPrincipal || m.estado === 'activo')
     const m = buscarPorReferencia(miembros, de)

@@ -9,6 +9,22 @@
    Todo es puro y no importa nada de la app (ni `@/`). */
 import { diaLocal, lunesDe, sumaDias } from './forma.js';
 import { filasPorSerie } from './porSerie.js';
+import { desdeKilos } from '../unidades.js';
+
+/* LO QUE ENSEÑA «PROGRESO», con sus palabras y su redondeo (27 dic 2026): lo usan la pestaña y el conector de IA. */
+export const PERIODOS_DE_PROGRESO = [{ id: 4, titulo: '4 semanas' }, { id: 13, titulo: '3 meses' }, { id: 26, titulo: '6 meses' }];
+export const MEDIDAS_DE_PROGRESO = [{ id: 'peso', titulo: 'Peso más alto' }, { id: 'e1rm', titulo: 'Máximo estimado' }];
+/** `{ texto, tono }` de cómo va un ejercicio (lo de `progresoPorEjercicio`). */
+export function estadoDelProgreso(e) {
+  if (e.estado === 'sube') return { texto: 'Subiendo', tono: 'verde' };
+  if (e.estado === 'baja') return { texto: 'Bajó', tono: 'ambar' };
+  if (e.estado === 'igual') return { texto: e.semanasIgual >= 2 ? `Igual hace ${e.semanasIgual} semanas` : 'Igual', tono: 'neutro' };
+  return { texto: 'Sin base para comparar', tono: 'neutro' };
+}
+/** Unos kilos del progreso en la unidad de la persona (libras enteras; kilos con un decimal). */
+export const pesoDelProgreso = (kg, unidadPeso) => (unidadPeso === 'lb' ? Math.round(desdeKilos(kg, 'lb')) : Math.round(kg * 10) / 10);
+/** Los de un récord, sin decimales. */
+export const pesoDelRecord = (kg, unidadPeso) => (unidadPeso === 'lb' ? Math.round(desdeKilos(kg, 'lb')) : Math.round(kg));
 
 /** Un máximo estimado a partir de una serie: la fórmula de Epley (kilos × (1 + reps / 30)). Con una rep es el propio peso; de 13 reps para arriba no es confiable. */
 export function maximoEstimado(kg, reps) {

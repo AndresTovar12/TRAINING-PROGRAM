@@ -11,11 +11,15 @@ import {
   fasesDe, idDeSesion, planesActivos, programasComprados, programasSobre, resumenDelPlan, tipoDePlan, type Plan, type Programa,
 } from './plan.ts'
 import {
-  cursorAlDia, findPreviousWeight, historialDePeso, reparaCursor, sessionForToday, today,
+  cursorAlDia, findPreviousWeight, historialDePeso, reparaCursor, sesionQueRepite, sessionForToday, today,
 } from './app/training-utils.js'
 import { aKilos, desdeKilos } from './app/unidades.js'
 import { cambiosDeDia, cambiosDelDia, diaConMes, diaYNumero, lineaDelPlan, lunesDePosicion } from './app/cambiosDeDia.js'
 import { lunesDe, sumaDias } from './app/metricas/forma.js'
+import {
+  contraLaPasada, derivados, entrenosDelDia, formaDicha, hechosDe, MEDIDAS_DEL_PROGRESO, PERIODOS, PERIODOS_DEL_PROGRESO, progresoDicho, relojDe, saludDicha,
+  semanaDicha, semanasDichas, sesionesDeUnDiaPasado, zonasDichas,
+} from './entrenos.ts'
 
 const SOLO_LEER = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const
 const ESCRIBE = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const
@@ -89,6 +93,8 @@ export interface Ubicacion {
   dia: Dia
   fecha: { date: Date; texto: string }
   esHoy: boolean
+  /** Un día que ya pasó y no se sabe qué semana del plan era (el plan no guarda fechas). */
+  sinDato?: boolean
 }
 
 /**
@@ -166,7 +172,7 @@ export function programasQueSeVen(programas: Programa[], de?: string) {
 const avisoDeAlta = (dados: Programa[]) => (dados.length
   ? {
     nota: dados.map((p) =>
-      `${nombreCorto(p.nombre) || p.de} te dio de alta el ${fechaLarga(p.altaEn!)}: su programa ya no manda sesiones. Para consultarlo, pide "de: ${p.rol}".`,
+      `${nombreCorto(p.nombre) || p.de} cerró tu programa el ${fechaLarga(p.altaEn!)}: ya no manda sesiones. Para verlo, pide "de" con su nombre.`,
     ).join(' '),
   }
   : {})
@@ -175,10 +181,25 @@ const avisoDeAlta = (dados: Programa[]) => (dados.length
  * Ubica el día en cada programa. Con varios, `fase` y `semana` valen solo para
  * el programa donde existen: en los demás simplemente no hay ese día.
  */
+/**
+ * Un día de una semana que YA PASÓ (27 dic 2026). `ubicarDia` parte de la semana en que va el atleta, así que una fecha de la semana pasada daba la sesión de esta. Aquí manda
+ * el calendario de la app (`semanasDelPlan.js`), que sabe qué semana del plan fue cada una. `null`: no es una fecha pasada.
+ */
+function ubicarPasado(pr: Programa, estado: Record<string, any>, args: any): Ubicacion | null {
+  if (!args.fecha || args.fase != null || args.semana != null) return null
+  const f = fechaDelAtleta(args.fecha)
+  const lunes = lunesDe(f.texto)
+  if (lunes >= lunesDe(fechaDelAtleta().texto)) return null
+  const dia = args.dia ? diaDesdeTexto(args.dia) : f.dia
+  const u = sesionesDeUnDiaPasado(pr, estado, sumaDias(lunes, ORDEN_DEL_DIA.indexOf(dia)))
+  const nada = { fase: {}, semana: { days: [] } }
+  return { ...nada, ...(u?.semana ? { fase: u.fase, semana: u.semana } : {}), sesiones: u?.sesiones ?? [], seFueron: u?.seFueron ?? [], dia, fecha: f, esHoy: false, ...(u ? {} : { sinDato: true }) }
+}
+
 export function ubicarEnTodos(elegidos: Programa[], estado: Record<string, any>, args: any) {
   const resultados = elegidos.map((pr) => {
     try {
-      return { pr, u: ubicarDia(pr.plan, cursorDe(estado, pr), args, diasDe(estado, pr)) as Ubicacion | null, registros: registrosDe(estado, pr), error: null as Error | null }
+      return { pr, u: (ubicarPasado(pr, estado, args) ?? ubicarDia(pr.plan, cursorDe(estado, pr), args, diasDe(estado, pr))) as Ubicacion | null, registros: registrosDe(estado, pr), error: null as Error | null }
     } catch (e) {
       if (e instanceof Aviso) return { pr, u: null, registros: {} as any, error: e as Error }
       throw e
@@ -188,6 +209,19 @@ export function ubicarEnTodos(elegidos: Programa[], estado: Record<string, any>,
   if (!buenos.length) throw resultados[0].error!
   return buenos.map((r) => ({ ...r, cambios: cambiosDelPrograma(estado, r.pr) })) as { pr: Programa; u: Ubicacion; registros: any; cambios: Cambios; error: null }[]
 }
+
+/** La fecha del calendario que se pide: la dada, o ese día de la semana (de esta, o de la de la fecha). */
+export const diaPedido = (args: any) => {
+  const f = fechaDelAtleta(args.fecha)
+  return args.dia ? sumaDias(lunesDe(f.texto), ORDEN_DEL_DIA.indexOf(diaDesdeTexto(args.dia))) : f.texto
+}
+/** El día del plan con los ejercicios que se hacen: los del día que repite, si dice «repite el martes». */
+export const diaConEjercicios = (s: Pick<SesionDelDia, 'semana' | 'i'>) => {
+  const dia = s.semana.days[s.i]
+  const repite = sesionQueRepite(s.semana, s.i)
+  return repite ? { ...dia, exercises: repite.day.exercises } : dia
+}
+export const SIN_DATO = 'No se sabe qué semana del plan era ese día: el plan no guarda fechas.'
 
 type Candidato = { i: number; id: string; llave: string; ex: any }
 
@@ -224,7 +258,7 @@ const DIA_ARGS = {
   dia: z.string().optional().describe('Día de la semana: lunes, martes… Si no se da, el de la fecha.'),
 }
 
-const DE = z.string().optional().describe('Si tienes programas de varios profesionales (tu coach, tu fisio…): de cuál, con el nombre de quien lo armó, "coach" o "fisio". Sin esto, todos juntos.')
+const DE = z.string().optional().describe('Si tienes programas de varios profesionales (tu coach y otros de tu equipo): de cuál, con el nombre de quien lo armó o "coach". Sin esto, todos juntos.')
 
 const SIN_PLAN = 'Todavía no tienes plan. Tu coach te lo arma en Training Lab.'
 
@@ -233,7 +267,7 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
 
   server.registerTool('ver_mi_plan', {
     title: 'Ver mi plan',
-    description: 'Tu plan de entrenamiento en resumen: título, fases con sus semanas, en qué fase, semana y día vas hoy, y cuántas sesiones llevas hechas. Los ejercicios de un día están en ver_mi_dia. Si además del de tu coach tienes el programa de otros profesionales de tu equipo (por ejemplo tu fisio), los da todos juntos, cada uno con de quién es; con "de" pides solo uno.',
+    description: 'Tu plan de entrenamiento en resumen: título, fases con sus semanas, en qué fase, semana y día vas hoy, y cuántas sesiones llevas hechas. Los ejercicios de un día están en ver_mi_dia. Si además del de tu coach tienes el programa de otros profesionales de tu equipo, los da todos juntos, cada uno con de quién es; con "de" pides solo uno.',
     inputSchema: { de: DE },
     annotations: SOLO_LEER,
   }, seguro(async ({ de }: any) => {
@@ -253,7 +287,7 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
       hoy: hoy.texto,
       programas: elegidos.map((pr) => ({
         de: pr.de,
-        ...(pr.altaEn ? { dado_de_alta_el: fechaLarga(pr.altaEn) } : {}),
+        ...(pr.altaEn ? { programa_terminado_el: fechaLarga(pr.altaEn) } : {}),
         ...resumen(pr),
       })),
     })
@@ -261,15 +295,23 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
 
   server.registerTool('ver_mi_dia', {
     title: 'Ver mi sesión del día',
-    description: 'Los ejercicios de un día de tu plan: series, cantidad (reps, segundos, metros…), intensidad, descanso, notas del coach, si lleva peso, tu peso de la vez anterior y lo que ya anotaste. Sin datos, devuelve la sesión que te toca HOY, con la misma cuenta que tu app. Si tienes programas de varios profesionales, da las sesiones de todos, cada una con de quién es (no incluye a quien ya te dio de alta); con "de" pides solo un programa.',
+    description: 'Los ejercicios de un día de tu plan: series, cantidad (reps, segundos, metros…), intensidad, descanso, notas del coach, si lleva peso, tu peso de la vez anterior y lo que ya anotaste. Sin datos, devuelve la sesión que te toca HOY, con la misma cuenta que tu app. Si tienes programas de varios profesionales, da las sesiones de todos, cada una con de quién es (no incluye los programas que ya terminaron); con "de" pides solo un programa. De lo que ya hiciste trae el entreno COMPLETO en "entreno_completo" (hora, tiempo, cada serie, vuelta, intervalo o lapso, rondas, descansos, lo planeado junto a lo hecho y lo del reloj), en cualquier disciplina, y en "otros_entrenos" lo que hiciste ese día por tu cuenta. Sirve para cualquier fecha, también pasada.',
     inputSchema: { ...DIA_ARGS, de: DE },
     annotations: SOLO_LEER,
   }, seguro(async ({ de, ...args }: any) => {
     const { programas, estado } = await programasDe(quien)
-    if (!programas.length) throw new Aviso(p(SIN_PLAN))
+    const elDia = args.fase == null && args.semana == null ? diaPedido(args) : null
+    if (!programas.length) {
+      const otros = elDia ? (await entrenosDelDia(quien, await hechosDe(quien, quien.id, [], estado, { desdeDia: elDia, hastaDia: elDia }), elDia, [])).otros : []
+      if (!otros.length) throw new Aviso(p(SIN_PLAN))
+      return respuesta({ fecha: elDia, unidad_de_peso: quien.unidad, mensaje: p(SIN_PLAN), otros_entrenos: otros })
+    }
     const rotular = conEquipo(programas)
     const { elegidos, dadosDeAlta } = programasQueSeVen(programas, de)
     const ubicados = ubicarEnTodos(elegidos, estado, args)
+    const h = await hechosDe(quien, quien.id, programas, estado, elDia ? { desdeDia: elDia, hastaDia: elDia } : {})
+    const hecho = await entrenosDelDia(quien, h, elDia ?? '', ubicados.flatMap(({ pr, u }) => u.sesiones.map((x) => ({ pr, id: x.id, diaDelPlan: diaConEjercicios(x) }))))
+    const suyos = hecho.otros.length ? { otros_entrenos: hecho.otros } : {}
     const aviso = avisoDeAlta(dadosDeAlta)
     const conSesion = ubicados.filter((x) => x.u.sesiones.length)
     if (!conSesion.length) {
@@ -283,8 +325,10 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
           dia: NOMBRE_DIA[u.dia],
           ...(rotular ? { de: ubicados[0].pr.de } : {}),
           mensaje: `${cuando} ${p('no hay sesión en tu plan.')}`,
+          ...(u.sinDato ? { nota_de_la_fecha: SIN_DATO } : {}),
           ...loQueSeFue(u),
           tu_semana: semana(ubicados[0]),
+          ...suyos,
           ...aviso,
         })
       }
@@ -293,6 +337,7 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
         dia: NOMBRE_DIA[u.dia],
         mensaje: `${cuando} no hay sesión en ninguno de tus programas.`,
         tu_semana: ubicados.map((x) => ({ de: x.pr.de, dias: semana(x) })),
+        ...suyos,
         ...aviso,
       })
     }
@@ -308,22 +353,31 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
           const antes = findPreviousWeight(fases, registros, e.nombre, { kind, actual: id } as any)
           return antes ? { ...e, peso_anterior: `${desdeKilos(antes.weight, quien.unidad)} ${quien.unidad}` } : e
         })
-        return rotular ? { de: pr.de, ...d } : d
+        const completo = hecho.deSesion(pr, id)
+        return { ...(rotular ? { de: pr.de } : {}), ...d, ...(completo ? { entreno_completo: completo } : {}) }
       })
     })
-    return respuesta({ fecha: conSesion[0].u.fecha.texto, unidad_de_peso: quien.unidad, sesiones, ...aviso })
+    return respuesta({ fecha: conSesion[0].u.fecha.texto, unidad_de_peso: quien.unidad, sesiones, ...suyos, ...aviso })
   }))
 
   server.registerTool('ver_mi_semana', {
     title: 'Ver mi semana',
-    description: 'Los días de la semana que vas haciendo, con el nombre de cada sesión y cuáles ya marcaste como hechas. Con programas de varios profesionales, la semana de cada uno, con de quién es; con "de" pides solo uno.',
+    description: 'Los días de la semana que vas haciendo, con el nombre de cada sesión y cuáles ya marcaste como hechas. En "como_vas": cada sesión con su estado (hecha, saltada, sin terminar, por hacer), si la cambiaste de día, el total («6 de 8, 1 saltada»), lo que hiciste por tu cuenta y los números de la semana (tiempo, distancia, carga, kilos, series, tiempo por zona). Con "fecha", la semana de ese día, también pasada. Con programas de varios profesionales, la semana de cada uno, con de quién es; con "de" pides solo uno.',
     inputSchema: { fecha: DIA_ARGS.fecha, de: DE },
     annotations: SOLO_LEER,
   }, seguro(async ({ de, ...args }: any) => {
     const { programas, estado } = await programasDe(quien)
-    if (!programas.length) throw new Aviso(p(SIN_PLAN))
+    const fecha = fechaDelAtleta(args.fecha).texto
+    const lunes = lunesDe(fecha)
+    const h = await hechosDe(quien, quien.id, programas, estado, { desdeDia: lunes, hastaDia: sumaDias(lunes, 6) })
+    if (!programas.length) {
+      const comoVas = semanaDicha(quien, h, fecha, [])
+      if (!comoVas.otros_entrenos.length) throw new Aviso(p(SIN_PLAN))
+      return respuesta({ mensaje: p(SIN_PLAN), como_vas: comoVas })
+    }
     const rotular = conEquipo(programas)
     const { elegidos, dadosDeAlta } = programasQueSeVen(programas, de)
+    const comoVas = { como_vas: semanaDicha(quien, h, fecha, elegidos) }
     const armar = ({ pr, u, registros, cambios }: { pr: Programa; u: Ubicacion; registros: any; cambios: Cambios }) => {
       const idDe = (i: number) => idDeSesion(pr.plan, u.fase, u.semana, i, u.fecha.date)
       return {
@@ -336,20 +390,39 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
     }
     const ubicados = ubicarEnTodos(elegidos, estado, { fecha: args.fecha, dia: fechaDelAtleta(args.fecha).dia })
     const aviso = avisoDeAlta(dadosDeAlta)
-    if (ubicados.length === 1) return respuesta({ ...(rotular ? { de: ubicados[0].pr.de } : {}), ...armar(ubicados[0]), ...aviso })
-    return respuesta({ programas: ubicados.map((x) => ({ de: x.pr.de, ...armar(x) })), ...aviso })
+    if (ubicados.length === 1) return respuesta({ ...(rotular ? { de: ubicados[0].pr.de } : {}), ...armar(ubicados[0]), ...comoVas, ...aviso })
+    return respuesta({ programas: ubicados.map((x) => ({ de: x.pr.de, ...armar(x) })), ...comoVas, ...aviso })
   }))
 
   server.registerTool('ver_mi_progreso', {
     title: 'Ver mi progreso',
-    description: 'Tu progreso. Con "ejercicio": todos los pesos que has anotado en ese ejercicio, en orden, con el cambio del primero al último. Sin "ejercicio": sesiones hechas, tus récords por ejercicio, tus 1RM y tu bienestar de los últimos días. Con programas de varios profesionales suma todos y dice de quién es cada cosa; con "de" pides solo uno.',
+    description: `Tu progreso, por partes ("parte"). "ejercicios" (si no dices): sesiones hechas, récords, tus 1RM${quien.sinSalud ? '' : ', tu bienestar de los últimos días'} y cómo va cada ejercicio (si sube, baja o sigue igual, su mejor marca y los récords de los últimos 30 días); con "ejercicio", todos sus pesos en orden y su marca de cada semana. "semanas": tus entrenos semana por semana (tiempo, distancia, carga, zonas de pulso, kilos, series, cuántas sesiones del plan hiciste) y tu condición, fatiga y forma.${quien.sinSalud ? '' : ' "salud": lo que mide tu reloj cuando no entrenas (pulso en reposo, HRV, sueño, pasos, VO2 máx…), para ajustar el entrenamiento.'} Con programas de varios profesionales suma todos y dice de quién es cada cosa; con "de" pides solo uno.`,
     inputSchema: {
       ejercicio: z.string().optional().describe('Nombre del ejercicio, tal como sale en tu plan.'),
+      parte: z.enum(quien.sinSalud ? ['ejercicios', 'semanas'] : ['ejercicios', 'semanas', 'salud']).optional().describe('Qué parte ver. Si no se dice, "ejercicios".'),
+      periodo: z.enum([...new Set([...PERIODOS_DEL_PROGRESO, ...PERIODOS])] as [string, ...string[]]).optional().describe('De cuánto tiempo. Ejercicios: 4 semanas, 3 meses (si no se dice) o 6 meses. Semanas: 8 semanas (si no se dice), 12 semanas o 6 meses.'),
+      medir: z.enum(MEDIDAS_DEL_PROGRESO).optional().describe('Con qué se mide cada ejercicio: el peso más alto (si no se dice) o el máximo estimado.'),
+      dias: z.coerce.number().optional().describe('Solo con parte "salud": cuántos días hacia atrás (30 si no se dice; máximo 180).'),
       de: DE,
     },
     annotations: SOLO_LEER,
-  }, seguro(async ({ ejercicio, de }: any) => {
+  }, seguro(async ({ ejercicio, parte, periodo, medir, dias, de }: any) => {
     const { programas, estado } = await programasDe(quien)
+    if (parte === 'semanas' || (parte === 'salud' && !quien.sinSalud)) {
+      const [h, reloj] = await Promise.all([hechosDe(quien, quien.id, programas, estado), relojDe(quien, quien.id)])
+      const d = derivados(h, reloj)
+      if (parte === 'salud') {
+        if (!reloj.recuperacion.length) return respuesta({ hay_datos: false, nota: 'Tu reloj todavía no manda estos datos.' })
+        return respuesta({ hay_datos: true, ...saludDicha(d, reloj.recuperacion, h.hoy, Math.min(180, Math.max(1, Math.round(Number(dias) || 30)))) })
+      }
+      const forma = formaDicha(d)
+      return respuesta({
+        ...(forma ? { forma } : {}), esta_semana_contra_la_pasada: contraLaPasada(quien, h), zonas_de_pulso_4_semanas: zonasDichas(d),
+        semanas: semanasDichas(quien, h, d, periodo, programas.find((x) => x.esPrincipal) ?? programas[0] ?? null),
+      })
+    }
+    const h = await hechosDe(quien, quien.id, programas, estado, { desdeDia: today(), hastaDia: today() })
+    const comoVan = progresoDicho(quien, h, { periodo, medir, ejercicio })
     const rotular = conEquipo(programas)
     const seleccion = de ? elegirProgramas(programas, de) : programas
     const u = quien.unidad
@@ -361,6 +434,8 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
       const encontrados = seleccion
         .map((pr) => ({ pr, hist: historialDePeso(fasesDe(pr.plan), registrosDe(estado, pr), ejercicio, tipoDePlan(pr.plan)) as any[] }))
         .filter((x) => x.hist.length)
+      const progreso = comoVan?.ejercicios.length ? { progreso: comoVan } : {}
+      if (!encontrados.length && comoVan?.ejercicios.length) return respuesta({ ejercicio, unidad: u, ...progreso })
       if (!encontrados.length) throw new Aviso(`No hay pesos anotados en "${ejercicio}". Revisa que el nombre sea el de tu plan.`)
       const detalle = ({ pr, hist }: (typeof encontrados)[number]) => {
         const valores = hist.map((h: any) => enUnidad(h.kilos))
@@ -373,8 +448,8 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
           cambio: Math.round((valores[valores.length - 1] - valores[0]) * 10) / 10,
         }
       }
-      if (encontrados.length === 1) return respuesta({ ejercicio, unidad: u, ...detalle(encontrados[0]) })
-      return respuesta({ ejercicio, unidad: u, por_programa: encontrados.map(detalle) })
+      if (encontrados.length === 1) return respuesta({ ejercicio, unidad: u, ...detalle(encontrados[0]), ...progreso })
+      return respuesta({ ejercicio, unidad: u, por_programa: encontrados.map(detalle), ...progreso })
     }
 
     // Un récord por ejercicio de cada programa que tenga pesos anotados.
@@ -406,7 +481,8 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
       ...(rotular && seleccion.length > 1 ? { sesiones_hechas_por_programa: seleccion.map((pr) => ({ de: pr.de, sesiones_hechas: hechasDe(pr) })) } : {}),
       records,
       ...(unoRM.length ? { un_rm: unoRM } : {}),
-      bienestar_reciente: bienestar.map(([fecha, v]: any) => ({ fecha, ...v })),
+      ...(comoVan ? { como_van_tus_ejercicios: comoVan } : {}),
+      ...(quien.sinSalud ? {} : { bienestar_reciente: bienestar.map(([fecha, v]: any) => ({ fecha, ...v })) }),
     })
   }))
 
@@ -522,7 +598,8 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
     })
   }))
 
-  server.registerTool('anotar_bienestar', {
+  // Con Salud apagada para esta IA (`config.ts`), tampoco se escribe.
+  if (!quien.sinSalud) server.registerTool('anotar_bienestar', {
     title: 'Anotar mi bienestar',
     description: 'Anota tu bienestar del día en Training Lab: sueño, fatiga, dolor o molestias y motivación, del 0 al 10 (sueño y motivación: 10 es lo mejor; fatiga y dolor: 10 es lo peor), y si quieres variabilidad cardiaca (ms) y pulso en reposo (bpm). Solo cambia lo que mandas.',
     inputSchema: {

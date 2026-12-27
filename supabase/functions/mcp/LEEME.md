@@ -28,7 +28,9 @@ Vercel pasa esa dirección a esta función (ver `rewrites` en `vercel.json`).
 - `atleta.ts`, `coach.ts`, `admin.ts`, `comunes.ts` — las herramientas.
 - `misplanes.ts` — «Mis planes»: el catálogo del profesional (ver la sección de abajo). Lo reciben coach y administrador.
 - `misvitrina.ts` — «Mi vitrina»: planes a la venta, con confirmación para lo que toca dinero o es público.
-- `mensajes.ts`, `metricas.ts` — los mensajes con los atletas (mandar pide confirmación) y las métricas del reloj (solo lectura).
+- `mensajes.ts` — los mensajes con los atletas (mandar pide confirmación).
+- `entrenos.ts`, `metricas.ts` — lo que entrenó una persona: un día, una semana, un periodo, su progreso y Salud (solo lectura). Los números salen de las mismas funciones que la
+  pantalla Entrenos y métricas. Salud se puede apagar para una sola IA, al momento, con el secreto `CONECTOR_SIN_SALUD` (por ejemplo `chatgpt`; ver `config.ts`).
 - `plan.ts` — leer y escribir planes con la forma exacta de la app, y de quién
   es cada programa (ver «Equipo por atleta»).
 - `app/` — COPIAS de `src/lib` (misma cuenta de "qué me toca hoy" que la app, y
@@ -61,11 +63,8 @@ siempre) y `wr:sessions@<id>` y `wr:cursor@<id>` para cada profesional del equip
   herramientas que escriben solo cambian el programa de quien llama.
 - Sin equipo, las respuestas son EXACTAMENTE las de antes (no aparece ningún
   `de`).
-- Palabras: a un fisio (y al paciente de un fisio) los títulos y las
-  descripciones de las herramientas le hablan con sus palabras («pacientes»,
-  «programa»), igual que la app (`app/palabras.js`, `conPalabras` en
-  `servidor.ts`). Solo textos fijos: los nombres y lo que escribió cada quien no
-  se traducen.
+- Palabras (27 dic 2026): el conector habla igual con todos los profesionales («atleta», «plan»), aunque en la app cada oficio tenga las suyas. No usa palabras de medicina: OpenAI
+  rechazó la primera versión por eso, y `scripts/prueba-conector-palabras.mjs` lo vigila. Terminar o reabrir el programa de un atleta es solo de la app.
 - Las notas de consulta de un fisio NO entran al conector: no hay ninguna
   herramienta que las lea ni las escriba.
 

@@ -3,6 +3,7 @@ import { Moon } from 'lucide-react';
 import { LT, KP, FONT, NUM_STYLE, eyebrow, UI } from '@/lib/theme';
 import { diaCorto } from '@/lib/metricas/formato';
 import { diasEntre, sumaDias } from '@/lib/metricas/forma';
+import { PERIODOS_DE_SALUD, loNormalDe, saludDelPeriodo } from '@/lib/metricas/saludDelReloj';
 import { BarrasApiladas, GraficaDeLinea } from './Graficas';
 import { marcasNumericas } from './graficasUtil';
 import { Dato, EstadoVacio, Insignia, Seccion, Tarjeta } from './Piezas';
@@ -13,17 +14,14 @@ import ConectaTuReloj, { useConectaReloj } from './ConectaTuReloj';
 /* SALUD (antes «Recuperación»): lo que el reloj mide mientras el atleta NO entrena: pulso en reposo, HRV (variabilidad del pulso) y sueño. Cada línea se compara con lo normal de
    ese mismo atleta (su promedio de los 30 días anteriores): lo que importa no es el 52 en sí, sino que HOY esté 6 latidos por encima de su 52. */
 
-const RANGOS = [{ id: 30, titulo: '30 días' }, { id: 90, titulo: '3 meses' }, { id: 180, titulo: '6 meses' }];
-const mediana = (v) => { const o = [...v].sort((a, b) => a - b); const m = Math.floor(o.length / 2); return o.length ? (o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2) : null; };
-const media = (v) => (v.length ? v.reduce((s, x) => s + x, 0) / v.length : null);
 
 /** Una línea de un valor por día, con la franja de «lo normal» detrás. */
-function LineaDiaria({ filas, campo, desde, hasta, color, unidad, banda, factor = 1, dec = 0 }) {
+function LineaDiaria({ filas, campo, desde, hasta, color, unidad, factor = 1, dec = 0 }) {
   const datos = filas.filter((f) => typeof f[campo] === 'number' && f[campo] > 0).map((f) => ({ i: diasEntre(desde, f.dia), v: f[campo] * factor, dia: f.dia }));
   if (datos.length < 2) return <div style={{ padding: '18px 4px', fontSize: 14, fontWeight: 500, color: LT.text2 }}>Todavía no hay suficientes días medidos.</div>;
   const valores = datos.map((p) => p.v);
-  const base = banda ? mediana(valores) : null;
-  const [lo, hi] = banda && base ? banda(base) : [null, null];
+  const normal = loNormalDe(filas, campo);
+  const [lo, hi] = normal ?? [null, null];
   const piso = Math.min(...valores, lo ?? Infinity);
   const techo = Math.max(...valores, hi ?? -Infinity);
   const holgura = Math.max(1, (techo - piso) * 0.15);
@@ -38,7 +36,7 @@ function LineaDiaria({ filas, campo, desde, hasta, color, unidad, banda, factor 
       series={[{ id: campo, nombre: campo, color, ancho: 2.4, puntos: datos.map((p) => [p.i, p.v]) }]}
       x={{ min: 0, max: total, marcas: marcas.reverse() }}
       y={{ min, max, marcas: marcasNumericas(min, max, 4).map((v) => ({ v, etiqueta: String(Math.round(v * 10) / 10) })) }}
-      bandas={banda && base ? [{ y0: lo, y1: hi, color: KP.mint, etiqueta: 'Lo normal' }] : []}
+      bandas={normal ? [{ y0: lo, y1: hi, color: KP.mint, etiqueta: 'Lo normal' }] : []}
       altura={170} margen={{ t: 8, r: 12, b: 24, l: 40 }}
       detalle={(x) => {
         const p = datos.reduce((mejor, q) => (Math.abs(q.i - x) < Math.abs(mejor.i - x) ? q : mejor), datos[0]);
@@ -54,8 +52,8 @@ export default function Salud({ d, recuperacion, hoy, esAtleta = false }) {
   const conecta = esAtleta && saludDisponible();
   const delReloj = useConectaReloj();
   const [rango, setRango] = useState(30);
-  const desde = sumaDias(hoy, -rango);
-  const filas = useMemo(() => recuperacion.filter((f) => f.dia >= desde && f.dia <= hoy), [recuperacion, desde, hoy]);
+  const periodo = useMemo(() => saludDelPeriodo(recuperacion, { hoy, dias: rango }), [recuperacion, hoy, rango]);
+  const { desde, filas, sueno7, otras } = periodo;
   const r = d.recuperacion;
   const t = TONOS[r.veredicto.tono];
 
@@ -73,24 +71,11 @@ export default function Salud({ d, recuperacion, hoy, esAtleta = false }) {
   }
 
   // Las últimas 14 noches con dato, sea cual sea el periodo de arriba (canvas del 11 dic): más no se leen.
-  const noches = filas.filter((f) => f.sueno_s > 0).slice(-14).map((f) => {
-    const profundo = f.sueno_profundo_s ?? 0;
-    const rem = f.sueno_rem_s ?? 0;
-    return { clave: f.dia, etiqueta: diaCorto(f.dia), partes: [
-      { valor: profundo / 3600, color: '#5B3FD6', nombre: 'Profundo' },
-      { valor: rem / 3600, color: '#3DA9F5', nombre: 'REM' },
-      { valor: Math.max(0, f.sueno_s - profundo - rem) / 3600, color: '#A9C9F5', nombre: profundo || rem ? 'Ligero' : 'Dormido' },
-    ] };
-  });
-  const sueno7 = media(filas.slice(-7).filter((f) => f.sueno_s > 0).map((f) => f.sueno_s / 3600));
-  const otras = [
-    ['vo2max', 'VO₂ máx', 'ml/kg/min', 1], ['pasos', 'pasos al día (7 d)', '', 0], ['peso_kg', 'peso', 'kg', 1], ['spo2', 'oxígeno en sangre', '%', 0], ['frec_respiratoria', 'respiraciones', 'por min', 1],
-  ].map(([c, etiqueta, unidad, dec]) => {
-    const vals = filas.filter((f) => typeof f[c] === 'number' && f[c] > 0);
-    if (!vals.length) return null;
-    const v = c === 'pasos' ? media(vals.slice(-7).map((f) => f[c])) : vals[vals.length - 1][c];
-    return { c, etiqueta, unidad, valor: (Math.round(v * 10 ** dec) / 10 ** dec).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }) };
-  }).filter(Boolean);
+  const noches = periodo.noches.map((n) => ({ clave: n.dia, etiqueta: diaCorto(n.dia), partes: [
+    { valor: n.profundo, color: '#5B3FD6', nombre: 'Profundo' },
+    { valor: n.rem, color: '#3DA9F5', nombre: 'REM' },
+    { valor: n.resto, color: '#A9C9F5', nombre: n.conFases ? 'Ligero' : 'Dormido' },
+  ] }));
 
   return (
     <div>
@@ -109,7 +94,7 @@ export default function Salud({ d, recuperacion, hoy, esAtleta = false }) {
       </Tarjeta>
 
       <div role="group" aria-label="Periodo" style={{ display: 'flex', gap: 6, marginTop: 16 }}>
-        {RANGOS.map((x) => (
+        {PERIODOS_DE_SALUD.map((x) => (
           <button
             key={x.id} type="button" aria-pressed={rango === x.id} onClick={() => setRango(x.id)}
             style={{
@@ -124,10 +109,10 @@ export default function Salud({ d, recuperacion, hoy, esAtleta = false }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', columnGap: 12 }}>
       <Seccion titulo="Pulso en reposo" ayuda="El pulso de la persona cuando no hace nada. Si de pronto sube 3 o más latidos sobre lo que es normal en esa persona, puede venir con cansancio, enfermedad o estrés. Bajarlo poco a poco con el entrenamiento es buena señal.">
-        <Tarjeta relleno={12}><LineaDiaria filas={filas} campo="fc_reposo" desde={desde} hasta={hoy} color="#E0475B" unidad="lpm" banda={(b) => [b - 3, b + 3]} /></Tarjeta>
+        <Tarjeta relleno={12}><LineaDiaria filas={filas} campo="fc_reposo" desde={desde} hasta={hoy} color="#E0475B" unidad="lpm" /></Tarjeta>
       </Seccion>
       <Seccion titulo="Variabilidad del pulso (HRV)" ayuda="La HRV mide cuánto varía el tiempo entre latido y latido. Más alta suele significar mejor recuperación. Lo que importa es compararla con lo normal de la misma persona: si baja un 10 % o más y se queda ahí varios días, conviene aligerar.">
-        <Tarjeta relleno={12}><LineaDiaria filas={filas} campo="hrv_ms" desde={desde} hasta={hoy} color="#5B3FD6" unidad="ms" banda={(b) => [b * 0.9, b * 1.1]} /></Tarjeta>
+        <Tarjeta relleno={12}><LineaDiaria filas={filas} campo="hrv_ms" desde={desde} hasta={hoy} color="#5B3FD6" unidad="ms" /></Tarjeta>
       </Seccion>
       </div>
       <Seccion titulo="Sueño" ayuda="Las últimas 14 noches, partidas en sueño profundo, REM y ligero cuando el reloj lo mide. La línea punteada marca las 6 h 30: menos de eso de promedio ya cuenta como señal de alerta.">

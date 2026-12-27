@@ -5,19 +5,20 @@ import { APP_URL } from './config.ts'
 import { llamarFuncion, type Quien } from './sesion.ts'
 import {
   Aviso, buscarPersona, diaDesdeTexto, fechaDelAtleta, fechaLarga, mismoNombre, mismoTexto, NOMBRE_DIA, nombreCorto, nombreDe, palabrasDe,
-  respuesta, rolDeOficio, seguro, sinAcentos, type Dia, type Persona,
+  respuesta, seguro, sinAcentos, type Dia, type Persona,
   sinConfirmarBorrado, TEXTO_CONFIRMADO_BORRAR,
 } from './util.ts'
 import {
   buscarFase, buscarSemana, conEquipo, describirDia, describirSemana, diaDesdeEntrada, etiquetasDelCoach,
   elegirPrograma, equipoDe, faseNueva,
-  fasesDe, firmasDeGrupos, guardarFases, miProgramaCon, nombreDelDia, nombresDeEjercicios, planesActivos, programaQueEdito, planQueEdito,
+  ejerciciosConLlave, fasesDe, firmasDeGrupos, guardarFases, miProgramaCon, nombreDelDia, nombresDeEjercicios, planesActivos, programaQueEdito, planQueEdito,
   repertorioVisible, resumenDelPlan, semanaNueva, siguienteNumFase, siguienteNumSemana, tipoDePlan, normalizar, claveDeRegistro, vistaPreviaDelPlan,
   type Miembro, type Plan, type Programa, type SesionEntrada, asiLoVera, traeEditorNuevo, CAMPOS_DE_EDITOR,
 } from './plan.ts'
 import { anotarDia, equiposMasUsados, exigirRespuestas, lineasDeRevision, nuevaRevision, parecidosA, type Revision } from './preguntas.ts'
 import { conAccesoIA, mensajeSinAcceso, sinAcceso, soloElPlan, tieneAccesoIA } from './accesoIA.ts'
-import { cambiosDelPrograma, comoMovida, cursorDe, diasDe, estadoDe, loQueSeFue, registrosDe, ubicarDia, ubicarEnTodos } from './atleta.ts'
+import { cambiosDelPrograma, comoMovida, cursorDe, diaConEjercicios, diaPedido, diasDe, estadoDe, loQueSeFue, registrosDe, SIN_DATO, ubicarDia, ubicarEnTodos } from './atleta.ts'
+import { entrenosDelDia, hechosDe } from './entrenos.ts'
 import { disciplinaDesdeTexto, nombreDeDisciplina, primerMedioDe, repertorioConFicha, tieneVideo } from './comunes.ts'
 import { cursorAlDia, dondeVa, estaEnPausa, historialDePeso, moverPlanA, reparaCursor, pausarPlan, reanudarPlan } from './app/training-utils.js'
 import { gruposConPropios } from './app/muscles.js'
@@ -107,7 +108,7 @@ const QUE_ARMA: Record<string, string> = {
   bici: 'editor de bici por piezas: intervalos de cardio en minutos y vatios; ruta o estática',
   nadar: 'editor de natación por piezas: intervalos de cardio en metros y ritmo de nado',
   triatlon: 'correr, bici y nadar en la misma sesión; cada pieza trae lo suyo',
-  movilidad: 'editor de ejercicios para movilidad y rehab: por lado y sin series, en segundos y RPE',
+  movilidad: 'editor de ejercicios para movilidad: por lado y sin series, en segundos y RPE',
   clase: 'pilates, yoga, spinning: la clase en video primero',
   deporte: 'lista de drills de cancha y juego del repertorio (con su Ejemplo y Explicación), en minutos y esfuerzo, con distancia, tiempo y descanso; calentamiento y enfriamiento propios. No tiene las herramientas de sprints de Running',
 }
@@ -163,7 +164,7 @@ const CALENTAMIENTO = z.object({ forma: z.string().optional().describe('guiado o
 
 export const SESION = {
   nombre: z.string().optional().describe('Nombre de la sesión, ej.: "Tren inferior — fuerza".'),
-  tipo: z.string().optional().describe('El TIPO DE SESIÓN: solo la etiqueta de color del calendario, NO decide el editor (eso es la Disciplina). Los de la app: Gym, Recovery, Cancha, Tests, Equipo (sesión con el equipo deportivo), Correr, Bici, Natación, Yoga, Movilidad, Terapia, Clase, OFF (descanso), o uno propio. Sin él, sale de la Disciplina.'),
+  tipo: z.string().optional().describe('El TIPO DE SESIÓN: solo la etiqueta de color del calendario, NO decide el editor (eso es la Disciplina). Los de la app: Gym, Recovery, Cancha, Tests, Equipo (sesión con el equipo deportivo), Correr, Bici, Natación, Yoga, Movilidad, Clase, OFF (descanso), o uno propio. Sin él, sale de la Disciplina.'),
   disciplina: z.string().optional().describe(`La DISCIPLINA: decide el editor y cómo ve el atleta el entreno (no es el tipo de sesión). Una de: ${GUIA.disciplinas}. Qué arma cada una: ver_catalogos. Running, Cycling, Swimming y Triatlón van en "piezas"; Híbrido en "sets"; Deporte en "deporte"; Gym, Libre, Movilidad y Clase en "ejercicios".`),
   lugar: z.string().optional().describe('Solo Cycling: "ruta" o "estatica" (por defecto estática).'),
   piezas: z.array(PIEZA).optional(),
@@ -204,7 +205,6 @@ export async function planDe(quien: Quien, ref: string, de?: string | null): Pro
   const persona = await buscarPersona(quien, ref)
   const r = await planQueEdito(quien, persona, de)
   if (!r.plan) {
-    // La frase fija se traduce; el nombre y el profesional, no.
     const de_quien = r.profesionalId === null ? '' : r.profesionalId === quien.id ? ' tuyo' : ` de ${r.de}`
     throw new Aviso(`${nombreDe(persona)} ${palabrasDe(quien)('todavía no tiene plan')}${de_quien}. Puedes crearle uno con crear_plan.`)
   }
@@ -212,7 +212,7 @@ export async function planDe(quien: Quien, ref: string, de?: string | null): Pro
 }
 
 /** Los programas de un atleta que esta persona ve y su estado. Con `de`, solo el de ese profesional. */
-async function programasDeAtleta(quien: Quien, persona: Persona, de?: string | null) {
+export async function programasDeAtleta(quien: Quien, persona: Persona, de?: string | null) {
   const miembros = await equipoDe(quien, persona.id)
   const [programas, todo, acceso] = await Promise.all([planesActivos(quien, persona.id, miembros), estadoDe(quien, persona.id), tieneAccesoIA(quien, persona.id)])
   // Sin su autorización, de su estado solo queda en qué va su plan (`accesoIA.ts`): ni lo anotado, ni lo hecho, ni su bienestar.
@@ -290,7 +290,7 @@ export const avisosDeRespuestas = (r: { sinFicha: string[]; sinCantidad: string[
 
 /** Para LEER: solo el programa de un profesional del equipo del atleta. */
 const DE_LEER = z.string().optional()
-  .describe('Si el atleta tiene un equipo de profesionales (su coach y otros, como un fisio), cada uno con su programa: de cuál, con su nombre, "coach" o "fisio". Sin esto, todos juntos.')
+  .describe('Si el atleta tiene un equipo de profesionales (su coach y otros), cada uno con su programa: de cuál, con su nombre o "coach". Sin esto, todos juntos.')
 
 /**
  * Arma las fases que manda la IA: "rutina" (una semana que se repite) o "fases" (cada una con sus semanas). Lo que falta preguntar queda anotado en `rev`.
@@ -326,7 +326,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
      elige (con `de`); para los demás el argumento ni existe, así no hay a quién
      pedirle "cambia el de mi fisio". */
   const PARAM_DE = esMaster
-    ? { de: z.string().optional().describe('De qué profesional es el programa que se cambia: su nombre, "coach" o "fisio". Sin esto, el del coach principal.') }
+    ? { de: z.string().optional().describe('De qué profesional es el programa que se cambia: su nombre o "coach". Sin esto, el del coach principal.') }
     : {}
 
   /* ================================================================ */
@@ -337,7 +337,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     title: 'Listar mis atletas',
     description: esMaster
       ? 'Todos los atletas de Training Lab, con su coach (y su equipo, si tiene), su plan, en qué va cada uno, cuándo abrió la app por última vez y cuántas sesiones hizo en los últimos 7 días. Marca los que aún no activan su cuenta.'
-      : 'Tus atletas —los que atiendes como coach principal y los que te sumaron a su equipo—, con SU plan (el tuyo), en qué va cada uno, con quién más va (coach, fisio…), cuándo abrió la app por última vez y cuántas sesiones hizo en los últimos 7 días. Marca los que aún no activan su cuenta, los que ya diste de alta y las invitaciones a un equipo que esperan respuesta.',
+      : 'Tus atletas —los que atiendes como coach principal y los que te sumaron a su equipo—, con SU plan (el tuyo), en qué va cada uno, con qué otros profesionales va, cuándo abrió la app por última vez y cuántas sesiones hizo en los últimos 7 días. Marca los que aún no activan su cuenta, los que ya terminaron tu programa y las invitaciones a un equipo que esperan respuesta.',
     inputSchema: { incluir_desactivados: z.boolean().optional().describe('También los desactivados. No, si no se dice.') },
     annotations: SOLO_LEER,
   }, seguro(async ({ incluir_desactivados }: any) => {
@@ -378,15 +378,15 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
         }
         const hechas7 = Object.values(estado[claveDeRegistro('wr:sessions', miPrograma)] ?? {})
           .filter((s: any) => s?.completed && s.completedAt && Date.parse(s.completedAt) >= hace7).length
-        // Con quién más va: «fisio · Juan», «coach · Beto» (y si aún no acepta, se dice).
+        // Con quién más va: «coach · Beto» (y si aún no acepta, se dice).
         const con = filasDe(a.id).map((e: any) =>
-          `${rolDeOficio(e.otro_oficio)} · ${nombreCorto(e.otro_nombre) || e.otro_usuario}${e.estado === 'pendiente' ? ' (invitado; aún no acepta)' : ''}`)
+          `coach · ${nombreCorto(e.otro_nombre) || e.otro_usuario}${e.estado === 'pendiente' ? ' (invitado; aún no acepta)' : ''}`)
         const alta = miPrograma === null ? a.alta_en : miFilaDe(a.id)?.alta_en
         return {
           nombre: a.full_name || a.username,
           usuario: a.username,
           estado: !a.is_active ? 'desactivado' : pendientes.has(a.id) ? 'aún no activa su cuenta' : 'activo',
-          ...(alta ? { dado_de_alta_el: fechaLarga(alta) } : {}),
+          ...(alta ? { programa_terminado_el: fechaLarga(alta) } : {}),
           ...(esMaster ? { coach: coachDeId.get(a.coach_id) ?? 'sin coach' } : {}),
           ...(con.length ? { va_tambien_con: con } : {}),
           plan: plan ? plan.title : null,
@@ -437,7 +437,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('ver_atleta', {
     title: 'Ver un atleta',
-    description: 'Todo de un atleta: su plan y en qué va, la sesión de HOY completa (ejercicio por ejercicio, con lo que ya anotó), sus últimas sesiones hechas con lo que anotó, su bienestar de los últimos días, sus 1RM, si aún no activa su cuenta, su link de invitación y, solo para el administrador, el último diagnóstico de conectar Apple Salud. Si el atleta tiene un equipo de profesionales (su coach y otros, como un fisio), da los programas de todos juntos, cada uno con de quién es, y quién está en su equipo; con "de", solo el de uno. Nunca trae notas de consulta.',
+    description: 'Todo de un atleta: su plan y en qué va, la sesión de HOY completa (ejercicio por ejercicio, con lo que ya anotó), sus últimas sesiones hechas con lo que anotó, su bienestar de los últimos días, sus 1RM, si aún no activa su cuenta, su link de invitación y, solo para el administrador, el último intento de conectar Apple Salud. Si el atleta tiene un equipo de profesionales (su coach y otros), da los programas de todos juntos, cada uno con de quién es, y quién está en su equipo; con "de", solo el de uno.',
     inputSchema: { atleta: ATLETA, de: DE_LEER },
     annotations: SOLO_LEER,
   }, seguro(async ({ atleta, de }: any) => {
@@ -475,11 +475,13 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
       ...(invitacion.data ? { link_de_invitacion: `${APP_URL}/?invitacion=${encodeURIComponent(invitacion.data.token)}` } : {}),
       unidad_de_peso: persona.unidad_peso === 'lb' ? 'lb' : 'kg',
       // Solo el administrador lo ve (la regla de la tabla): el último intento de conectar Apple Salud.
-      ...(salud && acceso ? { diagnostico_salud: salud } : {}),
+      ...(salud && acceso ? { conexion_con_apple_salud: salud } : {}),
     }
     const compartido = !acceso ? { acceso_autorizado: false, salud_y_entrenos: mensajeSinAcceso(nombreDe(persona)) } : {
-      bienestar_reciente: Object.entries(estado['wr:wellness'] ?? {}).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 7)
-        .map(([fecha, v]: any) => ({ fecha, ...v })),
+      ...(quien.sinSalud ? {} : {
+        bienestar_reciente: Object.entries(estado['wr:wellness'] ?? {}).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 7)
+          .map(([fecha, v]: any) => ({ fecha, ...v })),
+      }),
       un_rm_kg: estado['wr:onerm'] ?? {},
     }
     if (!rotular && elegidos.length <= 1) {
@@ -491,14 +493,15 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
       ...base,
       equipo_de_profesionales: miembros.map((m: Miembro) => ({
         nombre: m.nombre,
-        rol: m.rol,
+        rol: 'coach',
+        ...(m.oficio ? { oficio: m.oficio } : {}),
         ...(m.esPrincipal ? { es: 'coach principal' } : {}),
         ...(m.estado === 'pendiente' ? { estado: 'invitado; aún no acepta' } : {}),
-        ...(m.altaEn ? { dado_de_alta_el: fechaLarga(m.altaEn) } : {}),
+        ...(m.altaEn ? { programa_terminado_el: fechaLarga(m.altaEn) } : {}),
       })),
       programas: elegidos.map((pr) => ({
         de: pr.de,
-        ...(pr.altaEn ? { dado_de_alta_el: fechaLarga(pr.altaEn) } : {}),
+        ...(pr.altaEn ? { programa_terminado_el: fechaLarga(pr.altaEn) } : {}),
         plan: resumenDe(pr),
         hoy: hoyDe(pr),
         ...(acceso ? { ultimas_sesiones_hechas: ultimasDe(pr) } : {}),
@@ -509,7 +512,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('ver_plan_de_atleta', {
     title: 'Ver el plan de un atleta',
-    description: 'El plan de un atleta. Sin fase: el resumen (fases, semanas, qué sesión hay cada día y dónde va). Con fase y semana: el detalle completo de esa semana, ejercicio por ejercicio, listo para editarlo. Sirve para revisarlo antes de cambiarlo. Si el atleta tiene un equipo de profesionales (su coach y otros, como un fisio), el resumen trae el programa de cada uno, con de quién es; el detalle es de UN programa: el tuyo, o el que pidas con "de".',
+    description: 'El plan de un atleta. Sin fase: el resumen (fases, semanas, qué sesión hay cada día y dónde va). Con fase y semana: el detalle completo de esa semana, ejercicio por ejercicio, listo para editarlo. Sirve para revisarlo antes de cambiarlo. Si el atleta tiene un equipo de profesionales (su coach y otros), el resumen trae el programa de cada uno, con de quién es; el detalle es de UN programa: el tuyo, o el que pidas con "de".',
     inputSchema: {
       atleta: ATLETA,
       fase: FASE,
@@ -561,7 +564,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('ver_dia_de_atleta', {
     title: 'Ver el día de un atleta',
-    description: 'La sesión de un atleta en un día, con lo que anotó (pesos y lo que hizo) y si la marcó como hecha. Sin fecha ni día, la de HOY con la misma cuenta que su app. Si el atleta tiene un equipo de profesionales (su coach y otros, como un fisio), trae las sesiones de todos, cada una con de quién es; con "de", solo las de uno. Si el atleta pasó una sesión a otro día («Cambiar de día» en su app), sale en su día nuevo con "movida" (de qué día era), y el día que dejó lo dice en "cambiadas_de_dia".',
+    description: 'Un día de un atleta: la sesión de su plan, si la marcó como hecha y, en "entreno_completo", TODO lo que hizo, en cualquier disciplina (gym, correr, bici, nadar, triatlón, híbrido, deporte, clase…) y formato (AMRAP, EMOM, Tabata, intervalos…): hora, tiempo, cada serie, vuelta, pieza, intervalo y lapso, rondas, calorías, peso, repeticiones, distancia, ritmo, pulso, descansos, lo planeado junto a lo hecho, lo que se saltó o dejó sin terminar, sus notas, lo de su reloj y de dónde sale cada número. En "otros_entrenos", lo que entrenó ese día por su cuenta. Sin fecha ni día, el de HOY con la misma cuenta que su app; con "fecha", cualquier día, también pasado. Si el atleta tiene un equipo de profesionales (su coach y otros), trae las sesiones de todos, cada una con de quién es; con "de", solo las de uno. Si el atleta pasó una sesión a otro día («Cambiar de día» en su app), sale en su día nuevo con "movida" (de qué día era), y el día que dejó lo dice en "cambiadas_de_dia".',
     inputSchema: {
       atleta: ATLETA,
       fecha: z.string().optional().describe('AAAA-MM-DD'),
@@ -574,27 +577,39 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
   }, seguro(async ({ atleta, de, ...args }: any) => {
     const persona = await buscarPersona(quien, atleta)
     const { programas, elegidos, estado, rotular, acceso } = await programasDeAtleta(quien, persona, de)
-    if (!programas.length) throw new Aviso(`${nombreDe(persona)} ${p('todavía no tiene plan')}. Puedes crearle uno con crear_plan.`)
+    const elDia = args.fase == null && args.semana == null ? diaPedido(args) : null
+    if (!programas.length) {
+      const otros = elDia && acceso ? (await entrenosDelDia(quien, await hechosDe(quien, persona.id, [], estado, { desdeDia: elDia, hastaDia: elDia }), elDia, [])).otros : []
+      if (!otros.length) throw new Aviso(`${nombreDe(persona)} ${p('todavía no tiene plan')}. Puedes crearle uno con crear_plan.`)
+      return respuesta({ atleta: nombreDe(persona), fecha: elDia, mensaje: 'Todavía no tiene plan.', otros_entrenos: otros })
+    }
     const ubicados = ubicarEnTodos(elegidos, estado, args)
+    const hecho = acceso
+      ? await entrenosDelDia(quien, await hechosDe(quien, persona.id, programas, estado, elDia ? { desdeDia: elDia, hastaDia: elDia } : {}), elDia ?? '',
+        ubicados.flatMap(({ pr, u }) => u.sesiones.map((x) => ({ pr, id: x.id, diaDelPlan: diaConEjercicios(x) }))))
+      : { deSesion: () => null, otros: [] }
+    const suyos = hecho.otros.length ? { otros_entrenos: hecho.otros } : {}
     const conSesion = ubicados.filter((x) => x.u.sesiones.length)
     const { u: primero } = ubicados[0]
     if (!conSesion.length) {
-      return respuesta({ atleta: nombreDe(persona), fecha: primero.fecha.texto, mensaje: `Ese día (${NOMBRE_DIA[primero.dia]}) no tiene sesión.`, ...loQueSeFue({ seFueron: ubicados.flatMap((x) => x.u.seFueron) }) })
+      return respuesta({ atleta: nombreDe(persona), fecha: primero.fecha.texto, mensaje: `Ese día (${NOMBRE_DIA[primero.dia]}) no tiene sesión.`, ...(ubicados.every((x) => x.u.sinDato) ? { nota_de_la_fecha: SIN_DATO } : {}), ...loQueSeFue({ seFueron: ubicados.flatMap((x) => x.u.seFueron) }), ...suyos, ...(acceso ? {} : { acceso_autorizado: false, lo_que_anoto: mensajeSinAcceso(nombreDe(persona)) }) })
     }
     return respuesta({
       atleta: nombreDe(persona),
       fecha: primero.fecha.texto,
       sesiones: conSesion.flatMap(({ pr, u, registros }) => u.sesiones.map((s) => {
-        const d = { ...comoMovida(s), ...diaDelAtleta(s, registros[s.id], acceso) }
+        const completo = hecho.deSesion(pr, s.id)
+        const d = { ...comoMovida(s), ...diaDelAtleta(s, registros[s.id], acceso), ...(completo ? { entreno_completo: completo } : {}) }
         return rotular ? { de: pr.de, ...d } : d
       })),
+      ...suyos,
       ...(acceso ? {} : { acceso_autorizado: false, lo_que_anoto: mensajeSinAcceso(nombreDe(persona)) }),
     })
   }))
 
   server.registerTool('ver_registros_de_atleta', {
     title: 'Ver los registros de un atleta',
-    description: 'Lo que un atleta ha anotado. Con "ejercicio": todos sus pesos en ese ejercicio, en orden, para ver su progreso. Sin "ejercicio": sus últimas sesiones hechas con lo anotado en cada ejercicio. Si el atleta tiene un equipo de profesionales (su coach y otros, como un fisio), junta lo de todos los programas, con de quién es cada cosa; con "de", solo un programa.',
+    description: 'Lo que un atleta ha anotado en sus ejercicios de gym (el entreno entero de un día está en ver_dia_de_atleta). Con "ejercicio": todos sus pesos en ese ejercicio, en orden, para ver su progreso. Sin "ejercicio": sus últimas sesiones hechas con lo anotado en cada ejercicio. Si el atleta tiene un equipo de profesionales (su coach y otros), junta lo de todos los programas, con de quién es cada cosa; con "de", solo un programa.',
     inputSchema: {
       atleta: ATLETA,
       ejercicio: z.string().optional().describe('Nombre del ejercicio tal como está en su plan.'),
@@ -640,8 +655,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
         })()
         const nombres: Record<string, string> = {}
         if (dia?.semana?.days?.[dia.idx]) {
-          const d = dia.semana.days[dia.idx]
-          ;(d.exercises ?? []).forEach((e: any, i: number) => { nombres[`${i}`] = e.name })
+          ejerciciosConLlave(dia.semana, dia.idx).forEach(({ ex, llave: n }) => { nombres[n] = ex.name })
         }
         return {
           ...rotula(pr),
@@ -1219,7 +1233,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     return { persona, r, fases, clave, actual, dondeEsta }
   }
 
-  const ROL_DE_QUIEN_MUEVE = () => `Tu ${quien.salud ? 'fisio' : 'coach'}`
+  const ROL_DE_QUIEN_MUEVE = () => 'Tu coach'
 
   async function guardaPuntero(persona: Persona, clave: string, cursor: any, texto: string, detalle: string) {
     const el = new Date().toISOString()
@@ -1229,7 +1243,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     if (error) throw new Aviso(error.message)
   }
 
-  const DE_PROGRAMA = z.string().optional().describe('Solo si el atleta tiene programas de varios profesionales: de cuál (nombre, "coach" o "fisio"). Sin esto, el tuyo.')
+  const DE_PROGRAMA = z.string().optional().describe('Solo si el atleta tiene programas de varios profesionales: de cuál (su nombre o "coach"). Sin esto, el tuyo.')
 
   server.registerTool('pausar_plan_de_atleta', {
     title: 'Pausar el plan de un atleta',
@@ -1286,7 +1300,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('invitar_al_equipo_de_un_atleta', {
     title: 'Invitar a un profesional al equipo de un atleta',
-    description: 'Invita a otro profesional (un fisio, un nutriólogo, otro coach…) al equipo de un atleta TUYO. Queda PENDIENTE hasta que el profesional acepta; el atleta lo ve en su equipo. Sin "confirmado": true no invita a nadie y devuelve lo que pasaría.',
+    description: 'Invita a otro profesional (otro coach, un entrenador de fuerza, un nutriólogo…) al equipo de un atleta TUYO. Queda PENDIENTE hasta que el profesional acepta; el atleta lo ve en su equipo. Sin "confirmado": true no invita a nadie y devuelve lo que pasaría.',
     inputSchema: { atleta: ATLETA, profesional: z.string().describe('Su usuario (@beto) o su código de invitación.'), confirmado: CONFIRMA_EQUIPO },
     annotations: ESCRIBE,
   }, seguro(async ({ atleta, profesional, confirmado }: any) => {
@@ -1303,34 +1317,6 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     const { data, error } = await quien.db.rpc('invitar_al_equipo', { p_atleta: persona.id, p_ref: ref })
     if (error) throw new Aviso(error.message)
     return respuesta({ listo: true, atleta: nombreDe(persona), invitado: ref, estado: 'pendiente: falta que acepte', ...(data && typeof data === 'object' ? { detalle: data } : {}) })
-  }))
-
-  server.registerTool('dar_de_alta', {
-    title: 'Dar de alta (o reabrir) a un atleta o paciente',
-    description: 'Da de ALTA a un atleta o paciente que ya terminó con tu atención: tu programa deja de mandarle sesiones (queda para consultar) y nada se borra. Con alta=false lo REABRES. Sirve para tu atleta o para alguien de quien eres parte del equipo. Sin "confirmado": true no hace nada y te devuelve lo que pasaría.',
-    inputSchema: { atleta: ATLETA, alta: z.boolean().optional().describe('true (por defecto) para dar de alta; false para reabrir.'), confirmado: CONFIRMA_EQUIPO },
-    annotations: ESCRIBE,
-  }, seguro(async ({ atleta, alta, confirmado }: any) => {
-    const persona = await buscarPersona(quien, atleta)
-    const dar = alta !== false
-    if (confirmado !== true) {
-      return respuesta({
-        hecho: false, motivo: 'falta_confirmacion',
-        va_a_pasar: dar
-          ? `Se dará de ALTA a ${nombreDe(persona)}: tu programa dejará de mandarle sesiones (queda solo para consultar). No se borra nada y lo puedes reabrir.`
-          : `Se REABRIRÁ a ${nombreDe(persona)}: tu programa vuelve a mandarle sesiones.`,
-        pista: 'Enséñale esto a la persona. Si dice que sí, vuelve a llamar con confirmado: true.',
-      })
-    }
-    // El coach principal usa `cambiar_alta`; un profesional del equipo, `cambiar_alta_de_equipo` (la base solo deja a quien de verdad lo atiende).
-    const miembros = await equipoDe(quien, persona.id)
-    const yo = miembros.find((m) => m.profesionalId === quien.id)
-    const funcion = yo && !yo.esPrincipal ? 'cambiar_alta_de_equipo' : 'cambiar_alta'
-    const { data, error } = await quien.db.rpc(funcion, { p_atleta: persona.id, p_alta: dar })
-    if (error) throw new Aviso(error.message)
-    // `cambiar_alta` devuelve la fila del perfil (con `alta_en`); `cambiar_alta_de_equipo`, la fecha.
-    const cuando = typeof data === 'string' ? data : (data as any)?.alta_en ?? null
-    return respuesta({ listo: true, atleta: nombreDe(persona), alta: dar, ...(dar && cuando ? { dada_de_alta_el: String(cuando).slice(0, 10) } : {}), mensaje: dar ? 'Listo: tu programa ya no le manda sesiones, pero lo puedes consultar.' : 'Listo: lo reabriste.' })
   }))
 
   /* ================================================================ */
@@ -1652,7 +1638,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('crear_tipo_de_sesion', {
     title: 'Crear un tipo de sesión',
-    description: 'Crea un tipo de sesión propio (ej.: "Vinyasa", "Fisio"), con su color, para usarlo en tus planes.',
+    description: 'Crea un tipo de sesión propio (ej.: "Vinyasa", "Pista"), con su color, para usarlo en tus planes.',
     inputSchema: { nombre: z.string(), color: z.string().optional().describe('Hex. Si no, uno de la paleta.') },
     annotations: ESCRIBE,
   }, seguro(async ({ nombre, color }: any) => {

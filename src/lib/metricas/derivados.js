@@ -89,6 +89,13 @@ export function derivaDelAtleta({ actividades, recuperacion, hoy, previas = null
   };
 }
 
+/** Cuánto cambió la condición en la última semana, en una frase («subió 3 puntos»). */
+export function rampaTexto(r) {
+  const n = Math.abs(Math.round(r));
+  if (n === 0) return 'La condición se mantuvo esta semana.';
+  return `La condición ${r > 0 ? 'subió' : 'bajó'} ${n} ${n === 1 ? 'punto' : 'puntos'} esta semana${r > 8 ? ' (sube rápido: cuidado)' : ''}.`;
+}
+
 /** Las zonas agrupadas en tres palabras: fácil (Z1–Z2), medio (Z3) y duro (Z4–Z5), con su por ciento. `null` si no hay pulso. */
 export function facilMedioDuro(zonas) {
   const total = zonas.reduce((s, v) => s + v, 0);

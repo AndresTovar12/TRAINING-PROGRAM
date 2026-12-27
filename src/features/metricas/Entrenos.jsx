@@ -6,7 +6,7 @@ import { diasEntre, lunesDe, sumaDias } from '@/lib/metricas/forma';
 import { fechaLarga } from '@/lib/metricas/formato';
 import { diaYNumero } from '@/lib/cambiosDeDia';
 import { diaDeLaSesion, programaDelAlmacen } from '@/lib/entrenosDelPlan';
-import { diaQueSeAbre } from '@/lib/semanasDelPlan';
+import { NOMBRE_DEL_ESTADO, textoAMedias, diaQueSeAbre } from '@/lib/semanasDelPlan';
 import { rolDeProfesion } from '@/lib/programas';
 import { caraDeLaSesion } from '@/features/libre/TusEntrenos';
 import { AvisoDeFallo } from './Piezas';
@@ -36,10 +36,6 @@ const PARA = {
     sinPlan: 'No registraste entrenos este día.', deQuien: (rol) => `De tu ${rol}`, comprado: 'De un plan de tu coach',
   },
 };
-const NOMBRE_DEL_ESTADO = { hecha: 'hecha', saltada: 'saltada', hoy: 'toca hoy', viene: 'por hacer', pausa: 'plan en pausa', sinTerminar: 'sin terminar', enCurso: 'en curso' };
-// «Sin terminar · 7 de 18 series» / «En curso · …» (16 dic 2026): lo anotado sin finalizar. Nunca «Saltada».
-const textoAMedias = (s) => `${s.estado === 'enCurso' ? 'En curso' : 'Sin terminar'}${s.series?.total ? ` · ${s.series.hechas} de ${s.series.total} series` : ''}`;
-
 const punto = (color, clave) => <span key={clave} style={{ width: 8, height: 8, borderRadius: 4, background: color, flexShrink: 0 }} />;
 const redonda = (fondo, Icono) => (
   <span style={{ width: 20, height: 20, borderRadius: 10, background: fondo, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icono size={12} color="#fff" strokeWidth={3.4} /></span>

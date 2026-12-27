@@ -1,5 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
-// Prueba de invitar_al_equipo_de_un_atleta, dar_de_alta (auditoría p82) y pausar/reanudar/mover el plan (p79) en el conector, 26 oct 2026: piden confirmación de verdad y llaman a la función
+// Prueba de invitar_al_equipo_de_un_atleta (auditoría p82) y pausar/reanudar/mover el plan (p79) en el conector, 26 oct 2026: piden confirmación de verdad y llaman a la función
 // correcta de la base según quién es quien lo pide (coach principal o profesional del equipo).
 // Corre desde supabase/functions/mcp:  deno run -A --config deno.json ../../../scripts/prueba-mcp-equipo.ts
 import { herramientasDelCoach } from '../supabase/functions/mcp/coach.ts'
@@ -47,21 +47,9 @@ igual([r.listo, llamadas.length, llamadas[0].nombre, llamadas[0].args], [true, 1
 cierto(/pendiente/.test(r.estado), 'dice que queda pendiente')
 ok('invitar_al_equipo_de_un_atleta: pide confirmación y llama a invitar_al_equipo')
 
-// 2) Dar de alta como COACH PRINCIPAL → cambiar_alta.
-r = (await tools.dar_de_alta({ atleta: 'juan' })).structuredContent
-igual([r.hecho, r.motivo, llamadas.length], [false, 'falta_confirmacion', 1], 'sin confirmado no da de alta')
-r = (await tools.dar_de_alta({ atleta: 'juan', confirmado: true })).structuredContent
-igual([r.listo, r.alta, llamadas.at(-1)!.nombre, llamadas.at(-1)!.args], [true, true, 'cambiar_alta', { p_atleta: 'atleta-1', p_alta: true }], 'el principal usa cambiar_alta')
-cierto(r.dada_de_alta_el === '2026-10-26', `dice la fecha del alta (salió ${r.dada_de_alta_el})`)
-r = (await tools.dar_de_alta({ atleta: 'juan', alta: false, confirmado: true })).structuredContent
-igual([r.alta, llamadas.at(-1)!.args.p_alta], [false, false], 'alta=false reabre')
-ok('dar_de_alta: coach principal usa cambiar_alta; alta=false reabre')
-
-// 3) Un profesional del EQUIPO usa cambiar_alta_de_equipo.
-;({ tools, llamadas } = armar({ id: 'fisio-9', principal: false }))
-r = (await tools.dar_de_alta({ atleta: 'juan', confirmado: true })).structuredContent
-igual([r.listo, llamadas[0].nombre], [true, 'cambiar_alta_de_equipo'], 'un fisio del equipo usa cambiar_alta_de_equipo')
-ok('dar_de_alta: un profesional del equipo usa cambiar_alta_de_equipo')
+// 2) Terminar o reabrir el programa de un atleta es solo de la app (27 dic 2026, encargo del conector).
+cierto(!('dar_de_alta' in tools), 'el conector no tiene dar_de_alta')
+ok('dar_de_alta ya no está en el conector')
 
 // 4) Pausar, reanudar y mover el plan (p79): confirmación real y el puntero correcto.
 ;({ tools, llamadas } = armar({ id: 'coach-1', principal: true }))
