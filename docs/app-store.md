@@ -28,4 +28,7 @@ Base: `docs/sql/2026-12-26-app-store.sql`. Diseño aprobado: artifact `DfMmYziiU
 - Sin fecha (una app ya instalada) se sigue como antes. A las cuentas armadas no se les pide.
 - Con Apple o Google la cuenta nace antes: `App.jsx` abre el inicio en modo `edad` antes de cualquier otra cosa y, si no alcanza la edad, `cancelar_registro` elimina esa cuenta sin terminar.
 
+## 6. La lista de datos para Apple
+Cada pieza lleva su `PrivacyInfo.xcprivacy`: `App`, `TrainingLabWatch` y `EntrenoWidget` (las dos últimas las mete `ios/ci/agrega_extensiones.rb`). Si la app junta un dato nuevo, va ahí, en la Política de privacidad y en «Privacidad de la app» de App Store Connect: las tres dicen lo mismo.
+
 Pruebas: `scripts/prueba-app-store.mjs`, `prueba-edad-minima.mjs`, `prueba-apple-permiso.mjs`, `prueba-mi-cuenta.ts`, `prueba-mcp-vitrina.ts` y `prueba-bloqueos.sql` (dentro de una transacción que se deshace).

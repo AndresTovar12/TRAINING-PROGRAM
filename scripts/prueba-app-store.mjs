@@ -33,6 +33,15 @@ prueba('en las apps los textos no hablan de pagos y los puntos van seguidos; en 
   }
 });
 
+prueba('la lista de datos para Apple va en el iPhone, el reloj y la pantalla bloqueada', () => {
+  const lista = (d) => [...lee(`ios/App/${d}/PrivacyInfo.xcprivacy`).matchAll(/<string>NSPrivacyCollectedDataType(?!Purpose)(\w+)</g)].map((m) => m[1]);
+  const iphone = lista('App');
+  for (const x of ['EmailAddress', 'Name', 'UserID', 'DeviceID', 'Health', 'Fitness', 'PreciseLocation', 'PhotosorVideos', 'AudioData', 'OtherUserContent', 'CrashData', 'OtherDiagnosticData', 'OtherDataTypes']) assert.ok(iphone.includes(x), x);
+  assert.deepEqual(lista('TrainingLabWatch'), ['Health', 'Fitness', 'PreciseLocation']);
+  assert.deepEqual(lista('EntrenoWidget'), []);
+  assert.equal(lee('ios/ci/agrega_extensiones.rb').split("new_file('PrivacyInfo.xcprivacy')").length, 3);
+});
+
 prueba('una página que no es un documento no se pinta', () => {
   assert.equal(cuerpoDelDocumento('<div id="root">', () => ({ querySelector: () => null })), null);
   assert.equal(documentoDeLaLiga('/terminos/'), 'terminos');

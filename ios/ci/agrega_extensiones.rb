@@ -48,6 +48,7 @@ unless proj.targets.any? { |t| t.name == 'EntrenoWidget' }
   grupo_ext.new_file('Info.plist')
   fuente = grupo_ext.new_file('EntrenoWidget.swift')
   ext.add_file_references([fuente, compartido])
+  ext.resources_build_phase.add_file_reference(grupo_ext.new_file('PrivacyInfo.xcprivacy'), true)
   ext.build_configurations.each do |c|
     s = c.build_settings
     s['PRODUCT_BUNDLE_IDENTIFIER'] = "#{BUNDLE}.EntrenoWidget"
@@ -84,6 +85,8 @@ unless proj.targets.any? { |t| t.name == 'TrainingLabWatch' }
   reloj.add_file_references(fuentes)
   iconos = grupo_w.new_file('Assets.xcassets')
   reloj.resources_build_phase.add_file_reference(iconos)
+  # La lista de datos que pide Apple: cada pieza lleva la suya (docs/app-store.md).
+  reloj.resources_build_phase.add_file_reference(grupo_w.new_file('PrivacyInfo.xcprivacy'), true)
   reloj.build_configurations.each do |c|
     s = c.build_settings
     s['PRODUCT_BUNDLE_IDENTIFIER'] = "#{BUNDLE}.watchkitapp"
