@@ -1,6 +1,11 @@
 // deno-lint-ignore-file no-explicit-any
 // Lo que comparten las pruebas del conector de IA (supabase/functions/mcp): comparar, y una base en memoria que SÍ guarda, filtra y borra.
 
+import { accesos } from '../supabase/functions/mcp/accesoIA.ts'
+
+/** En las pruebas todos autorizaron el acceso con IA, salvo que la prueba diga otra cosa. */
+accesos.con = async (ids) => ids
+
 export const igual = (a: unknown, b: unknown, msg: string) => {
   const x = JSON.stringify(a)
   const y = JSON.stringify(b)
@@ -63,6 +68,7 @@ export function baseEnMemoria(
         eq: (c: string, v: unknown) => { if (real) filtros.push((r) => (r[c] ?? null) === (v ?? null)); return q },
         in: (c: string, vs: unknown[]) => { if (real) filtros.push((r) => vs.includes(r[c])); return q },
         is: (c: string, v: unknown) => { if (real) filtros.push((r) => (r[c] ?? null) === v); return q },
+        not: (c: string, _op: string, v: unknown) => { if (real) filtros.push((r) => (r[c] ?? null) !== v); return q },
         insert: (c: any) => { op = 'insert'; carga = c; return q },
         // `upsert` con `onConflict` (lo usa la versión del coach de un ejercicio de la app): actualiza la fila de esas llaves o la crea.
         upsert: (c: any, opc: any = {}) => {

@@ -31,4 +31,11 @@ Base: `docs/sql/2026-12-26-app-store.sql`. Diseño aprobado: artifact `DfMmYziiU
 ## 6. La lista de datos para Apple
 Cada pieza lleva su `PrivacyInfo.xcprivacy`: `App`, `TrainingLabWatch` y `EntrenoWidget` (las dos últimas las mete `ios/ci/agrega_extensiones.rb`). Si la app junta un dato nuevo, va ahí, en la Política de privacidad y en «Privacidad de la app» de App Store Connect: las tres dicen lo mismo.
 
-Pruebas: `scripts/prueba-app-store.mjs`, `prueba-edad-minima.mjs`, `prueba-apple-permiso.mjs`, `prueba-mi-cuenta.ts`, `prueba-mcp-vitrina.ts` y `prueba-bloqueos.sql` (dentro de una transacción que se deshace).
+## 7. Acceso con inteligencia artificial (la IA del coach)
+Regla 5.1.2(i): antes de que los datos de una persona lleguen a una IA de terceros hay que decirlo y tener su permiso.
+- **El permiso**: `features/ia/AccesoIA.jsx`, apagado de fábrica. Sale antes del permiso de Salud (en el inicio y fuera de él) y en Mi perfil › Inteligencia artificial, con el texto que aprobó Andrés. Se guarda al tocarlo.
+- **La base** (`docs/sql/2026-12-27-acceso-ia.sql`): `accesos_ia` está cerrada. Cada quien pasa por `mi_acceso_ia` y `pon_mi_acceso_ia`; una IA conectada a la cuenta no lo puede cambiar. Solo el servidor pregunta por otros (`con_acceso_ia`).
+- **Quien lo hace valer** es el conector (`supabase/functions/mcp/accesoIA.ts`): sin permiso no salen la salud ni los entrenos; los planes sí. En la app el coach ve lo mismo de siempre.
+- La IA que conecta la propia persona es otra cosa: tiene su pantalla de permiso (`PermisoIA.jsx`).
+
+Pruebas: `scripts/prueba-mcp-acceso-ia.ts`, `prueba-acceso-ia.sql` (dentro de una transacción que se deshace), `scripts/prueba-app-store.mjs`, `prueba-edad-minima.mjs`, `prueba-apple-permiso.mjs`, `prueba-mi-cuenta.ts`, `prueba-mcp-vitrina.ts` y `prueba-bloqueos.sql` (dentro de una transacción que se deshace).

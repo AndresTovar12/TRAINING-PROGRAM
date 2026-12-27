@@ -137,6 +137,7 @@ export function instrucciones(quien: Quien) {
       'Para ligar un ejercicio a su ficha con video, escribe su nombre exacto del repertorio (búscalo con buscar_ejercicios).',
       p('Un atleta puede tener un equipo de profesionales: su coach principal y otros profesionales (un fisio, por ejemplo), cada uno con SU programa. Los programas de todos se leen juntos (cada cosa dice "de" quién es; con "de" pides uno solo), pero cada quien cambia solo el suyo.')
         + (quien.rol === 'master' ? ' Como administrador eliges con "de" qué programa cambias; sin él, el del coach principal.' : ''),
+      p('ACCESO CON IA: cada atleta decide si sus datos de salud y sus entrenos se consultan con una IA. Si una respuesta trae "acceso_autorizado": false, dilo tal cual, con lo que dice su mensaje, y sigue con lo que sí se puede (su plan). No supongas que no entrenó.'),
       'Las notas de consulta de un fisio son suyas: no están aquí y no se piden ni se resumen.',
       /* REGLAS QUE ANTES IBAN EN LAS DESCRIPCIONES (8 dic 2026): el directorio de Claude rechaza descripciones de herramientas que le dicen a la IA cómo
          portarse; ahí solo queda qué hace cada una. Lo que se le pedía a la IA vive aquí. */

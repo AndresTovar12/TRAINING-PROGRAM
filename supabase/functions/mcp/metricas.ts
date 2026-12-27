@@ -4,6 +4,7 @@ import { z } from 'npm:zod@^4.2.0'
 import type { Quien } from './sesion.ts'
 import { Aviso, buscarPersona, fechaDelAtleta, nombreDe, respuesta, seguro, sinAcentos } from './util.ts'
 import { SOLO_LEER } from './coach.ts'
+import { sinAcceso, tieneAccesoIA } from './accesoIA.ts'
 import { derivaDelAtleta, facilMedioDuro } from './app/metricas/derivados.js'
 import { sumaDias } from './app/metricas/forma.js'
 import { DEPORTES, nombreDelDeporte } from './app/metricas/deportes.js'
@@ -15,7 +16,7 @@ import { distanciaTexto, duracionTexto, fechaCorta, horaTexto, rangoDeSemana, re
  * Lo que el coach ve en la pestaña «Métricas» de cada atleta (`src/features/metricas/`): condición, fatiga y forma, la carga de cada semana, las zonas de pulso, la
  * recuperación y cada entreno (Apple Watch, Garmin, Strava o un entreno libre de la app). Los CÁLCULOS son los de la app: `derivaDelAtleta` y compañía se copian a `app/metricas/`
  * (`compartir-con-mcp`), así la IA dice los mismos números que ve el coach. Solo se LEE: la IA no importa ni borra entrenos.
- * Quién ve qué lo pone la base (RLS): el coach ve lo de sus atletas, igual que en la app.
+ * Quién ve qué lo pone la base (RLS): el coach ve lo de sus atletas, igual que en la app. Y solo de quien autorizó el acceso con IA (`accesoIA.ts`).
  */
 
 const COLUMNAS = 'id,atleta_id,origen,formato,dispositivo,deporte,titulo,inicio,fin,desfase_min,duracion_s,movimiento_s,distancia_m,desnivel_pos_m,fc_media,fc_max,fc_min,kcal_activas,kcal_totales,zonas_s,umbrales,carga,carga_metodo'
@@ -81,6 +82,7 @@ export function herramientasDeMetricas(server: McpServer, quien: Quien) {
     annotations: SOLO_LEER,
   }, seguro(async ({ atleta }: any) => {
     const persona = await buscarPersona(quien, atleta)
+    if (!(await tieneAccesoIA(quien, persona.id))) return respuesta(sinAcceso(persona))
     const dia = hoy()
     // Lo de ANTES de conectar el Apple Watch (fase 5): solo cuenta para condición, fatiga y «lo normal», igual que en la app; no se lista.
     const [entrenos, rec, prevAct, prevRec, conexion] = await Promise.all([
@@ -141,6 +143,7 @@ export function herramientasDeMetricas(server: McpServer, quien: Quien) {
     annotations: SOLO_LEER,
   }, seguro(async ({ atleta, desde, hasta, deporte, limite }: any) => {
     const persona = await buscarPersona(quien, atleta)
+    if (!(await tieneAccesoIA(quien, persona.id))) return respuesta(sinAcceso(persona))
     for (const [k, v] of [['desde', desde], ['hasta', hasta]]) {
       if (v !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(String(v))) throw new Aviso(`"${k}" va como AAAA-MM-DD, por ejemplo 2026-10-01.`)
     }
@@ -171,6 +174,7 @@ export function herramientasDeMetricas(server: McpServer, quien: Quien) {
     if (error) throw new Error(error.message)
     if (!a) throw new Aviso('No encontré ese entreno (o no es de uno de tus atletas). Míralos con ver_entrenos_de_atleta.')
     const { data: p } = await quien.db.from('profiles').select('full_name, username').eq('id', a.atleta_id).maybeSingle()
+    if (!(await tieneAccesoIA(quien, a.atleta_id))) return respuesta(sinAcceso((p ?? { username: 'El atleta' }) as any))
     const zonasS: number[] = Array.isArray(a.zonas_s) ? a.zonas_s.map((s: any) => Number(s) || 0) : []
     const totalZ = zonasS.reduce((s, v) => s + v, 0)
     const vueltas: any[] = Array.isArray(a.vueltas) ? a.vueltas : []
@@ -211,6 +215,7 @@ export function herramientasDeMetricas(server: McpServer, quien: Quien) {
     annotations: SOLO_LEER,
   }, seguro(async ({ atleta, dias }: any) => {
     const persona = await buscarPersona(quien, atleta)
+    if (!(await tieneAccesoIA(quien, persona.id))) return respuesta(sinAcceso(persona))
     const n = Math.min(90, Math.max(1, Math.round(Number(dias) || 14)))
     const { data, error } = await quien.db.from('recuperacion_diaria').select('*').eq('atleta_id', persona.id).gte('dia', sumaDias(hoy(), -(n - 1))).order('dia', { ascending: false })
     if (error) throw new Error(error.message)

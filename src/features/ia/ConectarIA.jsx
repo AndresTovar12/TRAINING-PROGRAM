@@ -9,6 +9,7 @@ import { FONT, KP, UI } from '@/lib/theme';
 import { Boton, Fila, Grupo } from '@/components/ui';
 import { CONECTORES, TERMINALES, pasosDe } from '@/features/ia/guiasIA';
 import { MarcaIA, Pantalla } from '@/features/ia/Maquetas';
+import { AccesoIAEnPerfil } from '@/features/ia/AccesoIA';
 import { agrupaConexiones } from '@/features/ia/conexiones';
 
 /**
@@ -234,6 +235,9 @@ export default function ConectarIA({ enPerfil = false }) {
 
   return (
     <div id="conectar-ia" style={{ display: 'flex', flexDirection: 'column', gap: 16, fontFamily: FONT, maxWidth: enPerfil ? undefined : 820, scrollMarginTop: 16 }}>
+      {/* Lo que autoriza a su coach va primero: es suyo, y a la IA propia le siguen los pasos (27 dic 2026). */}
+      {esAtleta && <AccesoIAEnPerfil />}
+
       {/* LO QUE SE GANA, antes que los pasos: sin esto, es una lista de clics sin porqué. Solo el título y un ejemplo: más texto saturaba (Andrés, 6 oct 2026). */}
       <div style={{
         borderRadius: 24, padding: esCompu ? 26 : 20, color: '#fff', position: 'relative', overflow: 'hidden',

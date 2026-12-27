@@ -5,6 +5,7 @@ import type { Quien } from './sesion.ts'
 import { MARCA } from './cuidado.ts'
 import { Aviso, buscarPersona, nombreDe, respuesta, seguro } from './util.ts'
 import { SOLO_LEER } from './coach.ts'
+import { conAccesoIA, tieneAccesoIA } from './accesoIA.ts'
 
 /**
  * LOS MENSAJES EN EL CONECTOR DE IA (14 oct 2026, tanda 4).
@@ -105,6 +106,8 @@ export function herramientasDeMensajes(server: McpServer, quien: Quien) {
     const ids = [...new Set(filas.map((m: any) => m.tecnica_id).filter(Boolean))]
     const tecnicas = new Map<string, any>()
     if (ids.length) for (const t of (await quien.db.from('tecnicas').select('*').in('id', ids)).data ?? []) tecnicas.set(t.id, t)
+    // El detalle de una técnica (kilos y repeticiones de la serie) es de su entreno: solo si autorizó el acceso con IA.
+    if (tecnicas.size && !(await tieneAccesoIA(quien, persona.id))) for (const t of tecnicas.values()) t.detalle = null
     return respuesta({
       atleta: nombreDe(persona),
       mensajes: filas.map((m: any) => mensajeEn(m, persona, tecnicas)),
@@ -162,13 +165,14 @@ export function herramientasDeMensajes(server: McpServer, quien: Quien) {
     const nombres = new Map<string, string>()
     const ids = [...new Set(lista.map((t: any) => t.atleta_id))]
     if (ids.length) for (const p of (await quien.db.from('profiles').select('id, full_name, username').in('id', ids)).data ?? []) nombres.set(p.id, nombreDe(p))
+    const conAcceso = await conAccesoIA(quien, ids as string[])
     return respuesta({
       por_revisar: lista.length,
       tecnicas: lista.map((t: any) => ({
         id: t.id,
         atleta: nombres.get(t.atleta_id) ?? persona?.full_name ?? '',
         ejercicio: t.ejercicio,
-        ...(t.detalle ? { detalle: t.detalle } : {}),
+        ...(t.detalle && conAcceso.has(t.atleta_id) ? { detalle: t.detalle } : {}),
         ...(t.segundos ? { segundos: t.segundos } : {}),
         mandada: cuando(t.creada_en),
         ...(t.intento_de ? { es_otro_intento: true } : {}),

@@ -90,4 +90,16 @@ prueba('antes del permiso de Salud: nada de qué tocar ni «Ahora no»', () => {
   assert.ok(!lee('src/features/inicio/Inicio.jsx').includes('>Ahora no<'));
 });
 
+prueba('la IA del coach: apagada, con el texto aprobado, en Salud y en Mi perfil, y en la política', () => {
+  const a = lee('src/features/ia/AccesoIA.jsx');
+  assert.ok(a.includes("'Acceso con inteligencia artificial'") && a.includes("'Tu coach podrá consultar tus datos de salud y entrenos con servicios externos de IA.'"));
+  assert.ok(lee('src/features/reloj/ConectaReloj.jsx').includes('<AccesoIAEnSalud />'));
+  assert.ok(lee('src/features/ia/ConectarIA.jsx').includes('{esAtleta && <AccesoIAEnPerfil />}'));
+  assert.ok(lee('public/privacidad/index.html').includes('Inteligencia artificial utilizada por tu coach:'));
+  const sql = lee('docs/sql/2026-12-27-acceso-ia.sql');
+  assert.match(sql, /activo boolean not null default false/);
+  assert.match(sql, /revoke all on public\.accesos_ia from public, anon, authenticated/);
+  assert.match(sql, /grant execute on function public\.con_acceso_ia\(uuid\[\]\) to service_role;/);
+});
+
 console.log(`\n${n} pruebas de la App Store: bien`);

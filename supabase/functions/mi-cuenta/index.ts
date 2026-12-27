@@ -202,6 +202,7 @@ Deno.serve(async (req) => {
       notas_de_consulta: await leer('notas de consulta', 'notas_consulta', (q) => q.or(`atleta_id.eq.${yo},autor_id.eq.${yo}`)),
       invitaciones: await leer('invitaciones', 'invitaciones', (q) => q.or(`atleta_id.eq.${yo},coach_id.eq.${yo}`)),
       perfiles_bloqueados: await leer('perfiles bloqueados', 'perfiles_bloqueados', (q) => q.eq('persona_id', yo), 'coach_id, creado_en'),
+      acceso_con_ia: await leer('acceso con IA', 'accesos_ia', (q) => q.eq('persona_id', yo), 'activo, cambiado_en'),
       umbrales: await leer('umbrales', 'umbrales_atleta', (q) => q.eq('atleta_id', yo)),
       carpetas_de_planes: await leer('carpetas', 'carpetas_planes', (q) => q.eq('owner_id', yo)),
       tipos_de_sesion: esCoach ? await leer('tipos de sesión', 'session_types', (q) => q.eq('coach_id', yo)) : [],
