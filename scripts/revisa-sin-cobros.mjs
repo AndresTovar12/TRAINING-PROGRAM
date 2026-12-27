@@ -22,15 +22,14 @@ const PROHIBIDO = [
 ];
 
 // `apple-permiso` no cobra: guarda el permiso de «Continuar con Apple» (docs/app-store.md).
-// Las páginas legales (/privacidad, /terminos) hablan de los planes que se compran en la web. La app las abre como texto (26 dic 2026, `features/legal`), sin nada que cobrar: por eso quedan fuera de esta revisión.
-const LEGALES = /^(privacidad|terminos)\//;
+// Los textos legales también se revisan: lo que habla de pagos va entre `<!--solo-web-->` y `<!--/solo-web-->` y no entra a las apps (`textoParaLasApps`).
 
 const archivos = [];
 (function junta(d) {
   for (const n of readdirSync(d)) {
     const f = join(d, n);
     if (statSync(f).isDirectory()) junta(f);
-    else if (/\.(js|mjs|html|css|json)$/.test(n) && !LEGALES.test(relative(carpeta, f))) archivos.push(f);
+    else if (/\.(js|mjs|html|css|json)$/.test(n)) archivos.push(f);
   }
 }(carpeta));
 

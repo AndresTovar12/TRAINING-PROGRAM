@@ -1,7 +1,7 @@
 /* CAMBIOS PARA LA APP STORE (26 dic 2026; `docs/app-store.md`): los textos legales, los tres puntos, la edad y la pantalla antes de Salud. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DOCUMENTOS, cuerpoDelDocumento, documentoDeLaLiga } from '../src/lib/documentosLegales.js';
+import { DOCUMENTOS, cuerpoDelDocumento, documentoDeLaLiga, textoParaLasApps } from '../src/lib/documentosLegales.js';
 
 const lee = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 let n = 0;
@@ -19,6 +19,18 @@ prueba('los dos documentos se encuentran y traen lo nuevo', () => {
   }
   const p = lee('public/privacidad/index.html');
   for (const t of ['Resumen:', '12 meses', 'Perfiles bloqueados', 'fecha de nacimiento al crear la cuenta', 'Inicio de sesión con Apple']) assert.ok(p.includes(t), t);
+});
+
+prueba('en las apps los textos no hablan de pagos y los puntos van seguidos; en la web sí están', () => {
+  for (const { archivo } of Object.values(DOCUMENTOS)) {
+    const web = lee(`public${archivo}`);
+    const app = textoParaLasApps(web);
+    assert.match(web, /Stripe/);
+    assert.doesNotMatch(app, /stripe|compra|cobr|pago|suscrip|reembols|comisi[oó]n|precio|solo-web/i, archivo);
+    const puntos = [...app.matchAll(/<h2>(\d+)\. /g)].map((m) => Number(m[1]));
+    assert.deepEqual(puntos, puntos.map((_, i) => i + 1));
+    assert.ok(app.includes('<main data-legal>') && app.includes('</html>'));
+  }
 });
 
 prueba('una página que no es un documento no se pinta', () => {
