@@ -115,7 +115,7 @@ for (const [titulo, n] of [['8 semanas', 8], ['12 semanas', 12], ['6 meses', 26]
   iguales(r.ultimas_semanas?.length, n, `${titulo}: cuántas semanas`);
   iguales(r.ultimas_semanas?.map((s) => s.levantado ?? null), f.semanas.map((s) => (s.kilos ? `${Math.round(s.kilos).toLocaleString('en-US')} kg` : null)), `${titulo}: los kilos de cada semana`);
   iguales(r.ultimas_semanas?.map((s) => s.series ?? 0), f.semanas.map((s) => s.series), `${titulo}: las series de cada semana`);
-  revisa(r.forma?.lectura && r.esta_semana_contra_la_pasada?.kilos && r.zonas_de_pulso_4_semanas && r.recuperacion && r.ultimas_semanas.some((s) => s.del_plan && s.condicion !== undefined), `${titulo}: falta algo de la pestaña Semanas`);
+  revisa(r.forma?.lectura && r.esta_semana_contra_la_pasada?.kilos && r.zonas_de_pulso_4_semanas?.pulsaciones_de_cada_zona?.Z5 && r.recuperacion && r.ultimas_semanas.some((s) => s.del_plan && s.condicion !== undefined), `${titulo}: falta algo de la pestaña Semanas`);
 }
 const enSemanas = await pide(atleta, 'ver_mi_progreso', { parte: 'semanas', periodo: '12 semanas' });
 iguales(enSemanas.semanas?.length, 12, 'ver_mi_progreso: las semanas del atleta');
@@ -130,6 +130,7 @@ for (const [periodo, n] of [['4 semanas', 4], ['3 meses', 13], ['6 meses', 26]])
   iguales(uno.ejercicios?.[0]?.semana_por_semana?.length, app[0]?.puntos.length, `progreso de un ejercicio, ${periodo}`);
 }
 const salud = await pide(coach, 'ver_recuperacion_de_atleta', { atleta: 'zz_atleta', dias: 180 });
+revisa(/ vs lo normal$/.test(salud.resumen?.pulso_en_reposo?.contra_lo_normal ?? ''), 'Salud no dice cuánto cambió contra lo normal');
 iguales(salud.dias?.length, 180, 'Salud: 180 días');
 revisa(salud.resumen?.lectura && salud.resumen.sueno_por_noche_7_dias === '7.5 h' && Object.keys(salud.resumen.otras_medidas).length === 5 && salud.resumen.normal_en_el_periodo.hrv, 'Salud: el resumen');
 revisa(['pulso_en_reposo', 'hrv_ms', 'sueno', 'sueno_profundo', 'sueno_rem', 'sueno_ligero', 'pasos', 'vo2max', 'peso_kg', 'oxigeno_en_sangre', 'respiraciones_por_min'].every((k) => salud.dias?.[0]?.[k] !== undefined), 'Salud: falta una medida de cada día');

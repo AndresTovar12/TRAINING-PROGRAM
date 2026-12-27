@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
-import { estimaUmbrales } from '@/lib/metricas/calculos';
-import { conLoDeAntes, diaLocal, pulsoEnReposoMediano, pulsoMaximoVisto, sumaDias } from '@/lib/metricas/forma';
+import { umbralesDeLaPersona } from '@/lib/metricas/umbrales';
+import { diaLocal, sumaDias } from '@/lib/metricas/forma';
 import { construyeActividad, esElMismo, recalculaConUmbrales, separaRepetidos } from '@/lib/metricas/construye';
 import { listRecuperacion } from '@/lib/recuperacionApi';
 
@@ -104,15 +104,11 @@ export async function umbralesDe(atletaId, { extra = {} } = {}) {
     listRecuperacion(atletaId, { desdeDia: sumaDias(hoyDia, -45) }),
     listPrevias(atletaId),
   ]);
-  // Lo de antes de conectar el reloj también cuenta para el pulso máximo visto y el pulso en reposo de siempre (fase 5): las zonas salen igual para el atleta y el coach.
-  const visto = pulsoMaximoVisto([...recientes, ...previas.actividades, ...(extra.actividades ?? [])], { hoy: hoyDia });
-  const reposo = pulsoEnReposoMediano(conLoDeAntes([...reposos, ...(extra.recuperacion ?? [])], previas.recuperacion), { hoy: hoyDia });
-  const fechaNacimiento = perfil.fechaNacimiento ?? escritos?.fecha_nacimiento ?? extra.fecha_nacimiento ?? null;
   const genero = perfil.genero ?? escritos?.genero ?? extra.genero ?? 'm';
   const delReloj = {};
   if (!perfil.fechaNacimiento && !escritos?.fecha_nacimiento && extra.fecha_nacimiento) delReloj.fecha_nacimiento = extra.fecha_nacimiento;
   if (!perfil.genero && !escritos?.genero && (extra.genero === 'm' || extra.genero === 'f')) delReloj.genero = extra.genero;
-  const umbrales = estimaUmbrales({ configurados: escritos ?? {}, fechaNacimiento, observadoFcMax: visto, reposoMediano: reposo, hoy });
+  const umbrales = umbralesDeLaPersona({ escritos, perfil: { fecha_nacimiento: perfil.fechaNacimiento }, recientes, recuperacion: reposos, previas, extra, hoy });
   return { umbrales, genero, escritos, delReloj };
 }
 

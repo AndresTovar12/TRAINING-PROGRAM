@@ -9,6 +9,7 @@
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { CAMPOS, NO_SALE, cifrasDelEntreno, entrenoCompleto } from '../src/lib/metricas/entrenoCompleto.js';
+import { rangosDeZonas } from '../src/lib/metricas/calculos.js';
 import { filasPorSerie } from '../src/lib/metricas/porSerie.js';
 import { diasDeTodo, hazEntreno } from './simula-entrenos.mjs';
 
@@ -124,6 +125,7 @@ cadaDatoSeNota('Reloj', actividad, deReloj, libreDelReloj);
   en(otro, ruta).dato_del_futuro = 'valor-del-futuro-77';
   revisa(/dato_del_futuro[^}]*valor-del-futuro-77/.test(JSON.stringify(deReloj(otro))), `Reloj: un dato nuevo en «${nivel}» no sale en otros_datos`);
 });
+rangosDeZonas(actividad.umbrales.fc_max).forEach((r, i) => revisa(deReloj(actividad).reloj_o_gps.zonas_de_pulso[i].pulsaciones === r, `Reloj: la zona ${i + 1} no dice de qué pulso a qué pulso va`));
 const graficas = deReloj(actividad).reloj_o_gps.graficas;
 revisa(Object.keys(series).filter((k) => !['v', 't', 'ruta'].includes(k)).length === Object.keys(graficas).length - 1, `Reloj: falta una gráfica (${Object.keys(graficas)})`);
 revisa(JSON.stringify(entrenoCompleto({ actividad, series: { ...series, temperatura: t.map(() => 31) } })).includes('"temperatura"'), 'Reloj: una gráfica nueva no sale');

@@ -3,13 +3,15 @@ import { Moon } from 'lucide-react';
 import { LT, KP, FONT, NUM_STYLE, eyebrow, UI } from '@/lib/theme';
 import { diaCorto } from '@/lib/metricas/formato';
 import { diasEntre, sumaDias } from '@/lib/metricas/forma';
-import { PERIODOS_DE_SALUD, loNormalDe, saludDelPeriodo } from '@/lib/metricas/saludDelReloj';
+import { PERIODOS_DE_SALUD, contraLoNormal, loNormalDe, saludDelPeriodo } from '@/lib/metricas/saludDelReloj';
 import { BarrasApiladas, GraficaDeLinea } from './Graficas';
 import { marcasNumericas } from './graficasUtil';
 import { Dato, EstadoVacio, Insignia, Seccion, Tarjeta } from './Piezas';
 import { TONOS } from './tonos';
 import { saludDisponible } from '@/lib/saludDelTelefono';
 import ConectaTuReloj, { useConectaReloj } from './ConectaTuReloj';
+
+const entreParentesis = (t) => (t ? ` (${t})` : '');
 
 /* SALUD (antes «Recuperación»): lo que el reloj mide mientras el atleta NO entrena: pulso en reposo, HRV (variabilidad del pulso) y sueño. Cada línea se compara con lo normal de
    ese mismo atleta (su promedio de los 30 días anteriores): lo que importa no es el 52 en sí, sino que HOY esté 6 latidos por encima de su 52. */
@@ -87,8 +89,8 @@ export default function Salud({ d, recuperacion, hoy, esAtleta = false }) {
         <div style={{ fontSize: 15, lineHeight: 1.5, fontWeight: 500, color: LT.text, margin: '10px 0 6px' }}>{r.veredicto.detalle}</div>
         <div style={{ fontSize: 12.5, lineHeight: 1.4, fontWeight: 600, color: LT.text2, margin: '0 0 14px' }}>{esAtleta ? 'Es una señal para que te fijes cómo estás, no un diagnóstico.' : 'Es una señal para preguntarle cómo está, no un diagnóstico.'}</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 14 }}>
-          <Dato valor={r.reposo.siete ?? '—'} unidad="lpm" etiqueta={`pulso en reposo${r.reposo.diferencia ? ` (${r.reposo.diferencia > 0 ? '+' : '−'}${Math.abs(r.reposo.diferencia)} vs lo normal)` : ''}`} />
-          <Dato valor={r.hrv.siete ?? '—'} unidad="ms" etiqueta={`HRV${r.hrv.diferencia ? ` (${r.hrv.diferencia > 0 ? '+' : '−'}${Math.abs(Math.round(r.hrv.diferencia * 100))} % vs lo normal)` : ''}`} />
+          <Dato valor={r.reposo.siete ?? '—'} unidad="lpm" etiqueta={`pulso en reposo${entreParentesis(contraLoNormal(r.reposo))}`} />
+          <Dato valor={r.hrv.siete ?? '—'} unidad="ms" etiqueta={`HRV${entreParentesis(contraLoNormal(r.hrv, true))}`} />
           <Dato valor={sueno7 ? (Math.round(sueno7 * 10) / 10).toFixed(1) : '—'} unidad="h" etiqueta="sueño por noche (7 d)" />
         </div>
       </Tarjeta>

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { LT, KP, FONT, NUM_STYLE } from '@/lib/theme';
-import { ZONAS } from '@/lib/metricas/calculos';
+import { ZONAS, rangosDeZonas } from '@/lib/metricas/calculos';
 import { duracionTexto } from '@/lib/metricas/formato';
 import { COLORES_DE_ZONA, marcasNumericas, useAncho } from './graficasUtil';
 import { DENTRO } from '@/lib/capas';
@@ -263,8 +263,8 @@ export function BarrasApiladas({ barras, formato = (v) => String(Math.round(v)),
 export function BarraDeZonas({ segundos, fcMax = null, compacta = false }) {
   const total = segundos.reduce((s, v) => s + (v || 0), 0);
   if (!(total > 0)) return <div style={{ fontSize: 13.5, color: LT.text2, fontWeight: 600 }}>Sin pulso medido en este entreno.</div>;
-  const limites = fcMax ? ZONAS.slice(0, 4).map((z) => Math.round(fcMax * z.hasta)) : null;
-  const rango = (i) => (!limites ? '' : i === 0 ? `< ${limites[0]}` : i === 4 ? `> ${limites[3]}` : `${limites[i - 1]}–${limites[i]}`);
+  const rangos = rangosDeZonas(fcMax);
+  const rango = (i) => rangos?.[i] ?? '';
   return (
     <div>
       <div role="img" aria-label={`Tiempo en zonas: ${segundos.map((s, i) => `zona ${i + 1}, ${Math.round((s / total) * 100)} %`).join('; ')}`} style={{ display: 'flex', height: compacta ? 10 : 16, borderRadius: 8, overflow: 'hidden', gap: 2 }}>

@@ -16,7 +16,7 @@ import { pasosDeLaSesion, vistaDelEntreno } from '../entreno.js';
 import { textoDeLoPlaneado } from '../entrenoDatos.js';
 import { ejerciciosDeLaSesion } from '../paginaDelEntreno.js';
 import { DEPORTES, nombreDelDeporte } from './deportes.js';
-import { ZONAS, zonaDe } from './calculos.js';
+import { ZONAS, rangosDeZonas, zonaDe } from './calculos.js';
 import { distanciaTexto, duracionTexto, fechaLarga, horaTexto, relojTexto, ritmoTexto, velocidadTexto } from './formato.js';
 import { TEXTO_DE_FUENTE, duracionDelTramoS, filasPorSerie, tramoDeLaSesion } from './porSerie.js';
 
@@ -356,7 +356,7 @@ function relojEnPalabras(a, series, { hora, peso }) {
     potencia_media_w: a.potencia_media > 0 ? Math.round(a.potencia_media) : undefined, potencia_maxima_w: a.potencia_max > 0 ? Math.round(a.potencia_max) : undefined,
     carga: a.carga > 0 ? Math.round(a.carga) : undefined,
     carga_de: a.carga > 0 ? ({ pulso: 'calculada con su pulso', estimada: 'estimada por el deporte y el tiempo (sin pulso)' }[a.carga_metodo] ?? a.carga_metodo) : undefined,
-    zonas_de_pulso: totalZ > 0 ? zonas.map((s, i) => ({ zona: `Z${i + 1}${ZONAS[i] ? ` ${ZONAS[i].nombre}` : ''}`, tiempo: duracionTexto(s), por_ciento: Math.round((s / totalZ) * 100) })) : undefined,
+    zonas_de_pulso: totalZ > 0 ? zonas.map((s, i) => ({ zona: `Z${i + 1}${ZONAS[i] ? ` ${ZONAS[i].nombre}` : ''}`, pulsaciones: rangosDeZonas(u?.fc_max)?.[i], tiempo: duracionTexto(s), por_ciento: Math.round((s / totalZ) * 100) })) : undefined,
     zonas_calculadas_con: u ? sinVacios({
       pulso_maximo: u.fc_max, de: METODOS[u.metodo?.fc_max] ?? u.metodo?.fc_max, pulso_en_reposo: u.fc_reposo, reposo_de: METODOS[u.metodo?.fc_reposo] ?? u.metodo?.fc_reposo, pulso_de_umbral: u.fc_umbral,
       umbral_de: METODOS[u.metodo?.fc_umbral] ?? u.metodo?.fc_umbral, otros_datos: otrosDe('umbrales', u),

@@ -87,7 +87,7 @@ export function herramientasDeMetricas(server: McpServer, quien: Quien) {
       esta_semana_contra_la_pasada: contraLaPasada(quien, h),
       dias_de_esta_semana: d.diasDeLaSemana.map((x: any) => ({ dia: x.dia, ...(x.esHoy ? { hoy: true } : {}), entrenos: x.sesiones, carga: x.carga })),
       ultimas_semanas: semanas,
-      zonas_de_pulso_4_semanas: zonasDichas(d),
+      zonas_de_pulso_4_semanas: zonasDichas(d, h, reloj),
       ...(quien.sinSalud ? {} : { recuperacion: recuperacionDicha(d) }),
       ultimos_entrenos: d.ultimos.map(entrenoCompacto),
       ...(d.conPulso < 3 && d.deLas4 > 0 ? { aviso: 'Pocos entrenos recientes traen pulso: la carga y las zonas valen menos.' } : {}),

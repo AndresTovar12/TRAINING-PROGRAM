@@ -47,3 +47,7 @@ export function saludDelPeriodo(recuperacion, { hoy, dias }) {
   }).filter(Boolean);
   return { desde, filas, sueno7, noches, otras };
 }
+
+/** «+0.4 vs lo normal»: los últimos 7 días contra lo de siempre de esa persona. `enPorciento`: la HRV y el sueño se comparan en por ciento. `''` sin diferencia. */
+export const contraLoNormal = (medida, enPorciento = false) => (medida?.diferencia
+  ? `${medida.diferencia > 0 ? '+' : '−'}${enPorciento ? `${Math.abs(Math.round(medida.diferencia * 100))} %` : Math.abs(medida.diferencia)} vs lo normal` : '');

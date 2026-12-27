@@ -417,7 +417,7 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
       }
       const forma = formaDicha(d)
       return respuesta({
-        ...(forma ? { forma } : {}), esta_semana_contra_la_pasada: contraLaPasada(quien, h), zonas_de_pulso_4_semanas: zonasDichas(d),
+        ...(forma ? { forma } : {}), esta_semana_contra_la_pasada: contraLaPasada(quien, h), zonas_de_pulso_4_semanas: zonasDichas(d, h, reloj),
         semanas: semanasDichas(quien, h, d, periodo, programas.find((x) => x.esPrincipal) ?? programas[0] ?? null),
       })
     }

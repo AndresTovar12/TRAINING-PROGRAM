@@ -26,8 +26,10 @@ import { distanciaTexto, duracionTexto, horaTexto, rangoDeSemana, variacionTexto
 import { analisisDeFuerza, estadoDelProgreso, MEDIDAS_DE_PROGRESO, PERIODOS_DE_PROGRESO, pesoDelProgreso, pesoDelRecord, progresoPorEjercicio } from './app/metricas/fuerza.js'
 import { comoEntreno, sesionesGuiadas, tramoDeLaSesion, uneConActividades } from './app/metricas/porSerie.js'
 import { entrenoCompleto, sinVacios } from './app/metricas/entrenoCompleto.js'
+import { rangosDeZonas } from './app/metricas/calculos.js'
+import { umbralesDeLaPersona } from './app/metricas/umbrales.js'
 import { kilosEnteros, PERIODOS_DE_SEMANAS, semanaContraLaPasada, semanasDelPeriodo, sumasDe } from './app/metricas/resumenDeSemanas.js'
-import { loNormalDe, PERIODOS_DE_SALUD, saludDelPeriodo } from './app/metricas/saludDelReloj.js'
+import { contraLoNormal, loNormalDe, PERIODOS_DE_SALUD, saludDelPeriodo } from './app/metricas/saludDelReloj.js'
 import { diaDeLaSesion } from './app/entrenosDelPlan.js'
 import { almacenDelPrograma, calendarioDelPrograma, cuentaDeLaSemana, entrenosPorDia, NOMBRE_DEL_ESTADO } from './app/semanasDelPlan.js'
 
@@ -274,16 +276,18 @@ const idDe = (lista: { id: any; titulo: string }[], titulo: string | undefined, 
 /** Lo que mide el reloj a diario y lo de antes de conectarlo: lo que `derivaDelAtleta` necesita además de los entrenos. */
 export async function relojDe(quien: Quien, atletaId: string) {
   const hoy = fechaDelAtleta().texto
-  const [rec, prevAct, prevRec, conexion] = await Promise.all([
+  const [rec, prevAct, prevRec, conexion, escritos, perfil] = await Promise.all([
     quien.db.from('recuperacion_diaria').select('*').eq('atleta_id', atletaId).gte('dia', sumaDias(hoy, -DIAS_DE_RELOJ)).order('dia', { ascending: true }),
     quien.db.from('actividades_previas').select('inicio,desfase_min,duracion_s,carga,fc_max').eq('atleta_id', atletaId).order('inicio', { ascending: true }).limit(2000),
     quien.db.from('recuperacion_previa').select('*').eq('atleta_id', atletaId).order('dia', { ascending: true }).limit(1000),
     quien.db.from('dispositivos_conectados').select('conectado_en').eq('user_id', atletaId).eq('proveedor', 'apple_salud').maybeSingle(),
+    quien.db.from('umbrales_atleta').select('*').eq('atleta_id', atletaId).maybeSingle(),
+    quien.db.from('profiles').select('fecha_nacimiento,genero').eq('id', atletaId).maybeSingle(),
   ])
   if (rec.error) throw new Error(rec.error.message)
   // Lo de ANTES de conectar el reloj solo cuenta para condición, fatiga y «lo normal», igual que en la app; no se lista.
   const desde = conexion.data?.conectado_en ? new Date(Date.parse(conexion.data.conectado_en) + desfaseDeLaZona() * 60000).toISOString().slice(0, 10) : null
-  return { recuperacion: rec.data ?? [], previas: { actividades: prevAct.data ?? [], recuperacion: prevRec.data ?? [], desdeDia: desde } }
+  return { recuperacion: rec.data ?? [], escritos: escritos.data ?? null, perfil: perfil.data ?? null, previas: { actividades: prevAct.data ?? [], recuperacion: prevRec.data ?? [], desdeDia: desde } }
 }
 
 export const derivados = (h: Hechos, r: Awaited<ReturnType<typeof relojDe>>) => derivaDelAtleta({ actividades: h.actividades, recuperacion: r.recuperacion, hoy: h.hoy, previas: r.previas as any })
@@ -322,11 +326,17 @@ export const formaDicha = (d: any) => (d.forma ? {
 } : null)
 
 /** El esfuerzo de las últimas 4 semanas: fácil, medio y duro, y el tiempo en cada zona. */
-export function zonasDichas(d: any) {
+/** Con qué pulso se calculan sus zonas hoy: la misma cuenta que la app (`metricas/umbrales.js`). */
+const umbralesDe = (h: Hechos, r: Awaited<ReturnType<typeof relojDe>>) => {
+  const desde = (dias: number) => sumaDias(h.hoy, -dias)
+  return umbralesDeLaPersona({ escritos: r.escritos, perfil: r.perfil, recientes: h.actividades, recuperacion: r.recuperacion.filter((f: any) => f.dia >= desde(45)), previas: r.previas } as any)
+}
+export function zonasDichas(d: any, h: Hechos, r: Awaited<ReturnType<typeof relojDe>>) {
   const g = facilMedioDuro(d.zonas4)
   if (!g) return 'sin pulso en las últimas 4 semanas'
-  const max = d.lista.find((a: any) => a.umbrales?.fc_max)?.umbrales.fc_max
-  return { ...g, entrenos_con_pulso: `${d.conPulso} de ${d.deLas4}`, tiempo_por_zona: Object.fromEntries(d.zonas4.map((v: number, i: number) => [`Z${i + 1}`, duracionTexto(v)])), ...(max ? { con_pulso_maximo_de: max } : {}) }
+  const u: any = umbralesDe(h, r)
+  const max = u.fc_max
+  return { ...g, entrenos_con_pulso: `${d.conPulso} de ${d.deLas4}`, tiempo_por_zona: Object.fromEntries(d.zonas4.map((v: number, i: number) => [`Z${i + 1}`, duracionTexto(v)])), pulsaciones_de_cada_zona: Object.fromEntries((rangosDeZonas(max) as string[]).map((x, i) => [`Z${i + 1}`, `${x} lpm`])), con_pulso_maximo_de: max, pulso_en_reposo: u.fc_reposo, pulso_de_umbral: u.fc_umbral }
 }
 
 /* ---- El progreso ---- */
@@ -368,16 +378,17 @@ export function progresoDicho(quien: Quien, h: Hechos, o: { periodo?: string; me
 
 /* ---- Lo que mide el reloj cuando no entrena ---- */
 
-const medida = (m: any) => ({
+const medida = (m: any, enPorciento = false) => ({
   ...(m.ultimo ? { ultimo: `${m.ultimo.valor} ${m.unidad} (${m.ultimo.dia})` } : {}),
   ...(m.siete !== null ? { promedio_7_dias: `${m.siete} ${m.unidad}` } : {}),
   ...(m.base !== null ? { lo_normal_en_el_atleta: `${m.base} ${m.unidad}` } : {}),
+  ...(contraLoNormal(m, enPorciento) ? { contra_lo_normal: contraLoNormal(m, enPorciento) } : {}),
   estado: m.estado,
 })
 /** Pulso en reposo, HRV y sueño contra lo normal de esa persona. */
 export const recuperacionDicha = (d: any) => ({
   lectura: `${d.recuperacion.veredicto.titulo}: ${d.recuperacion.veredicto.detalle}`,
-  pulso_en_reposo: medida(d.recuperacion.reposo), hrv: medida(d.recuperacion.hrv), sueno: medida(d.recuperacion.sueno),
+  pulso_en_reposo: medida(d.recuperacion.reposo), hrv: medida(d.recuperacion.hrv, true), sueno: medida(d.recuperacion.sueno, true),
 })
 
 export const TOPE_DE_DIAS = Math.max(...PERIODOS_DE_SALUD.map((p) => p.id))
