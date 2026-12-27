@@ -70,12 +70,13 @@ export function PorKilometro({ kms, enBici = false, texto }) {
   const iRapido = kms.findIndex((k) => k.paso === rapido);
   return (
     <Seccion titulo="Por kilómetro" sub={`El más rápido fue el km ${kms[iRapido].n}, a ${texto(rapido)}${enBici ? ' km/h' : ''}.`}>
-      <div style={{ display: 'grid', gap: 8 }}>
+      {/* Una sola cuadrícula para todos los km: la primera columna mide lo del nombre más largo («km 4 · 0.25»), y la barra ya no lo tapa. */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(44px, auto) 1fr minmax(54px, auto)', alignItems: 'center', gap: '8px 10px' }}>
         {kms.map((k, i) => {
           const ancho = lento === rapido ? 100 : Math.round(42 + (58 * (lento - k.paso)) / (lento - rapido));
           const azul = i === iRapido;
           return (
-            <div key={k.n} style={{ display: 'grid', gridTemplateColumns: '44px 1fr 54px', alignItems: 'center', gap: 10, fontSize: 13.5, fontWeight: 600, ...NUM_STYLE }}>
+            <div key={k.n} style={{ display: 'contents', fontSize: 13.5, fontWeight: 600, ...NUM_STYLE }}>
               <span style={{ color: LT.text2, whiteSpace: 'nowrap' }}>km {k.n}{k.dist < 990 ? <small style={{ fontSize: 11 }}> · {(k.dist / 1000).toFixed(2)}</small> : null}</span>
               <span style={{ height: 10, borderRadius: 99, background: '#F1F2F5', overflow: 'hidden' }}>
                 <span style={{ display: 'block', height: '100%', width: `${ancho}%`, borderRadius: 99, background: azul ? KP.blue : '#C9CFDB' }} />
