@@ -26,6 +26,7 @@
  * pasan al master o se borran con el. Ver el bloque de mas abajo.
  */
 import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { avisaSiFalta, leePermisos, revocaPermisos } from '../apple-permiso/permiso.js'
 
 const DEFAULT_ORIGINS = [
   'http://localhost:5173', 'capacitor://localhost' /* app de iPhone (Capacitor) */,
@@ -208,11 +209,15 @@ Deno.serve(async (req) => {
   }
 
   // Un solo borrado: auth.users arrastra el resto por CASCADE.
+  // Si entró con Apple, su permiso se lee antes (se va con la cuenta) y se revoca después de eliminarla (26 dic 2026; ver `../apple-permiso/permiso.js`).
+  const [permisosDeApple, { data: suCuenta }] = await Promise.all([leePermisos(admin, objetivo), admin.auth.admin.getUserById(objetivo)])
   const { error } = await admin.auth.admin.deleteUser(objetivo)
   if (error) {
     console.error('admin-delete-user falló:', error.message)
     return json({ error: `No se pudo eliminar: ${error.message}` }, 500, origin)
   }
+  avisaSiFalta(suCuenta?.user, permisosDeApple)
+  await revocaPermisos(permisosDeApple, { env: (k: string) => Deno.env.get(k) })
 
   await anotaActividad(admin, {
     p_quien: quienPide, p_accion: 'eliminar_cuenta', p_a_quien: objetivo, p_a_quien_nombre: victima.full_name || victima.username, p_desde: desdeDonde(token, origin),

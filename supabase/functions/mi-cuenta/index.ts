@@ -1,6 +1,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { llamaStripe } from './stripe.js'
 import { finDelPlan, hoyDelServidor } from './ventana.js'
+import { avisaSiFalta, leePermisos, revocaPermisos } from '../apple-permiso/permiso.js'
 
 /**
  * Lo que cada persona puede hacer con SU cuenta desde la app (15 oct 2026): ver qué se llevaría borrarla, descargar sus datos y eliminarla.
@@ -11,6 +12,9 @@ import { finDelPlan, hoyDelServidor } from './ventana.js'
  *   { accion: 'resumen' }                                → qué pasaría: cuántos atletas, compras activas, si tiene contraseña.
  *   { accion: 'exportar' }                               → todos sus datos en un JSON para descargar.
  *   { accion: 'eliminar', confirmacion: 'ELIMINAR', contrasena? } → borra la cuenta DEFINITIVAMENTE.
+ *   { accion: 'cancelar_registro' }                      → solo un registro SIN TERMINAR (Apple o Google crean la cuenta antes de pedir la fecha de nacimiento): lo elimina.
+ *
+ * SI ENTRÓ CON APPLE, al eliminarse se revoca su permiso en Apple (26 dic 2026; `../apple-permiso/permiso.js`). Si eso falla, la cuenta se elimina igual y queda en los registros.
  *
  * LO ÚNICO QUE IMPIDE BORRAR: ser el dueño. A nadie se le niega borrar su cuenta (Andrés, 26 oct 2026). Se pide la contraseña (si la cuenta tiene una) Y escribir ELIMINAR:
  * una sesión olvidada abierta no basta.
@@ -112,6 +116,17 @@ async function anotaActividad(bd: any, datos: Record<string, unknown>) {
   } catch (e) { console.error('registro_de_actividad:', e instanceof Error ? e.message : e) }
 }
 
+/** Elimina la cuenta y, si entró con Apple, revoca su permiso. Los permisos se leen antes (se van con la cuenta) y se revocan después: si la cuenta no se pudo eliminar, no se toca nada en Apple. */
+// deno-lint-ignore no-explicit-any
+async function eliminaLaCuenta(bd: any, usuario: any) {
+  const permisos = await leePermisos(bd, usuario.id)
+  const { error } = await bd.auth.admin.deleteUser(usuario.id)
+  if (error) return error
+  avisaSiFalta(usuario, permisos)
+  await revocaPermisos(permisos, { env: (k: string) => Deno.env.get(k) })
+  return null
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get('Origin')
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(origin) })
@@ -130,7 +145,7 @@ Deno.serve(async (req) => {
   let p: { accion?: string; confirmacion?: string; contrasena?: string }
   try { p = await req.json() } catch { return json({ error: 'JSON inválido' }, 400, origin) }
 
-  if ((p.accion === 'exportar' || p.accion === 'eliminar') && esPermisoDeIA(token)) return json({ error: SOLO_EN_LA_APP }, 403, origin)
+  if ((p.accion === 'exportar' || p.accion === 'eliminar' || p.accion === 'cancelar_registro') && esPermisoDeIA(token)) return json({ error: SOLO_EN_LA_APP }, 403, origin)
 
   const { data: perfil } = await bd.from('profiles').select('*').eq('id', yo).maybeSingle()
   if (!perfil) return json({ error: 'No encontramos tu perfil.' }, 404, origin)
@@ -186,6 +201,7 @@ Deno.serve(async (req) => {
       recuperacion_diaria: await leer('recuperación', 'recuperacion_diaria', (q) => q.eq('atleta_id', yo)),
       notas_de_consulta: await leer('notas de consulta', 'notas_consulta', (q) => q.or(`atleta_id.eq.${yo},autor_id.eq.${yo}`)),
       invitaciones: await leer('invitaciones', 'invitaciones', (q) => q.or(`atleta_id.eq.${yo},coach_id.eq.${yo}`)),
+      perfiles_bloqueados: await leer('perfiles bloqueados', 'perfiles_bloqueados', (q) => q.eq('persona_id', yo), 'coach_id, creado_en'),
       umbrales: await leer('umbrales', 'umbrales_atleta', (q) => q.eq('atleta_id', yo)),
       carpetas_de_planes: await leer('carpetas', 'carpetas_planes', (q) => q.eq('owner_id', yo)),
       tipos_de_sesion: esCoach ? await leer('tipos de sesión', 'session_types', (q) => q.eq('coach_id', yo)) : [],
@@ -198,6 +214,25 @@ Deno.serve(async (req) => {
     }
     await anotaActividad(bd, { p_quien: yo, p_accion: 'exportar_mis_datos', p_desde: desdeDonde(token, origin) })
     return json(datos, 200, origin)
+  }
+
+  /* UN REGISTRO SIN TERMINAR (edad mínima, 26 dic 2026). Con Apple y Google la cuenta nace antes de preguntar la fecha de nacimiento: si es menor de 13, no se termina y esa
+     cuenta se elimina. Candados: es la suya, su registro nunca se terminó, no es del dueño y no tiene coach, planes ni compras. Una cuenta ya hecha NUNCA entra aquí. */
+  if (p.accion === 'cancelar_registro') {
+    const [planes, compras] = await Promise.all([
+      bd.from('plans').select('id', { count: 'exact', head: true }).eq('user_id', yo),
+      bd.from('compras').select('id', { count: 'exact', head: true }).eq('atleta_id', yo),
+    ])
+    if (planes.error || compras.error) return json({ error: 'No se pudo cancelar tu registro. Inténtalo de nuevo.' }, 500, origin)
+    if (perfil.perfil_completo !== false || perfil.is_owner || esCoach || perfil.coach_id || planes.count || compras.count) {
+      return json({ error: 'Esta cuenta ya está registrada.', codigo: 'CUENTA_LISTA' }, 409, origin)
+    }
+    const error = await eliminaLaCuenta(bd, usuario)
+    if (error) {
+      console.error('mi-cuenta: cancelar_registro falló:', error.message)
+      return json({ error: 'No se pudo cancelar tu registro. Inténtalo de nuevo.' }, 500, origin)
+    }
+    return json({ ok: true }, 200, origin)
   }
 
   if (p.accion === 'eliminar') {
@@ -311,7 +346,7 @@ Deno.serve(async (req) => {
       console.error('mi-cuenta: borrar planes falló:', errPlanes.message)
       return json({ error: 'No se pudo eliminar tu cuenta. Inténtalo de nuevo o escríbenos a contacto@traininglabapp.com.' }, 500, origin)
     }
-    const { error: errAuth } = await bd.auth.admin.deleteUser(yo)
+    const errAuth = await eliminaLaCuenta(bd, usuario)
     if (errAuth) {
       console.error('mi-cuenta: deleteUser falló:', errAuth.message)
       return json({ error: 'No se pudo eliminar tu cuenta. Inténtalo de nuevo o escríbenos a contacto@traininglabapp.com.' }, 500, origin)
