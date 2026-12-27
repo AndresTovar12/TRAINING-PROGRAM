@@ -33,7 +33,7 @@ Cada pieza lleva su `PrivacyInfo.xcprivacy`: `App`, `TrainingLabWatch` y `Entren
 
 ## 7. Acceso con inteligencia artificial (la IA del coach)
 Regla 5.1.2(i): antes de que los datos de una persona lleguen a una IA de terceros hay que decirlo y tener su permiso.
-- **El permiso**: `features/ia/AccesoIA.jsx`, apagado de fábrica. Sale antes del permiso de Salud (en el inicio y fuera de él) y en Mi perfil › Inteligencia artificial, con el texto que aprobó Andrés. Se guarda al tocarlo.
+- **El permiso**: `features/ia/AccesoIA.jsx`, apagado de fábrica. Es una pregunta («Permitir» / «No permitir») que sale justo después de la ventana de permisos del iPhone y de guardar la conexión, en el inicio y fuera de él (`ConectaReloj`); no sale si no conectó Salud, si ya lo permitió o si es coach. Se cambia en Mi perfil › Inteligencia artificial. El texto y el momento los aprobó Andrés; «Más información» abre la Política de privacidad, que dice que la IA es de terceros.
 - **La base** (`docs/sql/2026-12-27-acceso-ia.sql`): `accesos_ia` está cerrada. Cada quien pasa por `mi_acceso_ia` y `pon_mi_acceso_ia`; una IA conectada a la cuenta no lo puede cambiar. Solo el servidor pregunta por otros (`con_acceso_ia`).
 - **Quien lo hace valer** es el conector (`supabase/functions/mcp/accesoIA.ts`): sin permiso no salen la salud ni los entrenos; los planes sí. En la app el coach ve lo mismo de siempre.
 - La IA que conecta la propia persona es otra cosa: tiene su pantalla de permiso (`PermisoIA.jsx`).

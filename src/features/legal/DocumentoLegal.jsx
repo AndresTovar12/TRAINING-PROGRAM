@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Loader2 } from 'lucide-react';
 import { FONT, KP, UI } from '@/lib/theme';
 import { DOCUMENTOS, cuerpoDelDocumento, documentoDeLaLiga } from '@/lib/documentosLegales';
@@ -6,14 +6,14 @@ import PantallaCompleta from '@/components/PantallaCompleta';
 import { Boton } from '@/components/ui';
 
 /* La Política de privacidad y los Términos DENTRO de la app, con su flecha para volver. El texto sale de `public/` (ver `lib/documentosLegales.js`). Una liga de un documento al
-   otro cambia aquí mismo y la flecha regresa al primero; la de correo abre el correo. */
-export default function DocumentoLegal({ cual, onVolver }) {
+   otro cambia aquí mismo y la flecha regresa al primero; la de correo abre el correo. `parte`: el `id` del renglón donde se abre (sin él, desde arriba). */
+export default function DocumentoLegal({ cual, parte, onVolver }) {
   const [ruta, setRuta] = useState([cual]);
   const actual = ruta[ruta.length - 1];
-  return <Pantalla key={actual} cual={actual} alAbrir={(d) => setRuta((r) => [...r, d])} onVolver={() => (ruta.length > 1 ? setRuta((r) => r.slice(0, -1)) : onVolver())} />;
+  return <Pantalla key={actual} cual={actual} parte={ruta.length === 1 ? parte : undefined} alAbrir={(d) => setRuta((r) => [...r, d])} onVolver={() => (ruta.length > 1 ? setRuta((r) => r.slice(0, -1)) : onVolver())} />;
 }
 
-function Pantalla({ cual, alAbrir, onVolver }) {
+function Pantalla({ cual, parte, alAbrir, onVolver }) {
   const { titulo, archivo } = DOCUMENTOS[cual];
   const [cuerpo, setCuerpo] = useState(undefined); // undefined = cargando · null = no se pudo
   const [vez, setVez] = useState(0);
@@ -22,6 +22,8 @@ function Pantalla({ cual, alAbrir, onVolver }) {
     fetch(archivo).then((r) => (r.ok ? r.text() : '')).then((t) => { if (vivo) setCuerpo(cuerpoDelDocumento(t)); }).catch(() => { if (vivo) setCuerpo(null); });
     return () => { vivo = false; };
   }, [archivo, vez]);
+  const texto = useRef(null);
+  useEffect(() => { if (cuerpo && parte) texto.current?.querySelector(`#${parte}`)?.scrollIntoView({ block: 'start' }); }, [cuerpo, parte]);
   useEffect(() => {
     const tecla = (e) => { if (e.key === 'Escape') onVolver(); };
     document.addEventListener('keydown', tecla);
@@ -52,7 +54,7 @@ function Pantalla({ cual, alAbrir, onVolver }) {
           </div>
         )}
         {/* El texto es de esta misma app (`public/`): no viene de ninguna persona ni de otra página. */}
-        {cuerpo && <div className="doc-legal" onClick={alTocar} dangerouslySetInnerHTML={{ __html: cuerpo }} />}
+        {cuerpo && <div ref={texto} className="doc-legal" onClick={alTocar} dangerouslySetInnerHTML={{ __html: cuerpo }} />}
       </div>
       <style>{`
         .doc-legal { font-size: 14.5px; line-height: 1.55; color: #3C414C; font-weight: 500; overflow-wrap: anywhere; }

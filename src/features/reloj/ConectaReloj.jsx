@@ -12,7 +12,8 @@ import {
   Beneficio, Beneficios, Consejo, EstilosDelReloj, IconoGrande, PASOS_DE_LA_APP_WATCH, PASOS_DE_SALUD, PasosApp, Pista, RelojDibujado,
 } from './piezas';
 import ConectandoSalud, { CuadroDeSalud } from './ConectandoSalud';
-import { AccesoIAEnSalud } from '@/features/ia/AccesoIA';
+import { PreguntaAccesoIA, faltaElAccesoIA } from '@/features/ia/AccesoIA';
+import { useAuth } from '@/contexts/AuthContext';
 import PantallaCompleta from '@/components/PantallaCompleta';
 
 /* CONECTAR EL APPLE WATCH (fase 5, 29 oct 2026; textos y recorrido del prototipo aprobado, artifact 1kttQGTS8apYoeDH2JVcoo).
@@ -44,6 +45,9 @@ import PantallaCompleta from '@/components/PantallaCompleta';
    esta pantalla). Al terminar, 1.5 s en verde («Apple Salud conectada») y pasa sola. Las ÚNICAS esperas son esas dos. No hay pantalla «Listo» ni «Falta un paso»:
    el reloj tiene su propio paso en el inicio (`TuReloj`). `traeDelReloj` (lo nuevo desde que conecta) sigue callado, en segundo plano. */
 
+/* EL PERMISO DE LA IA DEL COACH (27 dic 2026, aprobado por Andrés): ya cerrada la ventana del iPhone y guardada la conexión, sale `PreguntaAccesoIA` y todo espera su respuesta.
+   Dentro y fuera del inicio, también al volver a conectar. No sale si no conectó Salud, si ya lo permitió, si no se pudo leer o si es coach. */
+
 const CONECTADA = 'Tus entrenos se sincronizarán automáticamente.';
 const VERDE_MS = 1500;   // la pantalla verde antes de pasar sola
 const CONTINUAR_MS = 8000; // tras esto, si el 3 y el 4 siguen, aparece «Continuar»
@@ -54,7 +58,7 @@ const diasDicho = (n) => (n > 0 ? `${n} ${n === 1 ? 'día' : 'días'}` : 'No hay
 
 /** LA PANTALLA ANTES DE LA VENTANA DE SALUD (26 dic 2026, encargo App Store): qué se lee, qué se guarda y qué ve su coach. No dice qué tocar en la ventana del iPhone ni ofrece
     salirse: quien no quiera compartir lo rechaza ahí (regla 5.1.1 de Apple). La misma en el inicio de cuenta y fuera de él; con Apple Watch emparejado cambian el dibujo y el
-    título (en el inicio no: ahí el reloj tiene su propio paso, `TuReloj`). Lleva el permiso de la IA del coach, apagado (27 dic 2026, `AccesoIA`). */
+    título (en el inicio no: ahí el reloj tiene su propio paso, `TuReloj`). */
 export function CuerpoDeConectar({ emparejado = false, compu = false }) {
   return (
     <>
@@ -71,7 +75,6 @@ export function CuerpoDeConectar({ emparejado = false, compu = false }) {
         <Beneficio Icono={ArrowUp} titulo="Datos que guardaremos" texto="Los entrenos que registres en Training Lab." />
         <Beneficio Icono={Eye} titulo="Datos visibles para tu coach" texto="Tus entrenos, tu pulso y tu recuperación." />
       </Beneficios>
-      <AccesoIAEnSalud />
       <Pista><b style={{ color: KP.ink }}>Elige los datos que quieres compartir.</b> Puedes cambiar los permisos en cualquier momento desde la app Salud.</Pista>
     </>
   );
@@ -81,6 +84,7 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export default function ConectaReloj({ reconectar = false, empezar = 'intro', enInicio = false, alTerminar }) {
   const { reloj } = useReloj();
+  const { profile } = useAuth();
   const emparejado = !!reloj.emparejado;
   // En el inicio de cuenta no hay pantalla de arriba (ya la enseñó el paso) ni «pidiendo»: el «Conectando» con sus renglones es lo primero que se ve, y el renglón
   // «Permiso del iPhone» gira mientras sale la hoja del iPhone.
@@ -99,9 +103,15 @@ export default function ConectaReloj({ reconectar = false, empezar = 'intro', en
   const cerrada = useRef(false);   // «Continuar» ya cerró esta pantalla: lo que termine después no vuelve a avisar
   const pidioListo = useRef(false); // `pideSalud()` ya terminó una vez: «otra vez» ya no vuelve a pedir (si falló, sí)
   const temporizadores = useRef([]);
+  const [contesta, setContesta] = useState(null); // la pregunta de la IA está abierta: lo que hay que llamar cuando conteste
   useEffect(() => () => { vivo.current = false; temporizadores.current.forEach(clearTimeout); }, []);
 
   const termina = (como) => { if (cerrada.current) return; cerrada.current = true; alTerminar?.(como); };
+  async function preguntaPorLaIA() {
+    if (profile?.role === 'admin' || !(await faltaElAccesoIA().catch(() => false)) || !vivo.current) return;
+    await new Promise((sigue) => setContesta(() => sigue));
+    if (vivo.current) setContesta(null);
+  }
   const marca = (i, parche) => setFilas((fs) => fs.map((f, k) => (k === i ? { ...f, ...parche } : f)));
 
   /* EL «CONECTANDO» DEL INICIO: cada renglón se marca cuando termina su llamada, nunca por tiempo (ver el comentario de arriba). */
@@ -133,6 +143,8 @@ export default function ConectaReloj({ reconectar = false, empezar = 'intro', en
       marca(1, { estado: 'hecho', der: 'Revisado' });
       // Lo nuevo (desde que conecta), callado y a la vez: no tiene renglón.
       traeDelReloj().catch(() => {});
+      await preguntaPorLaIA();
+      if (!vivo.current) return;
       marca(2, { estado: 'va' });
       // Si el 3 y el 4 tardan, a los 8 s aparece «Continuar». La lectura NO depende de esta pantalla: sigue sola en segundo plano.
       const aviso = setTimeout(() => { if (vivo.current) setPuedeSeguir(true); }, CONTINUAR_MS);
@@ -213,6 +225,8 @@ export default function ConectaReloj({ reconectar = false, empezar = 'intro', en
       anotaDiagnosticoSalud(r, origen.current);
       // Lo nuevo y, después, lo de antes (solo para las cuentas), en segundo plano: la persona ya ve «Listo».
       traeDelReloj().catch(() => {}).finally(() => traeLoDeAntes());
+      await preguntaPorLaIA();
+      if (!vivo.current) return;
       if (reconectar) { termina('conectado'); return; }
       setPaso('listo');
     } catch (e) {
@@ -360,6 +374,7 @@ export default function ConectaReloj({ reconectar = false, empezar = 'intro', en
           {pie && <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '18px 0 calc(16px + var(--zona-abajo))' }}>{pie}</div>}
         </div>
       </div>
+      {contesta && <PreguntaAccesoIA alContestar={contesta} />}
       <style>{'.spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}'}</style>
     </PantallaCompleta>,
     document.body,
