@@ -103,6 +103,7 @@ prueba('la IA del coach: apagada, con el texto aprobado, después del permiso de
   }
   assert.ok(lee('src/features/ia/ConectarIA.jsx').includes('{esAtleta && <AccesoIAEnPerfil />}'));
   assert.ok(lee('public/privacidad/index.html').includes('<li id="ia-del-coach"><strong>Inteligencia artificial utilizada por tu coach:'));
+  assert.ok(lee('public/privacidad/index.html').includes('estos asistentes para leer y responder los mensajes'));
   const sql = lee('docs/sql/2026-12-27-acceso-ia.sql');
   assert.match(sql, /activo boolean not null default false/);
   assert.match(sql, /revoke all on public\.accesos_ia from public, anon, authenticated/);
