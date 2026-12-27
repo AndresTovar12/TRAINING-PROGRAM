@@ -361,12 +361,12 @@ export default function Conversacion({ fila, uid, etiqueta = null, onVolver = nu
 
   // Reportar un mensaje del otro lado (Apple lo exige para contenido de usuarios) y, si quiere, bloquear a esa persona.
   async function reporta(m) {
-    const va = await pregunta({ titulo: '¿Reportar este mensaje?', detalle: 'Lo revisa el administrador de Training Lab. La otra persona no se entera.', confirmar: 'Reportar', peligro: true });
+    const va = await pregunta({ titulo: '¿Reportar este mensaje?', detalle: 'Revisaremos este mensaje. La otra persona no recibirá ninguna notificación.', confirmar: 'Reportar', peligro: true });
     if (!va) return;
     setElegido(null);
     try {
       await reportaMensaje(m.id);
-      avisa('Gracias. Lo vamos a revisar.');
+      avisa('Reporte enviado');
     } catch (e) {
       setError(e?.message ?? 'No se pudo mandar el reporte');
       return;

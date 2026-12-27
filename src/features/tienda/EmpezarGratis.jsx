@@ -7,6 +7,7 @@ import { empezarGratis, guardaPlanPorEmpezar, leePlanPublico, yaEmpezo } from '@
 import BotonApple from '@/components/BotonApple';
 import BotonGoogle from '@/components/BotonGoogle';
 import AuthScreen from '@/features/auth/AuthScreen';
+import LineaLegal from '@/features/legal/LineaLegal';
 import Inicio from '@/features/inicio/Inicio';
 import { Boton } from '@/components/ui';
 import { Aviso, Marco } from './PiezasDeTienda';
@@ -85,6 +86,7 @@ export default function EmpezarGratis({ usuario, slug, alVolver }) {
           {esAndroid() ? [google, apple] : [apple, google]}
           <Boton tipo="secundario" ancho onClick={() => { antes(); setPaso('usuario'); }}>Crear usuario y contraseña</Boton>
           <Boton tipo="texto" onClick={() => { antes(); setPaso('entrar'); }}>Ya tengo cuenta</Boton>
+          <LineaLegal />
         </Tarjeta>
       </div>
     );

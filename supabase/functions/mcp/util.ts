@@ -53,6 +53,9 @@ export class Pregunta extends Error {
   }
 }
 
+/** Lo que contesta la base al publicar o cambiar algo de la vitrina con una palabra ofensiva (`exige_palabras_permitidas`). */
+export const PALABRAS_NO_PERMITIDAS = 'Este texto contiene palabras no permitidas. Modifícalo para continuar.'
+
 /**
  * Envuelve el manejo de una herramienta: un error nunca tumba al servidor ni
  * se traga en silencio. Los `Aviso` se dicen tal cual; lo demás, con su texto
@@ -66,6 +69,8 @@ export function seguro<A>(fn: (args: A) => Promise<ReturnType<typeof respuesta> 
       if (e instanceof Pregunta) return respuesta(e.datos)
       if (e instanceof Aviso) return fallo(e.message)
       const texto = e instanceof Error ? e.message : String(e)
+      // El filtro de palabras de la vitrina (lo pone la base, 26 dic 2026) es una respuesta para la persona, no una falla: se dice tal cual.
+      if (texto === PALABRAS_NO_PERMITIDAS) return fallo(texto)
       console.error('herramienta falló:', texto)
       return fallo(`No se pudo completar: ${texto}`)
     }

@@ -1,4 +1,5 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { revisaFecha } from '../../../src/lib/edadMinima.js'
 
 // Orígenes permitidos (CORS). Se puede sobreescribir con ALLOWED_ORIGINS (coma-separado).
 const DEFAULT_ORIGINS = [
@@ -169,6 +170,8 @@ Deno.serve(async (req) => {
     profesion?: string; inicio_paso?: string
     // La ficha que entrega `correo-previo` con el código bueno: con ella la cuenta nace con ese correo YA confirmado (31 oct 2026).
     ficha_de_correo?: string
+    // «AAAA-MM-DD». Una app ya instalada no la manda y se sigue como antes (26 dic 2026).
+    fecha_nacimiento?: string
   }
   try {
     payload = await req.json()
@@ -220,6 +223,9 @@ Deno.serve(async (req) => {
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     return json({ error: 'Correo inválido' }, 400, origin)
   }
+  // Edad mínima: 13 años, con la fecha de México. Se revisa antes de crear nada; la base lo vuelve a revisar al guardarla.
+  const nacimiento = revisaFecha(payload.fecha_nacimiento)
+  if (nacimiento.error) return json(nacimiento.error, 400, origin)
   const isCoach = accountType === 'coach'
 
   // OJO: el rol que guarda la base es 'admin' o 'user'. NO 'athlete'.
@@ -367,6 +373,7 @@ Deno.serve(async (req) => {
         role, coach_id: coachId, is_owner: false, genero,
         profesion: isCoach ? profesion : null, perfil_completo: true,
         inicio_paso: inicioPaso,
+        ...(nacimiento.fecha ? { fecha_nacimiento: nacimiento.fecha } : {}),
       })
       .eq('id', userId)
     if (errPerfil) {

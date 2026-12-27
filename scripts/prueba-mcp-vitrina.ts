@@ -2,6 +2,7 @@
 // Pruebas de «Mi vitrina» en el conector de IA (supabase/functions/mcp/misvitrina.ts), con una base en memoria.
 // Corre desde supabase/functions/mcp:  deno run -A --config deno.json ../../../scripts/prueba-mcp-vitrina.ts
 import { herramientasDeMiVitrina } from '../supabase/functions/mcp/misvitrina.ts'
+import { PALABRAS_NO_PERMITIDAS, seguro } from '../supabase/functions/mcp/util.ts'
 import { baseEnMemoria, cierto, igual } from './mcp-prueba-comun.ts'
 
 let n = 0
@@ -189,6 +190,9 @@ const falla = async (p: Promise<any>) => { const r = await p; cierto(r.isError |
   // La base dice que no: el mensaje llega tal cual.
   const sinClases = armar({ routine_templates: [] }, true)
   cierto(/clases en «Mis planes»|clases en Mis planes/.test(await falla(sinClases.tools.guardar_en_vitrina({ biblioteca: true, precio_mxn: 250 }))), 'lo que la base no deja, se avisa con sus palabras')
+  // El filtro de palabras (26 dic 2026) lo pone la base; el conector dice su texto tal cual, sin «No se pudo completar».
+  const llega = await seguro(async () => { throw new Error(PALABRAS_NO_PERMITIDAS) })({})
+  igual([llega.isError, (llega.content[0] as any).text], [true, 'Este texto contiene palabras no permitidas. Modifícalo para continuar.'], 'el aviso de palabras llega tal cual')
   ok('publicar, retirar y borrar: nada sin confirmado, versión nueva, liga, solo se borra lo que nunca se publicó')
 }
 

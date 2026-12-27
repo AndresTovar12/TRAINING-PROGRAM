@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ArrowDown, ArrowUp, BedDouble, Check, ExternalLink, Eye, Heart, Loader2, Watch, X, Zap } from 'lucide-react';
-import { useAuth } from '@/contexts/AuthContext';
+import { AlertTriangle, ArrowDown, ArrowUp, Check, ChevronRight, ExternalLink, Eye, Heart, Loader2, Watch } from 'lucide-react';
 import { FONT, KP } from '@/lib/theme';
 import { botonPrimario, botonSecundario, enlace, subtitulo, titulo } from '@/features/inicio/estilos';
 import { pideSalud, revisaPermiso, saludDisponible } from '@/lib/saludDelTelefono';
@@ -17,18 +16,17 @@ import PantallaCompleta from '@/components/PantallaCompleta';
 
 /* CONECTAR EL APPLE WATCH (fase 5, 29 oct 2026; textos y recorrido del prototipo aprobado, artifact 1kttQGTS8apYoeDH2JVcoo).
 
-   Un solo «Conectar Apple Watch» que pide TODO junto, una vez, en el iPhone (leer y escribir: el reloj ya no pregunta). La pantalla dice antes qué va a
-   preguntar el iPhone y qué tocar. Después, «Conectando tu Apple Watch…» dura lo que tardan las dos revisiones de `revisaPermiso`, y sale:
-     · «Listo, {Nombre}»: se guarda la conexión en la cuenta (`conectado_en` = ahora) y, en segundo plano, se trae lo nuevo y lo de antes (solo para las cuentas).
+   Un solo «Conectar Apple Watch» que pide TODO junto, una vez, en el iPhone (leer y escribir: el reloj ya no pregunta). La pantalla dice antes qué
+   datos se leen, se guardan y ve su coach. Después, «Conectando tu Apple Watch…» dura lo que tardan las dos revisiones de `revisaPermiso`, y sale:
+     · «Apple Salud conectada»: se guarda la conexión en la cuenta (`conectado_en` = ahora) y, en segundo plano, se trae lo nuevo y lo de antes (solo para las cuentas).
        26 NOV 2026 (Mariane: todo encendido en Salud y «No pudimos leer nada»): se conecta con el permiso de ESCRIBIR entrenos, que iOS sí confirma. Si no se
-       pudo leer nada (sin pasos, pulso, sueño ni entrenos), se conecta igual y dice «Conectado. Tus datos van llegando conforme los registre tu iPhone o tu
-       reloj.» (`sinDatos`; ver `lib/saludPermiso.js`).
-     · «No pudimos leer nada»: SOLO si no dio permiso de escribir. Cómo encenderlo en Salud, «Abrir Salud» y «Ya lo encendí, revisar otra vez».
+       pudo leer nada (sin pasos, pulso, sueño ni entrenos), se conecta igual (ver `lib/saludPermiso.js`).
+     · «No pudimos leer nada»: SOLO si no dio permiso de escribir y fuera del inicio (en el inicio: «Continúa con tu registro», y sigue). Cómo encenderlo en Salud, «Abrir Salud» y «Ya lo encendí, revisar otra vez».
      · «No se pudo revisar Salud»: si algo falló con error (no por permiso): la revisión, la hoja del iPhone (`pideSalud`) o guardar la conexión
        (`conectaEnLaCuenta`; entonces dice «No se pudo guardar tu conexión. Revisa tu internet…»). «Intentar otra vez» vuelve a pedir la hoja solo si fue ella.
      Cada intento deja su diagnóstico en `diagnosticos_salud` (`lib/diagnosticoSalud.js`): el administrador lo ve con `ver_atleta`.
      · «Falta un paso»: solo con reloj emparejado y SIN la app del reloj instalada.
-   Sin reloj emparejado la misma pantalla se llama «Conecta Apple Salud», con otros beneficios.
+   Sin reloj emparejado la misma pantalla se llama «Conecta Apple Salud».
 
    Quien la abre decide qué decir al terminar (`ConectaRelojGlobal`, el inicio de cuenta). `reconectar`: la conexión ya está en la cuenta y falta este
    iPhone (solo se pide el permiso otra vez; la fecha no cambia). `empezar`: 'intro' (la pantalla de arriba) o 'pedir' (el inicio de cuenta ya la enseñó).
@@ -45,8 +43,7 @@ import PantallaCompleta from '@/components/PantallaCompleta';
    esta pantalla). Al terminar, 1.5 s en verde («Apple Salud conectada») y pasa sola. Las ÚNICAS esperas son esas dos. No hay pantalla «Listo» ni «Falta un paso»:
    el reloj tiene su propio paso en el inicio (`TuReloj`). `traeDelReloj` (lo nuevo desde que conecta) sigue callado, en segundo plano. */
 
-// Conectó (dio permiso de escribir) pero aún no hay nada que leer en Salud (26 nov 2026).
-const SIN_DATOS = 'Conectado. Tus datos van llegando conforme los registre tu iPhone o tu reloj.';
+const CONECTADA = 'Tus entrenos se sincronizarán automáticamente.';
 const VERDE_MS = 1500;   // la pantalla verde antes de pasar sola
 const CONTINUAR_MS = 8000; // tras esto, si el 3 y el 4 siguen, aparece «Continuar»
 const TITULOS = ['Permiso del iPhone', 'Leer y escribir en Salud', 'Tus entrenos de los últimos 12 meses', 'Tu sueño y tu pulso en reposo'];
@@ -54,12 +51,10 @@ const FILAS_NUEVAS = () => TITULOS.map((t, i) => ({ t, estado: i === 0 ? 'va' : 
 const entrenosDicho = (n) => (n > 0 ? `${n} ${n === 1 ? 'entreno' : 'entrenos'}` : 'No hay');
 const diasDicho = (n) => (n > 0 ? `${n} ${n === 1 ? 'día' : 'días'}` : 'No hay');
 
-/** Lo de arriba de «Conecta tu Apple Watch» / «Conecta Apple Salud»: dibujo, título, beneficios, la pista de qué tocar y la leyenda. También lo usa el inicio de cuenta.
-
-    SIN APPLE WATCH (inicio nuevo, 30 oct 2026): Salud para todos. Aunque no tenga reloj, Salud trae lo que guardan sus otros aparatos y apps (un anillo, un
-    Garmin, Strava) y su sueño y pulso en reposo. Y una tarjeta oscura con el reloj dibujado le cuenta que la app funciona con Apple Watch, sin venderle nada:
-    si un día tiene uno, entra solo. Antes, sin reloj, el inicio enseñaba una pantalla que solo explicaba el reloj y no conectaba nada. */
-export function CuerpoDeConectar({ emparejado, compu = false }) {
+/** LA PANTALLA ANTES DE LA VENTANA DE SALUD (26 dic 2026, encargo App Store): qué se lee, qué se guarda y qué ve su coach. No dice qué tocar en la ventana del iPhone ni ofrece
+    salirse: quien no quiera compartir lo rechaza ahí (regla 5.1.1 de Apple). La misma en el inicio de cuenta y fuera de él; con Apple Watch emparejado cambian el dibujo y el
+    título (en el inicio no: ahí el reloj tiene su propio paso, `TuReloj`). */
+export function CuerpoDeConectar({ emparejado = false, compu = false }) {
   return (
     <>
       <EstilosDelReloj />
@@ -69,61 +64,20 @@ export function CuerpoDeConectar({ emparejado, compu = false }) {
           : <CuadroDeSalud />}
       </div>
       <h1 style={titulo(compu)}>{emparejado ? 'Conecta tu Apple Watch' : 'Conecta Apple Salud'}</h1>
-      <p style={subtitulo}>{emparejado ? 'Lo que haces con tu reloj entra solo a Training Lab.' : 'No vemos un Apple Watch en este iPhone. Igual traemos lo que guardan en Salud tus otros aparatos y apps.'}</p>
+      <p style={subtitulo}>Sincroniza tus entrenos y tus datos de salud con Training Lab.</p>
       <Beneficios>
-        {emparejado ? (
-          <>
-            <Beneficio Icono={Watch} titulo="Te sigue mientras entrenas" texto="El descanso, tu ritmo y tu pulso en tu muñeca." />
-            <Beneficio Icono={Zap} titulo="Desde hoy, tus entrenos entran solos" texto="Con tu pulso y tu ruta, a tus stickers." />
-            <Beneficio Icono={Eye} titulo="Tu coach ve cómo entrenas" texto="Tu pulso, tu carga y tu recuperación." />
-          </>
-        ) : (
-          <>
-            <Beneficio Icono={Zap} titulo="Desde hoy, tus entrenos entran solos" texto="Los de tu anillo, tu Garmin o apps como Strava." />
-            <Beneficio Icono={BedDouble} titulo="Tu sueño y tu pulso en reposo" texto="Para ver cómo te recuperas." />
-          </>
-        )}
+        <Beneficio Icono={ArrowDown} titulo="Datos que leeremos" texto="Entrenos de otras apps, sueño y pulso en reposo." />
+        <Beneficio Icono={ArrowUp} titulo="Datos que guardaremos" texto="Los entrenos que registres en Training Lab." />
+        <Beneficio Icono={Eye} titulo="Datos visibles para tu coach" texto="Tus entrenos, tu pulso y tu recuperación." />
       </Beneficios>
-      {!emparejado && (
-        <div style={{ display: 'flex', gap: 14, alignItems: 'center', borderRadius: 20, background: '#111318', color: '#fff', padding: '12px 16px 12px 12px', margin: '2px 0 14px' }}>
-          <div style={{ flex: 'none', width: 64, height: 104, overflow: 'hidden' }}>
-            <RelojDibujado modo="descanso" titulo="Descanso" tiempo="0:45" detalle="Sigue: Back Squat" pulso={126} escala={0.36} />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <b style={{ display: 'block', fontSize: 15.5, fontWeight: 800, lineHeight: 1.25 }}>Training Lab funciona con Apple Watch</b>
-            <span style={{ display: 'block', fontSize: 13, lineHeight: 1.4, color: 'rgba(255,255,255,0.75)', marginTop: 3 }}>El descanso en tu muñeca, tu pulso en vivo y «Listo» sin sacar el teléfono. Si un día tienes uno, entra solo.</span>
-          </div>
-        </div>
-      )}
-      <Pista>El iPhone te va a preguntar qué compartir. Toca <b style={{ color: KP.ink }}>«Activar todas»</b> y luego <b style={{ color: KP.ink }}>«Permitir»</b>.</Pista>
-      <p style={{ fontSize: 12.5, color: KP.ink3, textAlign: 'center', margin: '12px 0 0', lineHeight: 1.4 }}>Lo cambias cuando quieras en la app Salud.</p>
+      <Pista><b style={{ color: KP.ink }}>Elige los datos que quieres compartir.</b> Puedes cambiar los permisos en cualquier momento desde la app Salud.</Pista>
     </>
   );
 }
 
-/** «Conecta Apple Salud» DEL INICIO (1 nov 2026): igual para quien tiene Apple Watch y quien no. Solo habla de Salud (qué entra y qué sale); el reloj tiene su
-    propio paso después (`TuReloj`). Fuera del inicio se sigue usando `CuerpoDeConectar`. */
-export function CuerpoDeSalud({ compu = false }) {
-  return (
-    <>
-      <div style={{ display: 'grid', placeItems: 'center', margin: '4px 0 6px' }}><CuadroDeSalud /></div>
-      <h1 style={titulo(compu)}>Conecta Apple Salud</h1>
-      <p style={subtitulo}>Salud es donde tu iPhone guarda la información de tu cuerpo.</p>
-      <Beneficios>
-        <Beneficio Icono={ArrowDown} titulo="Entra a Training Lab" texto="Tus entrenos de otras apps, como Strava o Garmin, y tu sueño y tu pulso en reposo." />
-        <Beneficio Icono={ArrowUp} titulo="Sale de Training Lab" texto="Tus entrenos, para que queden junto con todo lo demás." />
-      </Beneficios>
-      <Pista>El iPhone te va a preguntar qué compartir. Toca <b style={{ color: KP.ink }}>«Activar todas»</b> y luego <b style={{ color: KP.ink }}>«Permitir»</b>.</Pista>
-      <p style={{ fontSize: 12.5, color: KP.ink3, textAlign: 'center', margin: '12px 0 0', lineHeight: 1.4 }}>Lo cambias cuando quieras en la app Salud.</p>
-    </>
-  );
-}
-
-const nombreDe = (perfil) => (perfil?.full_name || '').trim().split(/\s+/)[0] || '';
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export default function ConectaReloj({ reconectar = false, empezar = 'intro', enInicio = false, alTerminar }) {
-  const { profile } = useAuth();
   const { reloj } = useReloj();
   const emparejado = !!reloj.emparejado;
   // En el inicio de cuenta no hay pantalla de arriba (ya la enseñó el paso) ni «pidiendo»: el «Conectando» con sus renglones es lo primero que se ve, y el renglón
@@ -133,13 +87,11 @@ export default function ConectaReloj({ reconectar = false, empezar = 'intro', en
   const [avance, setAvance] = useState({ texto: 'Un momento', pct: 0 });
   const [reintentos, setReintentos] = useState(0);
   const [fallo, setFallo] = useState(null); // en «No se pudo revisar»: 'guardar' si se cayó al guardar la conexión (ya había permiso); si no, null
-  const [sinDatos, setSinDatos] = useState(false); // conectó, pero todavía no hay nada que leer en Salud
   const origen = useRef(enInicio ? 'inicio' : 'conectar'); // para el diagnóstico: de dónde vino este intento
-  // Solo en el inicio: los cuatro renglones, cuánto lleva el 3 (0 a 1), si ya terminó todo (verde), cuántos entrenos encontró y si ya toca «Continuar».
+  // Solo en el inicio: los cuatro renglones, cuánto lleva el 3 (0 a 1), si ya terminó todo (verde) y si ya toca «Continuar».
   const [filas, setFilas] = useState(FILAS_NUEVAS);
   const [fraccion, setFraccion] = useState(0);
   const [verde, setVerde] = useState(false);
-  const [encontrados, setEncontrados] = useState(0);
   const [puedeSeguir, setPuedeSeguir] = useState(false);
   const vivo = useRef(true);
   const cerrada = useRef(false);   // «Continuar» ya cerró esta pantalla: lo que termine después no vuelve a avisar
@@ -171,7 +123,6 @@ export default function ConectaReloj({ reconectar = false, empezar = 'intro', en
       if (!vivo.current) return;
       if (r.noSePudoRevisar) { setPaso('noRevisa'); return; }
       if (!r.ok) { setPaso('no'); return; }
-      setSinDatos(r.sinDatos);
       etapa = 'conectaEnLaCuenta';
       await conectaEnLaCuenta();
       anotaDiagnosticoSalud(r, origen.current);
@@ -192,7 +143,6 @@ export default function ConectaReloj({ reconectar = false, empezar = 'intro', en
           marca(2, { estado: 'hecho', der: entrenosDicho(v.hechos) });
           marca(3, { estado: 'va' });
           setFraccion(0);
-          setEncontrados(v.hechos);
         },
       });
       clearTimeout(aviso);
@@ -205,10 +155,9 @@ export default function ConectaReloj({ reconectar = false, empezar = 'intro', en
       } else if (lectura.estado === 'listo') {
         marca(2, { estado: 'hecho', der: entrenosDicho(lectura.entrenos) });
         marca(3, { estado: 'hecho', der: diasDicho(lectura.dias) });
-        setEncontrados(lectura.entrenos);
       } else {
         // No bloquea: el renglón que no terminó dice «Se intenta después» y `traeLoDeAntes` vuelve a intentar la próxima vez que se abra la app.
-        if (lectura.entrenos != null) { marca(2, { estado: 'hecho', der: entrenosDicho(lectura.entrenos) }); setEncontrados(lectura.entrenos); } else marca(2, { estado: 'despues', der: 'Se intenta después' });
+        if (lectura.entrenos != null) marca(2, { estado: 'hecho', der: entrenosDicho(lectura.entrenos) }); else marca(2, { estado: 'despues', der: 'Se intenta después' });
         marca(3, { estado: 'despues', der: 'Se intenta después' });
       }
       setVerde(true);
@@ -257,7 +206,6 @@ export default function ConectaReloj({ reconectar = false, empezar = 'intro', en
       await espera(300);
       if (r.noSePudoRevisar) { setPaso('noRevisa'); return; }
       if (!r.ok) { setPaso('no'); return; }
-      setSinDatos(r.sinDatos);
       etapa = 'conectaEnLaCuenta';
       await conectaEnLaCuenta();
       anotaDiagnosticoSalud(r, origen.current);
@@ -292,17 +240,12 @@ export default function ConectaReloj({ reconectar = false, empezar = 'intro', en
 
   let cuerpo;
   let pie;
-  let conCerrar = false;
   if (paso === 'intro' || paso === 'pidiendo') {
-    conCerrar = true;
     cuerpo = <CuerpoDeConectar emparejado={emparejado} />;
     pie = (
-      <>
-        <button type="button" className="kp-press" onClick={conectar} disabled={paso === 'pidiendo' || !saludDisponible()} style={botonPrimario(paso === 'pidiendo')}>
-          {paso === 'pidiendo' ? <Loader2 size={18} className="spin" /> : emparejado ? 'Conectar Apple Watch' : 'Conectar Apple Salud'}
-        </button>
-        <button type="button" onClick={() => termina('no')} style={enlace}>Ahora no</button>
-      </>
+      <button type="button" className="kp-press" onClick={conectar} disabled={paso === 'pidiendo' || !saludDisponible()} style={botonPrimario(paso === 'pidiendo')}>
+        {paso === 'pidiendo' ? <Loader2 size={18} className="spin" /> : 'Continuar'}
+      </button>
     );
   } else if (paso === 'buscando' && enInicio) {
     // La barra es la suma real: los renglones hechos (o que se dejaron para después) más la fracción del 3, entre 4.
@@ -311,7 +254,7 @@ export default function ConectaReloj({ reconectar = false, empezar = 'intro', en
     cuerpo = (
       <ConectandoSalud
         titulo={verde ? 'Apple Salud conectada' : 'Conectando Apple Salud…'}
-        sub={verde ? (encontrados > 0 ? `Encontramos ${encontrados} ${encontrados === 1 ? 'entreno' : 'entrenos'} de los últimos 12 meses.` : sinDatos ? SIN_DATOS : 'Desde hoy, tus entrenos nuevos entran solos.') : 'Cada paso se marca cuando de verdad termina.'}
+        sub={verde ? CONECTADA : 'Cada paso se marca cuando de verdad termina.'}
         filas={filas} avance={sumado} verde={verde}
         nota={puedeSeguir && !verde ? 'Sigue leyendo mientras usas la app.' : ''}
       />
@@ -330,6 +273,15 @@ export default function ConectaReloj({ reconectar = false, empezar = 'intro', en
         </div>
       </div>
     );
+  } else if (paso === 'no' && enInicio) {
+    cuerpo = (
+      <div role="status" style={{ flex: 1, display: 'grid', placeContent: 'center', justifyItems: 'center', textAlign: 'center', gap: 10 }}>
+        <IconoGrande tono="azul" Icono={ChevronRight} />
+        <h1 style={{ ...titulo(false), margin: 0 }}>Continúa con tu registro</h1>
+        <p style={{ ...subtitulo, margin: 0 }}>Puedes conectar Apple Salud más adelante desde Mi perfil.</p>
+      </div>
+    );
+    pie = <button type="button" className="kp-press" onClick={() => termina('no')} style={botonPrimario()}>Continuar</button>;
   } else if (paso === 'no') {
     cuerpo = (
       <>
@@ -362,20 +314,19 @@ export default function ConectaReloj({ reconectar = false, empezar = 'intro', en
       </>
     );
   } else if (paso === 'listo') {
-    const nom = nombreDe(profile);
     cuerpo = emparejado ? (
       <>
         <IconoGrande tono="ok" Icono={Check} />
-        <h1 style={titulo(false)}>Listo{nom ? `, ${nom}` : ''}</h1>
-        <p style={subtitulo}>{sinDatos ? SIN_DATOS : 'Tu Apple Watch quedó conectado. Desde hoy, cada entreno que hagas con él entra solo.'}</p>
+        <h1 style={titulo(false)}>Apple Salud conectada</h1>
+        <p style={subtitulo}>{CONECTADA}</p>
         <Consejo><b style={{ color: KP.ink }}>Empieza tu próximo entreno en Training Lab</b> y tu reloj se abre solo para medir tu pulso.</Consejo>
         <LoQueVaALlegar />
       </>
     ) : (
       <>
         <IconoGrande tono="azul" Icono={Heart} />
-        <h1 style={titulo(false)}>Listo{nom ? `, ${nom}` : ''}</h1>
-        <p style={subtitulo}>{sinDatos ? SIN_DATOS : 'Conectamos Apple Salud. Desde hoy, los entrenos que otras apps guarden ahí entran solos.'}</p>
+        <h1 style={titulo(false)}>Apple Salud conectada</h1>
+        <p style={subtitulo}>{CONECTADA}</p>
         <Consejo><b style={{ color: KP.ink }}>¿Compras un Apple Watch después?</b> Sus entrenos entran solos, sin volver a conectar nada.</Consejo>
       </>
     );
@@ -402,11 +353,7 @@ export default function ConectaReloj({ reconectar = false, empezar = 'intro', en
     <PantallaCompleta capa="ventana" zonas="ninguna" role="dialog" aria-modal="true" aria-label={emparejado && !enInicio ? 'Conecta tu Apple Watch' : 'Conecta Apple Salud'} style={{ background: KP.surface, fontFamily: FONT, display: 'flex', flexDirection: 'column' }}>
       <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
         <div style={{ width: '100%', maxWidth: 520, margin: '0 auto', flex: 1, display: 'flex', flexDirection: 'column', padding: 'calc(10px + var(--zona-arriba)) 20px 0', boxSizing: 'border-box' }}>
-          <div style={{ minHeight: 44, display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
-            {conCerrar && (
-              <button type="button" onClick={() => termina('no')} aria-label="Cerrar" style={{ width: 40, height: 40, borderRadius: '50%', border: 'none', background: '#EBEDF1', color: KP.ink2, display: 'grid', placeItems: 'center', cursor: 'pointer' }}><X size={19} /></button>
-            )}
-          </div>
+          <div style={{ minHeight: 44 }} />
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>{cuerpo}</div>
           {pie && <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '18px 0 calc(16px + var(--zona-abajo))' }}>{pie}</div>}
         </div>

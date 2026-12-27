@@ -150,4 +150,39 @@ nuevoMundo()
 r = await pide('tok-coach', { accion: 'resumen' })
 assert.equal(r.cuerpo.compradores_activos, 3); assert.equal(r.estado, 200)
 
+/* 6) Quien entró con Apple (26 dic 2026): al eliminar la cuenta se revoca su permiso en Apple, con su identificador; si Apple falla, la cuenta se elimina igual. */
+Deno.env.set('APPLE_SECRETO_COMPLETA', 'clave-completa')
+const apple = () => llamadas.filter((l) => l.url.startsWith('https://appleid.apple.com'))
+const conApple = (extra: Record<string, any[]> = {}) => {
+  nuevoMundo({ apple_permisos: [{ user_id: 'atleta1', cliente: 'com.traininglabapp.pruebas', permiso: 'p1' }, { user_id: 'otro', cliente: 'com.traininglabapp.app', permiso: 'p2' }], compras: [], ...extra })
+  bd().usuarios['tok-atleta'] = { id: 'atleta1', email: 'x@y.com', app_metadata: { providers: ['apple'] }, identities: [{ provider: 'apple', id: 'a1' }] }
+}
+conApple()
+r = await pide('tok-atleta', { accion: 'eliminar', confirmacion: 'ELIMINAR' })
+assert.equal(r.estado, 200); assert.ok(borro())
+assert.equal(apple().length, 1, 'solo se revoca lo suyo'); assert.ok(apple()[0].url.endsWith('/auth/revoke'))
+assert.equal(new URLSearchParams(apple()[0].cuerpo).get('client_id'), 'com.traininglabapp.pruebas')
+conApple(); Deno.env.delete('APPLE_SECRETO_COMPLETA')
+r = await pide('tok-atleta', { accion: 'eliminar', confirmacion: 'ELIMINAR' })
+assert.equal(r.estado, 200, 'sin la clave de Apple la cuenta se elimina igual'); assert.ok(borro())
+Deno.env.set('APPLE_SECRETO_COMPLETA', 'clave-completa')
+
+/* 7) Un registro sin terminar se cancela (menor de 13 con Apple o Google); una cuenta ya hecha, con planes, con compras o con coach, NUNCA. */
+const perfilDe = (c: any) => [{ id: 'atleta1', role: 'user', full_name: 'A', username: 'a', is_owner: false, ...c }]
+conApple({ profiles: perfilDe({ perfil_completo: false }) })
+r = await pide('tok-atleta', { accion: 'cancelar_registro' })
+assert.equal(r.estado, 200); assert.ok(borro()); assert.equal(apple().length, 1, 'también se le avisa a Apple')
+for (const [caso, extra] of Object.entries({
+  'cuenta hecha': { profiles: perfilDe({ perfil_completo: true }) },
+  'cuenta vieja': { profiles: perfilDe({}) },
+  'con coach': { profiles: perfilDe({ perfil_completo: false, coach_id: 'coach1' }) },
+  'es coach': { profiles: perfilDe({ perfil_completo: false, role: 'admin' }) },
+  'con planes': { profiles: perfilDe({ perfil_completo: false }), plans: [{ id: 'x', user_id: 'atleta1' }] },
+  'con compras': { profiles: perfilDe({ perfil_completo: false }), compras: [{ id: 'x', atleta_id: 'atleta1' }] },
+})) {
+  conApple(extra as any)
+  r = await pide('tok-atleta', { accion: 'cancelar_registro' })
+  assert.equal(r.estado, 409, caso); assert.ok(!borro(), `${caso}: no se elimina`)
+}
+
 console.log('✓ mi-cuenta: todo bien')

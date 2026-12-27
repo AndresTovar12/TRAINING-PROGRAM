@@ -1484,8 +1484,8 @@ export const verInvitacion = (token) => invitacion({ token, modo: 'ver' });
 
 /** Termina de crear la cuenta: usuario, contraseña y correo. `ficha` es la prueba de que ya escribió el código de ese correo (`correo-previo`): con ella la cuenta
     queda con el correo confirmado. Sin ella (clientes viejos) el correo queda pendiente de confirmar. */
-export const activarInvitacion = ({ token, username, password, email, genero, nombre, apellido, ficha }) =>
-  invitacion({ token, modo: 'activar', username, password, email, genero, nombre, apellido, ...(ficha ? { ficha } : {}) });
+export const activarInvitacion = ({ token, username, password, email, genero, nombre, apellido, ficha, fechaNacimiento }) =>
+  invitacion({ token, modo: 'activar', username, password, email, genero, nombre, apellido, ...(ficha ? { ficha } : {}), ...(fechaNacimiento ? { fecha_nacimiento: fechaNacimiento } : {}) });
 
 /** Entró con Apple o Google desde el link: la cuenta nueva se queda con su coach y con lo que él ya le preparó (ver `activar-invitacion`, modo `reclamar`). */
 export const reclamarInvitacion = async (token) => invitacion({ token, modo: 'reclamar' }, await tokenDeAhora());

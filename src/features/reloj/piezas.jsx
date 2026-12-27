@@ -91,29 +91,10 @@ export function Beneficio({ Icono, titulo, texto }) {
 
 export const Beneficios = ({ children }) => <div style={{ display: 'grid', gap: 12, margin: '2px 0 16px' }}>{children}</div>;
 
-/** La hoja «Acceso a Salud» en miniatura, con «Activar todas» y «Permitir» marcados. */
-function MiniHoja() {
-  const marca = `0 0 0 2px #fff,0 0 0 3.5px ${KP.blue}`;
+/** El recuadro gris de la pista: el texto y, si se quiere, algo a su izquierda (un ícono). */
+export function Pista({ izquierda = null, children }) {
   return (
-    <div aria-hidden="true" style={{ width: 96, borderRadius: 14, background: '#F2F2F7', padding: '8px 7px 7px', display: 'grid', gap: 5, boxShadow: '0 0 0 1px rgba(17,19,24,.06)', fontFamily: FUENTE_IOS }}>
-      <div style={{ fontSize: 7, fontWeight: 600, textAlign: 'center', color: '#000' }}>Acceso a Salud</div>
-      <div style={{ borderRadius: 7, background: '#E5E5EA', color: '#007AFF', fontSize: 7.5, fontWeight: 600, padding: '4px 6px', boxShadow: marca }}>Activar todas</div>
-      <div style={{ display: 'grid', gap: 3, background: '#fff', borderRadius: 7, padding: '5px 6px' }}>
-        {[0, 1, 2].map((k) => (
-          <i key={k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ width: 34, height: 3, borderRadius: 2, background: '#D9DAE0' }} /><span style={{ width: 13, height: 7, borderRadius: 9, background: '#34C759' }} />
-          </i>
-        ))}
-      </div>
-      <div style={{ borderRadius: 9, background: '#007AFF', color: '#fff', fontSize: 7.5, fontWeight: 600, textAlign: 'center', padding: 4, boxShadow: marca }}>Permitir</div>
-    </div>
-  );
-}
-
-/** El recuadro gris de la pista: a la izquierda la hoja de Salud en miniatura (o un ícono), a la derecha el texto. */
-export function Pista({ izquierda = <MiniHoja />, children }) {
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: 14, alignItems: 'center', borderRadius: 20, background: '#F4F5F8', padding: 14 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: izquierda ? 'auto 1fr' : '1fr', gap: 14, alignItems: 'center', borderRadius: 20, background: '#F4F5F8', padding: 14 }}>
       {izquierda}
       <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.45, color: KP.ink2 }}>{children}</p>
     </div>

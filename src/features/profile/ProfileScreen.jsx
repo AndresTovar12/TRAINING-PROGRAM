@@ -3,7 +3,7 @@ import TuCodigo from '@/features/admin/TuCodigo';
 import { AVISO_ABRE_PERFIL } from '@/lib/abrePerfil';
 import { pideElRecorrido, useRecorridoDisponible } from '@/lib/recorridoDelHome';
 import {
-  X, Loader2, User as UserIcon, Users, Sparkles, Library, ChevronLeft, ChevronRight, HeartPulse, KeyRound, ShoppingBag, Wallet, Watch, Bell, Compass,
+  X, Loader2, User as UserIcon, Users, Sparkles, Library, ChevronLeft, ChevronRight, HeartPulse, KeyRound, ShoppingBag, Wallet, Watch, Bell, Compass, FileText, ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useConCobros } from '@/lib/etapa';
@@ -22,6 +22,9 @@ import ConectarIA from '@/features/ia/ConectarIA';
 import MiEquipo from '@/features/profile/MiEquipo';
 import MisEjercicios from '@/features/profile/MisEjercicios';
 import ConfiguracionDeCuenta from '@/features/profile/ConfiguracionDeCuenta';
+import PerfilesBloqueados from '@/features/profile/PerfilesBloqueados';
+import DocumentoLegal from '@/features/legal/DocumentoLegal';
+import { TEXTO_MENOR, hoyEnMexico, tieneLaEdadMinima } from '@/lib/edadMinima';
 import MisCompras from '@/features/profile/MisCompras';
 import MisCobros from '@/features/profile/MisCobros';
 import MisDispositivos from '@/features/profile/MisDispositivos';
@@ -95,6 +98,7 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
   const [nacimiento, setNacimiento] = useState(profile?.fecha_nacimiento || '');
   const [uploading, setUploading] = useState(false);
   const [hoja, setHoja] = useState(null); // null | 'usuario' | 'oficio' | 'disciplinas'
+  const [documento, setDocumento] = useState(null); // null | 'privacidad' | 'terminos'
   const [verCodigo, setVerCodigo] = useState(false); // «Tu código» (7 dic 2026): ahí están Copiar, Mostrar QR, Editar y qué incluye
   const { avisa, trabajando } = useAviso();
   // Con cosas por subir (sin conexión), antes de salir se dice que no se pierden (ver `useCerrarSesion`).
@@ -139,6 +143,12 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
       avisa(e?.message || 'No se pudo guardar');
     }
   }
+  /* La fecha de nacimiento no puede quedar en menos de 13 años (26 dic 2026): se dice y se queda la que había. La base también lo revisa. */
+  const cambiaNacimiento = (fecha) => {
+    if (fecha && !tieneLaEdadMinima(fecha)) { avisa(TEXTO_MENOR); return; }
+    setNacimiento(fecha);
+    guarda({ fecha_nacimiento: fecha || null });
+  };
   const guardaNombre = () => { if (fullName.trim() !== origName) guarda({ full_name: fullName.trim() || null }); };
 
   const displayName = fullName || origUser || 'Tu perfil';
@@ -161,8 +171,16 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
       <Fila izquierda={<IconoDeFila><Compass size={18} /></IconoDeFila>} texto="Ver el recorrido" onClick={() => { onClose?.(); pideElRecorrido(); }} />
     </Grupo>
   );
+  const documentos = (
+    <Grupo>
+      <Fila izquierda={<IconoDeFila><ShieldCheck size={18} /></IconoDeFila>} texto="Política de privacidad" onClick={() => setDocumento('privacidad')} />
+      <Fila izquierda={<IconoDeFila><FileText size={18} /></IconoDeFila>} texto="Términos y condiciones" onClick={() => setDocumento('terminos')} />
+    </Grupo>
+  );
   const actual = seccion ?? (esCompu ? 'perfil' : null);
-  const textoDe = (id) => (id === 'perfil' ? 'Mis datos' : secciones.find((x) => x.id === id)?.texto ?? 'Mi perfil');
+  // «Perfiles bloqueados» vive dentro de Cuenta: su flecha regresa ahí.
+  const madre = actual === 'bloqueados' ? 'cuenta' : null;
+  const textoDe = (id) => (id === 'perfil' ? 'Mis datos' : id === 'bloqueados' ? 'Perfiles bloqueados' : secciones.find((x) => x.id === id)?.texto ?? 'Mi perfil');
   const filaDe = (id) => {
     const x = secciones.find((y) => y.id === id);
     if (!x) return null;
@@ -191,6 +209,7 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
       <FilaPorSubir />
       <Grupo>{['cuenta', 'compras', 'cobros', 'dispositivos', 'avisos'].map(filaDe)}</Grupo>
       <Grupo>{['equipo', 'metricas', 'ejercicios', 'ia'].map(filaDe)}</Grupo>
+      {documentos}
       {verElRecorrido}
       {cerrarSesion}
     </>
@@ -241,8 +260,8 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
                 <span style={{ fontSize: 15.5, fontWeight: 600, color: nacimiento ? KP.blue : KP.ink3 }}>{fechaTexto || 'Elegir'}</span>
                 <ChevronRight size={18} color={KP.ink3} />
                 <input
-                  type="date" value={nacimiento} aria-label="Fecha de nacimiento" max={new Date().toISOString().slice(0, 10)}
-                  onChange={(e) => { setNacimiento(e.target.value); guarda({ fecha_nacimiento: e.target.value || null }); }}
+                  type="date" value={nacimiento} aria-label="Fecha de nacimiento" max={hoyEnMexico()}
+                  onChange={(e) => cambiaNacimiento(e.target.value)}
                   style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer' }}
                 />
               </span>
@@ -267,6 +286,7 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
       {verCodigo && <TuCodigo onCerrar={() => setVerCodigo(false)} />}
 
       {/* En el teléfono «Ver el recorrido» y «Cerrar sesión» van al final de la lista de secciones; aquí, solo en la compu. */}
+      {esCompu && documentos}
       {esCompu && verElRecorrido}
       {esCompu && cerrarSesion}
     </>
@@ -278,7 +298,13 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
       {actual === 'perfil' && perfil}
 
       {/* La cuenta en sí: correo, contraseña, sesiones, descargar sus datos y eliminarla (ver `ConfiguracionDeCuenta`). */}
-      {actual === 'cuenta' && <ConfiguracionDeCuenta />}
+      {actual === 'cuenta' && <ConfiguracionDeCuenta alVerBloqueados={() => setSeccion('bloqueados')} />}
+      {actual === 'bloqueados' && (
+        <>
+          {esCompu && <div><Boton tipo="texto" icono={ChevronLeft} onClick={() => setSeccion('cuenta')}>Cuenta</Boton><h2 style={{ margin: '6px 4px 0', fontSize: 21, fontWeight: 800, color: T.text }}>Perfiles bloqueados</h2></div>}
+          <PerfilesBloqueados />
+        </>
+      )}
 
       {actual === 'compras' && !isAdmin && <MisCompras />}
       {actual === 'cobros' && conCobros && isAdmin && !isMaster && <MisCobros />}
@@ -309,7 +335,7 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
       <header style={{ display: 'flex', alignItems: 'center', gap: 12, padding: esCompu ? '22px 28px 14px' : 'calc(12px + var(--zona-arriba)) 16px 8px', flexShrink: 0 }}>
         {!esCompu && (
           <button
-            type="button" onClick={actual ? () => setSeccion(null) : onClose} aria-label={actual ? 'Volver a Mi perfil' : 'Volver'}
+            type="button" onClick={actual ? () => setSeccion(madre) : onClose} aria-label={madre ? 'Volver a Cuenta' : actual ? 'Volver a Mi perfil' : 'Volver'}
             style={{ width: 42, height: 42, borderRadius: 13, border: 'none', background: UI.relleno, color: T.text, cursor: 'pointer', display: 'grid', placeItems: 'center', flexShrink: 0 }}
           >
             <ChevronLeft size={21} />
@@ -337,7 +363,7 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
         >
           {esCompu && (
             <div style={{ position: 'sticky', top: 0 }}>
-              <PestanasLaterales pestanas={pestanas} activa={actual} onCambio={setSeccion} etiqueta="Secciones de Mi perfil" />
+              <PestanasLaterales pestanas={pestanas} activa={madre ?? actual} onCambio={setSeccion} etiqueta="Secciones de Mi perfil" />
             </div>
           )}
           <div style={{ maxWidth: actual === 'ia' ? 820 : 640, width: '100%', display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -345,6 +371,8 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
           </div>
         </div>
       </main>
+
+      {documento && <DocumentoLegal cual={documento} onVolver={() => setDocumento(null)} />}
 
       {/* El nombre de usuario: con él se inicia sesión; se comprueba que esté libre antes de guardarlo. */}
       {hoja === 'usuario' && <HojaDeUsuario onCerrar={() => setHoja(null)} alGuardar={() => { avisa('Guardado'); setHoja(null); }} />}

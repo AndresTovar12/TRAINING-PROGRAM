@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import CorreoDeLaCuenta from '@/features/profile/CorreoDeLaCuenta';
 import CambiarContrasena from '@/features/profile/CambiarContrasena';
 import { descargaComoArchivo, eliminaMiCuenta, misDatos, resumenDeMiCuenta } from '@/lib/miCuentaApi';
+import { misPerfilesBloqueados } from '@/lib/bloqueosApi';
 import { FONT, KP } from '@/lib/theme';
 import HojaFlotante from '@/components/HojaFlotante';
 import { useConfirmacion } from '@/components/Confirmacion';
@@ -24,18 +25,18 @@ function Sesiones() {
   const pregunta = useConfirmacion();
   const { trabajando, avisa } = useAviso();
   async function cierraLasDemas() {
-    const va = await pregunta({ titulo: '¿Cerrar sesión en los demás aparatos?', detalle: 'Aquí sigues dentro. En cualquier otro teléfono o compu tendrás que volver a entrar.', confirmar: 'Sí, cerrarlas' });
+    const va = await pregunta({ titulo: '¿Cerrar sesión en otros dispositivos?', detalle: 'Aquí sigues dentro. En cualquier otro teléfono o compu tendrás que volver a entrar.', confirmar: 'Sí, cerrarlas' });
     if (!va) return;
     try {
       await trabajando('Cerrando…', async () => {
         const { error } = await supabase.auth.signOut({ scope: 'others' });
         if (error) throw error;
-      }, 'Listo: se cerró en los demás aparatos');
+      }, 'Listo: se cerró en otros dispositivos');
     } catch {
       avisa('No se pudo. Inténtalo de nuevo.');
     }
   }
-  return <Fila texto="Cerrar sesión en los demás aparatos" detalle="Si dejaste tu cuenta abierta en otro lado" onClick={cierraLasDemas} />;
+  return <Fila texto="Cerrar sesión en otros dispositivos" detalle="Si dejaste tu cuenta abierta en otro lado" onClick={cierraLasDemas} />;
 }
 
 /* El contacto de soporte tiene que estar a la vista (Apple lo exige): un toque abre el correo. */
@@ -47,6 +48,17 @@ function Soporte() {
       onClick={() => { window.location.href = `mailto:${CORREO_DE_SOPORTE}?subject=${encodeURIComponent('Training Lab: ayuda')}`; }}
     />
   );
+}
+
+/** «Perfiles bloqueados», con cuántos hay. */
+function Bloqueados({ onClick }) {
+  const [cuantos, setCuantos] = useState('');
+  useEffect(() => {
+    let vivo = true;
+    misPerfilesBloqueados().then((x) => { if (vivo) setCuantos(String(x.length)); }).catch(() => {});
+    return () => { vivo = false; };
+  }, []);
+  return <Fila texto="Perfiles bloqueados" valor={cuantos} onClick={onClick} />;
 }
 
 function MisDatos() {
@@ -104,11 +116,11 @@ function EliminarCuenta() {
   const cierra = () => { setAbierto(false); setR(null); setError(''); setContrasena(''); setConfirmacion(''); };
   return (
     <>
-      <Fila texto="Eliminar mi cuenta" tono="peligro" detalle="Se borran tus datos. No se puede deshacer." onClick={() => setAbierto(true)} />
+      <Fila texto="Eliminar mi cuenta" tono="peligro" detalle="Tus datos se eliminarán de forma permanente." onClick={() => setAbierto(true)} />
       {abierto && (
         <HojaFlotante titulo="Eliminar mi cuenta" onCerrar={cierra} ancho={480}>
           <form onSubmit={elimina} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 12, fontFamily: FONT }}>
-            <Aviso tono="malo">Se borran para siempre tu perfil, tus planes, tus entrenos y tus mensajes. No se puede deshacer.</Aviso>
+            <Aviso tono="malo">Se eliminarán de forma permanente tu perfil, tus planes, tus entrenos y tus mensajes. Esta acción no se puede deshacer.</Aviso>
             {!r && !error && <div style={{ fontSize: 14, color: KP.ink2, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}><Loader2 size={15} className="spin" /> Revisando tu cuenta…</div>}
             {r?.es_coach && !bloqueada && (
               <Aviso tono="azul">
@@ -136,9 +148,9 @@ function EliminarCuenta() {
             )}
             {error && <Aviso tono="malo" role="alert">{error}</Aviso>}
             {r && !bloqueada && (
-              <Boton type="submit" ancho deshabilitado={!puede} cargando={busy} icono={Trash2} estilo={{ background: KP.danger, color: '#fff', boxShadow: 'none' }}>Eliminar para siempre</Boton>
+              <Boton type="submit" ancho deshabilitado={!puede} cargando={busy} icono={Trash2} estilo={{ background: KP.danger, color: '#fff', boxShadow: 'none' }}>Eliminar cuenta</Boton>
             )}
-            <Boton tipo="secundario" ancho onClick={cierra}>Mejor no</Boton>
+            <Boton tipo="secundario" ancho onClick={cierra}>Cancelar</Boton>
           </form>
         </HojaFlotante>
       )}
@@ -146,7 +158,7 @@ function EliminarCuenta() {
   );
 }
 
-export default function ConfiguracionDeCuenta() {
+export default function ConfiguracionDeCuenta({ alVerBloqueados }) {
   return (
     <>
       <Grupo>
@@ -155,6 +167,7 @@ export default function ConfiguracionDeCuenta() {
       </Grupo>
       <Grupo titulo="Seguridad">
         <Sesiones />
+        <Bloqueados onClick={alVerBloqueados} />
       </Grupo>
       <Grupo titulo="Ayuda">
         <Soporte />
@@ -162,7 +175,7 @@ export default function ConfiguracionDeCuenta() {
       <Grupo titulo="Tus datos">
         <MisDatos />
       </Grupo>
-      <Grupo titulo="Zona de cuidado">
+      <Grupo titulo="Administrar cuenta">
         <EliminarCuenta />
       </Grupo>
     </>

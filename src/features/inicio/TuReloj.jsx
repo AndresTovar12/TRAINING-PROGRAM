@@ -8,7 +8,7 @@ import { EstilosDelReloj, PasosApp, RelojDibujado } from '@/features/reloj/pieza
 
    Cuatro casos, que decide `casoDelReloj` con lo que dice `useReloj()`:
      a) sin reloj                              «Todo funciona con tu iPhone.» (el reloj es opcional)
-     b) con reloj, sin conectar Salud          «Tu Apple Watch funciona por Salud»: conectar ahora o después
+     b) con reloj, sin conectar Salud          «Tu Apple Watch funciona por Salud»: se conecta después, en Mi perfil
      c) con reloj y la app, Salud conectada    «Tu Apple Watch ya quedó conectado»: cómo se entrena con él
      d) con reloj sin la app, Salud conectada  «Falta un paso en tu reloj»: instalar Training Lab en el reloj
    Los botones los pone `Inicio` (guardan el paso y navegan); aquí solo se dibuja el cuerpo. Qué caso toca lo dice `casoDelReloj` (`lib/relojConectado.js`). */
@@ -74,7 +74,7 @@ export default function TuReloj({ caso, conecto = false, compu = false }) {
             <HeartPulse size={18} color="#E5364F" style={{ flex: 'none', marginTop: 1 }} /> {/* estilo-ok: el rosa de Apple Salud */}
             Sin Salud: tu reloj no se abre al entrenar ni mide tu pulso en la app.
           </p>
-          <p style={letraDeTarjeta}>La puedes conectar ahora o después, en Mi perfil.</p>
+          <p style={letraDeTarjeta}>Puedes conectar Apple Salud más adelante desde Mi perfil.</p>
         </Tarjeta>
       </>
     );

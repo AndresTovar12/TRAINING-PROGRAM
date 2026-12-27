@@ -1,4 +1,5 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { revisaFecha } from '../../../src/lib/edadMinima.js'
 
 /**
  * El otro lado del link de invitación: lo que pasa cuando el atleta lo abre.
@@ -109,6 +110,8 @@ Deno.serve(async (req) => {
     nombre?: string; apellido?: string
     // La ficha que entrega `correo-previo` con el código bueno: con ella la cuenta queda con ese correo YA confirmado (31 oct 2026).
     ficha?: string
+    // «AAAA-MM-DD»; las apps ya instaladas no la mandan.
+    fecha_nacimiento?: string
   }
   try {
     p = await req.json()
@@ -205,6 +208,10 @@ Deno.serve(async (req) => {
   const generoCrudo = (p.genero ?? '').trim().toLowerCase()
   const genero = generoCrudo === 'h' || generoCrudo === 'm' ? generoCrudo : null
 
+  // Edad mínima: 13 años (26 dic 2026). Opcional para las apps ya instaladas, que no mandan la fecha.
+  const nacimiento = revisaFecha(p.fecha_nacimiento)
+  if (nacimiento.error) return json(nacimiento.error, 400, origin)
+
   if (!USERNAME_RE.test(username)) {
     return json({ error: 'El usuario debe tener 3-30 caracteres (letras, números, _ o .)' }, 400, origin)
   }
@@ -275,7 +282,7 @@ Deno.serve(async (req) => {
     .from('profiles')
     // `inicio_paso`: lo que falta por contestar sigue en la app, pantalla por pantalla
     // («Sobre ti», el paso de Salud y la bienvenida). Ver `features/inicio`.
-    .update({ username, email: correoFinal, genero, full_name: nombreFinal, perfil_completo: true, inicio_paso: 'sobre' })
+    .update({ username, email: correoFinal, genero, full_name: nombreFinal, perfil_completo: true, inicio_paso: 'sobre', ...(nacimiento.fecha ? { fecha_nacimiento: nacimiento.fecha } : {}) })
     .eq('id', atleta.id)
   if (errPerfil) {
     return json({ error: `No se pudo guardar el perfil: ${textoDeError(errPerfil)}` }, 400, origin)

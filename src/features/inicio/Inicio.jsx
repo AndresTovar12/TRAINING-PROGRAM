@@ -33,10 +33,13 @@ import fotoPista from '@/assets/landing/pista.webp';
 import fotoYoga from '@/assets/landing/yoga.webp';
 import fotoAgilidad from '@/assets/landing/agilidad.webp';
 import fotoBosu from '@/assets/landing/bosu.webp';
+import { TEXTO_MENOR, fechaValida, hoyEnMexico, tieneLaEdadMinima } from '@/lib/edadMinima';
+import { cancelaMiRegistro } from '@/lib/miCuentaApi';
+import LineaLegal from '@/features/legal/LineaLegal';
 import { MIN_CONTRASENA, problemaDeContrasena } from '@/lib/contrasena';
 import { casoDelReloj, useReloj } from '@/lib/relojConectado';
 import { saludDisponible } from '@/lib/saludDelTelefono';
-import ConectaReloj, { CuerpoDeSalud } from '@/features/reloj/ConectaReloj';
+import ConectaReloj, { CuerpoDeConectar } from '@/features/reloj/ConectaReloj';
 import TuReloj from '@/features/inicio/TuReloj';
 import AvisoDelReloj from '@/features/reloj/AvisoDelReloj';
 import { Fijo } from '@/components/PantallaCompleta';
@@ -59,7 +62,8 @@ import { Fijo } from '@/components/PantallaCompleta';
  *     Apple o Google: al no haber cuenta todavía, simplemente se va por ahí.
  *   · EL CAMINO DE ANTES (la cuenta nacía con «Mandar código» y el código se escribía ya con sesión, `modo === 'retomar'` con el paso `correo`) sigue SOLO para las
  *     cuentas que nacieron así (clientes viejos de TestFlight y cuentas de prueba, las que traen `correo_pendiente`). Retirarlo cuando los builds nuevos estén instalados.
- *   · SEXO Y FECHA DE NACIMIENTO JUNTOS, en «Sobre ti», y con «Saltar».
+ *   · LA FECHA DE NACIMIENTO VA AL EMPEZAR Y ES OBLIGATORIA (26 dic 2026, encargo App Store): antes de crear la cuenta. Con menos de 13 años no se crea; con Apple o Google la
+ *     cuenta ya nació, así que se elimina (`cancelaMiRegistro`). La pantalla no dice cuál es la edad mínima. En «Sobre ti» quedó solo el sexo, con «Saltar».
  *   · SALUD Y APPLE WATCH, EN DOS PANTALLAS (1 nov 2026, maqueta LLmh1vBB4MNjVHYvzVA3ym): `reloj` es «Conecta Apple Salud», igual para todos (tengan o no reloj);
  *     `tu-reloj` es el Apple Watch (4 casos, ver `TuReloj.jsx`). El «Conectando» avanza solo cuando termina cada llamada real (ver `ConectaReloj`). En la web `reloj` solo cuenta.
  *   · LAS PREGUNTAS DE DOS RESPUESTAS (entrenador, equipo, ejercicios) VAN COMO LA CONFIGURACIÓN DEL IPHONE: un dibujo arriba, la pregunta al centro y las
@@ -69,15 +73,16 @@ import { Fijo } from '@/components/PantallaCompleta';
  *   · LO QUE ENTRENA ORDENA, NUNCA QUITA, y NINGUNA RESPUESTA ES UNA PUERTA: todo se cambia en Mi perfil.
  *
  * El camino de cada quien (ver `docs/inicio.md`):
- *   atleta con Apple o Google   tipo → entrenador → sobre → reloj → tu-reloj → bienvenida
- *   atleta con usuario          tipo → nombre → cuenta → correo → (código) → entrenador → sobre → reloj → tu-reloj → bienvenida
- *   coach                       tipo → (nombre → cuenta → correo → código, solo con usuario) → oficio → entrena → equipo → repertorio → bienvenida
- *   invitación                  (cuenta → correo → código, solo con usuario) → sobre → reloj → tu-reloj → bienvenida
+ *   atleta con Apple o Google   nacimiento → tipo → entrenador → sobre → reloj → tu-reloj → bienvenida
+ *   atleta con usuario          tipo → nacimiento → nombre → cuenta → correo → (código) → entrenador → sobre → reloj → tu-reloj → bienvenida
+ *   coach                       tipo → nacimiento → (nombre → cuenta → correo → código, solo con usuario) → oficio → entrena → equipo → repertorio → bienvenida
+ *   invitación                  nacimiento → (cuenta → correo → código, solo con usuario) → sobre → reloj → tu-reloj → bienvenida
  *   (`reloj` es Apple Salud; `tu-reloj` es el Apple Watch y solo existe en la app del iPhone, 1 nov 2026)
  *
- * Cuatro modos, según de dónde viene la persona:
+ * Cinco modos, según de dónde viene la persona:
  *   'nuevo'       sin sesión, desde «Crea tu cuenta» (o con un link `?unirse=CÓDIGO`, con el código ya puesto): tipo, nombre, cuenta, correo y código.
  *   'invitacion'  sin sesión, desde el link de su entrenador con «Crear cuenta con usuario y contraseña»: cuenta, correo y código (`invitacion` = `{ token, datos }`).
+ *   'edad'        con sesión de Apple o Google recién hecha y sin fecha de nacimiento: solo esa pregunta, antes que cualquier otra cosa (App.jsx).
  *   'google'      con sesión de Apple o Google pero sin tipo de cuenta (`perfil_completo = false`): solo el tipo.
  *   'retomar'     con sesión e `inicio_paso` pendiente: lo que falta, desde donde se quedó.
  * App.jsx le pone `key={modo}`: al cambiar de modo se vuelve a armar con la lista de pasos que le toca. Lo que tiene que cruzar ese cambio (que entró por
@@ -93,7 +98,7 @@ const FOTOS = { fuerza: fotoFuerza, pista: fotoPista, yoga: fotoYoga, agilidad: 
 const ORDEN_COACH = ['tipo', 'nombre', 'cuenta', 'correo', 'oficio', 'entrena', 'equipo', 'repertorio', 'listo'];
 // `tu-reloj` (1 nov 2026): el Apple Watch en su propia pantalla, después de Salud. Solo existe en la app del iPhone (`pasosDe` y `caminoDe` lo quitan en la web).
 const ORDEN_ATLETA = ['tipo', 'nombre', 'cuenta', 'correo', 'entrenador', 'sobre', 'reloj', 'tu-reloj', 'listo'];
-const ANTES_DE_LA_CUENTA = new Set(['tipo', 'cuenta', 'correo', 'verifica']);
+const ANTES_DE_LA_CUENTA = new Set(['tipo', 'nacimiento', 'cuenta', 'correo', 'verifica']);
 // La ficha del código vale 20 minutos (`correo-previo`/`signup`) y el código 15: pasado eso se pide otro.
 const VIGENCIA_FICHA_MS = 18 * 60_000;
 const VIGENCIA_CODIGO_MS = 14 * 60_000;
@@ -107,9 +112,10 @@ const USERNAME_RE = /^[a-zA-Z0-9_.]{3,30}$/;
    va primero (es la segunda mitad de «¿Tu correo?»). */
 function pasosDe(modo, perfil, esCoach, usuario, soloAtleta = false) {
   // «verifica» es «Escribe el código»: todavía sin cuenta, así que se regresa libre. La cuenta nace al salir de ahí con el código bueno.
-  if (modo === 'nuevo' && soloAtleta) return ['nombre', 'cuenta', 'correo', 'verifica'];
-  if (modo === 'nuevo') return ['tipo', 'nombre', 'cuenta', 'correo', 'verifica'];
-  if (modo === 'invitacion') return ['cuenta', 'correo', 'verifica'];
+  if (modo === 'nuevo' && soloAtleta) return ['nacimiento', 'nombre', 'cuenta', 'correo', 'verifica'];
+  if (modo === 'nuevo') return ['tipo', 'nacimiento', 'nombre', 'cuenta', 'correo', 'verifica'];
+  if (modo === 'invitacion') return ['nacimiento', 'cuenta', 'correo', 'verifica'];
+  if (modo === 'edad') return ['nacimiento'];
   if (modo === 'google') return ['tipo'];
   const orden = esCoach ? ORDEN_COACH : ORDEN_ATLETA;
   const resto = orden.filter((p) => {
@@ -126,9 +132,10 @@ function pasosDe(modo, perfil, esCoach, usuario, soloAtleta = false) {
 /* El camino completo de cada quien, para la barra de arriba: solo cuenta SUS pasos, y la bienvenida no cuenta. */
 function caminoDe({ esCoach, social, invitado, pideNombre, conReloj = false }) {
   const reloj = conReloj ? ['reloj', 'tu-reloj'] : ['reloj'];   // `tu-reloj` solo en la app del iPhone
-  if (invitado) return social ? ['sobre', ...reloj] : ['cuenta', 'correo', 'sobre', ...reloj];
+  if (invitado) return social ? ['nacimiento', 'sobre', ...reloj] : ['nacimiento', 'cuenta', 'correo', 'sobre', ...reloj];
   const cuenta = social ? (pideNombre ? ['nombre'] : []) : ['nombre', 'cuenta', 'correo'];
-  return esCoach ? ['tipo', ...cuenta, 'oficio', 'entrena', 'equipo', 'repertorio'] : ['tipo', ...cuenta, 'entrenador', 'sobre', ...reloj];
+  const antes = social ? ['nacimiento', 'tipo'] : ['tipo', 'nacimiento'];   // con Apple o Google la fecha va primero: la cuenta ya existe
+  return esCoach ? [...antes, ...cuenta, 'oficio', 'entrena', 'equipo', 'repertorio'] : [...antes, ...cuenta, 'entrenador', 'sobre', ...reloj];
 }
 
 const parteNombre = (completo = '') => {
@@ -159,7 +166,7 @@ function Campo({ id, label, icono: IconoCampo, tipo = 'text', value, onChange, e
   const [ver, setVer] = useState(false);
   return (
     <label htmlFor={id} style={{ display: 'flex', flexDirection: 'column', gap: 7, marginBottom: 14 }}>
-      <span style={rotulo}>{label}</span>
+      {label && <span style={rotulo}>{label}</span>}
       <span style={cajaDeCampo(foco)}>
         <IconoCampo size={18} color={foco ? KP.blue : KP.ink3} style={{ flexShrink: 0 }} />
         <input
@@ -376,6 +383,7 @@ export default function Inicio({ modo = 'nuevo', codigo = '', onVolver, onCodigo
   const [conCodigo, setConCodigo] = useState(modo !== 'nuevo' && !!codigo); // «Sí, tengo su código»: de las dos respuestas al campo del código
   const [sexo, setSexo] = useState(() => (profile?.genero === 'h' || profile?.genero === 'm' ? profile.genero : null));
   const [nac, setNac] = useState(profile?.fecha_nacimiento || '');
+  const [menor, setMenor] = useState(false);   // «No es posible crear la cuenta»
   const [coachDe, setCoachDe] = useState(null); // su entrenador: nombre, oficio y foto (para «Sobre ti» y la bienvenida)
   const [codigoCorreo, setCodigoCorreo] = useState('');
   const [errorCodigo, setErrorCodigo] = useState('');
@@ -399,8 +407,7 @@ export default function Inicio({ modo = 'nuevo', codigo = '', onVolver, onCodigo
   // Los pasos de Salud (`reloj`) y del Apple Watch (`tu-reloj`). `conectoSalud`: Salud quedó conectada en ESTE iPhone (la conexión de la cuenta y su permiso aquí).
   const { listo: relojListo, reloj, conexion: relojConexion, aqui: relojAqui } = useReloj();
   const conectoSalud = !!relojConexion && relojAqui;
-  // En cuál paso está abierto el «Conectando» (`reloj` o `tu-reloj`) o null: así no se vuelve a abrir en el paso siguiente cuando el primero pasa solo.
-  const [conectandoEn, setConectandoEn] = useState(null);
+  const [conectando, setConectando] = useState(false);   // la ventana de Salud y su «Conectando», abiertos encima del paso `reloj`
 
   // Al cambiar de pantalla, arriba. En la compu el marco tiene su propio scroll; en el teléfono es la página.
   const conservaError = useRef(false); // al regresar a corregir el usuario o la contraseña, el mensaje viaja con la persona
@@ -536,7 +543,7 @@ export default function Inicio({ modo = 'nuevo', codigo = '', onVolver, onCodigo
       try {
         marcaInvitado();
         // Lo demás («Sobre ti», el reloj) se pregunta después: el servidor deja `inicio_paso = 'sobre'`.
-        const r = await activarInvitacion({ token: invitacion?.token, username: usuario.trim(), password: clave, email: f.correo, ficha: f.ficha, nombre: invitacion?.datos?.nombre, apellido: invitacion?.datos?.apellido });
+        const r = await activarInvitacion({ token: invitacion?.token, username: usuario.trim(), password: clave, email: f.correo, ficha: f.ficha, nombre: invitacion?.datos?.nombre, apellido: invitacion?.datos?.apellido, fechaNacimiento: nac });
         const { error: errEntrar } = await signIn(r.username, clave);
         if (errEntrar) throw new Error(errEntrar.message);
       } catch (e) {
@@ -551,6 +558,7 @@ export default function Inicio({ modo = 'nuevo', codigo = '', onVolver, onCodigo
       coachUsername: tipo === 'atleta' ? codigo : '',
       // El nombre ya viene: lo que sigue es lo de después del código.
       inicioPaso: tipo === 'coach' ? 'oficio' : 'entrenador',
+      fechaNacimiento: nac,
     });
     if (e) { falloAlCrear(e); return; }
     // La sesión nueva vuelve a dibujar la app; esta pantalla se va sola. El código de equipo ya se usó.
@@ -562,6 +570,15 @@ export default function Inicio({ modo = 'nuevo', codigo = '', onVolver, onCodigo
     const m = String(e?.message || 'No se pudo crear la cuenta.');
     const alPasoDeLaCuenta = pasos.indexOf('cuenta');
     const alPasoDelCorreo = pasos.indexOf('correo');
+    // El servidor revisa la edad otra vez: la respuesta es la misma pantalla.
+    if (e?.codigo === 'MENOR_DE_EDAD' || e?.codigo === 'FECHA_INVALIDA') {
+      setMenor(e.codigo === 'MENOR_DE_EDAD');
+      conservaError.current = e.codigo === 'FECHA_INVALIDA';
+      setError(e.codigo === 'FECHA_INVALIDA' ? m : '');
+      setI(Math.max(0, pasos.indexOf('nacimiento')));
+      setOcupado(false);
+      return;
+    }
     // La ficha ya no sirve (pasó el tiempo o no era de este correo): se queda en «Escribe el código», con el aviso, para pedir otro.
     if (e?.codigo === 'FICHA_VENCIDA' || e?.codigo === 'FICHA_INVALIDA') {
       ponFicha(null);
@@ -695,6 +712,32 @@ export default function Inicio({ modo = 'nuevo', codigo = '', onVolver, onCodigo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [codigoCorreo, paso]);
 
+  /* La fecha de nacimiento. Antes de la cuenta solo se recuerda: viaja al crearla. Con Apple o Google (modo 'edad') la cuenta ya nació: con 13 o más se guarda y App.jsx sigue
+     con lo que toca; con menos se elimina esa cuenta sin terminar. Si no se pudo eliminar (sin internet), se dice y se queda aquí: nunca se sigue con el registro. */
+  async function sigueConLaFecha() {
+    const alcanza = tieneLaEdadMinima(nac);
+    if (modo !== 'edad') { if (alcanza) setI(i + 1); else setMenor(true); return; }
+    setOcupado(true);
+    setError('');
+    if (alcanza) {
+      const { error: e } = await updateProfile({ fecha_nacimiento: nac });
+      if (e) { setError(e.message); setOcupado(false); }
+      return;
+    }
+    // `CUENTA_LISTA`: ya tenía algo guardado (una compra, un coach). Esa cuenta no se toca, pero tampoco sigue.
+    try { await cancelaMiRegistro(); } catch (e) { if (e?.codigo !== 'CUENTA_LISTA') { setError(e?.message || 'No se pudo completar. Inténtalo de nuevo.'); setOcupado(false); return; } }
+    setOcupado(false);
+    setMenor(true);
+  }
+
+  async function entendido() {
+    if (modo !== 'edad') { setMenor(false); return; }
+    setOcupado(true);
+    olvidaTipoPendiente();
+    olvidaCuentaNueva();
+    await signOut();
+  }
+
   async function salir() {
     setOcupado(true);
     // Lo que la pestaña recuerda es de ESTA cuenta: si se queda, otra persona que entre aquí vería el código de la anterior.
@@ -705,6 +748,7 @@ export default function Inicio({ modo = 'nuevo', codigo = '', onVolver, onCodigo
   }
 
   function atras() {
+    if (menor) { setMenor(false); return; }
     if (paso === 'entrenador' && conCodigo) { setConCodigo(false); setTextoCodigo(''); setPro(null); setError(''); return; }
     // En «Escribe el código», atrás = «Cambiar correo»: vuelve al campo con el correo escrito (no se puede saltar el código, pero sí corregir el correo).
     if (enElCodigo && !cambiando) { setCorreo(enEspera()); setError(''); setCambiando(true); return; }
@@ -718,7 +762,7 @@ export default function Inicio({ modo = 'nuevo', codigo = '', onVolver, onCodigo
   // «Escribe el código» es la segunda mitad de «¿Tu correo?»: cuenta como el mismo paso en la barra.
   const hechos = camino.indexOf(paso === 'verifica' ? 'correo' : paso);
   const muestraBarra = paso !== 'listo';
-  const primeraTrasApple = modo === 'google' && paso === 'tipo';
+  const primeraTrasApple = modo === 'edad' || (modo === 'google' && paso === 'tipo');
   // «Escribe el código» no se puede saltar (31 oct 2026), pero sí regresar: la flecha abre «Cambiar correo» y desde ahí vuelve al código.
   const enElCodigo = paso === 'correo' && modo === 'retomar';
   const atrasEsElCodigo = modo === 'retomar' && pasos[i - 1] === 'correo'; // ya confirmado: no se regresa a escribirlo
@@ -798,7 +842,26 @@ export default function Inicio({ modo = 'nuevo', codigo = '', onVolver, onCodigo
     );
   };
 
-  if (paso === 'tipo') {
+  if (paso === 'nacimiento' && menor) {
+    cuerpo = (
+      <div role="alert" style={{ flex: 1, display: 'grid', placeContent: 'center', justifyItems: 'center', textAlign: 'center', gap: 10 }}>
+        <span aria-hidden="true" style={{ width: 76, height: 76, borderRadius: 22, background: KP.blueSoft, color: KP.blue, display: 'grid', placeItems: 'center' }}><Calendar size={36} /></span>
+        <h1 style={{ ...titulo(compu), margin: '8px 0 0' }}>No es posible crear la cuenta</h1>
+        <p style={{ ...subtitulo, margin: 0 }}>{TEXTO_MENOR}</p>
+      </div>
+    );
+    pie = continuar(entendido, 'Entendido', false, false);
+  } else if (paso === 'nacimiento') {
+    cuerpo = (
+      <>
+        <h1 style={titulo(compu)}>Fecha de nacimiento</h1>
+        <p style={subtitulo}>La usamos para calcular tus zonas de pulso.</p>
+        <Campo id="ini-nac" icono={Calendar} tipo="date" value={nac} onChange={(v) => { setNac(v); setError(''); }} extra={{ max: hoyEnMexico(), 'aria-label': 'Fecha de nacimiento', autoComplete: 'bday' }} />
+        {Error}
+      </>
+    );
+    pie = continuar(sigueConLaFecha, 'Continuar', !fechaValida(nac));
+  } else if (paso === 'tipo') {
     const op = (v, foto, t, d) => (
       <button
         key={v} type="button" className="kp-press" onClick={() => eligeTipo(v)} disabled={ocupado} aria-pressed={tipo === v}
@@ -897,9 +960,12 @@ export default function Inicio({ modo = 'nuevo', codigo = '', onVolver, onCodigo
       </>
     );
     pie = (
-      <button type="button" className="kp-press" onClick={manda} disabled={!bien || ocupado} style={botonPrimario(ocupado, !bien)}>
-        {ocupado ? <><Loader2 size={18} className="spin" />{yaConfirmo ? 'Creando tu cuenta…' : 'Mandando el código…'}</> : yaConfirmo ? 'Crear mi cuenta' : 'Mandar código'}
-      </button>
+      <>
+        {!cambiando && <LineaLegal style={{ margin: '0 0 10px' }} />}
+        <button type="button" className="kp-press" onClick={manda} disabled={!bien || ocupado} style={botonPrimario(ocupado, !bien)}>
+          {ocupado ? <><Loader2 size={18} className="spin" />{yaConfirmo ? 'Creando tu cuenta…' : 'Mandando el código…'}</> : yaConfirmo ? 'Crear mi cuenta' : 'Mandar código'}
+        </button>
+      </>
     );
   } else if (paso === 'verifica') {
     // «Escribe el código» ANTES de la cuenta (31 oct 2026): el código se comprueba sin sesión y, con el bueno, nace la cuenta. La flecha de atrás regresa a «¿Tu correo?»
@@ -1031,36 +1097,31 @@ export default function Inicio({ modo = 'nuevo', codigo = '', onVolver, onCodigo
       <>
         <h1 style={titulo(compu)}>Sobre ti</h1>
         <p style={subtitulo}>
-          Con esto calculamos tus zonas de pulso y te enseñamos los videos de tus ejercicios.{primerNombreCoach ? ` ${primerNombreCoach} ve tu edad.` : ''}
+          Con esto calculamos la carga de tus entrenos y te enseñamos los videos de tus ejercicios.{primerNombreCoach ? ` ${primerNombreCoach} ve tu edad.` : ''}
         </p>
         <span style={{ ...rotulo, display: 'block', marginBottom: 7 }}>Sexo</span>
         <div role="group" aria-label="Sexo" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.55fr', gap: 4, background: GRIS, borderRadius: 15, padding: 4, marginBottom: 18 }}>
           {s('m', 'Mujer')}{s('h', 'Hombre')}{s('x', 'Prefiero no decir')}
         </div>
-        <Campo id="ini-nac" label="Fecha de nacimiento" icono={Calendar} tipo="date" value={nac} onChange={setNac} extra={{ max: new Date().toISOString().slice(0, 10) }} />
         {Error}
       </>
     );
-    pie = continuar(() => guarda({ genero: sexo === 'x' ? null : sexo, fecha_nacimiento: nac || null }), 'Continuar', !sexo);
+    pie = continuar(() => guarda({ genero: sexo === 'x' ? null : sexo }), 'Continuar', !sexo);
   } else if (paso === 'reloj') {
     // «Conecta Apple Salud» (1 nov 2026): igual para quien tiene reloj y quien no. Al conectar, `ConectaReloj` (`enInicio`) enseña el «Conectando» con sus renglones y
-    // su pantalla verde, y de ahí pasa sola al siguiente paso: ya no hay aviso aparte. La pantalla se queda abierta hasta que `guarda` termina, para que no se
+    // su pantalla verde, y de ahí pasa sola al siguiente paso. Si no permitió nada, el registro sigue igual (26 dic 2026). La pantalla se queda abierta hasta que `guarda` termina, para que no se
     // vea un destello de esta pantalla entre una y otra.
-    const conectado = async (como) => {
-      if (como !== 'conectado') { setConectandoEn(null); return; }
-      if (!(await guarda({}))) setConectandoEn(null);
-    };
+    const sigueElRegistro = async () => { if (!(await guarda({}))) setConectando(false); };
     if (saludDisponible() && !relojListo) {
       cuerpo = <div style={{ flex: 1, display: 'grid', placeItems: 'center' }}><Loader2 size={26} className="spin" color={KP.blue} /></div>;
     } else if (saludDisponible()) {
-      cuerpo = <CuerpoDeSalud compu={compu} />;
+      cuerpo = <CuerpoDeConectar compu={compu} />;
       pie = (
         <>
-          <button type="button" className="kp-press" onClick={() => setConectandoEn('reloj')} disabled={ocupado} style={botonPrimario(ocupado)}>
-            {ocupado ? <Loader2 size={18} className="spin" /> : 'Conectar Apple Salud'}
+          <button type="button" className="kp-press" onClick={() => setConectando(true)} disabled={ocupado} style={botonPrimario(ocupado)}>
+            {ocupado ? <Loader2 size={18} className="spin" /> : 'Continuar'}
           </button>
-          <button type="button" onClick={() => guarda({})} disabled={ocupado} style={enlace}>Ahora no</button>
-          {conectandoEn === 'reloj' && <ConectaReloj empezar="pedir" enInicio alTerminar={conectado} />}
+          {conectando && <ConectaReloj empezar="pedir" enInicio alTerminar={sigueElRegistro} />}
         </>
       );
     } else {
@@ -1068,28 +1129,14 @@ export default function Inicio({ modo = 'nuevo', codigo = '', onVolver, onCodigo
       pie = continuar(() => guarda({}));
     }
   } else if (paso === 'tu-reloj') {
-    // «Tu Apple Watch» (1 nov 2026): el caso (a, b, c o d) sale de lo que dice `useReloj()`. En el caso b, «Conectar Apple Salud» abre el mismo «Conectando» y, al
-    // terminar, esta pantalla se vuelve el caso c o el d (la conexión de la cuenta cambió); no se avanza.
+    // «Tu Apple Watch» (1 nov 2026): el caso (a, b, c o d) sale de lo que dice `useReloj()`. En el b (no permitió nada en Salud) solo se cuenta y se sigue: aquí ya no se vuelve
+    // a pedir el permiso (26 dic 2026).
     const caso = casoDelReloj({ reloj, conecto: conectoSalud });
     if (!relojListo) {
       cuerpo = <div style={{ flex: 1, display: 'grid', placeItems: 'center' }}><Loader2 size={26} className="spin" color={KP.blue} /></div>;
     } else {
-      // El «Conectando» va con el cuerpo, no con los botones: al conectar, el caso cambia de b a c o d y los botones de b se van, pero esa pantalla tiene que seguir
-      // abierta hasta que termine su pantalla verde.
-      cuerpo = (
-        <>
-          <TuReloj caso={caso} conecto={conectoSalud} compu={compu} />
-          {conectandoEn === 'tu-reloj' && <ConectaReloj empezar="pedir" enInicio alTerminar={() => setConectandoEn(null)} />}
-        </>
-      );
-      if (caso === 'b') {
-        pie = (
-          <>
-            <button type="button" className="kp-press" onClick={() => setConectandoEn('tu-reloj')} disabled={ocupado} style={botonPrimario(ocupado)}>Conectar Apple Salud</button>
-            <button type="button" onClick={() => guarda({})} disabled={ocupado} style={enlace}>Después</button>
-          </>
-        );
-      } else if (caso === 'd') {
+      cuerpo = <TuReloj caso={caso} conecto={conectoSalud} compu={compu} />;
+      if (caso === 'd') {
         pie = (
           <>
             <button type="button" className="kp-press" onClick={() => { window.location.href = 'itms-watchs://'; }} style={botonPrimario()}><ExternalLink size={19} />Abrir la app Watch</button>

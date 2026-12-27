@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, Clock, Eye, EyeOff, Loader2, Lock, User } from 'lucide-react';
+import { Calendar, ChevronLeft, Clock, Eye, EyeOff, Loader2, Lock, User } from 'lucide-react';
 import { FONT, KP, UI } from '@/lib/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import BotonApple from '@/components/BotonApple';
 import BotonGoogle from '@/components/BotonGoogle';
 import AuthScreen from '@/features/auth/AuthScreen';
+import LineaLegal from '@/features/legal/LineaLegal';
+import { fechaValida, hoyEnMexico } from '@/lib/edadMinima';
 import { Boton } from '@/components/ui';
 import {
   compraPendiente, creaCuentaDeCompra, datosDeEntrada, guardaCompraPendiente, leeCompra, olvidaCompraPendiente, reclamaCompra, reenviaLiga,
@@ -43,6 +45,7 @@ function CreaUsuario({ llaves, alVolver, alCreada }) {
   const { signIn } = useAuth();
   const [usuario, setUsuario] = useState('');
   const [contrasena, setContrasena] = useState('');
+  const [nacimiento, setNacimiento] = useState('');
   const [ver, setVer] = useState(false);
   const [error, setError] = useState(null);
   const [creando, setCreando] = useState(false);
@@ -51,7 +54,7 @@ function CreaUsuario({ llaves, alVolver, alCreada }) {
     setError(null);
     setCreando(true);
     try {
-      const u = await creaCuentaDeCompra(llaves, { usuario: usuario.trim(), contrasena });
+      const u = await creaCuentaDeCompra(llaves, { usuario: usuario.trim(), contrasena, fechaNacimiento: nacimiento });
       await signIn(u, contrasena);
       alCreada();
     } catch (err) { setError(err.message); setCreando(false); }
@@ -73,10 +76,14 @@ function CreaUsuario({ llaves, alVolver, alCreada }) {
             <button type="button" onClick={() => setVer((v) => !v)} aria-label={ver ? 'Ocultar contraseña' : 'Ver contraseña'} style={{ border: 'none', background: 'none', color: KP.ink2, cursor: 'pointer', display: 'grid', placeItems: 'center' }}>{ver ? <EyeOff size={20} /> : <Eye size={20} />}</button>
           </span>
         </label>
+        <label><span style={{ display: 'block', fontSize: 15, fontWeight: 600, color: KP.ink2, marginBottom: 8 }}>Fecha de nacimiento</span>
+          <span style={caja}><Calendar size={20} color={KP.ink2} /><input type="date" value={nacimiento} max={hoyEnMexico()} onChange={(e) => setNacimiento(e.target.value)} aria-label="Fecha de nacimiento" style={entrada} /></span>
+        </label>
       </Tarjeta>
       <p style={{ margin: '0 6px', fontSize: 15, fontWeight: 500, color: KP.ink2 }}>Con este usuario entras a la app.</p>
       {error && <div role="alert" style={{ background: KP.dangerSoft, color: KP.danger, borderRadius: 14, padding: '12px 14px', fontSize: 15, fontWeight: 700 }}>{error}</div>}
-      <Boton type="submit" ancho cargando={creando} deshabilitado={usuario.length < 3 || contrasena.length < 8}>Crear cuenta</Boton>
+      <Boton type="submit" ancho cargando={creando} deshabilitado={usuario.length < 3 || contrasena.length < 8 || !fechaValida(nacimiento)}>Crear cuenta</Boton>
+      <LineaLegal />
     </form>
   );
 }
@@ -166,6 +173,7 @@ export default function CompraLista() {
           {esAndroid() ? [google, apple] : [apple, google]}
           <Boton tipo="secundario" ancho onClick={() => setPaso('usuario')}>Crear usuario y contraseña</Boton>
           <Boton tipo="texto" onClick={() => { antes(); setPaso('entrar'); }}>Ya tengo cuenta</Boton>
+          <LineaLegal />
         </Tarjeta>
         {c.correo && <p style={{ margin: 0, textAlign: 'center', fontSize: 15, fontWeight: 500, color: KP.ink2 }}>Mandamos tu recibo a <b style={{ color: KP.ink }}>{c.correo}</b>.</p>}
       </div>

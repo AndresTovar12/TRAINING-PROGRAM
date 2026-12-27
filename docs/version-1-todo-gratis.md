@@ -37,7 +37,7 @@ Ajuste `etapa` en `ajustes_publicos`. Sin la fila vale «Todo gratis».
 - Conector de IA: publica sin precio (`supabase/functions/mcp/misvitrina.ts`).
 
 ## Reportar (regla 1.2 de Apple)
-En la página del plan y del coach, dentro de la app: `reportar_vitrina(usuario, slug)` guarda en `vitrina_reportes` una copia de lo que se veía.
+En la página del plan y del coach, dentro de la app, en los tres puntos (26 dic 2026, `docs/app-store.md`): `reportar_vitrina(usuario, slug)` guarda en `vitrina_reportes` una copia de lo que se veía.
 El dueño los ve en Reportes, junto a los de Mensajes.
 
 Base: `docs/sql/2026-12-21-version-1-todo-gratis.sql`.
