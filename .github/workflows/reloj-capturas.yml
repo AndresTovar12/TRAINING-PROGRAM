@@ -1,0 +1,26 @@
+# Fotos del Apple Watch para la App Store: abre la app del reloj en el simulador con datos inventados. No sube nada a Apple y no usa ninguna llave.
+name: Fotos del reloj
+on:
+  push:
+    branches: [reloj-capturas]
+permissions:
+  contents: write
+jobs:
+  fotos:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tomar las fotos
+        run: |
+          set -o pipefail
+          bash ios/ci/reloj-capturas/fotos.sh 2>&1 | tee "$RUNNER_TEMP/fotos.log"
+      - name: Guardar las fotos en su propia rama
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/pub" && cd "$RUNNER_TEMP/pub"
+          cp "$RUNNER_TEMP"/reloj/fotos/*.png . 2>/dev/null || true
+          tail -n 300 "$RUNNER_TEMP/fotos.log" > fotos.log
+          git init -q && git checkout -q -b "reloj-fotos-${{ github.run_number }}"
+          git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Fotos del reloj ${{ github.run_number }}: ${{ job.status }}"
+          git push "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" "reloj-fotos-${{ github.run_number }}"

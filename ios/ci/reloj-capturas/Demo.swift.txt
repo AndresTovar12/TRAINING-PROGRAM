@@ -1,0 +1,61 @@
+
+// SOLO PARA LAS FOTOS DE LA APP STORE (rama reloj-capturas): datos inventados. Nunca va en la app.
+extension ModeloDelEntreno {
+    static var escena: String? { ProcessInfo.processInfo.environment["ESCENA"] }
+
+    private static func deJson<T: Decodable>(_ t: T.Type, _ x: Any) -> T {
+        try! JSONDecoder().decode(t, from: try! JSONSerialization.data(withJSONObject: x))
+    }
+
+    func montaEscena(_ escena: String) {
+        let ejercicios: [(String, Int, Int, Int)] = [("Press de banca", 4, 8, 80), ("Remo con barra", 3, 10, 60), ("Press militar", 3, 10, 40), ("Jalón al pecho", 3, 12, 55), ("Curl de bíceps", 3, 12, 14)]
+        var pasos: [[String: Any]] = []
+        for (i, e) in ejercicios.enumerated() {
+            for v in 1...e.1 {
+                pasos.append(["c": "\(i).\(v)", "t": "e", "n": e.0, "i": i, "v": v, "vs": e.1, "reps": "\(e.2)", "u": "reps", "rv": e.2, "kg": "\(e.3)", "pv": e.3, "peso": true, "seg": 40])
+                pasos.append(["c": "d.\(i).\(v)", "t": "d", "n": "Descanso", "i": i, "seg": 90])
+            }
+        }
+        let sesion: [String: Any] = ["id": "plan|jue", "almacen": "plan", "llave": "jue", "nombre": "Tren superior", "de": "Carlos", "color": "#A480FF", "min": 50, "deporte": "fuerza", "hecha": false,
+                                     "ejercicios": ejercicios.count, "pasos": pasos]
+        let carrera: [String: Any] = ["id": "plan|jue2", "almacen": "plan", "llave": "jue2", "nombre": "Carrera zona 2", "de": "Carlos", "color": "#F2555A", "min": 30, "deporte": "correr", "hecha": false,
+                                      "ejercicios": 1, "pasos": [] as [Any]]
+        plan = Self.deJson(PlanDelReloj.self, ["v": 1, "unidad": "kg", "dias": [["fecha": claveDeHoy(), "sesiones": escena == "inicio" ? [sesion, carrera] : [sesion]]]])
+        telefonoCerca = true
+        let s = Self.deJson(SesionDelReloj.self, sesion)
+        func enCurso(_ hechos: [String: MarcaDelReloj], inicio: Double) -> EntrenoGuardado {
+            var e = EntrenoGuardado(id: "demo", modo: "sesion", usuario: nil, inicio: inicio, enLibras: false, sesion: s, otraVez: false, actividad: nil, deporte: "fuerza",
+                                    ubicacion: "no", bateriaInicio: nil, natacion: nil)
+            e.hechos = hechos
+            return e
+        }
+        func marca(_ clave: String, _ nombre: String?, hace: Double) -> [String: Any] {
+            var m: [String: Any] = ["t": ahoraMs() - hace * 1000]
+            if let nombre = nombre { m["n"] = nombre }
+            return m
+        }
+        switch escena {
+        case "detalle":
+            pantalla = .detalle("plan|jue")
+        case "serie":
+            pulso = 128
+            entreno = enCurso(Self.deJson([String: MarcaDelReloj].self, ["0.1": marca("0.1", "Press de banca", hace: 100), "d.0.1": marca("d.0.1", nil, hace: 10)]), inicio: ahoraMs() - 146_000)
+        case "descanso":
+            pulso = 141
+            entreno = enCurso(Self.deJson([String: MarcaDelReloj].self, ["0.1": marca("0.1", "Press de banca", hace: 150), "d.0.1": marca("d.0.1", nil, hace: 60), "0.2": marca("0.2", "Press de banca", hace: 12)]),
+                              inicio: ahoraMs() - 200_000)
+        case "carrera":
+            pulso = 152
+            metros = 3250
+            entreno = EntrenoGuardado(id: "demo", modo: "libre", usuario: nil, inicio: ahoraMs() - 843_000, enLibras: false, sesion: nil, otraVez: false, actividad: ActividadDelReloj.basicas[0],
+                                      deporte: "correr", ubicacion: "gps", bateriaInicio: nil, natacion: nil)
+        case "fin":
+            fin = FinDelReloj(id: "demo", modo: "sesion", titulo: "¡Terminaste!", nombre: "Tren superior", segundos: 3120, hechas: 16, deSeries: 16, metros: nil, pulsoMedio: 126, quien: "Carlos", conMapa: false,
+                              largos: nil, largo: nil)
+            entregados = ["demo"]
+            subidos = ["demo"]
+        default:
+            pantalla = .inicio
+        }
+    }
+}
