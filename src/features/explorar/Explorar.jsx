@@ -111,7 +111,7 @@ export default function Explorar({ userId }) {
   if (abierto) return <PaginaEnLaApp abierto={abierto} setAbierto={setAbierto} alBloquear={() => { setAbierto(null); setCoaches(undefined); setVez((n) => n + 1); }} />;
   return (
     <div style={{ background: UI.fondo, minHeight: '100svh' }}>
-      <div style={{ padding: '24px 18px 120px', maxWidth: 1080, margin: '0 auto', fontFamily: FONT, display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div style={{ padding: 'calc(24px + var(--zona-arriba)) 18px 120px', maxWidth: 1080, margin: '0 auto', fontFamily: FONT, display: 'flex', flexDirection: 'column', gap: 16 }}>
         <h1 style={{ margin: 0, paddingRight: 64, fontSize: 30, fontWeight: 800, color: KP.ink, letterSpacing: -0.6 }}>Explorar</h1>
 
         {coaches === undefined && <div role="status" aria-label="Cargando" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>{[0, 1, 2].map((i) => <div key={i} className="kp-skeleton" style={{ height: 120, borderRadius: 22 }} />)}</div>}
