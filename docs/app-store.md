@@ -4,6 +4,7 @@ Base: `docs/sql/2026-12-26-app-store.sql`. Diseño aprobado: artifact `DfMmYziiU
 
 ## 1. Privacidad y Términos dentro de la app
 - **Una sola fuente**: `public/privacidad/index.html` y `public/terminos/index.html`. La web las enseña tal cual; la app las trae adentro y `features/legal/DocumentoLegal.jsx` pinta lo de `<main data-legal>` con el estilo de la app (`lib/documentosLegales.js`). Nunca se copia el texto en el código: `revisa-sin-cobros` no lo permite (habla de las compras de la web).
+- **Los pagos solo salen en la web**: lo que habla de compras va entre `<!--solo-web-->` y `<!--/solo-web-->`. Al armar las apps (`VITE_SIN_COBROS=1`) se quita y los puntos se renumeran (`textoParaLasApps`); `revisa-sin-cobros` lo comprueba.
 - Se abren desde Mi perfil (dos renglones) y desde `LineaLegal`, que va en **toda pantalla donde se puede crear una cuenta**: `Puerta` (normal, con invitación y en la compu), `EmpezarGratis`, `CompraLista` y el paso del correo del inicio.
 - Al cambiar algo que guarda la app, cambia el texto **y** su «Última actualización».
 

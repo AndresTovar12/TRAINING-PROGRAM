@@ -15,3 +15,10 @@ export function cuerpoDelDocumento(html, lee = (t) => new DOMParser().parseFromS
 
 /** `/terminos/` → 'terminos'. Cualquier otra liga → null. */
 export const documentoDeLaLiga = (href) => (/^\/(privacidad|terminos)\/?$/.exec(href ?? '') ?? [])[1] ?? null;
+
+/** Lo que solo es de la web (los pagos) va entre `<!--solo-web-->` y `<!--/solo-web-->`. Las dos apps no cobran: al armarlas (`vite.config.js`) se quita y los puntos se vuelven a numerar. */
+export function textoParaLasApps(html) {
+  let n = 0;
+  return html.replace(/[ \t]*<!--solo-web-->[\s\S]*?<!--\/solo-web-->\n?/g, '')
+    .replace(/<h2>\d+\. /g, () => `<h2>${n += 1}. `);
+}
