@@ -12,6 +12,7 @@ import {
   Beneficio, Beneficios, Consejo, EstilosDelReloj, IconoGrande, PASOS_DE_LA_APP_WATCH, PASOS_DE_SALUD, PasosApp, Pista, RelojDibujado,
 } from './piezas';
 import ConectandoSalud, { CuadroDeSalud } from './ConectandoSalud';
+import { AccesoIAEnSalud } from '@/features/ia/AccesoIA';
 import PantallaCompleta from '@/components/PantallaCompleta';
 
 /* CONECTAR EL APPLE WATCH (fase 5, 29 oct 2026; textos y recorrido del prototipo aprobado, artifact 1kttQGTS8apYoeDH2JVcoo).
@@ -53,7 +54,7 @@ const diasDicho = (n) => (n > 0 ? `${n} ${n === 1 ? 'día' : 'días'}` : 'No hay
 
 /** LA PANTALLA ANTES DE LA VENTANA DE SALUD (26 dic 2026, encargo App Store): qué se lee, qué se guarda y qué ve su coach. No dice qué tocar en la ventana del iPhone ni ofrece
     salirse: quien no quiera compartir lo rechaza ahí (regla 5.1.1 de Apple). La misma en el inicio de cuenta y fuera de él; con Apple Watch emparejado cambian el dibujo y el
-    título (en el inicio no: ahí el reloj tiene su propio paso, `TuReloj`). */
+    título (en el inicio no: ahí el reloj tiene su propio paso, `TuReloj`). Lleva el permiso de la IA del coach, apagado (27 dic 2026, `AccesoIA`). */
 export function CuerpoDeConectar({ emparejado = false, compu = false }) {
   return (
     <>
@@ -70,6 +71,7 @@ export function CuerpoDeConectar({ emparejado = false, compu = false }) {
         <Beneficio Icono={ArrowUp} titulo="Datos que guardaremos" texto="Los entrenos que registres en Training Lab." />
         <Beneficio Icono={Eye} titulo="Datos visibles para tu coach" texto="Tus entrenos, tu pulso y tu recuperación." />
       </Beneficios>
+      <AccesoIAEnSalud />
       <Pista><b style={{ color: KP.ink }}>Elige los datos que quieres compartir.</b> Puedes cambiar los permisos en cualquier momento desde la app Salud.</Pista>
     </>
   );

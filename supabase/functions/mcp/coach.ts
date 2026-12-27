@@ -16,6 +16,7 @@ import {
   type Miembro, type Plan, type Programa, type SesionEntrada, asiLoVera, traeEditorNuevo, CAMPOS_DE_EDITOR,
 } from './plan.ts'
 import { anotarDia, equiposMasUsados, exigirRespuestas, lineasDeRevision, nuevaRevision, parecidosA, type Revision } from './preguntas.ts'
+import { conAccesoIA, mensajeSinAcceso, sinAcceso, soloElPlan, tieneAccesoIA } from './accesoIA.ts'
 import { cambiosDelPrograma, comoMovida, cursorDe, diasDe, estadoDe, loQueSeFue, registrosDe, ubicarDia, ubicarEnTodos } from './atleta.ts'
 import { disciplinaDesdeTexto, nombreDeDisciplina, primerMedioDe, repertorioConFicha, tieneVideo } from './comunes.ts'
 import { cursorAlDia, dondeVa, estaEnPausa, historialDePeso, moverPlanA, reparaCursor, pausarPlan, reanudarPlan } from './app/training-utils.js'
@@ -213,12 +214,20 @@ export async function planDe(quien: Quien, ref: string, de?: string | null): Pro
 /** Los programas de un atleta que esta persona ve y su estado. Con `de`, solo el de ese profesional. */
 async function programasDeAtleta(quien: Quien, persona: Persona, de?: string | null) {
   const miembros = await equipoDe(quien, persona.id)
-  const [programas, estado] = await Promise.all([planesActivos(quien, persona.id, miembros), estadoDe(quien, persona.id)])
+  const [programas, todo, acceso] = await Promise.all([planesActivos(quien, persona.id, miembros), estadoDe(quien, persona.id), tieneAccesoIA(quien, persona.id)])
+  // Sin su autorización, de su estado solo queda en qué va su plan (`accesoIA.ts`): ni lo anotado, ni lo hecho, ni su bienestar.
+  const estado = acceso ? todo : soloElPlan(todo)
   const elegidos = de && String(de).trim() ? [elegirPrograma(programas, de)] : programas
   /* Cada cosa dice de quién es si hay más de un programa, o si el que se ve no es
      el de esta persona (un fisio que lee el plan del coach de su paciente). */
   const rotular = conEquipo(programas) || programas.some((x) => x.profesionalId !== miProgramaCon(quien, persona))
-  return { miembros, programas, elegidos, estado, rotular }
+  return { miembros, programas, elegidos, estado, rotular, acceso }
+}
+
+/** Un día con lo anotado. Sin autorización va solo lo planeado: tampoco dice si la hizo (un «no» sería falso). */
+function diaDelAtleta(s: any, registro: any, acceso: boolean) {
+  const { hecha, ...plan }: any = describirDia(s.fase, s.semana, s.i, registro)
+  return acceso ? { ...plan, hecha } : plan
 }
 
 /**
@@ -349,6 +358,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     const estadoDeId = new Map((estados.data ?? []).map((s: any) => [s.user_id, s]))
     const pendientes = new Set((invitaciones.data ?? []).map((i: any) => i.atleta_id))
     const coachDeId = new Map((coaches.data ?? []).map((c: any) => [c.id, c.full_name || c.username]))
+    const conAcceso = await conAccesoIA(quien, (perfiles.data ?? []).map((a: any) => a.id))
     const hoy = fechaDelAtleta()
     const hace7 = Date.now() - 7 * 86400000
     const filasDe = (id: string) => (equipos.data ?? []).filter((e: any) => e.atleta_id === id)
@@ -382,7 +392,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
           plan: plan ? plan.title : null,
           ...(vaEn ? { va_en: vaEn } : {}),
           ultima_vez_en_la_app: (estadoDeId.get(a.id) as any)?.updated_at ?? null,
-          sesiones_ultimos_7_dias: hechas7,
+          ...(conAcceso.has(a.id) ? { sesiones_ultimos_7_dias: hechas7 } : { acceso_autorizado: false }),
         }
       })
     // Los que aún no aceptan no se ven (no hay permiso todavía): solo el aviso de que se les invitó.
@@ -394,7 +404,12 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
       ...(equipos.data ?? []).filter((e: any) => e.estado === 'pendiente' && suyos.has(e.atleta_id))
         .map((e: any) => `Invitaste a ${e.otro_nombre || e.otro_usuario} al equipo de ${suyos.get(e.atleta_id)}; espera a que acepte.`),
     ]
-    return respuesta({ total: atletas.length, atletas, ...(esperando.length ? { esperando_que_acepten: esperando } : {}) })
+    const faltan = atletas.some((a: any) => a.acceso_autorizado === false)
+    return respuesta({
+      total: atletas.length, atletas,
+      ...(faltan ? { nota: 'Donde dice "acceso_autorizado": false, el atleta no ha autorizado el acceso con inteligencia artificial a sus datos de salud y entrenos. Puede activarlo en su app, en Mi perfil › Inteligencia artificial.' } : {}),
+      ...(esperando.length ? { esperando_que_acepten: esperando } : {}),
+    })
   }))
 
   /* EL ÚLTIMO DIAGNÓSTICO DE APPLE SALUD (26 nov 2026; docs/sql/2026-11-26-diagnosticos-salud.sql). Solo lo lee el administrador; para cualquier otro
@@ -427,7 +442,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     annotations: SOLO_LEER,
   }, seguro(async ({ atleta, de }: any) => {
     const persona = await buscarPersona(quien, atleta)
-    const [{ miembros, elegidos, estado, rotular }, invitacion, salud] = await Promise.all([
+    const [{ miembros, elegidos, estado, rotular, acceso }, invitacion, salud] = await Promise.all([
       programasDeAtleta(quien, persona, de),
       quien.db.from('invitaciones').select('token').eq('atleta_id', persona.id).is('usada_en', null).maybeSingle(),
       ultimoDiagnosticoDeSalud(quien, persona.id),
@@ -447,7 +462,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
         const u = ubicarDia(pr.plan, cursorDe(estado, pr), {}, diasDe(estado, pr))
         if (!u.sesiones.length) return { dia: NOMBRE_DIA[u.dia], mensaje: 'Hoy no le toca sesión.', ...loQueSeFue(u) }
         const registros = registrosDe(estado, pr)
-        return u.sesiones.map((s) => ({ ...comoMovida(s), ...describirDia(s.fase, s.semana, s.i, registros[s.id]) }))
+        return u.sesiones.map((s) => ({ ...comoMovida(s), ...diaDelAtleta(s, registros[s.id], acceso) }))
       } catch (e) {
         if (e instanceof Aviso) return null
         throw e
@@ -460,9 +475,9 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
       ...(invitacion.data ? { link_de_invitacion: `${APP_URL}/?invitacion=${encodeURIComponent(invitacion.data.token)}` } : {}),
       unidad_de_peso: persona.unidad_peso === 'lb' ? 'lb' : 'kg',
       // Solo el administrador lo ve (la regla de la tabla): el último intento de conectar Apple Salud.
-      ...(salud ? { diagnostico_salud: salud } : {}),
+      ...(salud && acceso ? { diagnostico_salud: salud } : {}),
     }
-    const compartido = {
+    const compartido = !acceso ? { acceso_autorizado: false, salud_y_entrenos: mensajeSinAcceso(nombreDe(persona)) } : {
       bienestar_reciente: Object.entries(estado['wr:wellness'] ?? {}).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 7)
         .map(([fecha, v]: any) => ({ fecha, ...v })),
       un_rm_kg: estado['wr:onerm'] ?? {},
@@ -470,7 +485,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     if (!rotular && elegidos.length <= 1) {
       // Sin equipo, exactamente como siempre.
       const pr = elegidos[0] ?? SIN_PROGRAMA
-      return respuesta({ ...base, plan: resumenDe(pr), hoy: hoyDe(pr), ultimas_sesiones_hechas: ultimasDe(pr), ...compartido })
+      return respuesta({ ...base, plan: resumenDe(pr), hoy: hoyDe(pr), ...(acceso ? { ultimas_sesiones_hechas: ultimasDe(pr) } : {}), ...compartido })
     }
     return respuesta({
       ...base,
@@ -486,7 +501,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
         ...(pr.altaEn ? { dado_de_alta_el: fechaLarga(pr.altaEn) } : {}),
         plan: resumenDe(pr),
         hoy: hoyDe(pr),
-        ultimas_sesiones_hechas: ultimasDe(pr),
+        ...(acceso ? { ultimas_sesiones_hechas: ultimasDe(pr) } : {}),
       })),
       ...compartido,
     })
@@ -558,7 +573,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     annotations: SOLO_LEER,
   }, seguro(async ({ atleta, de, ...args }: any) => {
     const persona = await buscarPersona(quien, atleta)
-    const { programas, elegidos, estado, rotular } = await programasDeAtleta(quien, persona, de)
+    const { programas, elegidos, estado, rotular, acceso } = await programasDeAtleta(quien, persona, de)
     if (!programas.length) throw new Aviso(`${nombreDe(persona)} ${p('todavía no tiene plan')}. Puedes crearle uno con crear_plan.`)
     const ubicados = ubicarEnTodos(elegidos, estado, args)
     const conSesion = ubicados.filter((x) => x.u.sesiones.length)
@@ -570,9 +585,10 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
       atleta: nombreDe(persona),
       fecha: primero.fecha.texto,
       sesiones: conSesion.flatMap(({ pr, u, registros }) => u.sesiones.map((s) => {
-        const d = { ...comoMovida(s), ...describirDia(s.fase, s.semana, s.i, registros[s.id]) }
+        const d = { ...comoMovida(s), ...diaDelAtleta(s, registros[s.id], acceso) }
         return rotular ? { de: pr.de, ...d } : d
       })),
+      ...(acceso ? {} : { acceso_autorizado: false, lo_que_anoto: mensajeSinAcceso(nombreDe(persona)) }),
     })
   }))
 
@@ -588,7 +604,8 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
     annotations: SOLO_LEER,
   }, seguro(async ({ atleta, ejercicio, ultimas, de }: any) => {
     const persona = await buscarPersona(quien, atleta)
-    const { elegidos, estado, rotular } = await programasDeAtleta(quien, persona, de)
+    const { elegidos, estado, rotular, acceso } = await programasDeAtleta(quien, persona, de)
+    if (!acceso) return respuesta(sinAcceso(persona))
     // Quien aún no tiene plan puede tener registros: se leen en las claves de siempre.
     const lista = elegidos.length ? elegidos : [SIN_PROGRAMA]
     const u = quien.unidad

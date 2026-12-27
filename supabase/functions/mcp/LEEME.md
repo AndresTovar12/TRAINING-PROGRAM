@@ -257,6 +257,8 @@ No incluye borrar mensajes, mandar archivos ni la marca de segundo en el video.
 | `ver_entrenos_de_atleta`, `abrir_entreno_de_atleta` | La lista (filtros de fecha y deporte; ritmo en min/km o velocidad en km/h según el deporte) y el detalle de uno (zonas en %, vueltas). Sin gráficas segundo a segundo. |
 | `ver_recuperacion_de_atleta` | Pulso en reposo, HRV, sueño, pasos, VO2 y peso, día por día. |
 
+**Acceso con IA** (`accesoIA.ts`, 27 dic 2026). El atleta autoriza en su app que la IA de su coach consulte sus datos de salud y sus entrenos (`accesos_ia`, nace apagado; solo el servidor pregunta, con `con_acceso_ia`). Sin autorización, con `acceso_autorizado: false` y un mensaje: las cuatro de métricas y `ver_registros_de_atleta` no traen nada; `ver_atleta` y `ver_dia_de_atleta` traen el plan sin lo anotado, lo hecho, el bienestar, los 1RM ni el diagnóstico de Salud; `listar_atletas` va sin las sesiones de la semana; las técnicas, sin el detalle de la serie. Los planes se arman y se mueven igual. Vale para el coach, el equipo y el administrador. Si no se puede preguntar, la herramienta avisa y no enseña nada. **Toda herramienta nueva que devuelva salud o entrenos de otra persona pasa por `tieneAccesoIA`.**
+
 **Demo workouts** (`marcar_demo_workout`, en `misplanes.ts`): solo el dueño (para otro coach la herramienta ni existe), solo un workout; es PÚBLICO, así que pide `confirmado: true`.
 
 **Confirmación de verdad:** además de `publicar_en_vitrina` y compañía, `enviar_mensaje`, `responder_tecnica` y `marcar_demo_workout` no hacen nada sin `confirmado: true`.

@@ -15,6 +15,7 @@ import { z } from 'npm:zod@^4.2.0'
 import { sesionDesdePalabras, palabrasDeSesion } from '../supabase/functions/mcp/app/sesionEnPalabras.js'
 import { pasosDeLaSesion } from '../supabase/functions/mcp/app/entreno.js'
 import { pasosParaElReloj } from '../supabase/functions/mcp/app/relojSinTelefono.js'
+import './mcp-prueba-comun.ts' // todos autorizaron el acceso con IA
 const sc0 = (r: any) => r?.structuredContent
 
 const igual = (a: unknown, b: unknown, msg: string) => {
