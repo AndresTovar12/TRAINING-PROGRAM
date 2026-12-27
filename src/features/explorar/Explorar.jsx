@@ -55,7 +55,7 @@ function CapaDeLaPagina({ children }) {
 }
 
 /** Dentro de la app: la página del coach o del plan encima de Explorar, y al empezarlo, «¿Cuándo empiezas?». */
-function PaginaEnLaApp({ abierto, setAbierto }) {
+function PaginaEnLaApp({ abierto, setAbierto, alBloquear }) {
   const [empezando, setEmpezando] = useState(false);
   const [error, setError] = useState(null);
   const [empezado, setEmpezado] = useState(null); // { id } · con precio (versión 2): { id, titulo, coach, precio }
@@ -69,7 +69,7 @@ function PaginaEnLaApp({ abierto, setAbierto }) {
     );
   }
   if (abierto.tipo === 'coach') {
-    return <CapaDeLaPagina><PaginaDelCoach usuario={abierto.usuario} enLaApp alVolver={() => setAbierto(null)} alAbrirPlan={(slug) => setAbierto({ tipo: 'plan', usuario: abierto.usuario, slug, desdeCoach: true })} /></CapaDeLaPagina>;
+    return <CapaDeLaPagina><PaginaDelCoach usuario={abierto.usuario} enLaApp alVolver={() => setAbierto(null)} alBloquear={alBloquear} alAbrirPlan={(slug) => setAbierto({ tipo: 'plan', usuario: abierto.usuario, slug, desdeCoach: true })} /></CapaDeLaPagina>;
   }
   const empieza = async () => {
     setEmpezando(true);
@@ -95,19 +95,20 @@ export default function Explorar({ userId }) {
   const [texto, setTexto] = useState('');
   const [deporte, setDeporte] = useState(null);
   const [vista, setVista] = useState('planes');
+  const [vez, setVez] = useState(0); // al bloquear a un coach se vuelve a pedir la lista: el servidor ya no lo manda
 
   useEffect(() => {
     let vivo = true;
     leeExplorar().then((c) => { if (vivo) setCoaches(c); }).catch(() => { if (vivo) setCoaches([]); });
     if (userId) entrenosRecientes(userId, 80).then((e) => { if (vivo) setFavorito(deporteFavorito(e)); }).catch(() => {});
     return () => { vivo = false; };
-  }, [userId]);
+  }, [userId, vez]);
 
   const fichas = useMemo(() => deportesQueSalen(coaches ?? [], favorito), [coaches, favorito]);
   const vistos = useMemo(() => coachesParaMostrar(coaches ?? [], { texto, deporte, favorito }), [coaches, texto, deporte, favorito]);
   const planes = useMemo(() => planesDeLosCoaches(vistos, 60), [vistos]);
 
-  if (abierto) return <PaginaEnLaApp abierto={abierto} setAbierto={setAbierto} />;
+  if (abierto) return <PaginaEnLaApp abierto={abierto} setAbierto={setAbierto} alBloquear={() => { setAbierto(null); setCoaches(undefined); setVez((n) => n + 1); }} />;
   return (
     <div style={{ background: UI.fondo, minHeight: '100svh' }}>
       <div style={{ padding: '24px 18px 120px', maxWidth: 1080, margin: '0 auto', fontFamily: FONT, display: 'flex', flexDirection: 'column', gap: 16 }}>

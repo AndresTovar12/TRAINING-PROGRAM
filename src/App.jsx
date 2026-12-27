@@ -597,6 +597,12 @@ export default function App() {
   // La de «Listo» (después de pagar) se ve SIEMPRE: quien compró sin cuenta la estrena ahí con su inicio pendiente, y ese inicio no debe taparle cómo abrir o instalar la app.
   // «Empezar gratis» igual: la cuenta acaba de nacer y su inicio va después de elegir cuándo empieza.
   const empezando = tienda?.tipo === 'plan' && new URLSearchParams(window.location.search).get('empezar') === '1' && tocoEmpezar(tienda.usuario, tienda.slug);
+  /* LA FECHA DE NACIMIENTO, ANTES QUE NADA (26 dic 2026, encargo App Store): entró con Apple o Google por primera vez, así que su cuenta ya nació, pero su registro no ha
+     terminado. Va antes de guardar una compra, empezar un plan o quedarse con un coach: si tiene menos de 13 años, esa cuenta se elimina. Las cuentas ya armadas no la ven. */
+  const sinTerminar = !!user && !loading && user.app_metadata?.provider !== 'email';
+  if (sinTerminar && !profile && !perfilFalla && (tienda?.tipo === 'lista' || empezando)) return <CargandoPerfil />;
+  if (sinTerminar && profile && profile.is_active !== false && profile.perfil_completo === false && !profile.fecha_nacimiento) return <Inicio key="edad" modo="edad" />;
+
   if (tienda && (tienda.tipo === 'lista' || empezando || loading || !user || (profile && profile.perfil_completo !== false && !profile.inicio_paso))) {
     return <Suspense fallback={<Splash />}><TiendaPublica ruta={tienda} /></Suspense>;
   }

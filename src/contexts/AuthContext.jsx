@@ -12,6 +12,7 @@ import { conCopiaEnElTelefono, guardaEnElTelefono, leeDelTelefono } from '@/lib/
 import { cierraCuentaEnElTelefono, guardaLoUltimoDe, usaCuenta } from '@/lib/colaDelTelefono';
 import { cargaElPerfil } from '@/lib/cargaDelPerfil';
 import { APP_ID } from '@/lib/laApp';
+import { mandaCodigoDeApple, mandaPermisoDeLaWeb } from '@/lib/permisoDeApple';
 import { vuelveLaCarga } from '@/lib/cargaDeArranque';
 import { alVolverLaSenal, esFaltaDeSenal, haySenalAhora, marcaConSenal, marcaSinSenal, sinRedEnElTelefono } from '@/lib/senal';
 
@@ -117,6 +118,8 @@ export function AuthProvider({ children }) {
     });
     const { data: sub } = supabase.auth.onAuthStateChange((evento, sess) => {
       if (evento === 'PASSWORD_RECOVERY') setRecuperando(true);
+      // La web volvió de Apple: su permiso se guarda en el servidor, para retirarlo si un día elimina su cuenta (`lib/permisoDeApple.js`).
+      if (evento === 'SIGNED_IN' || evento === 'INITIAL_SESSION') mandaPermisoDeLaWeb(sess);
       // «INITIAL_SESSION» sin sesión no saca a nadie: lo decide `getSession` (arriba), que sabe si fue falta de señal. Salir de verdad es «SIGNED_OUT».
       if (evento === 'INITIAL_SESSION' && !sess) return;
       // Alguien acaba de entrar (no había sesión): la pantalla azul del arranque, hasta que el perfil y Home estén listos (`lib/cargaDeArranque.js`).
@@ -225,7 +228,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   // Register via Edge Function (creates a confirmed user), then auto sign-in
-  const signUp = useCallback(async ({ username, email, password, fullName, accountType, coachUsername, genero, profesion, inicioPaso, ficha }) => {
+  const signUp = useCallback(async ({ username, email, password, fullName, accountType, coachUsername, genero, profesion, inicioPaso, ficha, fechaNacimiento }) => {
     // «zz_…» es el prefijo de las cuentas de prueba del dueño (sale en su panel con «Contraseña nueva» y «Borrar»): una persona real no lo puede escoger (auditoría p124).
     if (/^zz_/i.test(String(username ?? '').trim())) {
       return { error: { message: 'Ese usuario está reservado. Escoge otro.' } };
@@ -252,6 +255,7 @@ export function AuthProvider({ children }) {
           inicio_paso: inicioPaso || undefined,
           // La prueba de que ya escribió el código de ESE correo (`correo-previo`): con ella la cuenta nace con el correo confirmado (31 oct 2026).
           ficha_de_correo: ficha || undefined,
+          fecha_nacimiento: fechaNacimiento || undefined,
         }),
       });
     } catch {
@@ -342,8 +346,10 @@ export function AuthProvider({ children }) {
       await SocialLogin.initialize({ apple: { clientId: APP_ID } }); // Training Lab o TL Completa (`lib/laApp.js`): las dos están en «Client IDs» de Supabase
       const { result } = await SocialLogin.login({ provider: 'apple', options: { scopes: ['email', 'name'] } });
       if (!result?.idToken) return { error: { message: 'Apple no mandó la identidad. Inténtalo otra vez.' } };
-      const { error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: result.idToken });
+      const { data, error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: result.idToken });
       if (error) return { error: { message: 'No se pudo entrar con Apple. Revisa que el proveedor esté encendido.' } };
+      // El código de un solo uso de Apple (el plugin lo entrega en `accessToken`): el servidor lo cambia por el permiso que se retira al eliminar la cuenta.
+      mandaCodigoDeApple({ cliente: APP_ID, codigo: result.accessToken?.token, llave: data?.session?.access_token });
       return { error: null };
     } catch (e) {
       // Cerrar la hoja de Apple sin elegir no es un error.

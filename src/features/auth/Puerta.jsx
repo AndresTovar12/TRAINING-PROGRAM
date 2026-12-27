@@ -1,9 +1,8 @@
 import { ChevronLeft } from 'lucide-react';
-import { useAuth } from '@/contexts/AuthContext';
 import BotonApple from '@/components/BotonApple';
 import BotonGoogle from '@/components/BotonGoogle';
 import { FONT, KP } from '@/lib/theme';
-import { letraChica } from '@/features/inicio/estilos';
+import LineaLegal from '@/features/legal/LineaLegal';
 import fotoFuerza from '@/assets/landing/fuerza.webp';
 import fotoPista from '@/assets/landing/pista.webp';
 import fotoYoga from '@/assets/landing/yoga.webp';
@@ -56,7 +55,6 @@ function Mosaico() {
 }
 
 export default function Puerta({ invitacion = null, onUsuario, onYaTengo, antes, onVolver, aviso, compu = false }) {
-  const { googleDisponible } = useAuth();
   const nombreCoach = (invitacion?.coach || '').trim();
   const primerNombreCoach = nombreCoach.split(/\s+/)[0] || 'tu entrenador';
 
@@ -129,9 +127,7 @@ export default function Puerta({ invitacion = null, onUsuario, onYaTengo, antes,
             Ya tengo cuenta
           </button>
         )}
-        <p style={letraChica}>
-          {invitacion ? 'Tu nombre y tu entrenador ya vienen puestos.' : googleDisponible ? 'Con Apple o Google entras o creas tu cuenta con el mismo botón.' : 'Con Apple entras o creas tu cuenta con el mismo botón.'}
-        </p>
+        <LineaLegal />
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import { entregaArchivo } from '@/lib/entregaArchivo';
 import { tokenDeAhora } from '@/lib/api';
+import { permisoDeAppleGuardado } from '@/lib/permisoDeApple';
 
 /* LO QUE UNA PERSONA PUEDE HACER CON SU CUENTA (15 oct 2026): ver qué se llevaría borrarla, descargar sus datos y eliminarla. Ver `supabase/functions/mi-cuenta`. */
 
@@ -22,7 +23,10 @@ export const resumenDeMiCuenta = () => llama({ accion: 'resumen' });
 export const misDatos = () => llama({ accion: 'exportar' });
 
 /** Borra la cuenta DEFINITIVAMENTE. `confirmacion` debe ser «ELIMINAR»; `contrasena` si la cuenta tiene una. */
-export const eliminaMiCuenta = ({ confirmacion, contrasena }) => llama({ accion: 'eliminar', confirmacion, contrasena });
+export const eliminaMiCuenta = async ({ confirmacion, contrasena }) => { await permisoDeAppleGuardado(); return llama({ accion: 'eliminar', confirmacion, contrasena }); };
+
+/** Entró con Apple o Google y tiene menos de 13 años (26 dic 2026): la cuenta que acababa de nacer se elimina. Solo sirve con un registro sin terminar; si ya está armada contesta `CUENTA_LISTA`. */
+export const cancelaMiRegistro = async () => { await permisoDeAppleGuardado(); return llama({ accion: 'cancelar_registro' }); };
 
 /** Entrega un objeto como archivo `.json` (sin pasar por ningún servidor): se baja en la web y se comparte en la app del iPhone. */
 export const descargaComoArchivo = (objeto, nombre) => entregaArchivo(new Blob([JSON.stringify(objeto, null, 2)], { type: 'application/json' }), nombre);

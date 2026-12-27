@@ -14,13 +14,13 @@ import {
   BotonCompartir, EmpiezaAqui, Gratis, IncluyeEnLinea, especialidad, oficioConDisciplinas, primerNombre,
 } from './piezasDelPlan';
 import { BotonDeCompra, PrecioEnLinea } from './PrecioYCompra';
-import Reportar from './Reportar';
+import MasOpciones from './MasOpciones';
 
 /* LA PÁGINA DEL COACH (encargo «Compra y dinero», 26 nov 2026; dibujos app-s3, web-1-coach-telefono y web-1-coach-compu). La misma en la app y en la web.
    Foto grande a todo lo ancho (teléfono); en la compu, dos columnas. «Qué logran tus atletas contigo», años | certificación, «Con quién trabajo» (especialidad y cuántos atletas
    han entrenado con él: salen solos), «Sobre mí» con «Leer más», Instagram a color, sus planes y al final los resultados de sus atletas.
    En la WEB un plan gratis trae «Empezar gratis»; uno con precio, «Comprar» o «Suscribirme» (el recomendado en azul lleno). En la APP la tarjeta no tiene botón: abre la
-   página del plan. Al final, en la app, «Reportar» (regla 1.2 de Apple). */
+   página del plan. Arriba, en la app, los tres puntos: «Reportar perfil» y «Bloquear perfil» (regla 1.2 de Apple; ver `MasOpciones`). */
 
 const instagramDe = (redes) => {
   const x = String(redes?.instagram ?? '').trim();
@@ -129,8 +129,9 @@ function TarjetaDePlanDelCoach({ p, nombreCoach, enLaApp, conCompra, alAbrir, al
 
 /**
  * `usuario`: el del coach. `alAbrirPlan(slug)`; `alEmpezar(slug)` y `alComprar(slug)` (web: directo a la cuenta o al pago); `alVolver` (en la app, regresa a Explorar). `enLaApp`: sin botones en las tarjetas.
+ * `alBloquear()`: la persona bloqueó este perfil.
  */
-export default function PaginaDelCoach({ usuario, enLaApp = false, alAbrirPlan, alEmpezar, alComprar, alVolver }) {
+export default function PaginaDelCoach({ usuario, enLaApp = false, alAbrirPlan, alEmpezar, alComprar, alVolver, alBloquear }) {
   const esCompu = useIsDesktop();
   const [d, setD] = useState(undefined); // undefined = cargando · null = no existe
   useEffect(() => {
@@ -154,7 +155,10 @@ export default function PaginaDelCoach({ usuario, enLaApp = false, alAbrirPlan, 
         {alVolver
           ? <button type="button" onClick={alVolver} aria-label="Volver" style={{ width: 44, height: 44, borderRadius: 14, border: 'none', background: 'rgba(255,255,255,0.88)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}><ChevronLeft size={21} /></button>
           : <a href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '7px 12px 7px 7px', borderRadius: 14, background: 'rgba(255,255,255,0.88)', color: KP.ink, textDecoration: 'none', fontWeight: 800, fontSize: 15 }}><span style={{ width: 30, height: 30, borderRadius: 9, background: UI.azul, color: '#fff', display: 'grid', placeItems: 'center' }}><Dumbbell size={16} /></span>Training Lab</a>}
-        <BotonCompartir titulo={d.nombre} usuario={d.usuario} claro />
+        <div style={{ display: 'flex', gap: 8 }}>
+          <BotonCompartir titulo={d.nombre} usuario={d.usuario} claro />
+          {enLaApp && <MasOpciones usuario={d.usuario} nombre={d.nombre} claro alBloquear={alBloquear} />}
+        </div>
       </div>
       <div style={{ position: 'relative', padding: '0 20px 20px', color: '#fff' }}>
         <div style={{ fontSize: 32, fontWeight: 800, letterSpacing: -0.6, lineHeight: 1.1, overflowWrap: 'anywhere' }}>{d.nombre}</div>
@@ -188,7 +192,6 @@ export default function PaginaDelCoach({ usuario, enLaApp = false, alAbrirPlan, 
           ))}
         </>
       )}
-      {enLaApp && <Reportar usuario={usuario} />}
     </div>
   );
 

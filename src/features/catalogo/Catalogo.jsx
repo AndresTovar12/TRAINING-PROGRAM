@@ -87,10 +87,10 @@ export default function Catalogo() {
               <Fila texto="Unidad de peso" valor="kg" onClick={() => {}} />
             </Grupo>
             <Grupo titulo="Seguridad">
-              <Fila texto="Cerrar sesión en los demás aparatos" onClick={() => {}} />
+              <Fila texto="Cerrar sesión en otros dispositivos" onClick={() => {}} />
             </Grupo>
-            <Grupo titulo="Zona de cuidado">
-              <Fila texto="Eliminar mi cuenta" tono="peligro" detalle="No se puede deshacer." onClick={() => {}} />
+            <Grupo titulo="Administrar cuenta">
+              <Fila texto="Eliminar mi cuenta" tono="peligro" detalle="Tus datos se eliminarán de forma permanente." onClick={() => {}} />
             </Grupo>
           </Seccion>
 

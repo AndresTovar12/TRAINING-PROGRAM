@@ -1,0 +1,30 @@
+# Cambios para enviar a la App Store (26 dic 2026)
+
+Base: `docs/sql/2026-12-26-app-store.sql`. Diseño aprobado: artifact `DfMmYziiUhEoDwRudEMbEN`.
+
+## 1. Privacidad y Términos dentro de la app
+- **Una sola fuente**: `public/privacidad/index.html` y `public/terminos/index.html`. La web las enseña tal cual; la app las trae adentro y `features/legal/DocumentoLegal.jsx` pinta lo de `<main data-legal>` con el estilo de la app (`lib/documentosLegales.js`). Nunca se copia el texto en el código: `revisa-sin-cobros` no lo permite (habla de las compras de la web).
+- Se abren desde Mi perfil (dos renglones) y desde `LineaLegal`, que va en **toda pantalla donde se puede crear una cuenta**: `Puerta` (normal, con invitación y en la compu), `EmpezarGratis`, `CompraLista` y el paso del correo del inicio.
+- Al cambiar algo que guarda la app, cambia el texto **y** su «Última actualización».
+
+## 2. Permiso de Apple
+- Al entrar con Apple, la app manda el código de un solo uso (la web, el permiso que entrega Supabase) a la función `apple-permiso` (`lib/permisoDeApple.js`). El servidor lo guarda en `apple_permisos` (solo él la lee), con el identificador con que se obtuvo.
+- `mi-cuenta` (eliminar y `cancelar_registro`) y `admin-delete-user` lo revocan antes de eliminar. Si falla, la cuenta se elimina igual y queda en los registros de la función.
+- Secretos de las funciones: `APPLE_SECRETO_APP`, `APPLE_SECRETO_COMPLETA`, `APPLE_SECRETO_WEB`. Vencen cada 6 meses: los renueva `.github/workflows/apple-renovar.yml` (necesita que `SUPABASE_ACCESS_TOKEN` pueda escribir los secretos de las funciones).
+- Quien entró con Apple antes de esto no tiene permiso guardado: se guarda la próxima vez que entre con Apple.
+
+## 3. Reportar y bloquear en Explorar
+- Los tres puntos (`features/tienda/MasOpciones.jsx`) solo salen dentro de la app y nunca en lo propio.
+- `perfiles_bloqueados` está cerrada. Se entra por `bloquear_perfil`, `desbloquear_perfil` y `mis_perfiles_bloqueados`. El filtro va en `explorar_vitrina` y `explorar_publico`; no toca planes empezados, coach ni mensajes.
+- «Perfiles bloqueados»: Mi perfil › Cuenta › Seguridad (`features/profile/PerfilesBloqueados.jsx`).
+- **Palabras no permitidas**: la tabla `palabras_no_permitidas` (solo servidor) y sus disparadores revisan lo que se publica en la vitrina, venga de la app o del conector. Para agregar una palabra: un renglón más en la tabla.
+
+## 4. Antes del permiso de Salud
+`CuerpoDeConectar` (`features/reloj/ConectaReloj.jsx`): qué se lee, qué se guarda y qué ve el coach, y un solo botón, «Continuar». No dice qué tocar en la ventana del iPhone ni deja salirse antes (regla 5.1.1). Ver `docs/inicio.md`.
+
+## 5. Edad mínima: 13 años
+- `lib/edadMinima.js` es el mismo archivo para la pantalla y las funciones (`signup`, `activar-invitacion`, `compra-lista`); la base repite la cuenta con el disparador `profiles_edad_minima`. «Hoy» es el día de México.
+- Sin fecha (una app ya instalada) se sigue como antes. A las cuentas armadas no se les pide.
+- Con Apple o Google la cuenta nace antes: `App.jsx` abre el inicio en modo `edad` antes de cualquier otra cosa y, si no alcanza la edad, `cancelar_registro` elimina esa cuenta sin terminar.
+
+Pruebas: `scripts/prueba-app-store.mjs`, `prueba-edad-minima.mjs`, `prueba-apple-permiso.mjs`, `prueba-mi-cuenta.ts`, `prueba-mcp-vitrina.ts` y `prueba-bloqueos.sql` (dentro de una transacción que se deshace).

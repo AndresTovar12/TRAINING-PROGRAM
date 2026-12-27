@@ -4,7 +4,7 @@
  *   { sesion }  o  { llave }                  → cómo va la compra: «Compra confirmada · Fuerza 12 semanas · Carlos Ruiz», a qué correo se mandó el recibo, si ya tiene cuenta.
  *                                                `sesion`: la llave del pago (`cs_…`, en la liga a la que regresa Stripe). `llave`: la de la liga del correo «Crear mi cuenta».
  *   { sesion | llave, reclamar: true } + sesión → la cuenta con sesión se queda la compra. UNA sola vez y solo con una llave vigente (48 h). Ver `reclamo.js`.
- *   { sesion | llave, crear_cuenta: { usuario, contrasena } } → «Crear usuario y contraseña»: crea la cuenta de atleta con el correo DEL PAGO (no se pide otro) y le
+ *   { sesion | llave, crear_cuenta: { usuario, contrasena, fecha_nacimiento? } } → «Crear usuario y contraseña»: crea la cuenta de atleta con el correo DEL PAGO (no se pide otro) y le
  *                                                guarda la compra en el mismo paso. Si ese correo ya tiene cuenta: «Ese correo ya tiene cuenta. Entra con ella y tu compra se guarda ahí.»
  *   { sesion | llave, reenviar: true }         → «Mandarme otra liga»: liga nueva de 48 h, SOLO al correo del pago (nunca a uno que mande el navegador).
  *   { compra_id, datos_entrada: true } + sesión → lo que necesita «¿Cuándo empiezas?»: semanas del plan y las que el coach permite.
@@ -15,6 +15,7 @@
  */
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { MENSAJES, VIGENCIA_MS, hashDeLlave, llaveNueva, puedeReclamar } from './reclamo.js'
+import { revisaFecha } from '../../../src/lib/edadMinima.js'
 import { entradaDeCorrido, posicionDeCorrido, semanasPermitidas, tieneEntrada, totalDeSemanas } from './entradaAlPlan.js'
 
 // Lista cerrada de sitios propios (lote 1 de seguridad, oct 2026): YA NO vale cualquier *.vercel.app.
@@ -179,13 +180,16 @@ Deno.serve(async (req) => {
       if (!/^[a-z0-9._]{3,30}$/.test(usuario)) return json({ error: 'Tu usuario lleva de 3 a 30 letras, números, punto o guion bajo.', codigo: 'usuario' }, 400, origen)
       const problema = problemaDeContrasena(contrasena, correo)
       if (problema) return json({ error: problema, codigo: 'contrasena' }, 400, origen)
+      // Edad mínima: 13 años. Una web de antes que no manda la fecha sigue igual.
+      const nacimiento = revisaFecha(p.crear_cuenta.fecha_nacimiento)
+      if (nacimiento.error) return json(nacimiento.error, 400, origen)
       const { data: ocupado } = await bd.from('profiles').select('id').eq('username', usuario).maybeSingle()
       if (ocupado) return json({ error: 'Ese usuario ya existe. Prueba con otro.', codigo: 'usuario_ocupado' }, 409, origen)
       const { data: yaHay } = await bd.rpc('usuario_por_correo', { p_correo: correo })
       if (Array.isArray(yaHay) ? yaHay.length : yaHay) return json({ error: MENSAJES.correo_ocupado, codigo: 'correo_ocupado' }, 409, origen)
       const { data: nuevo, error: errNuevo } = await bd.auth.admin.createUser({ email: correo, password: contrasena, email_confirm: true, user_metadata: { username: usuario, role: 'user' } })
       if (errNuevo || !nuevo?.user) return json({ error: /registered|exists/i.test(errNuevo?.message ?? '') ? MENSAJES.correo_ocupado : 'No se pudo crear tu cuenta. Inténtalo otra vez.', codigo: 'no_se_creo' }, 409, origen)
-      await bd.from('profiles').update({ role: 'user', username: usuario }).eq('id', nuevo.user.id)
+      await bd.from('profiles').update({ role: 'user', username: usuario, ...(nacimiento.fecha ? { fecha_nacimiento: nacimiento.fecha } : {}) }).eq('id', nuevo.user.id)
       const { data: hecha } = await bd.from('compras').update({
         atleta_id: nuevo.user.id, reclamada_por: nuevo.user.id, reclamada_en: new Date().toISOString(), estado: 'activa',
         inicio: c.inicio ?? new Date(Date.now() - 12 * 3600 * 1000).toISOString().slice(0, 10), llave_correo_hash: null, actualizada_en: new Date().toISOString(),

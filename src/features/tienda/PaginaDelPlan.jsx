@@ -14,7 +14,7 @@ import {
 import { BotonDeCompra, LoQueTeLlevas, PrecioEnLinea, PrecioGrande, TuFechaDespues } from './PrecioYCompra';
 import BotonDeApple from './CompraConApple';
 import ActualizaLaApp from './ActualizaLaApp';
-import Reportar from './Reportar';
+import MasOpciones from './MasOpciones';
 
 /* LA PÁGINA DEL PLAN (encargo «Compra y dinero», 26 nov 2026; dibujos app-s4, web-2-plan-telefono y web-2-plan-compu). La misma en la app y en la web.
    Foto, promesa, «Para ti si…», chips, qué incluye, «El programa» con las fases cerradas y una línea de qué se trabaja, y el precio una sola vez.
@@ -22,7 +22,7 @@ import Reportar from './Reportar';
    GRATIS (versión 1, 21 dic 2026): «Gratis» y «Empezar gratis», igual en la web y en la app.
    CON PRECIO, WEB: «Comprar · $500 MXN» o «Suscribirme · $500 MXN al mes», azul.
    CON PRECIO, APP: «Actualiza la app». Esta versión no trae cobros; «Comprar con Apple» (`CompraConApple`) espera a la versión 2.
-   En la app lleva «Reportar» (regla 1.2 de Apple). */
+   En la app, los tres puntos de arriba traen «Reportar plan» (regla 1.2 de Apple; ver `MasOpciones`). */
 
 const semanasTexto = (n) => `${n} ${n === 1 ? 'semana' : 'semanas'}`;
 
@@ -60,7 +60,7 @@ function Fase({ f, desde, color }) {
 
 /**
  * `enLaApp`: dentro del iPhone. `alEmpezar()`: «Empezar gratis»; `empezando`: el botón gira. `alComprar()` (web: abre el pago). `alComprada()`: pagó con Apple (versión 2).
- * `alVerCoach()`, `alVolver()`. `propia`: el coach mira la suya desde Mi vitrina (sin botón ni «Reportar»).
+ * `alVerCoach()`, `alVolver()`. `propia`: el coach mira la suya desde Mi vitrina (sin botón ni tres puntos).
  */
 export default function PaginaDelPlan({ usuario, slug, enLaApp = false, propia = false, alEmpezar, empezando = false, alComprar, alComprada, alVerCoach, alVolver, error: errorDeAfuera = null }) {
   const esCompu = useIsDesktop();
@@ -143,7 +143,6 @@ export default function PaginaDelPlan({ usuario, slug, enLaApp = false, propia =
 
       {!gratis && <LoQueTeLlevas plan={plan} nombre={nombre} />}
       {error && <div role="alert" style={{ padding: '10px 12px', borderRadius: 12, background: KP.dangerSoft, color: KP.danger, fontSize: 14.5, fontWeight: 700 }}>{error}</div>}
-      {enLaApp && !propia && <Reportar usuario={usuario} slug={slug} />}
     </div>
   );
 
@@ -152,7 +151,10 @@ export default function PaginaDelPlan({ usuario, slug, enLaApp = false, propia =
       {alVolver && <button type="button" onClick={alVolver} aria-label="Volver" style={{ width: 44, height: 44, borderRadius: 14, border: 'none', background: UI.relleno, display: 'grid', placeItems: 'center', cursor: 'pointer' }}><ChevronLeft size={21} /></button>}
       {!enLaApp && <a href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, textDecoration: 'none', color: KP.ink, fontWeight: 800, fontSize: 17 }}><span style={{ width: 32, height: 32, borderRadius: 10, background: UI.azul, color: '#fff', display: 'grid', placeItems: 'center' }}><Dumbbell size={16} /></span>Training Lab</a>}
       <span style={{ flex: 1 }} />
-      <BotonCompartir titulo={plan.titulo} usuario={usuario} slug={slug} />
+      <div style={{ display: 'flex', gap: 8 }}>
+        <BotonCompartir titulo={plan.titulo} usuario={usuario} slug={slug} />
+        {enLaApp && !propia && <MasOpciones usuario={usuario} nombre={plan.titulo} slug={slug} />}
+      </div>
     </div>
   );
 

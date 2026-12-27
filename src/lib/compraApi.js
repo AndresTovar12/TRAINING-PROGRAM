@@ -75,8 +75,8 @@ export function dejaParaDespues(compraId) {
 }
 
 /** «Crear usuario y contraseña» después de pagar: la cuenta nace con el correo del pago y ya con la compra. Devuelve el usuario con el que entra. */
-export async function creaCuentaDeCompra(llaves, { usuario, contrasena }) {
-  const { status, datos } = await llama('compra-lista', { ...llaves, crear_cuenta: { usuario, contrasena } });
+export async function creaCuentaDeCompra(llaves, { usuario, contrasena, fechaNacimiento }) {
+  const { status, datos } = await llama('compra-lista', { ...llaves, crear_cuenta: { usuario, contrasena, fecha_nacimiento: fechaNacimiento } });
   if (status !== 200 || !datos?.ok) throw falla(status, datos, 'No se pudo crear tu cuenta. Inténtalo otra vez.');
   return datos.usuario;
 }

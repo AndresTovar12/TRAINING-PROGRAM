@@ -13,7 +13,7 @@ const carpeta = process.argv[2] ?? 'dist';
 /* Lo que una persona leería, o lo que solo usa el pago. No están las palabras que la app sí usa por dentro para saber qué plan tiene cada quien
    (`compra_id`, `mis_planes_comprados`, `precio_mxn`): son nombres de datos y no se ven. */
 const PROHIBIDO = [
-  /stripe/i, /storekit/i, /CompraApple/, /AdvancedCommerce/i, /checkout/i, /[`"']comprar[`"']/, /functions\/v1\/(comprar|apple|compra-lista|cobros|lugares)/,
+  /stripe/i, /storekit/i, /CompraApple/, /AdvancedCommerce/i, /checkout/i, /[`"']comprar[`"']/, /functions\/v1\/(comprar|apple(?!-permiso)|compra-lista|cobros|lugares)/,
   /pag(as|aste) con Apple/i, /\bComprar\b/, /Restaurar compras/, /Tu compra/, /Compra confirmada/, /Compras y /, /Compra en la vitrina/, /Plan comprado/,
   /plan(es)? comprad/i, /\bcompraste\b/i, /\bcompradores?\b activo/i, /[Mm]embres[ií]a(s)?[ .,»:]/, /Suscribirme/, /Suscripci/, /Mis ganancias/, /Monetizaci/, /Cobros abiertos/, /Probar cobros/,
   /Pagos de Apple/, /Retiros por SPEI/, /Cu[aá]nto cuesta/, /Pago [uú]nico/i, /Tarjeta y recibos/, /Historial y recibos/, /[\d}] al mes\b/, /Renovar[`"']/, /renovaciones/i, /reembols/i,
@@ -21,7 +21,8 @@ const PROHIBIDO = [
   /cliente que te pague/i, /L[ií]mites y dinero/i, /Comisi[oó]n de la app/i,
 ];
 
-// Las páginas legales (/privacidad, /terminos) son de la web: hablan de los planes que se compran ahí y la app no las abre.
+// `apple-permiso` no cobra: guarda el permiso de «Continuar con Apple» (docs/app-store.md).
+// Las páginas legales (/privacidad, /terminos) hablan de los planes que se compran en la web. La app las abre como texto (26 dic 2026, `features/legal`), sin nada que cobrar: por eso quedan fuera de esta revisión.
 const LEGALES = /^(privacidad|terminos)\//;
 
 const archivos = [];
