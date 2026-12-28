@@ -56,6 +56,7 @@ import { cantidadEnUnidad, esPasoConGps, METROS_PARA_GPS, metrosDelPaso, pedidoE
 import { fuenteDeUbicacion } from '@/lib/ubicacion';
 import { claseDe } from '@/lib/clases';
 import PantallaCompleta from '@/components/PantallaCompleta';
+import { useRecorridoDePantalla } from '@/lib/useRecorridoDePantalla';
 import {
   AvisoDeAvisosApagados, BarraDelEntreno, CronometroDelPaso, HojaDeCambiar, HojaDeLista, HojaDeQueEs, HojaDeTecnica, PantallaAntesDeEmpezar, PantallaDeDescanso, PantallaDePaso,
   PantallaDeReloj,
@@ -357,7 +358,14 @@ export default function EntrenoDelDia({
      se mide. Antes de empezar recibe el primer paso, sin tiempo. */
   const conElReloj = entrenasCon(sesionId) === AMBOS;
   // «Antes de empezar» o la hoja «Fin de cada tramo»: el botón del reloj hace lo mismo que el de aquí (24 dic 2026; antes marcaba la primera serie sin haberla hecho).
-  const esperaEmpezar = antes || hojaFin === 'inicio';
+  /* «TU PRIMER ENTRENO» (27 dic 2026, docs/recorridos.md): sale ya con el primer paso a la vista y el tiempo espera a que termine o se cierre. Solo en las pantallas claras con sus
+     botones; un tramo con GPS o un Set con reloj no lo llevan. */
+  const primeraVez = useRecorridoDePantalla(['primer-entreno'], {
+    activo: !antes && hojaFin !== 'inicio' && !hayEntreno && !vista.completo && !registro?.completed && ['gym', 'lejos'].includes(caraDelPaso(paso)) && !esPasoConGps(paso),
+    enVentana: true, conEntreno: true,
+  });
+  const conRecorrido = primeraVez.esperando || !!primeraVez.abierto;
+  const esperaEmpezar = antes || hojaFin === 'inicio' || conRecorrido;
   // Un tramo o un Set en pausa: esa pausa vive en su pantalla, no en el avance. Se guarda cuándo cambió, para que el reloj sepa cuál fue la última.
   const tramoEnPausa = tramoDelReloj ? !!JSON.parse(tramoDelReloj).pausado : datosDelSet?.tipo === 'pausa';
   const pausaPropia = useRef({ en: false, t: 0 });
@@ -669,7 +677,7 @@ export default function EntrenoDelDia({
   const entroAlPaso = useRef(false);
   const completa = vista.completo || !!registro?.completed;
   useEffect(() => {
-    if (entroAlPaso.current || antes || hojaFin === 'inicio' || completa) return;
+    if (entroAlPaso.current || esperaEmpezar || completa) return;
     entroAlPaso.current = true;
     const t = Date.now();
     const aMedias = relojesAMedias();
@@ -848,7 +856,7 @@ export default function EntrenoDelDia({
   }, [descansoVencido]);
   /* POR TIEMPO, PASA SOLO (regla 4 del entreno del atleta, 22 nov 2026): un paso de la lista que es por tiempo (Trote 10 min, un intervalo de 4 min en
      la bici) arranca su cuenta al llegar avanzando y, al llegar a cero, se marca solo y pasa al siguiente. Volver a él con «Anterior» no lo arranca. */
-  const pasoSolo = !antes && !!paso && paso.tipo === 'ejercicio' && !!paso.pasaSola && paso.termina?.por === 'tiempo' && !mirandoOtro;
+  const pasoSolo = !antes && !conRecorrido && !!paso && paso.tipo === 'ejercicio' && !!paso.pasaSola && paso.termina?.por === 'tiempo' && !mirandoOtro;
   const empezadoSolo = pasoSolo && !!entreno?.empezados?.[paso.clave];
   useEffect(() => {
     if (!pasoSolo || empezadoSolo || !llegando) return;
@@ -988,6 +996,7 @@ export default function EntrenoDelDia({
       if (antes) { preparaAudio(); setAntes(false); return; }
       // Con la hoja «Fin de cada tramo» abierta en el teléfono, el «Empezar» del reloj la cierra Y empieza el tramo (24 dic 2026: antes había que tocarlo dos veces).
       if (hojaFin === 'inicio') { eligeFin(); accionDelTramo.current?.(); return; }
+      if (conRecorrido) return; // con el recorrido a la vista, el reloj no marca nada
       if (accionDelTramo.current) { accionDelTramo.current(); return; }
       // Un Set con reloj sin abrir: su «Empezar» lo abre (antes lo daba por hecho).
       if (paso?.tipo === 'reloj' && !resultadoDelReloj) { setReloj(true); return; }
@@ -1420,6 +1429,7 @@ export default function EntrenoDelDia({
           miniaturaDe={(ex) => { const m = medios?.(ex); return m && (m.portada || m.videos?.[0]) ? <Portada foto={m.portada} video={m.videos?.[0]?.url} desde={m.videos?.[0]?.inicio} hasta={m.videos?.[0]?.fin} style={{ position: 'absolute', inset: 0 }} /> : null; }}
         />
       )}
+      {primeraVez.elemento}
       {anotando && paso?.tipo === 'reloj' && (
         <ResultadoDelBloque
           formato={paso.formato} resumen={nombreDelReloj} inicial={resultadoDelReloj}

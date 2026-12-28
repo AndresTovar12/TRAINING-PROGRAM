@@ -60,7 +60,7 @@ function SubeLosAvisos({ encima }) {
   return null;
 }
 
-export default function CapsulaDelEntreno({ programas, store, setStore, alAbrir, oneRMs = {}, unidad = 'kg', salud = false }) {
+export default function CapsulaDelEntreno({ programas, store, setStore, alAbrir, oneRMs = {}, unidad = 'kg', salud = false, enFondo = false }) {
   const enCurso = useMemo(() => elEntrenoEnCurso(programas, store), [programas, store]);
   const [ahora, setAhora] = useState(() => Date.now());
   const [cuadro, setCuadro] = useState(false);
@@ -70,10 +70,10 @@ export default function CapsulaDelEntreno({ programas, store, setStore, alAbrir,
   const entreno = enCurso?.registro?.entreno;
   const pausado = !!enCurso && entrenoEnPausa(entreno);
   useEffect(() => {
-    if (!enCurso || pausado) return undefined;
+    if (!enCurso || pausado || enFondo) return undefined;
     const id = setInterval(() => setAhora(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [enCurso, pausado]);
+  }, [enCurso, pausado, enFondo]);
   // Cómo conoce el reloj esta sesión: si la sigue llevando, lo que se haga ahí llega aquí, y lo de aquí (pausar, finalizar) allá (24 dic 2026).
   const idDelReloj = enCurso
     ? idDeSesionDelReloj(claveDeRegistro('wr:sessions', enCurso.programa), enCurso.programa?.llaveEstable ? enCurso.programa.llaveEstable(enCurso.id) : enCurso.id) : null;
@@ -82,7 +82,8 @@ export default function CapsulaDelEntreno({ programas, store, setStore, alAbrir,
   });
   // Dentro de la guía, con una ficha abierta o con una hoja encima, no está (ni tapada: VoiceOver la encontraría detrás).
   const tapada = useHayPantallaEncima();
-  if (!enCurso || tapada) return null;
+  // `enFondo`: un profesional en su panel (27 dic 2026). No se dibuja; solo mantiene al día lo que haga en el reloj.
+  if (!enCurso || tapada || enFondo) return null;
 
   const { programa, id } = enCurso;
   const escribe = (cambio) => escribeRegistro(setStore, programa, id, cambio);

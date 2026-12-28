@@ -138,7 +138,7 @@ export function useBotonesDeLaSesion({ dia, ejercicios, aspecto = null, registro
   const destinoDeTecnica = useMemo(() => {
     const programa = autor ?? programaActivo;
     const id = programa?.profesionalId;
-    if (!id) return null;
+    if (!id || id === userId) return null; // sin dueño, o el plan se lo hizo él mismo (un profesional en modo atleta): no hay a quién mandársela
     // Un plan comprado sin «técnica por video» (lo apaga el coach por plan): la cámara no sale.
     if (programa.comprado && !programa.compra?.tecnica) return null;
     // Invitado o unido con código con «Revisión de técnica» apagada (7 dic 2026, `vinculo_incluye`): tampoco. Si saliera, grabaría y el servidor lo rechazaría.
@@ -146,7 +146,7 @@ export function useBotonesDeLaSesion({ dia, ejercicios, aspecto = null, registro
     const pro = programa.profesional;
     const nombre = pro?.full_name || pro?.username || (id === perfil?.coach_id ? (coach?.full_name || coach?.username) : null) || 'tu coach';
     return { id, nombre };
-  }, [autor, programaActivo, perfil?.coach_id, coach, filasIncluye]);
+  }, [autor, programaActivo, perfil?.coach_id, coach, filasIncluye, userId]);
   const [abierto, setAbierto] = useState(false);
   const [menu, setMenu] = useState(false);
   // Home pidió abrir el entreno de esta sesión («Empezar»): se lee una sola vez, al montar.

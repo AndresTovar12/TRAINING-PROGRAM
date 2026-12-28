@@ -183,7 +183,7 @@ export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAb
               {cadaUna && (
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
-                    type="button" className="kp-press" onClick={s.onAbrir} aria-label={`${verbo(s.hecha, s.enMarcha)}: ${s.nombre ?? ''}`} title={s.nombre}
+                    type="button" data-recorrido={s.hecha ? undefined : 'empezar'} className="kp-press" onClick={s.onAbrir} aria-label={`${verbo(s.hecha, s.enMarcha)}: ${s.nombre ?? ''}`} title={s.nombre}
                     style={{ ...botonBlanco, minHeight: 46, fontSize: 15 }}
                   >
                     {textoDe(s.hecha, s.enMarcha)}
@@ -199,7 +199,7 @@ export function HoyTeToca({ sesiones, completada = false, enMarcha = false, onAb
       </div>
       {!cadaUna && (
         <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
-          <button type="button" className="kp-press" onClick={onAbrir} aria-label={nombres ? `${verbo(completada, enMarcha)}: ${nombres}` : undefined} title={nombres || undefined} style={botonBlanco}>
+          <button type="button" data-recorrido={completada ? undefined : 'empezar'} className="kp-press" onClick={onAbrir} aria-label={nombres ? `${verbo(completada, enMarcha)}: ${nombres}` : undefined} title={nombres || undefined} style={botonBlanco}>
             {textoDe(completada, enMarcha)}
           </button>
           {conReloj && !completada && sesiones.length === 1 && sesiones[0].id && <EntrenasCon sesionId={sesiones[0].id} nombre={sesiones[0].nombre} unSolo alto={54} radio={18} />}
@@ -262,7 +262,7 @@ export function HoyTeTocaEquipo({ entradas, onAbrir, onVer = null, conAutor = tr
                   </span>
                 </button>
                 <button
-                  type="button" onClick={() => onAbrir(e)} className="kp-press" aria-label={`${p.hecha ? 'Ver detalle' : 'Empezar'}: ${p.nombre ?? ''}`}
+                  type="button" onClick={() => onAbrir(e)} data-recorrido={p.hecha ? undefined : 'empezar'} className="kp-press" aria-label={`${p.hecha ? 'Ver detalle' : 'Empezar'}: ${p.nombre ?? ''}`}
                   style={{
                     position: 'absolute', right: 12, top: 12, width: 44, height: 44, borderRadius: '50%', border: 'none', display: 'grid', placeItems: 'center', cursor: 'pointer',
                     background: p.hecha ? 'rgba(124,240,197,0.18)' : '#fff', color: p.hecha ? '#7CF0C5' : '#1E40E0', touchAction: 'manipulation',
@@ -273,7 +273,7 @@ export function HoyTeTocaEquipo({ entradas, onAbrir, onVer = null, conAutor = tr
               </div>
             ) : (
             <button
-              type="button" onClick={() => onAbrir(e)} className="kp-press"
+              type="button" onClick={() => onAbrir(e)} data-recorrido={p.hecha ? undefined : 'empezar'} className="kp-press"
               aria-label={`${autor ? `${autor}: ` : ''}${p.nombre ?? ''}. ${p.hecha ? 'Terminada' : 'Empezar'}`} title={p.nombre}
               style={{
                 display: 'flex', flexDirection: 'column', gap: 8, width: '100%', minWidth: 0, textAlign: 'left', padding: 12, borderRadius: 20, cursor: 'pointer',

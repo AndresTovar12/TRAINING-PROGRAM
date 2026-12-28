@@ -54,6 +54,7 @@ export function quienEnLaLista(programa, coach, conCobros = false) {
 /** La etiqueta de la tarjeta azul: «Tu coach · Andrés Tovar». */
 export function etiquetaDeLaTarjeta(programa, coach, conCobros = false) {
   if (programa.comprado) return deLaVitrina(programa, conCobros);
+  if (programa.propio) return 'Creado por ti'; // un profesional en modo atleta (27 dic 2026)
   return [`Tu ${rolDelPrograma(programa)}`, duenoDelPrograma(programa, coach)?.full_name].filter(Boolean).join(' · ');
 }
 

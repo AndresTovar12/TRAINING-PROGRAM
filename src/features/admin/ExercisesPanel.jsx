@@ -35,6 +35,7 @@ import { leeDuracionDelVideo } from '@/lib/duracionDelVideo';
 import { esExplicacion } from '@/lib/proposito';
 import { T, FONT, KP, UI, letraDeCampo } from '@/lib/theme';
 import { useCabeceraDeSeccion, useEnBanda, Interruptor } from '@/components/ui';
+import { useRecorridoDePantalla } from '@/lib/useRecorridoDePantalla';
 import Portada from '@/components/Portada';
 import { useConfirmacion } from '@/components/Confirmacion';
 import { FUERA_MINIMO_MS, alVolverALaApp } from '@/lib/planesEnVivo';
@@ -1302,13 +1303,15 @@ export default function ExercisesPanel({ viendoComo }) {
     detalle: loading ? null : `Tu repertorio · ${visible.length} ${visible.length === 1 ? 'ejercicio' : 'ejercicios'}`,
     accion: (
       <button
-        type="button" onClick={() => setEditing({ new: true })} className="kp-press"
+        type="button" data-recorrido="agregar-ejercicio" onClick={() => setEditing({ new: true })} className="kp-press"
         style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 44, padding: '0 16px', borderRadius: UI.rCampo, border: 'none', cursor: 'pointer', background: KP.blue, color: '#fff', fontFamily: FONT, fontSize: 15, fontWeight: 700, flexShrink: 0, boxShadow: '0 6px 16px rgba(30,64,224,0.22)' }}
       >
         <Plus size={17} /> Agregar
       </button>
     ),
   }), [loading, visible.length]);
+
+  const recorrido = useRecorridoDePantalla(['ejercicios'], { activo: !loading && !err && !viendoComo && !editing });
 
   // Músculos finos presentes en el repertorio (para el detalle del editor)
   const muscles = useMemo(() => {
@@ -1480,7 +1483,7 @@ export default function ExercisesPanel({ viendoComo }) {
           />
         </div>
         {!enBanda && <button
-          type="button"
+          type="button" data-recorrido="agregar-ejercicio"
           onClick={() => setEditing({ new: true })}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 8, padding: '12px 18px', borderRadius: 12,
@@ -1491,12 +1494,12 @@ export default function ExercisesPanel({ viendoComo }) {
           <Plus size={18} /> Agregar ejercicio
         </button>}
         {/* Lista o tarjetas: junto al buscador, para que los dos filtros quepan lado a lado. */}
-        <InterruptorVista vista={enTarjetas ? 'tarjetas' : 'lista'} onCambio={eligeVista} />
+        <span data-recorrido="vista-ejercicios" style={{ display: 'inline-flex', borderRadius: 12 }}><InterruptorVista vista={enTarjetas ? 'tarjetas' : 'lista'} onCambio={eligeVista} /></span>
       </div>
 
 
       {/* Filtros: categoría y grupo muscular (listas desplegables) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10, marginBottom: 18 }}>
+      <div data-recorrido="filtros-ejercicios" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10, marginBottom: 18, borderRadius: 14 }}>
         <label style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
           <ListaDesplegable
             etiqueta="Filtrar por categoría"
@@ -1698,6 +1701,7 @@ export default function ExercisesPanel({ viendoComo }) {
         />
       )}
 
+      {recorrido.elemento}
       <style>{`.spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}`}</style>
     </div>
   );

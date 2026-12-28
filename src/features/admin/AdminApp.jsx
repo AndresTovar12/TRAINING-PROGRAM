@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ponPantalla } from '@/lib/fallasDeLaApp';
 import TuCodigo from '@/features/admin/TuCodigo';
 import {
@@ -19,19 +19,22 @@ import Monetizacion from '@/features/admin/Monetizacion';
 import ReportesDeMensajes from '@/features/admin/ReportesDeMensajes';
 import Almacenamiento from '@/features/admin/Almacenamiento';
 import RegistroDeActividad from '@/features/admin/RegistroDeActividad';
-import AvisosDelTelefono from '@/features/profile/AvisosDelTelefono';
 import MisPlanesPanel from '@/features/misplanes/MisPlanesPanel';
 import MiVitrina from '@/features/vitrina/MiVitrina';
-import VistaComoAtleta from '@/features/admin/VistaComoAtleta';
 import ConectarIA from '@/features/ia/ConectarIA';
 import MensajesDelCoach from '@/features/mensajes/MensajesDelCoach';
 import { BarraInferior, BarraLateral, CabeceraConBanda, EnBanda, Fila, Grupo, IconoDeFila } from '@/components/ui';
 import { Fijo } from '@/components/PantallaCompleta';
 import { CAPA } from '@/lib/capas';
+import { usePedido } from '@/lib/recorridosEstado';
 
 const SIDEBAR_W = 248;
+const SECCION_DEL_RECORRIDO = {
+  'inicio-coach': 'athletes', ficha: 'athletes', 'metricas-coach': 'athletes', ejercicios: 'exercises', vitrina: 'vitrina',
+  'mis-planes': 'misplanes', estructura: 'misplanes', 'editor-plan': 'misplanes', sets: 'misplanes', 'editor-workout': 'misplanes', 'editor-cardio': 'misplanes',
+};
 
-export default function AdminApp({ onAbrirPerfil }) {
+export default function AdminApp({ destino = null }) {
   const { profile } = useAuth();
   const { t } = usePalabras();
   const { sinLeer } = useMensajes();
@@ -70,31 +73,33 @@ export default function AdminApp({ onAbrirPerfil }) {
     (v) => isMaster && !!v && typeof v.id === 'string' && typeof v.nombre === 'string',
   ); // { id, nombre } | null
 
-  /* "Ver como" un ATLETA: su app de entrenamiento, tal cual la ve él. Lo puede
-     hacer su coach, y el master con cualquiera. Andrés: "así no tengo que
-     estar saltando entre cuentas".
-
-     El panel NO se desmonta mientras tanto: se esconde. Así al salir vuelves a
-     la misma ficha, con el mismo filtro y a la misma altura, en vez de empezar
-     de cero desde la lista. */
-  const [viendoAtleta, setViendoAtleta] = useState(null); // perfil del atleta | null
   // Mi perfil se abre dentro del marco y deja ver esta barra: se le dice cuánto mide (ver ProfileScreen).
   useEffect(() => {
     const raiz = document.documentElement.style;
-    raiz.setProperty('--ancho-barra-lateral', isDesktop && menuOpen && !viendoAtleta ? `${SIDEBAR_W}px` : '0px');
+    raiz.setProperty('--ancho-barra-lateral', isDesktop && menuOpen ? `${SIDEBAR_W}px` : '0px');
     return () => raiz.removeProperty('--ancho-barra-lateral');
-  }, [isDesktop, menuOpen, viendoAtleta]);
+  }, [isDesktop, menuOpen]);
   const [avisoTocado, setAvisoTocado] = useState(0);
-  const alturaDelPanel = useRef(0);
-  const entrarComoAtleta = (atleta) => {
-    alturaDelPanel.current = window.scrollY;
-    setViendoAtleta(atleta);
-    window.scrollTo(0, 0);
-  };
-  const salirDeAtleta = () => {
-    setViendoAtleta(null);
-    requestAnimationFrame(() => window.scrollTo(0, alturaDelPanel.current));
-  };
+  /* A dónde llegar al entrar a modo coach (27 dic 2026): la sección que pidió quien cambió de modo («Crear un plan» desde modo atleta) o la notificación que se tocó
+     («Almacenamiento», solo el dueño), esté donde esté. */
+  const [llegada, setLlegada] = useState(null);
+  if (destino && destino.vez !== llegada?.vez) {
+    setLlegada(destino);
+    if (destino.tab) {
+      setViendoComo(null);
+      setTab(destino.tab);
+      if (destino.tab === 'almacenamiento') setAvisoTocado((n) => n + 1); // ya estaba ahí: la lista se vuelve a leer
+    }
+  }
+
+  /* Un recorrido pedido en Mi perfil → Recorridos (27 dic 2026): se va a la sección donde vive; ahí se abre lo que haga falta y empieza. */
+  const pedido = usePedido();
+  const [atendido, setAtendido] = useState(null);
+  if (pedido && pedido.vez !== atendido && SECCION_DEL_RECORRIDO[pedido.id]) {
+    setAtendido(pedido.vez);
+    setViendoComo(null);
+    setTab(SECCION_DEL_RECORRIDO[pedido.id]);
+  }
 
   const TABS = [
     { id: 'athletes', label: t(isMaster ? 'Atletas' : 'Mis atletas'), icon: Users },
@@ -178,34 +183,17 @@ export default function AdminApp({ onAbrirPerfil }) {
       )}
 
       {tab === 'messages' && !viendoComo && <MensajesDelCoach abrirAtleta={chatDe} alAbrirlo={() => setChatDe(null)} />}
-      {tab === 'athletes' && <AthletesPanel viendoComo={viendoComo} onVerComoAtleta={entrarComoAtleta} onIrA={irA} onAbrirPerfil={onAbrirPerfil} />}
+      {tab === 'athletes' && <AthletesPanel viendoComo={viendoComo} onIrA={irA} />}
       {tab === 'exercises' && <ExercisesPanel viendoComo={viendoComo} />}
-      {tab === 'misplanes' && !viendoComo && <MisPlanesPanel />}
+      {tab === 'misplanes' && !viendoComo && <MisPlanesPanel crearAlAbrir={llegada?.crear ? llegada.vez : null} />}
       {tab === 'vitrina' && !viendoComo && <MiVitrina />}
       {tab === 'coaches' && isMaster && !viendoComo && <CoachesPanel onVerComo={entrarComo} />}
       {tab === 'monetizacion' && conMonetizacion && !viendoComo && <Monetizacion />}
       {tab === 'reportes' && isMaster && !viendoComo && <ReportesDeMensajes />}
       {tab === 'almacenamiento' && isMaster && !viendoComo && <Almacenamiento key={avisoTocado} />}
       {tab === 'actividad' && isMaster && !viendoComo && <RegistroDeActividad />}
-      {tab === 'pruebas' && isMaster && !viendoComo && <CuentasDePrueba onVerComoCoach={entrarComo} onVerComoAtleta={entrarComoAtleta} />}
+      {tab === 'pruebas' && isMaster && !viendoComo && <CuentasDePrueba onVerComoCoach={entrarComo} />}
       {tab === 'ia' && isDesktop && !viendoComo && <ConectarIA />}
-    </>
-  );
-
-  // Tocó la notificación de «Almacenamiento»: se abre esa sección, esté donde esté.
-  const alTocarAviso = (datos) => {
-    if (datos?.tipo !== 'almacenamiento') return;
-    setViendoAtleta(null);
-    setViendoComo(null);
-    onAbrirPerfil?.(false);
-    setTab('almacenamiento');
-    setAvisoTocado((n) => n + 1); // ya estaba ahí: la lista se vuelve a leer
-    window.scrollTo(0, 0);
-  };
-  const vistaDeAtleta = (
-    <>
-      {isMaster && <AvisosDelTelefono alTocar={alTocarAviso} />}
-      {viendoAtleta && <VistaComoAtleta key={viendoAtleta.id} atleta={viendoAtleta} onSalir={salirDeAtleta} />}
     </>
   );
 
@@ -232,8 +220,7 @@ export default function AdminApp({ onAbrirPerfil }) {
     const nombre = (profile?.full_name || profile?.username || '').trim().split(/\s+/)[0];
     return (
       <>
-      {vistaDeAtleta}
-      <div style={{ minHeight: '100svh', background: UI.fondo, fontFamily: FONT, ...(viendoAtleta ? { display: 'none' } : {}) }}>
+      <div style={{ minHeight: '100svh', background: UI.fondo, fontFamily: FONT }}>
         {/* El botón de la cuenta (fijo arriba a la derecha, ver App) cae sobre la banda: se le deja su hueco. */}
         <CabeceraConBanda
           fecha={`Hoy, ${hoy}`} saludo={nombre ? `¡Hola, ${nombre}!` : '¡Hola!'} titulo={titulo} detalle={detalle} accion={mirandoMas ? null : cabecera?.accion}
@@ -271,9 +258,8 @@ export default function AdminApp({ onAbrirPerfil }) {
   // Tocar el código de la barra abre «Tu código» (7 dic 2026): copiar, QR, editar y qué incluye.
   return (
     <>
-    {vistaDeAtleta}
     {verCodigo && <TuCodigo onCerrar={() => setVerCodigo(false)} />}
-    <div style={{ minHeight: '100svh', background: UI.fondo, fontFamily: FONT, display: viendoAtleta ? 'none' : 'flex' }}>
+    <div style={{ minHeight: '100svh', background: UI.fondo, fontFamily: FONT, display: 'flex' }}>
       {menuOpen && (
         <div style={{ position: 'sticky', top: 0, height: '100svh', flexShrink: 0, display: 'flex' }}>
           <BarraLateral

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback, lazy, Suspense } from 'react';
-import { ChevronRight, Dumbbell, Loader2, Lock, LogOut, Sparkles, UserCog, RefreshCw } from 'lucide-react';
+import { Dumbbell, Loader2, Lock, LogOut, RefreshCw } from 'lucide-react';
 import { useNewVersion } from '@/lib/useNewVersion';
 import { useEsperaDeArranque } from '@/lib/useEsperaDeArranque';
 import { useAuth } from '@/contexts/AuthContext';
@@ -8,13 +8,14 @@ import { hayPrimeraDescarga, olvidaPrimeraDescarga } from '@/lib/primeraDescarga
 import { invitacionParaVolver, reclamarInvitacion, volverConInvitacion } from '@/lib/api';
 import { cargaPosters } from '@/lib/posters';
 import { AppStateProvider } from '@/contexts/AppStateContext';
-import { PalabrasProvider, usePalabras } from '@/contexts/PalabrasContext';
-import { AVISO_ABRE_PERFIL } from '@/lib/abrePerfil';
-import { useRecorridoAbierto } from '@/lib/recorridoDelHome';
+import { PalabrasProvider } from '@/contexts/PalabrasContext';
+import { ModoProvider } from '@/contexts/ModoContext';
+import AppDelCoach from '@/features/modo/AppDelCoach';
+import AccountMenu from '@/features/profile/AccountMenu';
 import SincronizaReloj from '@/features/profile/SincronizaReloj';
 import AvisosDelTelefono from '@/features/profile/AvisosDelTelefono';
 import ConectaRelojGlobal from '@/features/reloj/ConectaRelojGlobal';
-import { RecibeDelReloj, SinPlanAlReloj } from '@/features/reloj/RelojSinTelefono';
+import { RecibeDelReloj } from '@/features/reloj/RelojSinTelefono';
 import { PlanProvider } from '@/contexts/PlanContext';
 import AuthScreen from '@/features/auth/AuthScreen';
 import NuevaContrasena from '@/features/auth/NuevaContrasena';
@@ -35,11 +36,9 @@ import { AvisoDeLaCola, AvisoSinConexion } from '@/components/SinConexion';
 const TiendaPublica = lazy(() => import('@/features/tienda/TiendaPublica'));
 /* QUE ABRA RÁPIDO (8 dic 2026, la app tardaba ~5.5 s en abrir): el panel del coach, la presentación de la web y «Mi perfil» se bajan SOLO cuando se usan. Antes
    iban en el mismo archivo que todo lo demás y el iPhone leía ~3 MB de código antes de dibujar nada; un atleta leía el panel del coach completo sin usarlo. */
-const AdminApp = lazy(() => import('@/features/admin/AdminApp'));
 const LandingPage = lazy(() => import('@/features/landing/LandingPage'));
-const ProfileScreen = lazy(() => import('@/features/profile/ProfileScreen'));
 const Catalogo = lazy(() => import('@/features/catalogo/Catalogo'));
-import { FONT, KP, UI, oficioCorto } from '@/lib/theme';
+import { FONT, KP, UI } from '@/lib/theme';
 import { Fijo } from '@/components/PantallaCompleta';
 
 /* Al abrir la app no se dibuja: la pantalla azul del arranque la tapa y lleva su letrero si tarda (`lib/cargaDeArranque.js`, 14 dic 2026). Con la app ya
@@ -92,145 +91,6 @@ function CargandoPerfil() {
         <button type="button" onClick={signOut} style={{ ...boton, background: '#e9ebf0', color: KP.ink }}>Salir</button>
       </div>
     </div>
-  );
-}
-
-function AccountMenu({ perfil, onPerfil }) {
-  const { profile, user, isAdmin } = useAuth();
-  // Con cosas por subir (sin conexión), antes de salir se dice que no se pierden (ver `useCerrarSesion`).
-  const signOut = useCerrarSesion();
-  const { t } = usePalabras();
-  const [open, setOpen] = useState(false);
-  // Si quien lo monta manda `onPerfil`, Mi perfil se abre desde fuera también (el panel del coach lo abre en «Primeros
-  // pasos» → Conectar con IA). Si no, lo lleva el menú solo, como siempre.
-  const [perfilLocal, setPerfilLocal] = useState(false);
-  const profileOpen = onPerfil ? perfil : perfilLocal;
-  const setProfileOpen = onPerfil || setPerfilLocal;
-  const ref = useRef(null);
-  // «Conecta tu Apple Watch en Mi perfil → Dispositivos» desde cualquier pantalla (`lib/abrePerfil.js`): abre Mi perfil en esa sección.
-  const abreEn = useRef(setProfileOpen);
-  useEffect(() => { abreEn.current = setProfileOpen; });
-  useEffect(() => {
-    const alAviso = (e) => abreEn.current(e.detail?.seccion || true);
-    window.addEventListener(AVISO_ABRE_PERFIL, alAviso);
-    // Al regresar de dar permiso en Garmin (`?garmin=conectado` o `?garmin=error`, ver la función `garmin`): Mi perfil → Dispositivos, que dice cómo salió.
-    const garmin = new URLSearchParams(window.location.search).get('garmin');
-    if (garmin) {
-      try { sessionStorage.setItem('tl:garmin', garmin); } catch { /* sin almacenamiento: solo no sale el aviso */ }
-      window.history.replaceState(null, '', window.location.pathname);
-      abreEn.current('dispositivos');
-    }
-    return () => window.removeEventListener(AVISO_ABRE_PERFIL, alAviso);
-  }, []);
-
-  /* El botón es fijo arriba a la derecha: al bajar por la página se quedaba ENCIMA de los ▶ de las sesiones y de las filas de ejercicios y los tapaba (auditoría p33).
-     Ahora se esconde cuando se baja y vuelve al subir (o al estar arriba), como la barra del navegador. Con el menú abierto no se esconde. */
-  const [escondido, setEscondido] = useState(false);
-  useEffect(() => {
-    let previo = window.scrollY;
-    const alMover = () => {
-      const y = window.scrollY;
-      if (y < 60) setEscondido(false);
-      else if (y > previo + 6) setEscondido(true);
-      else if (y < previo - 6) setEscondido(false);
-      previo = y;
-    };
-    window.addEventListener('scroll', alMover, { passive: true });
-    return () => window.removeEventListener('scroll', alMover);
-  }, []);
-  // Mientras corre el recorrido de Home, el botón se queda a la vista: es su último paso (`lib/recorridoDelHome.js`).
-  const enRecorrido = useRecorridoAbierto();
-  const seEsconde = escondido && !open && !enRecorrido;
-
-  useEffect(() => {
-    const onClick = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    document.addEventListener('mousedown', onClick);
-    return () => document.removeEventListener('mousedown', onClick);
-  }, []);
-
-  const name = profile?.full_name || profile?.username || user?.email || 'Cuenta';
-  const iniciales = name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || 'U';
-  const grande = true; // desde el paso 6 (coach en el teléfono) también el coach: cae sobre su banda azul
-  const avatar = profile?.avatar_url;
-
-  return (
-    <>
-    <Fijo capa="barra" ref={ref} style={{ top: 'calc(16px + var(--zona-arriba) + var(--aviso-vista, 0px))', right: 16, fontFamily: FONT, opacity: seEsconde ? 0 : 1, pointerEvents: seEsconde ? 'none' : 'auto', transform: seEsconde ? 'translateY(-8px)' : 'none', transition: 'opacity .18s, transform .18s' }}>
-      {/* REESTRUCTURA VISUAL (15 oct 2026): las iniciales en un cuadro azul claro de 52 px, como en las capturas de Andrés. Al atleta le
-          queda a la altura del saludo de Home; al coach en el teléfono, sobre su banda azul. */}
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-label="Cuenta"
-        aria-expanded={open}
-        data-recorrido="perfil"
-        className="kp-press"
-        style={{
-          width: grande ? 52 : 42, height: grande ? 52 : 42, borderRadius: grande ? 16 : 13, overflow: 'hidden', border: 'none',
-          background: KP.blueSoft, cursor: 'pointer', display: 'grid', placeItems: 'center',
-          fontWeight: 800, color: KP.blue, fontSize: grande ? 17 : 15, padding: 0, boxShadow: '0 4px 14px rgba(30,64,224,0.12)',
-          marginTop: grande ? 6 : 0,
-        }}
-      >
-        {avatar ? <img src={avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : iniciales}
-      </button>
-      {open && (
-        <div
-          className="animate-fade-in"
-          style={{
-            position: 'absolute', top: grande ? 66 : 50, right: 0, width: 288, maxWidth: 'calc(100vw - 32px)', background: KP.surface,
-            borderRadius: 20, padding: 8, boxShadow: KP.shPop,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 10px 12px' }}>
-            <div style={{
-              width: 44, height: 44, borderRadius: 14, overflow: 'hidden', flexShrink: 0, background: KP.blueSoft,
-              display: 'grid', placeItems: 'center', color: KP.blue, fontWeight: 800, fontSize: 15,
-            }}
-            >
-              {avatar ? <img src={avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : iniciales}
-            </div>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 700, color: KP.ink, fontSize: 15.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</div>
-              <div style={{ fontSize: 13, color: KP.ink2, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {profile?.username ? `@${profile.username} · ` : ''}{isAdmin ? (oficioCorto(profile?.profesion)?.toLowerCase() || 'coach') : t('atleta')}
-              </div>
-            </div>
-          </div>
-          {[
-            { texto: 'Mi perfil', Icono: UserCog, accion: () => setProfileOpen(true), puesta: true },
-            /* Atajo a "Conectar con IA", que vive en Mi perfil. Andrés: "a los atletas no les pusiste cómo conectarse";
-               al fondo de Mi perfil no se encontraba. Abre Mi perfil justo ahí. */
-            { texto: 'Conectar con IA', Icono: Sparkles, accion: () => setProfileOpen('ia') },
-          ].map(({ texto, Icono, accion, puesta }) => (
-            <button
-              key={texto} type="button" onClick={() => { accion(); setOpen(false); }} className="kp-press"
-              style={{
-                width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '13px 12px', marginBottom: 2,
-                borderRadius: 14, border: 'none', background: puesta ? KP.blueSoft : 'transparent', cursor: 'pointer',
-                fontFamily: FONT, fontSize: 15.5, fontWeight: 600, color: puesta ? KP.blue : KP.ink, textAlign: 'left',
-              }}
-            >
-              <Icono size={18} color={puesta ? KP.blue : KP.ink} /> <span style={{ flex: 1 }}>{texto}</span> <ChevronRight size={16} color={KP.ink3} />
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={signOut}
-            className="kp-press"
-            style={{
-              width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '13px 12px',
-              borderRadius: 14, border: 'none', background: 'transparent', cursor: 'pointer',
-              fontFamily: FONT, fontSize: 15.5, fontWeight: 600, color: KP.danger, textAlign: 'left',
-            }}
-          >
-            <LogOut size={18} /> Cerrar sesión
-          </button>
-        </div>
-      )}
-    </Fijo>
-    {profileOpen && <Suspense fallback={null}><ProfileScreen enfoque={typeof profileOpen === 'string' ? profileOpen : null} onClose={() => setProfileOpen(false)} /></Suspense>}
-    </>
   );
 }
 
@@ -515,7 +375,6 @@ function InvitacionConSesion({ token, onSalir }) {
 export default function App() {
   const { loading, user, profile, recuperando, perfilFalla } = useAuth();
   // Mi perfil del coach: lo abre el menú de la cuenta y también su panel (ver `AccountMenu`).
-  const [perfilDelCoach, setPerfilDelCoach] = useState(false);
 
   /* La tabla de fotos de los videos se pide en cuanto hay sesión, mientras el
      perfil y el plan todavía cargan: cuando se dibuja la lista de ejercicios
@@ -654,19 +513,9 @@ export default function App() {
 
   // `PalabrasProvider`: si quien atiende es un fisio, la app dice «pacientes» y
   // «programa» (ver `lib/palabras.js`). Con cualquier otro oficio no cambia nada.
+  // Un profesional tiene las dos: su panel y, en «modo atleta», la app del atleta con su misma cuenta (27 dic 2026; `features/modo/AppDelCoach.jsx`).
   if (profile.role === 'admin') {
-    return (
-      <PalabrasProvider perfil={profile}>
-        <Suspense fallback={<Splash />}><AdminApp onAbrirPerfil={setPerfilDelCoach} /></Suspense>
-        {/* Un coach también puede conectar su propio Apple Watch (Mi perfil → Dispositivos), y lo que entrene libre en el reloj le llega igual. */}
-        <SincronizaReloj />
-        <RecibeDelReloj />
-        <SinPlanAlReloj />
-        <ConectaRelojGlobal />
-        <AccountMenu perfil={perfilDelCoach} onPerfil={setPerfilDelCoach} />
-        <UpdateBanner />
-      </PalabrasProvider>
-    );
+    return <ModoProvider key={profile.id} usuario={profile.id}><AppDelCoach carga={<Splash />} aviso={<UpdateBanner />} /></ModoProvider>;
   }
 
   // Todos los atletas usan la misma app completa; su plan viene de la

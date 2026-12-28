@@ -5,6 +5,7 @@ import PantallaCompleta from '@/components/PantallaCompleta';
 import { analisisDeFuerza } from '@/lib/metricas/fuerza';
 import { lecturaParaElAtleta, lunesDe, sumaDias } from '@/lib/metricas/forma';
 import { comoEntreno } from '@/lib/metricas/porSerie';
+import { useRecorridoDePantalla } from '@/lib/useRecorridoDePantalla';
 import { almacenDelPrograma, calendarioDelPrograma, entrenosPorDia } from '@/lib/semanasDelPlan';
 import { usePlanOpcional } from '@/contexts/PlanContext';
 import { DENTRO } from '@/lib/capas';
@@ -209,10 +210,13 @@ function Contenido({ atleta, esAtleta, abrirEn, onCerrar, planDelCoach, enPagina
     );
   }
 
+  const recorrido = useRecorridoDePantalla([esAtleta ? 'metricas-atleta' : 'metricas-coach'], { activo: !panel && !(m.cargando && !hayDatos) && !m.error, enVentana: true });
+
   return (
     <Marco enPagina={enPagina} volverA={volverA} titulo={titulo} alVolver={panel ? cierraPanel : onCerrar}>
       {m.cargando && hayDatos && <div role="status" aria-label="Actualizando" style={{ /* estilo-ok: barrita de carga */ height: 3, background: `linear-gradient(90deg, ${KP.blue}, transparent)`, borderRadius: 2, marginBottom: 6 }} />}
       <div ref={contenido}>{cuerpo}</div>
+      {recorrido.elemento}
     </Marco>
   );
 }

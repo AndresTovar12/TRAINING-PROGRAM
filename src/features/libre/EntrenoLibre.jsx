@@ -17,6 +17,8 @@ import HeroDeEntrenar from './HeroDeEntrenar';
 import HojaDeDemos from './HojaDeDemos';
 import OpcionesDeEntrenar from './OpcionesDeEntrenar';
 import PantallaDelCronometro from './PantallaDelCronometro';
+import { useCorriendo } from '@/lib/recorridosEstado';
+import { useRecorridoDePantalla } from '@/lib/useRecorridoDePantalla';
 import PantallaDeCarrera from './PantallaDeCarrera';
 import PantallaDeCarreraNativa from './PantallaDeCarreraNativa';
 import { carreraNativaSabida } from '@/lib/carreraNativa';
@@ -144,7 +146,14 @@ export default function EntrenoLibre({ userId, unidadPeso = 'kg', variante = 'co
   /* Hay un entreno en curso en el Apple Watch, empezado ahí sin el iPhone (parte 3.6): el reloj sigue mandando y aquí no se empieza otro. */
   const enElReloj = useRelojEnCurso();
   const { avisa } = useAviso();
-  const conNativa = usaNativa && ((!!pendiente && !enCurso && !!pendiente.gps) || (enCurso && !!crono.cronometro.nativa));
+  /* «TU PRIMERA CARRERA» (27 dic 2026, docs/recorridos.md): antes de «Iniciar». La pantalla nativa del iPhone va encima de la página y un recorrido no se podría dibujar sobre ella: esa
+     vez «listo para empezar» es la de la página y, al terminar el recorrido, entra la nativa. */
+  const entrenandoElPlan = useCorriendo();
+  const recorrido = useRecorridoDePantalla(['primera-carrera'], {
+    activo: hoja === 'cronometro' && !!pendiente && !enCurso && !listaAbierta && !comoAbierta && !entrenandoElPlan, enVentana: true,
+  });
+  const conRecorrido = recorrido.esperando || !!recorrido.abierto;
+  const conNativa = usaNativa && !conRecorrido && ((!!pendiente && !enCurso && !!pendiente.gps) || (enCurso && !!crono.cronometro.nativa));
   const AVISO_RELOJ_EN_CURSO = 'Tienes un entreno en curso en tu reloj. Termínalo ahí: aquí aparece solo.';
   const empieza = ({ gps, silencio }) => {
     if (enElReloj) { avisa(AVISO_RELOJ_EN_CURSO); return; }
@@ -154,6 +163,7 @@ export default function EntrenoLibre({ userId, unidadPeso = 'kg', variante = 'co
 
   const hojas = (
     <>
+      {recorrido.elemento}
       {verTodos && (
         <HistorialCompleto
           userId={userId} propias={propias} unidadPeso={unidadPeso} volverA={volverA} alAbrir={abreEntreno} alCompartir={comparteEntreno} alCerrar={() => setVerTodos(false)}

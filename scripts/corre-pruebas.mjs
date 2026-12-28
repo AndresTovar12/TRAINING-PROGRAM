@@ -11,6 +11,8 @@ const NAVEGADOR = 'necesita el navegador WebKit de Playwright, que la revisión 
 const FUERA = {
   'prueba-arranque-iphone.mjs': NAVEGADOR,
   'prueba-capas-encimadas.mjs': NAVEGADOR,
+  'prueba-modo-atleta.mjs': NAVEGADOR,
+  'prueba-recorridos-en-pantalla.mjs': NAVEGADOR,
   'prueba-reloj-webkit.mjs': NAVEGADOR,
   'prueba-sin-conexion-iphone.mjs': NAVEGADOR,
   'prueba-tarjeta-hoy.mjs': NAVEGADOR,

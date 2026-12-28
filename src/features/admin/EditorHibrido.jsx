@@ -193,7 +193,7 @@ export default function EditorHibrido({ hibrido, onHibrido, repertoire = [], sol
 
   /* «Su video» (21 nov 2026, idea de Andrés): un cuadro más de «lo que le puedes agregar a este ejercicio», con el ícono violeta de Gym. Solo en el
      plan de un atleta y con un ejercicio del repertorio: en una plantilla de Mis planes no hay a quién dejarle el video. */
-  const conSuVideo = (it) => !!(it.exercise_id && atleta?.id && onVideoAtleta);
+  const conSuVideo = (it) => !!(it.exercise_id && atleta?.id && !atleta.esYo && onVideoAtleta);
   const cuadroSuVideo = (it) => conSuVideo(it) && (
     <Mosaico Icono={Video} texto="Su video" cl="su-video" abre onClick={() => onVideoAtleta({ ...it, exercise_id: it.exercise_id })} />
   );

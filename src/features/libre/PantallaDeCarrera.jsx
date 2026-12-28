@@ -240,7 +240,7 @@ export default function PantallaDeCarrera({ userId, crono, pendiente = null, act
           )}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 18 }}>
             {/* La actividad: su ícono con la palomita azul y su nombre. Tocarla abre la lista para cambiarla. */}
-            <button type="button" onClick={alCambiarDeporte} aria-label={`Cambiar de actividad (ahora: ${nombre})`} style={lado}>
+            <button type="button" onClick={alCambiarDeporte} data-recorrido="actividad" aria-label={`Cambiar de actividad (ahora: ${nombre})`} style={lado}>
               <span style={circulo}>
                 <IconoDeTipo id={icono?.icono ?? null} nombre={icono?.nombre ?? ''} size={24} />
                 <span aria-hidden="true" style={{ position: 'absolute', top: -3, right: -3, width: 18, height: 18, borderRadius: 9, background: C.azul, display: 'grid', placeItems: 'center', boxShadow: '0 0 0 2px #1A1A20' }}>
@@ -251,14 +251,14 @@ export default function PantallaDeCarrera({ userId, crono, pendiente = null, act
               <span style={rotulo}>{nombre.toLocaleUpperCase('es-MX')}</span>
             </button>
             <button
-              type="button" onClick={() => empieza({ gps: conMapa && !sinGps, silencio: !conMapa })} aria-label="Iniciar"
+              type="button" onClick={() => empieza({ gps: conMapa && !sinGps, silencio: !conMapa })} data-recorrido="iniciar" aria-label="Iniciar"
               style={{ width: 96, height: 96, borderRadius: 48, border: 'none', flexShrink: 0, background: C.azul, color: '#fff', cursor: 'pointer', fontFamily: FONT, fontSize: 17, fontWeight: 800, letterSpacing: '0.02em', boxShadow: '0 0 0 6px rgba(255,255,255,0.06)', touchAction: 'manipulation' }}
             >
               {/* estilo-ok: «INICIAR» en mayúsculas, como la maqueta aprobada (2 nov 2026) */}
               INICIAR
             </button>
             {conMapa ? (
-              <button type="button" onClick={abreAjustes} aria-label="Ajustes de la carrera" style={lado}>
+              <button type="button" onClick={abreAjustes} data-recorrido="ajustes" aria-label="Ajustes de la carrera" style={lado}>
                 <span style={circulo}><Settings size={22} /></span>
                 {/* estilo-ok: «AJUSTES» en mayúsculas, como la maqueta aprobada (2 nov 2026) */}
                 <span style={rotulo}>{'AJUSTES'}</span>

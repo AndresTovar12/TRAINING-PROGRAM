@@ -65,8 +65,8 @@ export function PasoDeLejos({ paso, video, sigue, nota, descanso = null, tecnica
     return () => ro.disconnect();
   }, [llave, conVideo]);
   const px = (v) => `calc(${v}px * var(--k, 1))`;
-  const redondo = (etiqueta, onClick, hijo, disabled = false) => (
-    <button type="button" onClick={onClick} disabled={disabled} aria-label={etiqueta} className="kp-press"
+  const redondo = (etiqueta, onClick, hijo, disabled = false, pieza = undefined) => (
+    <button type="button" onClick={onClick} disabled={disabled} aria-label={etiqueta} data-recorrido={pieza} className="kp-press"
       style={{ width: 52, height: 52, borderRadius: 26, border: 'none', background: LT.surface, color: disabled ? LT.text3 : LT.text, display: 'grid', placeItems: 'center', cursor: disabled ? 'default' : 'pointer', boxShadow: '0 1px 3px rgba(17,19,24,.08)', opacity: disabled ? 0.55 : 1 }}>
       {hijo}
     </button>
@@ -106,15 +106,15 @@ export function PasoDeLejos({ paso, video, sigue, nota, descanso = null, tecnica
         )}
         <div style={{ display: 'flex', justifyContent: 'center', gap: 14 }}>
           {redondo('Anterior', onAnterior, <ChevronLeft size={24} />, !puedeAnterior)}
-          {onAnotar && redondo('Anotar resultados', onAnotar, <Pencil size={20} color={c} />)}
-          {tecnica && redondo(tecnica.etiqueta, tecnica.onClick, tecnica.enviada ? <Check size={21} color={LT.mint} /> : <Camera size={21} color={c} />)}
+          {onAnotar && redondo('Anotar resultados', onAnotar, <Pencil size={20} color={c} />, false, 'anotar')}
+          {tecnica && redondo(tecnica.etiqueta, tecnica.onClick, tecnica.enviada ? <Check size={21} color={LT.mint} /> : <Camera size={21} color={c} />, false, 'tecnica')}
           {redondo('Saltar', onSaltar, <ChevronRight size={24} />)}
         </div>
         {esUltimo && onTerminar && !esperaEmpezar ? (
           // «Terminar» es verde en todas las pantallas claras, como la bandera de Gym (revisión de estilo, 23 nov 2026); aquí ancho, por el teléfono en el piso.
           <BotonDeMantener onTermina={onTerminar} texto="Mantén para finalizar" fondo={LT.mint} relleno="#0B3D24" alto={96} radio={28} tamano={22} sombra="none" />
         ) : (
-          <button type="button" onClick={toca} className="kp-press"
+          <button type="button" onClick={toca} data-recorrido={esperaEmpezar ? undefined : 'marcar-serie'} className="kp-press"
             style={{ width: '100%', minHeight: 96, borderRadius: 28, border: 'none', background: c, color: '#fff', fontFamily: FONT, fontSize: 30, fontWeight: 800, cursor: 'pointer', touchAction: 'manipulation', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
             <span style={{ display: 'grid', placeItems: 'center' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>{esperaEmpezar ? <Play size={26} fill="#fff" /> : <Check size={30} strokeWidth={3} />} {textoBoton}</span>

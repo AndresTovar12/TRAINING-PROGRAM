@@ -41,7 +41,7 @@ export function IconoCambiarDeDia({ size = 17 }) {
 export function EnlaceCambiarDeDia({ onClick, nombre = '', blanco = false, estilo }) {
   return (
     <button
-      type="button" onClick={onClick} className="kp-press" aria-label={nombre ? `Cambiar de día: ${nombre}` : undefined}
+      type="button" onClick={onClick} data-recorrido="cambiar-de-dia" className="kp-press" aria-label={nombre ? `Cambiar de día: ${nombre}` : undefined}
       style={{
         alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 7, minHeight: 44, padding: '0 4px', border: 'none', background: 'transparent', cursor: 'pointer',
         fontFamily: FONT, fontSize: 14, fontWeight: 700, color: blanco ? 'rgba(255,255,255,0.9)' : KP.blue, touchAction: 'manipulation', ...estilo,

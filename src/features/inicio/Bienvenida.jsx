@@ -8,7 +8,7 @@ import { DENTRO } from '@/lib/capas';
 
 /* LA BIENVENIDA (inicio nuevo, 30 oct 2026; antes «Listo»). Andrés: «esta pantalla es la que visualmente no me convence»: la de antes repetía en una tabla lo
    que la persona acababa de contestar. Ahora celebra y enseña LO QUE SIGUE: a quien tiene entrenador, su entrenador; a quien va por su cuenta, su primer
-   entreno; al coach, nada (sus primeros pasos lo esperan en su panel). Lo contestado se cambia en Mi perfil.
+   entreno; al coach, nada (su panel se explica solo la primera vez, ver `lib/recorridos.js`). Lo contestado se cambia en Mi perfil.
 
    Entra igual que la celebración al terminar un entreno (`CelebracionLibre`, los mismos movimientos de `lib/celebracion`): el punto azul llena la pantalla.
    Luego, uno tras otro: una línea blanca que se dibuja de derecha a izquierda y llega al logo (como la ruta de una carrera), el logo que salta con su
@@ -66,7 +66,7 @@ function VersionWeb({ frase }) {
 export default function Bienvenida({ nombre, genero = null, esCoach = false, versionWeb = null, coach = null, pastillas = [], via = 'usuario', usuario = '', ocupado = false, onIr, onCambiar, onAtras, compu = false }) {
   useBarraDeEstadoClara(true);
   const conGenero = !esCoach && (genero === 'm' || genero === 'h');
-  const linea = esCoach ? 'Tu app está lista. Tus primeros pasos te esperan en tu panel.' : coach ? `${coach.nombre.split(' ')[0]} ya te ve en su lista.` : 'Tu app está lista para tus entrenos.';
+  const linea = esCoach ? 'Tu app está lista para empezar.' : coach ? `${coach.nombre.split(' ')[0]} ya te ve en su lista.` : 'Tu app está lista para tus entrenos.';
   const como = via === 'apple' ? 'con Apple' : via === 'google' ? 'con Google' : 'con tu usuario';
 
   return (

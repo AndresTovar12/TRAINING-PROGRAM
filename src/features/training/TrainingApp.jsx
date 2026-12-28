@@ -51,17 +51,16 @@ import { Cuadrito, FranjaDeSalud } from '@/features/training/home/Cuadros';
 import Saludo from '@/features/training/home/Saludo';
 import TeEstaArmando from '@/features/training/home/TeEstaArmando';
 import TarjetaTuPlan from '@/features/training/home/TarjetaTuPlan';
-import RecorridoDelHome from '@/features/training/home/RecorridoDelHome';
 import { useEntrenosRecientes } from '@/features/libre/useEntrenoLibre';
 import { resumenDeLaSemana as semanaDeEntrenosLibres } from '@/lib/semanaLibre';
 import { hoyLocal } from '@/lib/metricas/forma';
 import { abrePerfil } from '@/lib/abrePerfil';
-import {
-  CLAVE_RECORRIDO_VISTO, ponRecorridoDisponible, tomaElPedido, useRecorridoPendiente,
-} from '@/lib/recorridoDelHome';
+import { ponCorriendo, ponFaltas, usePedido } from '@/lib/recorridosEstado';
+import { useRecorridoDePantalla } from '@/lib/useRecorridoDePantalla';
 import { Boton, Grupo, Fila, IconoDeFila, TarjetaHeroe, Deslizador, EntradaNumero, Pastilla, BarraLateral } from '@/components/ui';
 
 const Explorar = lazy(() => import('@/features/explorar/Explorar'));
+const HojaElegirPlan = lazy(() => import('@/features/modo/HojaElegirPlan'));
 const EntradaPendiente = lazy(() => import('@/features/tienda/EntradaPendiente'));
 import {
   autorDe, autoresDe, entradasDeHoy, escribeRegistro, etiquetaDePrograma, nombreCorto, registrosDe,
@@ -108,6 +107,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useMensajes } from '@/contexts/MensajesContext';
 import { NumeroRojo } from '@/features/mensajes/piezas';
 import MensajesDelAtleta from '@/features/mensajes/MensajesDelAtleta';
+import { useModo } from '@/contexts/ModoContext';
 import { usePalabras } from '@/contexts/PalabrasContext';
 import { esArranque, guardaLugar, leeLugar } from '@/lib/lugar';
 import { useLugar, useScrollLugar } from '@/lib/useLugar';
@@ -1681,6 +1681,7 @@ const HomeView = ({
               (Andrés, 1 oct 2026). Sin equipo, la de un programa. */}
           {hayEquipo && <FiltroDeAutor autores={autores} filtro={filtro} onFiltro={onFiltro} />}
           {/* `cargaDestino`: hacia la PRIMERA tarjeta azul se encoge la pantalla de carga al abrir la app (`lib/cargaDeArranque.js`). */}
+          <div data-recorrido="plan" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {enPausa && <HoyEnPausa cargaDestino texto={textoDeDonde} onReanudar={soloLectura ? undefined : onReanudar} cuando={cuando} />}
           {pausadosAparte.map(({ programa, texto }, i) => (
             <HoyEnPausa
@@ -1704,6 +1705,7 @@ const HomeView = ({
               cuando={cuando}
             />
           ) : descanso}
+          </div>
           {/* El Apple Watch (fase 5): volver a conectarlo en este iPhone, o la invitación de la primera semana. Quien mira la app de otra persona no la ve.
               Y si empezó un entreno en el reloj sin el iPhone (parte 3.6), que sigue ahí: «Entreno en curso en tu reloj». */}
           {!soloLectura && <EntrenoEnElReloj />}
@@ -1713,14 +1715,14 @@ const HomeView = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
           {/* LOS ATAJOS (30 oct 2026, la «C» que eligió Andrés): Salud en una franja y los demás en cuadritos con la palabra adentro, sin datos.
               Cada uno abre lo mismo que su cuadro de antes. */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div data-recorrido="atajos" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {/* Salud (ahí también se conecta el reloj): dolor del día o lo que midió el reloj. */}
             <FranjaDeSalud dolor={wellness[today()]?.soreness ?? null} reloj={reloj} salud={salud} onAbrir={() => onAbrirHoja('wellness')} />
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10 }}>
               {/* La puerta al programa completo. */}
               {faseDeHoy && (
                 <Cuadrito
-                  tono="cielo" Icono={Layers} texto="Programa" onClick={onVerPrograma}
+                  tono="cielo" Icono={Layers} texto="Programa" recorrido="programa" onClick={onVerPrograma}
                   etiquetaAccesible={`${etiquetaDeFase}: ${tituloFoto || planMeta?.title || t('Mi plan')}. Ver el programa`}
                 />
               )}
@@ -1873,20 +1875,24 @@ const OneRMView = ({ oneRMs, ponRM, enHoja = false }) => {
   // misma unidad. Solo cambia la etiqueta. Los 1RM GUARDADOS sí se convierten,
   // porque de ellos salen los pesos recomendados de todo el plan.
   const result = useMemo(() => calc1RM(calc.weight, calc.reps), [calc]);
+  const recorrido = useRecorridoDePantalla(['rm'], { enVentana: true });
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18, fontFamily: FONT, ...(enHoja ? null : { padding: '20px 18px 100px' }) }}>
       {/* En la hoja, el título «1RM» ya lo dice la cabecera: no se repite. */}
       {!enHoja && <h1 style={{ fontSize: 32, fontWeight: 800, color: T.text, margin: 0, letterSpacing: -0.8 }}>1RM</h1>}
 
+      <div data-recorrido="calculadora">
       <Grupo titulo="Calculadora" pie="Peso que usaste y repeticiones cerca del fallo.">
         <Fila texto="Peso" derecha={<EntradaNumero etiqueta="Peso usado" unidad={u} valor={calc.weight} onCambio={v => setCalc(c => ({ ...c, weight: v }))} ancho={110} />} />
         <Fila texto="Repeticiones" derecha={<EntradaNumero etiqueta="Repeticiones" unidad="reps" valor={calc.reps} onCambio={v => setCalc(c => ({ ...c, reps: v }))} ancho={110} />} />
       </Grupo>
+      </div>
       {result && (
         <TarjetaHeroe etiqueta="1RM estimado" titulo={`${result.avg} ${u}`} detalle={`Brzycki ${result.brzycki} ${u} · Epley ${result.epley} ${u}`} />
       )}
 
+      <div data-recorrido="guardados">
       <Grupo titulo="Tus 1RM guardados" pie="El plan usa estos para calcular tus cargas. Recalíbralos al empezar cada fase.">
         {ONE_RM_LIFTS.map(lift => (
           <Fila
@@ -1901,6 +1907,8 @@ const OneRMView = ({ oneRMs, ponRM, enHoja = false }) => {
           />
         ))}
       </Grupo>
+      </div>
+      {recorrido.elemento}
     </div>
   );
 };
@@ -1972,7 +1980,7 @@ const BottomNav = ({ active, onChange, conExplorar = true, onRegistrar = null })
         const isActive = active === item.id;
         return (
           /* Reestructura visual (15 oct 2026), como la barra de las capturas de Andrés: ícono y nombre, la elegida en azul, sin píldora detrás. */
-          <button key={item.id} type="button" onClick={() => onChange(item.id)} aria-current={isActive ? 'page' : undefined} data-recorrido={item.id === 'explore' ? 'explorar' : undefined} className="kp-press" style={{
+          <button key={item.id} type="button" onClick={() => onChange(item.id)} aria-current={isActive ? 'page' : undefined} data-recorrido={`nav-${item.id}`} className="kp-press" style={{
             background: 'transparent', border: 'none', cursor: 'pointer',
             padding: esCompu ? '4px 14px' : '4px 8px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
             color: isActive ? KP.blue : KP.ink3, fontFamily: FONT,
@@ -2004,7 +2012,7 @@ const BarraLateralDelAtleta = ({ active, onChange, conExplorar = true, onRegistr
   const secciones = [
     { id: 'home', texto: 'Home', Icono: HomeIcon },
     { id: 'plan', texto: salud ? 'Sesión' : 'Entrenar', Icono: Dumbbell },
-    ...(onRegistrar ? [{ id: 'punto', texto: 'Registrar', Icono: CircleDot }] : []),
+    ...(onRegistrar ? [{ id: 'punto', texto: 'Registrar', Icono: CircleDot, recorrido: 'registrar' }] : []),
     { id: 'messages', texto: 'Mensajes', Icono: MessageCircle, aviso: sinLeer },
     ...(conExplorar ? [{ id: 'explore', texto: 'Explorar', Icono: Compass }] : []),
   ];
@@ -2048,7 +2056,7 @@ const PlanLoadingState = () => {
      4. los atajos de siempre: la franja de Salud y los cuadritos Libre · 1RM · Demos (solo si hay) · Stickers;
      5. «Tus entrenos», solo cuando ya hay alguno;  6. lo que ya existía y queda abajo: las bibliotecas de clases compradas y los avisos de compra.
    Se quitaron «Empieza aquí», la tarjeta azul «Entrena hoy, aunque no tengas plan», la tarjeta de Explorar (ahora es «Buscar un plan») y los cuadros de Salud, Demo workout y 1RM.
-   Quien compró una biblioteca de clases no espera un plan: a ellos «Tu plan» no se les enseña. La primera vez, encima, el recorrido (`RecorridoDelHome`): se guarda en la cuenta que ya lo vio.
+   Quien compró una biblioteca de clases no espera un plan: a ellos «Tu plan» no se les enseña. El recorrido del Inicio lo pone `TrainingApp`, con plan o sin él.
    Lo que ve un coach al mirar la app de su atleta (`soloLectura`) no cambia: `NoPlanSoloLectura`. */
 const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
@@ -2058,7 +2066,9 @@ const HomeSinPlan = ({ onAbrirHoja, alIrAExplorar, recargaEntrenos = 0, wellness
   const { perfil, userId } = usePerfilDeLaVista();
   const unidadPeso = perfil?.unidad_peso || 'kg';
   const sinEntrenador = !coach && programas.length === 0; // sin entrenador y sin ningún plan: a ellos se les empuja hacia Explorar
-  const conCoach = !!coach || !!perfil?.coach_id;
+  const { conModos } = useModo(); // un profesional en modo atleta (27 dic 2026): el plan se lo elige él
+  const conCoach = !conModos && (!!coach || !!perfil?.coach_id);
+  const [eligiendo, setEligiendo] = useState(false);
   useDiaDeHoy(); // con la app abierta pasa la medianoche: la tira se vuelve a contar
   const diaDeHoy = hoyLocal();
   // La tira de la semana: cada día con un entreno libre lleva su palomita. Hoy va marcado; los días no se tocan.
@@ -2068,30 +2078,14 @@ const HomeSinPlan = ({ onAbrirHoja, alIrAExplorar, recargaEntrenos = 0, wellness
   const dias = useMemo(() => DIAS_CORTOS.map((key, i) => ({ key, isToday: semana.dias[i].esHoy, hasSession: false, sesiones: 0, hecho: semana.dias[i].entreno, inerte: true })), [semana]);
   const mejorRM = useMemo(() => maximoParaHome(oneRMs, fechasRM, LEVANTAMIENTOS), [oneRMs, fechasRM]);
 
-  /* EL RECORRIDO: sale solo la primera vez (cuando ya se sabe, con la base, si lo vio) y cuando Mi perfil lo pide («Ver el recorrido»). Saltarlo o terminarlo cuenta como visto. */
-  const { loaded, confirmado } = useAppState();
-  const [visto, setVisto] = useStorage(CLAVE_RECORRIDO_VISTO, false);
-  const [recorrido, setRecorrido] = useState(0); // 0 = cerrado; cada vez que se abre cambia, para empezar siempre en el paso 1
-  const intentado = useRef(false);
-  const sinVer = loaded && confirmado && !visto;
-  useEffect(() => {
-    if (!sinVer || intentado.current) return undefined;
-    intentado.current = true;
-    const espera = setTimeout(() => setRecorrido((n) => n + 1), 500); // que la pantalla termine de acomodarse
-    return () => { clearTimeout(espera); intentado.current = false; };
-  }, [sinVer]);
-  const pedido = useRecorridoPendiente();
-  useEffect(() => { if (pedido) { tomaElPedido(); setRecorrido((n) => n + 1); } }, [pedido]);
-  const cierraRecorrido = useCallback((yaLoVio) => { setRecorrido(0); if (yaLoVio) setVisto(true); }, [setVisto]);
-
   return (
     <div style={{ background: UI.fondo, minHeight: '100svh' }}>
       <Saludo nombre={perfil?.full_name || perfil?.username} />
       <div style={{ padding: '16px 18px 120px', maxWidth: 560, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div data-recorrido="semana"><TiraDeSemana dias={dias} elegido={dias.findIndex((d) => d.isToday)} /></div>
+        <TiraDeSemana dias={dias} elegido={dias.findIndex((d) => d.isToday)} />
         {bibliotecas.length === 0 && (
           <div data-recorrido="plan">
-            <TarjetaTuPlan conCoach={conCoach} coach={coach} alBuscar={alIrAExplorar} alPonerCodigo={() => abrePerfil('equipo')} />
+            <TarjetaTuPlan conCoach={conCoach} coach={coach} alBuscar={alIrAExplorar} alPonerCodigo={() => abrePerfil('equipo')} alElegir={conModos ? () => setEligiendo(true) : null} />
           </div>
         )}
         {/* Los atajos, los mismos del Home con plan: Salud en una franja y los demás en cuadritos con la palabra adentro. */}
@@ -2117,9 +2111,7 @@ const HomeSinPlan = ({ onAbrirHoja, alIrAExplorar, recargaEntrenos = 0, wellness
         {bibliotecas.map((b) => <TarjetaDeBiblioteca key={b.id} biblioteca={b} onAbrir={() => onAbrirHoja(`biblioteca:${b.id}`)} />)}
         <AvisosDeCompra porAtender={comprasPorAtender} fallo={comprasFallo} reintenta={reintentaCompras} />
       </div>
-      {recorrido > 0 && (
-        <RecorridoDelHome key={recorrido} conCoach={conCoach} nombreCoach={nombreCorto(coach?.full_name || coach?.username)} alCerrar={cierraRecorrido} />
-      )}
+      {eligiendo && <Suspense fallback={null}><HojaElegirPlan alCerrar={() => setEligiendo(false)} alExplorar={alIrAExplorar} /></Suspense>}
     </div>
   );
 };
@@ -2184,7 +2176,11 @@ const EntrenarSinPlan = ({ alIrAHome, alIrAExplorar }) => {
   );
 };
 
-export default function TrainingApp() {
+/** Lo que tapan el saludo con la foto y la barra de abajo, para acomodar entre ellos lo que señala el recorrido. */
+const FRANJA_DEL_HOME = { arriba: 84, abajo: 76 };
+
+/** `destino` (un profesional que entra a modo atleta desde su panel o desde una notificación): `{ tab, vez }`, la pestaña a la que llega. */
+export default function TrainingApp({ destino = null } = {}) {
   const {
     phases: PLAN, hasPlan, planLoading, planDeLaBase, kind, estructura, programas, bibliotecas, demoActiva, cierraDemo, programaActivo, elegirPrograma, claveDe,
   } = usePlan();
@@ -2455,6 +2451,13 @@ export default function TrainingApp() {
       else { elegirPrograma(null); setView({ level: 'week' }); }
     }
   };
+  // Entró a modo atleta con un lugar al que ir (Inicio, al tocar la notificación de un plan o «Ir a modo atleta»).
+  const llegoA = useRef(null);
+  useEffect(() => {
+    if (!destino?.tab || llegoA.current === destino.vez) return;
+    llegoA.current = destino.vez;
+    vasA(destino.tab);
+  });
 
   // Lo que toca HOY, de todos juntos (el programa del coach, lo que otros le pegaron
   // y los programas aparte), ya con el filtro puesto.
@@ -2508,14 +2511,35 @@ export default function TrainingApp() {
     !planLoading && (tab !== 'plan' || (!!view.week && diaVisto != null)),
   );
 
-  /* EL RECORRIDO (2 nov 2026): Mi perfil ofrece «Ver el recorrido» solo si hay un Home sin plan donde enseñarlo (`lib/recorridoDelHome.js`); al pedirlo, la app va a Home y ahí empieza. */
-  const homeSinPlan = !hasPlan && !hayEquipo && !planLoading && puedeRegistrar && !soloLectura;
-  const recorridoPedido = useRecorridoPendiente();
+  /* LOS RECORRIDOS DEL ATLETA (27 dic 2026, docs/recorridos.md). El Inicio lleva dos: «Inicio», con plan o sin él, y «Tu primer plan», que espera a la siguiente vez que se abra.
+     Los demás viven en su pantalla; aquí solo se llega a ella cuando se piden en Mi perfil → Recorridos. */
+  const sinPlanEnHome = !hasPlan && !hayEquipo;
+  const inicioListo = tab === 'home' && !planLoading && planDeLaBase && !soloLectura && !!user?.id && !demoActiva;
+  const recorrido = useRecorridoDePantalla(sinPlanEnHome ? ['inicio-atleta'] : ['inicio-atleta', 'primer-plan'], {
+    activo: inicioListo, contexto: { conPlan: !sinPlanEnHome }, franja: FRANJA_DEL_HOME,
+  });
+  const porEmpezar = entradasHoy.find((e) => !e.hecha) ?? null;
+  const abreEntrada = (e, fecha) => {
+    preparaAudio();
+    pideAbrirEntreno(e.id); // «Empezar» de esa sesión abre su entreno (si la llave coincide; si no, solo queda el día abierto)
+    setTab('plan');
+    // El día en que está, no el que le tocaba según el plan: pudo cambiarla de día.
+    setView((v) => ({ ...(fecha ? vistaEnFecha(fecha) : vistaDelPlan()), dia: weekdayToday(fecha ?? hoy), foco: `${e.programa.id}-${e.id}`, salto: (v.salto ?? 0) + 1 }));
+  };
+  const nadaHoy = !porEmpezar;
+  useEffect(() => { ponFaltas({ 'primer-plan': nadaHoy, 'primer-entreno': nadaHoy }); }, [nadaHoy]);
+  const entrenando = !!elEntrenoEnCurso(programas, store);
+  useEffect(() => { if (!soloLectura) ponCorriendo('plan', entrenando); }, [entrenando, soloLectura]);
+  const pedido = usePedido();
+  const pedidoVisto = useRef(null);
   useEffect(() => {
-    ponRecorridoDisponible(homeSinPlan);
-    return () => ponRecorridoDisponible(false);
-  }, [homeSinPlan]);
-  useEffect(() => { if (recorridoPedido && homeSinPlan && tab !== 'home') vasA('home'); });
+    if (!pedido || pedidoVisto.current === pedido.vez) return;
+    pedidoVisto.current = pedido.vez;
+    if (pedido.id === 'inicio-atleta' || pedido.id === 'primer-plan') { setHoja(null); vasA('home'); }
+    else if (pedido.id === 'rm') { vasA('home'); setHoja('oneRM'); }
+    else if (pedido.id === 'primera-carrera' && puedeRegistrar) setRegistrando(true);
+    else if (pedido.id === 'primer-entreno' && porEmpezar) abreEntrada(porEmpezar);
+  });
 
   let content;
   if (planLoading && (tab === 'home' || tab === 'plan')) {
@@ -2551,15 +2575,7 @@ export default function TrainingApp() {
         setTab('plan');
         setView((v) => ({ ...(fecha ? vistaEnFecha(fecha) : vistaDelPlan()), dia: weekdayToday(fecha ?? hoy), foco: `${e.programa.id}-${e.id}`, salto: (v.salto ?? 0) + 1 }));
       }}
-      onAbrirEntrada={(e, fecha) => {
-        preparaAudio();
-        pideAbrirEntreno(e.id); // «Empezar» de esa sesión abre su entreno (si la llave coincide; si no, solo queda el día abierto)
-        setTab('plan');
-        setView((v) => ({
-          // El día en que está, no el que le tocaba según el plan: pudo cambiarla de día.
-          ...(fecha ? vistaEnFecha(fecha) : vistaDelPlan()), dia: weekdayToday(fecha ?? hoy), foco: `${e.programa.id}-${e.id}`, salto: (v.salto ?? 0) + 1,
-        }));
-      }} />;
+      onAbrirEntrada={abreEntrada} />;
   } else if (tab === 'plan') {
     // «Tus entrenos» ya NO va aquí (3 dic 2026): vive en Home, con «Ver todos» y los stickers. En Entrenar salía repetido (se agregó el 29 oct, fase 7).
     /* Una sola pantalla: el DÍA. Las fases y las semanas ya no son pantallas
@@ -2660,7 +2676,7 @@ export default function TrainingApp() {
       {/* El plan de hoy y de los 2 días siguientes, al Apple Watch (parte 3.1). Solo el de quien entró: nunca el de un atleta que su coach está mirando. */}
       {!miraAjeno && !soloLectura && user?.id && <PlanAlReloj oneRMs={oneRMs} unidad={miPerfil?.unidad_peso || 'kg'} />}
       {/* Compró y cerró sin elegir cuándo empieza (26 nov 2026): «¿Cuándo empiezas?» sale al abrir su plan. */}
-      {!miraAjeno && !soloLectura && user?.id && miPerfil?.role === 'user' && <Suspense fallback={null}><EntradaPendiente userId={user.id} alElegir={() => window.location.reload()} /></Suspense>}
+      {!miraAjeno && !soloLectura && user?.id && miPerfil && <Suspense fallback={null}><EntradaPendiente userId={user.id} alElegir={() => window.location.reload()} /></Suspense>}
       {/* Bienestar y 1RM ya no son pestañas: se abren como hoja encima, con su flecha para volver. */}
       {/* Mientras se hace un demo workout, un aviso para salir de la demo (12 oct 2026): sin él, la app se vería como la de alguien con un solo workout y no habría cómo volver. */}
       {demoActiva && (
@@ -2688,6 +2704,7 @@ export default function TrainingApp() {
           <OneRMView oneRMs={oneRMs} ponRM={ponRM} enHoja />
         </HojaFlotante>
       )}
+      {recorrido.elemento}
       {programaAbierto && <TuPrograma abierto={base?.id} hoy={hoy} alCerrar={cierraPrograma} alIr={irALaSesion} />}
     </div>
     </CambiarDeDiaProvider>

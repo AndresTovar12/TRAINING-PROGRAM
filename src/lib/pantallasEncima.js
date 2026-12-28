@@ -16,3 +16,5 @@ export function abrePantalla() {
 const suscribe = (f) => { quienes.add(f); return () => quienes.delete(f); };
 /** ¿Hay alguna pantalla completa abierta? */
 export const useHayPantallaEncima = () => useSyncExternalStore(suscribe, () => abiertas > 0, () => false);
+/** Lo mismo, para preguntarlo fuera de una pantalla (un temporizador). */
+export const hayPantallasEncima = () => abiertas > 0;

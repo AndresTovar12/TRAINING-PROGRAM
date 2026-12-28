@@ -68,8 +68,8 @@ import { Fijo } from '@/components/PantallaCompleta';
  *     `tu-reloj` es el Apple Watch (4 casos, ver `TuReloj.jsx`). El «Conectando» avanza solo cuando termina cada llamada real (ver `ConectaReloj`). En la web `reloj` solo cuenta.
  *   · LAS PREGUNTAS DE DOS RESPUESTAS (entrenador, equipo, ejercicios) VAN COMO LA CONFIGURACIÓN DEL IPHONE: un dibujo arriba, la pregunta al centro y las
  *     respuestas abajo, al alcance del pulgar. Un toque guarda y sigue.
- *   · AL FINAL, LA BIENVENIDA (`Bienvenida`): lo que sigue, no la lista de lo contestado. Sin recorrido: el coach empieza en «Primeros pasos» y el atleta
- *     en su Home sin plan (y, la primera vez, el recorrido; desde el 2 nov 2026 «Empieza aquí» ya no existe).
+ *   · AL FINAL, LA BIENVENIDA (`Bienvenida`): lo que sigue, no la lista de lo contestado. El coach empieza en su panel y el atleta
+ *     en su Home; la primera vez, cada pantalla lleva su recorrido (`lib/recorridos.js`).
  *   · LO QUE ENTRENA ORDENA, NUNCA QUITA, y NINGUNA RESPUESTA ES UNA PUERTA: todo se cambia en Mi perfil.
  *
  * El camino de cada quien (ver `docs/inicio.md`):

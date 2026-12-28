@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, Loader2 } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
 import { usePalabras } from '@/contexts/PalabrasContext';
 import { planDe, getAthleteState } from '@/lib/api';
 import { dondeVa, estructuraDelPlan } from '@/lib/training-utils';
-import { esProgramaFantasma } from '@/lib/programas';
-import { diaTieneSesion, ponerWorkoutEnPlan, semanaActual } from '@/lib/asignar';
+import { diaTieneSesion, planUtil, ponerWorkoutEnPlan, rutinaConWorkout, semanaActual } from '@/lib/asignar';
 import NavegadorDelPlan from '@/components/NavegadorDelPlan';
+import DiasDeLaSemana from '@/features/misplanes/DiasDeLaSemana';
 import { T, FONT } from '@/lib/theme';
 import { botonBlanco, botonPrincipal } from '@/features/misplanes/estilos';
 
@@ -19,9 +20,13 @@ const NOMBRE_DIA = { Lun: 'lunes', Mar: 'martes', Mié: 'miércoles', Jue: 'juev
  * `clave`: de quién es el programa que se toca (`null` = el del coach principal; con id = el de un
  * profesional del equipo). `data`/`nombre`: el workout. `onListo(filaDelPlan)` avisa que ya se puso; `onSaltar`
  * (si viene) deja pasar a este atleta sin ponerle nada.
+ *
+ * Uno mismo sin plan (modo atleta, 27 dic 2026): se elige el día y se le arma una rutina semanal con ese workout.
  */
 export default function ElegirDiaDelAtleta({ atleta, clave = null, data, nombre, onListo, onSaltar }) {
   const { t } = usePalabras();
+  const { user } = useAuth();
+  const soyYo = !!user?.id && atleta.id === user.id;
   const [carga, setCarga] = useState({ listo: false, plan: null, estado: null });
   const [fi, setFi] = useState(null);
   const [semanaNum, setSemanaNum] = useState(null);
@@ -77,7 +82,35 @@ export default function ElegirDiaDelAtleta({ atleta, clave = null, data, nombre,
     );
   }
 
-  if (!plan || esProgramaFantasma(plan.data) || fases.length === 0) {
+  async function armar() {
+    if (!dia || poniendo) return;
+    setPoniendo(true);
+    setError('');
+    try {
+      onListo?.(await rutinaConWorkout({ atletaId: atleta.id, creadorId: user.id, dia, data, nombre }));
+    } catch (e) {
+      setError(e.message || 'No se pudo crear la rutina');
+      setPoniendo(false);
+    }
+  }
+
+  if (!planUtil(plan) && soyYo) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ fontSize: 14, fontWeight: 600, color: T.text2, lineHeight: 1.5 }}>{t('Como no tienes plan, se crea una rutina semanal con este día.')}</div>
+        <DiasDeLaSemana valor={dia} onCambio={setDia} />
+        {error && <div style={{ fontSize: 13, fontWeight: 700, color: T.danger }}>{error}</div>}
+        <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap', fontFamily: FONT }}>
+          {onSaltar && <button type="button" onClick={onSaltar} disabled={poniendo} style={botonBlanco(false, poniendo)}>Omitir</button>}
+          <button type="button" onClick={armar} disabled={!dia || poniendo} style={botonPrincipal(!dia || poniendo)}>
+            {poniendo ? <Loader2 size={16} className="spin" /> : <Check size={16} />} Crear la rutina
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!planUtil(plan)) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ fontSize: 14, fontWeight: 600, color: T.text2, lineHeight: 1.5 }}>

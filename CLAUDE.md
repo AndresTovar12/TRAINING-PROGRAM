@@ -54,6 +54,12 @@ Andrés las llama «TL Completa» y «Training Lab». Usa **esas mismas palabras
 - Todo respeta el «Acceso con inteligencia artificial» del atleta y la Regla de lectura. El recorrido del GPS (los puntos del mapa) no sale: solo se dice que lo hay.
 - El conector no usa palabras de medicina: lo vigila `scripts/prueba-conector-palabras.mjs`.
 
+## Regla de los recorridos (27 dic 2026, para siempre)
+
+**Toda pantalla nueva importante lleva su recorrido y aparece en «Recorridos»** (Mi perfil). Se agrega en `src/lib/recorridos.js` y se marcan sus botones con `data-recorrido`. Cómo hacerlo y qué reglas cumple: `docs/recorridos.md`. Los textos los decide Andrés.
+
+Un profesional también entrena con su cuenta (modo atleta): quien cuente atletas usa `esAtletaDe`, nunca `role !== 'admin'` suelto (`docs/modo-atleta.md`).
+
 ## Regla del servidor compartido (las dos apps usan el MISMO Supabase)
 
 Training Lab (la pública) puede ir semanas atrás de TL Completa, con atletas reales usándola. Por eso, desde el 17 dic 2026:

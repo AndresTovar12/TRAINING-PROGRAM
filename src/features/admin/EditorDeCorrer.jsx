@@ -788,7 +788,7 @@ export default function EditorDeCorrer({ tramos: tramosGuardados = [], onTramos,
       </section>
     )}
     {/* La bandeja gris: solo las piezas del entreno. */}
-    <div className="tl-corre" style={{ marginTop: conResumen ? 16 : 14, fontFamily: FONT }}>
+    <div className="tl-corre" data-recorrido="partes" style={{ marginTop: conResumen ? 16 : 14, fontFamily: FONT }}>
       {vacio ? (!soloLectura && panel(false)) : dosColumnas ? (
         // Sin cajas dentro de cajas: la lista y la pieza van directo sobre la tarjeta de la sesión, separadas por una línea.
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 260px) minmax(0, 1fr)', alignItems: 'stretch' }}>

@@ -5,7 +5,7 @@ import {
   cursorAlDia, reparaCursor, estructuraDelPlan,
 } from '@/lib/training-utils';
 import { esProgramaFantasma } from '@/lib/programas';
-import { diasDeWorkout } from '@/lib/misPlanesDatos';
+import { diasDeWorkout, planDeRutina } from '@/lib/misPlanesDatos';
 
 /* DARLE A UN ATLETA LO QUE SE GUARDÓ EN «MIS PLANES».
 
@@ -21,9 +21,10 @@ const clone = (o) => structuredClone(o);
  * de un profesional (un fisio, alguien del equipo). Es la misma cuenta que hace la ficha del atleta
  * (`miClave`): quien atiende desde el equipo, o un fisio frente a un plan que hizo otra persona,
  * trabaja en SU programa; los coaches y el master, en el del coach.
+ * Él mismo (modo atleta, 27 dic 2026): su plan es el principal, nunca uno de equipo. Si no, su app lo escondería.
  */
 export function clavePrograma({ atleta, yo, esMaster, salud, programas }) {
-  if (esMaster) return null;
+  if (esMaster || atleta.id === yo) return null;
   const delCoach = (programas ?? []).find((p) => (p.profesional_id ?? null) === null) ?? null;
   const deEquipo = atleta.coach_id !== yo;
   const planAjeno = salud && !deEquipo && !!delCoach?.created_by && delCoach.created_by !== yo;
@@ -91,6 +92,18 @@ export const diaTieneSesion = (plan, faseIdx, semanaIdx, dia) => (
   (plan?.data?.phases?.[faseIdx]?.weekData?.[semanaIdx]?.days ?? []).some((d) => d.day === dia && d.cat !== 'off')
 );
 
+/**
+ * Un workout o una clase para quien no tiene plan: se le arma una rutina semanal con eso en el día elegido. Solo para uno mismo (modo atleta, 27 dic 2026): a los demás
+ * atletas sin plan se les sigue saltando.
+ */
+export async function rutinaConWorkout({ atletaId, creadorId, dia, data, nombre }) {
+  const { fila } = await asignarPlan({ atletaId, creadorId, nombre, plan: planDeRutina({ days: diasDeWorkout(data, dia, nombre) }) });
+  return fila;
+}
+
+/** ¿Hay en ese plan dónde poner un workout? */
+export const planUtil = (plan) => !!plan && !esProgramaFantasma(plan.data) && (plan.data?.phases ?? []).length > 0;
+
 /* ---------------------------- Varios a la vez --------------------------- */
 
 const mensajeDe = (e) => e?.message || 'No se pudo';
@@ -127,7 +140,7 @@ export async function asignarPlanAVarios({ atletas, yo, esMaster, salud, nombre,
 
 /**
  * Pone un workout en el día de la semana `dia` de la semana en que va HOY cada atleta. Quien no tiene
- * plan se salta ('sin-plan'). Devuelve un resultado por atleta: { atleta, estado, mensaje }.
+ * plan se salta ('sin-plan'), salvo uno mismo: se le crea una rutina (`rutinaConWorkout`). Devuelve un resultado por atleta: { atleta, estado, mensaje }.
  */
 export async function asignarWorkoutAVarios({ atletas, yo, esMaster, salud, dia, data, nombre, modo, alAvanzar }) {
   const resultados = [];
@@ -135,7 +148,10 @@ export async function asignarWorkoutAVarios({ atletas, yo, esMaster, salud, dia,
     const atleta = atletas[i];
     try {
       const { plan } = await programaDe({ atleta, yo, esMaster, salud });
-      if (!plan || esProgramaFantasma(plan.data) || !(plan.data?.phases ?? []).length) {
+      if (!planUtil(plan) && atleta.id === yo) {
+        await rutinaConWorkout({ atletaId: yo, creadorId: yo, dia, data, nombre });
+        resultados.push({ atleta, estado: 'ok' });
+      } else if (!planUtil(plan)) {
         resultados.push({ atleta, estado: 'sin-plan' });
       } else {
         const estado = await getAthleteState(atleta.id).catch(() => null);

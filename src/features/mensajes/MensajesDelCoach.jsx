@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Loader2, MessageCircle } from 'lucide-react';
-import { T, KP, FONT } from '@/lib/theme';
+import { T, KP, FONT, oficioCorto } from '@/lib/theme';
 import { useIsDesktop } from '@/lib/useViewport';
 import { useMensajes } from '@/contexts/MensajesContext';
 import Bandeja from '@/features/mensajes/Bandeja';
@@ -19,11 +19,12 @@ export default function MensajesDelCoach({ abrirAtleta = null, alAbrirlo }) {
   const { uid, filas, cargando, error } = useMensajes();
   const esCompu = useIsDesktop();
   const [abierta, setAbierta] = useState(null);
-  const suyas = useMemo(() => filas.filter((f) => !f.soy_atleta), [filas]);
+  const suyas = filas; // una sola bandeja por cuenta (27 dic 2026): también la del coach cuyo plan sigue en modo atleta
+  const etiquetaDe = (f) => (f.soy_atleta ? oficioCorto(f.otro_profesion) || 'Coach' : null);
   // Llegó desde «Mensaje» en la ficha de un atleta: se abre su conversación en cuanto está en la lista.
   useEffect(() => {
     if (!abrirAtleta) return;
-    const f = suyas.find((x) => x.atleta_id === abrirAtleta);
+    const f = suyas.find((x) => !x.soy_atleta && x.atleta_id === abrirAtleta);
     if (f) { setAbierta(llaveDe(f)); alAbrirlo?.(); } else if (!cargando) alAbrirlo?.();
   }, [abrirAtleta, suyas, cargando, alAbrirlo]);
   const fila = abierta ? suyas.find((f) => llaveDe(f) === abierta) : null;
@@ -34,7 +35,7 @@ export default function MensajesDelCoach({ abrirAtleta = null, alAbrirlo }) {
 
   const lista = (
     <Bandeja
-      filas={suyas} uid={uid} abierta={abierta} alAbrir={(f) => setAbierta(llaveDe(f))} conFiltros
+      filas={suyas} uid={uid} abierta={abierta} alAbrir={(f) => setAbierta(llaveDe(f))} conFiltros etiquetaDe={etiquetaDe}
       vacio="Cuando tengas atletas, aquí hablarás con ellos."
     />
   );

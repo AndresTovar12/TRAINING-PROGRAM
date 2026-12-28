@@ -47,7 +47,7 @@ export function Grupo({ titulo, accion, pie, children, estilo }) {
  *
  * Los hilos entre renglones los pone el CSS de hermanos (`+`): la primera no lleva y no hay que pasarle nada.
  */
-export function Fila({ texto, detalle, valor, valorTono = 'azul', izquierda, derecha, tono, onClick, deshabilitada = false, etiquetaAccesible }) {
+export function Fila({ texto, detalle, valor, valorTono = 'azul', izquierda, derecha, tono, onClick, deshabilitada = false, etiquetaAccesible, recorrido }) {
   const tocable = !!onClick && !deshabilitada;
   const Caja = tocable ? 'button' : 'div';
   const colorTexto = tono === 'peligro' ? KP.danger : tono === 'enlace' ? KP.blue : KP.ink;
@@ -57,6 +57,7 @@ export function Fila({ texto, detalle, valor, valorTono = 'azul', izquierda, der
       type={tocable ? 'button' : undefined}
       onClick={tocable ? onClick : undefined}
       aria-label={etiquetaAccesible}
+      data-recorrido={recorrido}
       className="ui-fila"
       style={{
         display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: UI.altoFila, padding: '10px 16px',
