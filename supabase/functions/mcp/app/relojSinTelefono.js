@@ -251,6 +251,10 @@ export function pasosParaElReloj(dia, { oneRMs = {}, unidad = 'kg', salud = fals
   });
 }
 
+/* Dónde puede vivir una sesión del plan, y nada más: `wr:sessions` (el programa principal), `@<profesional>`, `@<profesional>:sobre` (lo que pegó al programa del coach)
+   y `@compra:<id>` (un plan de la vitrina). Son las `clave` de `PlanContext`. Las dos últimas no se aceptaban: esos entrenos se quedaban en el iPhone (28 dic 2026). */
+const ES_ALMACEN_DE_SESIONES = /^wr:sessions(@([\w-]+(:sobre)?|compra:[\w-]+))?$/;
+
 /**
  * El id con que el reloj conoce una sesión de su plan: `almacén|llave`. Lo mismo va en cada estado que la página manda al reloj (`sesion`), para que el reloj
  * encuentre SU copia de la sesión si el iPhone se va y él tiene que seguir solo (11 dic 2026). La llave es la estable (en lo pegado no es la de posición).
@@ -265,7 +269,7 @@ const minutosDe = (x) => {
 
 /**
  * Una sesión del día, como la lee el reloj (`SesionDelReloj`). `s`: `{ almacen, llave, nombre, de, rol, color, minutos, dia, hecha, deporte }`:
- *   almacen  dónde vive (`wr:sessions`, o `wr:sessions@<profesional>`) · llave  su llave en ese almacén (la estable, en lo pegado)
+ *   almacen  dónde vive (`ES_ALMACEN_DE_SESIONES`) · llave  su llave en ese almacén (la estable, en lo pegado)
  *   de       el nombre corto de quien la puso («Carlos») · rol 'coach' | 'fisio' · color el de su programa · dia  el día que se entrena (`diaParaEntrenar`)
  */
 export function sesionParaElReloj(s, opciones = {}) {
@@ -424,7 +428,7 @@ export function leeResultado(crudo) {
   if (r.pasa === true) salida.pasa = true;
   if (r.modo === 'sesion') {
     const s = r.sesion;
-    if (!esObjeto(s) || typeof s.almacen !== 'string' || !/^wr:sessions(@[\w-]+)?$/.test(s.almacen) || typeof s.llave !== 'string' || !s.llave) return null;
+    if (!esObjeto(s) || typeof s.almacen !== 'string' || !ES_ALMACEN_DE_SESIONES.test(s.almacen) || typeof s.llave !== 'string' || !s.llave) return null;
     const e = esObjeto(s.entreno) ? s.entreno : {};
     salida.sesion = {
       almacen: s.almacen,
@@ -577,6 +581,15 @@ export function aplicaSesionDelReloj(store, r) {
      del teléfono se archivaba y salían dos entrenos. Es el mismo si el del reloj empezó mientras corría el de aquí. */
   const deAqui = esObjeto(antes.entreno) ? antes.entreno : {};
   const elMismo = !!s.delGuiado && numero(deAqui.inicio) !== null && s.entreno.inicio >= deAqui.inicio - 1000 && s.entreno.inicio <= (numero(deAqui.fin) ?? Infinity);
+  /* LLEGÓ TARDE (28 dic 2026): esperó en el iPhone y la sesión ya se hizo otra vez, o el plan volvió a empezar. Es una vez anterior: entra en su fecha a `anteriores` y
+     no toca la de ahora. Una palomita puesta a mano no cuenta como «otra vez»: ahí lo del reloj es lo bueno. */
+  const previas = Array.isArray(antes.anteriores) ? antes.anteriores : [];
+  const llegoTarde = !r.pasa && !elMismo && ((numero(deAqui.inicio) ?? -Infinity) >= r.fin || (!antes.completed && previas.some((a) => Date.parse(a?.completedAt) > r.fin)));
+  if (llegoTarde) {
+    const { completed: _, ...vez } = aplicaSesionDelReloj({}, r)[s.almacen][s.llave];
+    const anteriores = [...previas, vez].sort((a, b) => String(a?.completedAt ?? '').localeCompare(String(b?.completedAt ?? ''))).slice(-20);
+    return { ...store, [s.almacen]: { ...registros, [s.llave]: { ...antes, anteriores } } };
+  }
   const hechaAntes = !elMismo && !!(antes.completed || antes.completedAt);
   // Hecha antes: lo de esa vez se archiva (con su `delReloj`, si vino del reloj) y la sesión queda en blanco para la vez nueva.
   const base = hechaAntes ? archivaYLimpia(antes) : antes;
