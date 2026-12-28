@@ -130,7 +130,8 @@ export function calendarioDelPlan({ fases, kind = 'periodized', estructura = 'fa
           const registro = sesiones?.[id];
           const cuando = diasHecha(registro, desfaseMin);
           const deEstaSemana = cuando.find((d) => lunesDe(d) === lunes) ?? null;
-          const hecha = lunes === lunesDeHoy || semanal || (veces.get(pos) ?? 1) < 2 ? !!registro?.completed || cuando.length > 0 : !!deEstaSemana;
+          // De hoy en adelante, una vez anterior solo cuenta si fue esta misma semana: al volver a empezar el plan, lo de la vuelta pasada no marca la nueva.
+          const hecha = lunes === lunesDeHoy || semanal || (veces.get(pos) ?? 1) < 2 ? !!registro?.completed || (lunes < lunesDeHoy ? cuando.length > 0 : !!deEstaSemana) : !!deEstaSemana;
           // Lo anotado sin finalizar solo cuenta en la semana en que se hizo (la de hoy, o una rutina que se repite: la misma llave toda la semana).
           const series = !hecha && (lunes === lunesDeHoy || !semanal) ? avanceSinTerminar(day, registro) : null;
           const estado = hecha ? 'hecha' : series && dia < hoy ? 'sinTerminar' : series && dia === hoy ? 'enCurso' : enPausa ? 'pausa' : dia < hoy ? 'saltada' : dia === hoy ? 'hoy' : 'viene';

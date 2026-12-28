@@ -15,7 +15,9 @@ export function useProgramadoDeLaSesion({ dia, registro, sesionId }) {
   // Lo de ANTES de esta sesión, en el orden del plan (fase 7: al abrir un workout viejo, lo que levantó después no le quita su récord).
   const mejorAntes = (ejercicio) => {
     const todo = historialDePeso(plan?.phases ?? [], sesiones, ejercicio, plan?.kind);
-    const aqui = todo.findIndex((r) => r.id === llave);
+    // Una vez anterior (`#2`) tiene su propio lugar en la historia; si no anotó este ejercicio, cuenta desde la sesión.
+    const suya = todo.findIndex((r) => r.id === sesionId);
+    const aqui = suya >= 0 ? suya : todo.findIndex((r) => r.id === llave);
     const antes = (aqui >= 0 ? todo.slice(0, aqui) : todo.filter((r) => r.id !== llave)).map((r) => r.kilos);
     return antes.length ? Math.max(...antes) : null;
   };

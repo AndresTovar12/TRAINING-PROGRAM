@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { guardaCompra } from '@/lib/comprasApi';
+import { sesionesParaOtraVuelta } from '@/lib/vueltaNueva';
 import { useStorageOpcional } from '@/contexts/AppStateContext';
 import HojaFlotante from '@/components/HojaFlotante';
 import { Boton, Fila, Grupo } from '@/components/ui';
@@ -20,6 +21,7 @@ export default function HojaDePlan({ c, pagado = false, otroEnCurso, onCerrar, o
   const [empezar, setEmpezar] = useState(!!c.empezar);
   const guardado = !!c.guardada_en;
   const [, ponMarcador] = useStorageOpcional(`wr:cursor@compra:${c.compra_id}`, null);
+  const [, ponSesiones] = useStorageOpcional(`wr:sessions@compra:${c.compra_id}`, null);
   const coach = c.coach?.nombre ?? 'tu coach';
   const falta = faltaElegir(c);
 
@@ -27,11 +29,14 @@ export default function HojaDePlan({ c, pagado = false, otroEnCurso, onCerrar, o
     setBusy(true); setError('');
     try { await guardaCompra(c.compra_id, !guardado); await onCambio(); onCerrar(); } catch (e) { setError(e.message); setBusy(false); }
   }
-  /* Volver a empezar: el marcador del plan seguía en la semana donde se quedó (la última, si ya lo había terminado); se pone donde empieza esta vez. */
+  /* Volver a empezar: el marcador del plan seguía en la semana donde se quedó (la última, si ya lo había terminado); se pone donde empieza esta vez.
+     Y lo hecho en la vuelta pasada se archiva, para que esta empiece sin palomitas (`lib/vueltaNueva.js`). Quien apenas elige su primera fecha no archiva nada. */
   async function deNuevo() {
     const compras = await onCambio();
-    const inicio = compras?.find((x) => x.compra_id === c.compra_id)?.programa?.cursorInicial;
+    const compra = compras?.find((x) => x.compra_id === c.compra_id);
+    const inicio = compra?.programa?.cursorInicial;
     if (inicio) ponMarcador({ ...inicio, motivo: 'de-nuevo' });
+    if (!falta) ponSesiones((prev) => sesionesParaOtraVuelta(prev, { kind: compra?.programa?.data?.kind ?? c.kind, inicio: compra?.inicio }));
     onCerrar();
   }
 

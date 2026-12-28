@@ -570,8 +570,14 @@ const registrosDePeso = (plan, sessionsData, exName, kind = 'periodized') => {
     ? Object.keys(datos).map((k) => [k, LLAVE_SEMANAL.exec(k)]).filter(([, m]) => m)
     : [];
 
+  // Lo de una vez ANTERIOR de la misma sesión (`anteriores`: la hizo otra vez, o volvió a empezar el plan) también es historial. Va aparte: no tiene lugar en el orden del plan.
+  const deAntes = [];
   const lee = (id, orden, week, di, donde) => {
-    const sd = datos[id];
+    leeUna(datos[id], id, orden, week, di, donde, registros);
+    const previas = Array.isArray(datos[id]?.anteriores) ? datos[id].anteriores : [];
+    previas.forEach((sd, i) => leeUna(sd, `${id}#${i + 1}`, null, week, di, donde, deAntes));
+  };
+  const leeUna = (sd, id, orden, week, di, donde, lista) => {
     if (!sd?.exercises) return;
     const day = week.days[di];
     // Incluye las sesiones "repite la del lunes": lo anotado ahí también es progreso.
@@ -582,7 +588,7 @@ const registrosDePeso = (plan, sessionsData, exName, kind = 'periodized') => {
       const dato = sd.exercises[key];
       const kilos = parseFloat(dato?.weight);
       if (!dato?.weight || Number.isNaN(kilos)) continue;
-      registros.push({ id, orden, kilos, weight: dato.weight, vueltas: dato.vueltas ?? null, cuando: sd.completedAt || null, donde });
+      lista.push({ id, orden, kilos, weight: dato.weight, vueltas: dato.vueltas ?? null, cuando: sd.completedAt || null, donde });
     }
   };
 
@@ -623,6 +629,12 @@ const registrosDePeso = (plan, sessionsData, exName, kind = 'periodized') => {
     }
   }
   registros.sort((a, b) => (a.orden < b.orden ? -1 : a.orden > b.orden ? 1 : 0));
+  // Cada una de antes entra por su fecha: justo después de lo último que ya se había hecho entonces (sin fecha, al principio).
+  deAntes.sort((a, b) => String(a.cuando ?? '').localeCompare(String(b.cuando ?? ''))).forEach((r, i) => {
+    let lugar = 0;
+    if (r.cuando) registros.forEach((x, j) => { if (x.cuando && x.cuando <= r.cuando) lugar = j + 1; });
+    registros.splice(lugar || Math.min(i, registros.length), 0, r);
+  });
 
   /* El orden de una sesión en el tiempo. Una llave desconocida devuelve un
      valor que va DESPUÉS de todo: así "lo anterior a ella" es todo lo anotado,
@@ -648,7 +660,11 @@ const registrosDePeso = (plan, sessionsData, exName, kind = 'periodized') => {
 const findPreviousWeight = (plan, sessionsData, exName, { kind = 'periodized', actual } = {}) => {
   const { registros, ordenDe } = registrosDePeso(plan, sessionsData, exName, kind);
   const tope = actual == null ? null : ordenDe(actual);
-  const previos = tope === null ? registros : registros.filter((r) => r.orden < tope);
+  const deEstaVuelta = registros.filter((r) => r.orden !== null && (tope === null || r.orden < tope));
+  // Nada antes en esta vuelta: lo último de las veces anteriores (sin contar lo que hizo después de la sesión que se está viendo).
+  const hechaEl = actual == null ? null : sessionsData?.[actual]?.completedAt ?? null;
+  const previos = tope === null ? registros
+    : deEstaVuelta.length ? deEstaVuelta : registros.filter((r) => r.orden === null && !(hechaEl && r.cuando && r.cuando >= hechaEl));
   const ultimo = previos[previos.length - 1];
   // `vueltas`: lo anotado vuelta por vuelta esa vez, si el ejercicio cambiaba de una a otra (ver `porVuelta.js`).
   return ultimo ? { weight: ultimo.weight, vueltas: ultimo.vueltas } : null;

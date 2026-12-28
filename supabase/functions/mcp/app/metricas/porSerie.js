@@ -84,11 +84,12 @@ export function sesionesGuiadas(estado) {
   Object.entries(esObjeto(estado) ? estado : {}).forEach(([almacen, sesiones]) => {
     if (!/^wr:sessions(@|$)/.test(almacen) || !esObjeto(sesiones)) return;
     Object.entries(sesiones).forEach(([id, registro]) => {
+      if (!esObjeto(registro)) return;
       const tramo = tramoDeLaSesion(registro);
-      if (!tramo) return;
       // Los nombres de las sesiones traen la duración estimada («Lower Strength · ~75 min»): aquí no sirve, el tiempo real está en la sesión.
       const nombre = typeof registro.entreno?.nombre === 'string' ? registro.entreno.nombre.replace(/\s*·\s*~.*$/, '').trim() : '';
-      salida.push({ id, almacen, nombre: nombre || null, registro, ...tramo });
+      // En blanco (la va a hacer otra vez, o volvió a empezar el plan): no hay entreno de ahora, pero los de antes sí cuentan.
+      if (tramo) salida.push({ id, almacen, nombre: nombre || null, registro, ...tramo });
       // Las veces ANTERIORES que se hizo esta misma sesión (el atleta la repitió: ver `archivaLoHecho`): cada una es un entreno más.
       (Array.isArray(registro.anteriores) ? registro.anteriores : []).forEach((previo, i) => {
         const t = tramoDeLaSesion(previo);

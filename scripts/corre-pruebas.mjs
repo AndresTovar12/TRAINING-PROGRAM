@@ -16,6 +16,7 @@ const FUERA = {
   'prueba-reloj-webkit.mjs': NAVEGADOR,
   'prueba-sin-conexion-iphone.mjs': NAVEGADOR,
   'prueba-tarjeta-hoy.mjs': NAVEGADOR,
+  'prueba-volver-a-empezar-en-pantalla.mjs': NAVEGADOR,
 };
 
 const raiz = path.resolve(import.meta.dirname, '..');
