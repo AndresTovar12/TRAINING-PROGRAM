@@ -117,7 +117,8 @@ export function herramientasDeMiVitrina(server: McpServer, quien: Quien) {
 
   server.registerTool('ver_mi_vitrina', {
     title: 'Ver mi vitrina',
-    description: 'Los planes de Mi vitrina: su estado (borrador, publicado o retirado), qué es cada uno, para quién, cuántas personas lo tienen y su liga pública. "cobros_abiertos" dice si a esta persona ya le toca poner precio; si es false, los planes se publican gratis y los que ya tenían precio salen como «Fuera de la vitrina».',
+    description: 'Los planes de Mi vitrina: su estado (borrador, publicado o retirado), qué es cada uno, para quién, cuántas personas lo tienen y su liga pública. '
+      + (quien.cobros ? '"cobros_abiertos" dice si a esta persona ya le toca poner precio.' : 'Se publican gratis.'),
     inputSchema: { estado: z.enum(ESTADOS).optional().describe('Solo los borradores, los publicados o los retirados.') },
     annotations: SOLO_LEER,
   }, seguro(async ({ estado }: any) => {
@@ -143,13 +144,13 @@ export function herramientasDeMiVitrina(server: McpServer, quien: Quien) {
     description: [
       'Crea (o cambia) la ficha de un plan en Mi vitrina. Un plan NUEVO nace como BORRADOR y nadie lo ve: aquí no se publica nada (para eso, publicar_en_vitrina).',
       'Para uno nuevo manda "desde" (lo guardado en Mis planes que se publica: un programa, una rutina, un workout o una clase; búscalo con ver_mis_planes) o "biblioteca": true ("todas mis clases": da acceso a todas las clases de Mis planes, también las que agregues después).',
-      'Los planes se publican GRATIS y sin precio. Solo si ver_mi_vitrina dice "cobros_abiertos": true, uno nuevo lleva además "precio_mxn" y "cobro": un programa y una rutina, membresía mensual o pago único (mínimo $500); un workout o una clase suelta, pago único (mínimo $100); la biblioteca, membresía (mínimo $100).',
+      !quien.cobros ? 'Los planes se publican gratis.' : 'Uno nuevo lleva además "precio_mxn" y "cobro" (si ver_mi_vitrina dice "cobros_abiertos": true): un programa y una rutina, membresía mensual o pago único (mínimo $500); un workout o una clase suelta, pago único (mínimo $100); la biblioteca, membresía (mínimo $100).',
       'Un workout, una clase y la biblioteca no llevan chat ni técnica. El atleta ve a lo más un mes hacia adelante ("ventana_semanas" de 1 a 4; 4 si no se dice).',
       'La ficha dice para quién es: "nivel", "deportes", "edades" (rangos como "18-30" o "60+"), "sexo" y "equipo". Lo que no se manda queda vacío.',
       'Para cambiar uno que ya existe manda "plan" (su liga, su nombre o su id). Si ya está PUBLICADO, el cambio se ve al momento en su página: no se hace sin "confirmado": true ; sin eso devuelve lo que cambiaría.',
       'No puede subir la foto ni el video de presentación.',
     ].join(' '),
-    inputSchema: {
+    inputSchema: z.looseObject({ // suelto: una IA con las herramientas de antes todavía manda "precio_mxn", y se le contesta que es gratis
       plan: z.string().optional().describe('Para CAMBIAR uno que ya existe: su liga, su nombre o su id (ver_mi_vitrina). Sin esto, se crea uno nuevo.'),
       desde: z.string().optional().describe('Lo guardado en Mis planes que se publica (nombre o id).'),
       tipo_de_lo_guardado: FUENTE.optional().describe('Para distinguir dos cosas guardadas con el mismo nombre.'),
@@ -162,13 +163,15 @@ export function herramientasDeMiVitrina(server: McpServer, quien: Quien) {
       edades: z.array(z.string()).optional().describe('Rangos de edad: "15-18", "18-30", "60+"… Sin esto, todas las edades.'),
       sexo: z.enum(['todos', 'mujeres', 'hombres']).optional(),
       equipo: z.array(z.string()).optional().describe('El equipo (aparatos o lugar) que necesita el plan (ej.: "gym", "casa", "sin_equipo", "reformer", "bici", "cancha").'),
-      cobro: z.enum(['membresia', 'pago_unico']).optional().describe('Solo con "cobros_abiertos": true, en programa y rutina; lo demás se acomoda solo. "membresia" si no se dice.'),
-      precio_mxn: z.coerce.number().optional().describe('Solo con "cobros_abiertos": true. El precio en pesos (entero). Mínimo $500 en programas y rutinas, $100 en workouts, clases y biblioteca.'),
+      ...(!quien.cobros ? {} : {
+        cobro: z.enum(['membresia', 'pago_unico']).optional().describe('Solo con "cobros_abiertos": true, en programa y rutina; lo demás se acomoda solo. "membresia" si no se dice.'),
+        precio_mxn: z.coerce.number().optional().describe('Solo con "cobros_abiertos": true. El precio en pesos (entero). Mínimo $500 en programas y rutinas, $100 en workouts, clases y biblioteca.'),
+      }),
       ventana_semanas: z.coerce.number().optional().describe('Cuántas semanas hacia adelante ve el atleta, de 1 a 4 (4 = un mes, el máximo).'),
       chat: z.boolean().optional().describe('Si incluye chat con el profesional (solo programa y rutina).'),
       tecnica: z.boolean().optional().describe('Si incluye corrección de técnica por video (solo programa y rutina).'),
       confirmado: CONFIRMADO,
-    },
+    }),
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }, // cambia una ficha ya publicada (página pública)
   }, seguro(async (a: any) => {
     const [planes, cobros] = await Promise.all([misPlanesEnVenta(), conCobros()])
@@ -283,9 +286,8 @@ export function herramientasDeMiVitrina(server: McpServer, quien: Quien) {
   server.registerTool('publicar_en_vitrina', {
     title: 'Publicar un plan en la vitrina',
     description: [
-      'Publica un plan: lo vuelve PÚBLICO en su liga y en Explorar (cualquiera con la liga lo ve). Es gratis, salvo que ver_mi_vitrina diga "cobros_abiertos": true y su ficha tenga precio. Guarda una COPIA de lo que hoy tiene en Mis planes: si lo cambias allá después, no se mueve lo publicado hasta que vuelvas a publicar (también para "Publicar cambios" de uno ya publicado).',
+      `Publica un plan: lo vuelve PÚBLICO en su liga y en Explorar (cualquiera con la liga lo ve). ${quien.cobros ? 'Lleva el precio de su ficha, si tiene.' : 'Es gratis.'} Guarda una COPIA de lo que hoy tiene en Mis planes: si lo cambias allá después, no se mueve lo publicado hasta que vuelvas a publicar (también para "Publicar cambios" de uno ya publicado).`,
       'Sin "confirmado": true NO publica y devuelve lo que va a pasar (nombre, para quién, liga). Con confirmado: true publica.',
-      'Un plan que ya tenía precio no se publica mientras todo sea gratis: arma uno nuevo, sin precio.',
     ].join(' '),
     inputSchema: { plan: z.string().describe('Su liga, su nombre o su id (ver_mi_vitrina).'), confirmado: CONFIRMADO },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }, // cambia la página pública

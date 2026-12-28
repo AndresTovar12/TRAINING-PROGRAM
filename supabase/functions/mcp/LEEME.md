@@ -30,7 +30,7 @@ Vercel pasa esa dirección a esta función (ver `rewrites` en `vercel.json`).
 - `misvitrina.ts` — «Mi vitrina»: planes a la venta, con confirmación para lo que toca dinero o es público.
 - `mensajes.ts` — los mensajes con los atletas (mandar pide confirmación).
 - `entrenos.ts`, `metricas.ts` — lo que entrenó una persona: un día, una semana, un periodo, su progreso y Salud (solo lectura). Los números salen de las mismas funciones que la
-  pantalla Entrenos y métricas. Salud se puede apagar para una sola IA, al momento, con el secreto `CONECTOR_SIN_SALUD` (por ejemplo `chatgpt`; ver `config.ts`).
+  pantalla Entrenos y métricas. Salud está apagada solo para ChatGPT (OpenAI no la acepta todavía); se cambia al momento con el secreto `CONECTOR_SIN_SALUD` (`nadie` = prendida para todas; ver `config.ts`).
 - `plan.ts` — leer y escribir planes con la forma exacta de la app, y de quién
   es cada programa (ver «Equipo por atleta»).
 - `app/` — COPIAS de `src/lib` (misma cuenta de "qué me toca hoy" que la app, y

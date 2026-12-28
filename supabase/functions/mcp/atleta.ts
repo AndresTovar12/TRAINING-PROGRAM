@@ -402,7 +402,7 @@ export function herramientasDelAtleta(server: McpServer, quien: Quien) {
       parte: z.enum(quien.sinSalud ? ['ejercicios', 'semanas'] : ['ejercicios', 'semanas', 'salud']).optional().describe('Qué parte ver. Si no se dice, "ejercicios".'),
       periodo: z.enum([...new Set([...PERIODOS_DEL_PROGRESO, ...PERIODOS])] as [string, ...string[]]).optional().describe('De cuánto tiempo. Ejercicios: 4 semanas, 3 meses (si no se dice) o 6 meses. Semanas: 8 semanas (si no se dice), 12 semanas o 6 meses.'),
       medir: z.enum(MEDIDAS_DEL_PROGRESO).optional().describe('Con qué se mide cada ejercicio: el peso más alto (si no se dice) o el máximo estimado.'),
-      dias: z.coerce.number().optional().describe('Solo con parte "salud": cuántos días hacia atrás (30 si no se dice; máximo 180).'),
+      ...(quien.sinSalud ? {} : { dias: z.coerce.number().optional().describe('Solo con parte "salud": cuántos días hacia atrás (30 si no se dice; máximo 180).') }),
       de: DE,
     },
     annotations: SOLO_LEER,

@@ -41,6 +41,13 @@ export async function sinSalud(clienteId: string | null, lista = IAS_SIN_SALUD, 
     return true
   }
 }
+/** El pulso en reposo también viaja dentro de un entreno (con él se calculan sus zonas): a una IA con Salud apagada no le llega. */
+const DE_REPOSO = new Set(['pulso_en_reposo', 'reposo_de'])
+export function sinReposo(r: any) {
+  if (!r?.structuredContent) return r // un aviso o una pregunta: no trae datos del reloj
+  const text = JSON.stringify(r.structuredContent, (k, v) => (DE_REPOSO.has(k) ? undefined : v))
+  return { ...r, structuredContent: JSON.parse(text), content: [{ type: 'text' as const, text }] }
+}
 async function nombreDeLaIA(clienteId: string): Promise<string> {
   const { data, error } = await maestro().auth.admin.oauth.getClient(clienteId)
   if (error) throw new Error(error.message)
@@ -122,7 +129,7 @@ export function conCuidado(server: McpServer, quien: Quien) {
       const personas: Persona[] = []
       const r = await llamada.run(personas, () => fn(...args))
       if (!def?.annotations?.readOnlyHint) await anota(quien, nombre, String(def?.title ?? nombre), r, personas)
-      return conMarca(nombre, r)
+      return conMarca(nombre, quien.sinSalud ? sinReposo(r) : r)
     })
 }
 

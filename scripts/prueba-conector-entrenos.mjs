@@ -143,6 +143,10 @@ const sinSaludA = await conector({ id: 'a1', rol: 'atleta', coachId: 'c1', db, s
 revisa(!sinSalud.herramientas.has('ver_recuperacion_de_atleta') && !sinSaludA.herramientas.has('anotar_bienestar'), 'con Salud apagada no hay herramientas de Salud');
 for (const c of [sinSalud, sinSaludA]) revisa(!/hrv|pulso en reposo|bienestar/i.test(c.instrucciones + [...c.herramientas.values()].filter((h) => !/anotar_|ver_atleta/.test(h.def.title)).map((h) => h.def.description).join(' ').replace(/bienestar de los últimos días, sus 1RM/g, '')), 'con Salud apagada, algo la sigue ofreciendo');
 revisa(!(await pide(sinSalud, 'ver_metricas_de_atleta', { atleta: 'zz_atleta' })).recuperacion && !(await pide(sinSalud, 'ver_atleta', { atleta: 'zz_atleta' })).bienestar_reciente, 'con Salud apagada, algo la sigue diciendo');
+for (const [que, args] of [['ver_metricas_de_atleta', {}], ['ver_dia_de_atleta', { fecha: sumaDias(lunesDeLa(0), 0) }]]) {
+  const t = JSON.stringify(await pide(sinSalud, que, { atleta: 'zz_atleta', ...args }));
+  revisa(!/pulso_en_reposo|hrv|sueno|oxigeno|vo2/.test(t) && /pulso_medio/.test(t), `con Salud apagada, ${que} debe dar el pulso del entreno y nada de Salud`);
+}
 const { sinSalud: apagada } = await mcp('cuidado.ts');
 iguales([await apagada('x', ['chatgpt'], async () => 'ChatGPT'), await apagada('x', ['chatgpt'], async () => 'Claude'), await apagada('x', [], async () => 'ChatGPT'), await apagada(null, ['chatgpt']), await apagada('x', ['chatgpt'], async () => { throw new Error('sin red'); })], [true, false, false, false, true], 'el interruptor de Salud');
 

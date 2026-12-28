@@ -38,6 +38,18 @@ for (const [cual, quien] of Object.entries(cuentas)) {
 if (JSON.stringify(leido.coach) !== JSON.stringify(leido['coach con otro oficio'])) { fallas += 1; console.error('✗ un profesional con otro oficio no ve las mismas herramientas y palabras que un coach'); }
 if (leido.coach.herramientas.some(([n]) => n === 'dar_de_alta')) { fallas += 1; console.error('✗ regresó la herramienta dar_de_alta'); }
 
+/* 2b. LO QUE LEE CHATGPT (27 dic 2026): con Salud apagada nada de lo que lee la IA la menciona, y mientras todo es gratis nadie habla de precios. */
+const nada = async (cual, quien, tema, regla) => {
+  const c = await conector(quien);
+  const textos = [['instrucciones', c.instrucciones], ...[...c.herramientas].flatMap(([n, { def }]) => [[n, def.title], [n, def.description],
+    [`${n} (datos)`, def.inputSchema ? JSON.stringify(z.toJSONSchema(def.inputSchema, { io: 'input', unrepresentable: 'any' })) : '']])];
+  textos.forEach(([donde, t]) => { const m = sin(t).match(regla); if (m) { fallas += 1; console.error(`✗ ${cual} · ${donde}: habla de ${tema} («${sin(t).slice(Math.max(0, m.index - 60), m.index + 60)}»)`); } });
+};
+const DE_SALUD = /salud|sueno|\bhrv\b|oxigeno|en reposo|respiraciones|vo2|bienestar|recuperacion/;
+const DE_DINERO = /precio|cobro|membresia|pago unico|\$ ?\d|mxn/;
+for (const rol of ['coach', 'atleta']) await nada(`${rol} sin Salud`, { rol, sinSalud: true }, 'Salud', DE_SALUD);
+await nada('coach sin cobros', { rol: 'coach' }, 'dinero', DE_DINERO);
+
 /* 3. Los textos escritos en el código (avisos y campos de las respuestas), sin los comentarios. */
 const PERMITIDO = [/from\('diagnosticos_salud'\)/, /'fisio'/, /texto === 'fisio'/, /ultimoDiagnosticoDeSalud/, /alta_en/, /altaEn/]; // nombres internos: la tabla, su columna y cómo se busca «el de mi fisio». No los lee la IA.
 for (const archivo of readdirSync(carpeta).filter((n) => n.endsWith('.ts'))) {

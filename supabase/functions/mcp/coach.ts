@@ -437,7 +437,7 @@ export function herramientasDelCoach(server: McpServer, quien: Quien) {
 
   server.registerTool('ver_atleta', {
     title: 'Ver un atleta',
-    description: 'Todo de un atleta: su plan y en qué va, la sesión de HOY completa (ejercicio por ejercicio, con lo que ya anotó), sus últimas sesiones hechas con lo que anotó, su bienestar de los últimos días, sus 1RM, si aún no activa su cuenta, su link de invitación y, solo para el administrador, el último intento de conectar Apple Salud. Si el atleta tiene un equipo de profesionales (su coach y otros), da los programas de todos juntos, cada uno con de quién es, y quién está en su equipo; con "de", solo el de uno.',
+    description: 'Todo de un atleta: su plan y en qué va, la sesión de HOY completa (ejercicio por ejercicio, con lo que ya anotó), sus últimas sesiones hechas con lo que anotó, ' + (quien.sinSalud ? '' : 'su bienestar de los últimos días, ') + 'sus 1RM y, si aún no activa su cuenta, su link de invitación' + (quien.rol === 'master' && !quien.sinSalud ? '; también, el último intento de conectar Apple Salud' : '') + '. Si el atleta tiene un equipo de profesionales (su coach y otros), da los programas de todos juntos, cada uno con de quién es, y quién está en su equipo; con "de", solo el de uno.',
     inputSchema: { atleta: ATLETA, de: DE_LEER },
     annotations: SOLO_LEER,
   }, seguro(async ({ atleta, de }: any) => {

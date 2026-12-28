@@ -29,6 +29,8 @@ export interface Quien {
   clienteId: string | null
   /** A esta IA se le apagó Salud (`IAS_SIN_SALUD` en `config.ts`). */
   sinSalud?: boolean
+  /** ¿Le tocan los cobros? (`cobros_para_mi`). Si no, ninguna herramienta habla de precios. */
+  cobros?: boolean
   token: string
   /** Cliente de la base con el token de la persona: RLS de la persona. */
   db: SupabaseClient
@@ -79,6 +81,11 @@ export async function quienLlama(token: string): Promise<Quien> {
   const cliente = reclamos(token).client_id
   const clienteId = typeof cliente === 'string' ? cliente : null
 
+  const [saludApagada, cobros] = await Promise.all([
+    sinSalud(clienteId),
+    rol === 'atleta' ? false : db.rpc('cobros_para_mi').then((r: any) => !r.error && r.data === true, () => false),
+  ])
+
   return {
     id: perfil.id,
     usuario: perfil.username,
@@ -89,7 +96,8 @@ export async function quienLlama(token: string): Promise<Quien> {
     genero: perfil.genero ?? null,
     profesion: perfil.profesion ?? null,
     clienteId,
-    sinSalud: await sinSalud(clienteId),
+    sinSalud: saludApagada,
+    cobros,
     token,
     db,
   }

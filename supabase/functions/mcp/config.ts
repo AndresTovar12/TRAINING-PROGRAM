@@ -31,10 +31,11 @@ export const EMISOR = `${SUPABASE_URL}/auth/v1`
 export const ZONA = Deno.env.get('ZONA_HORARIA') ?? 'America/Mexico_City'
 
 /**
- * SALUD APAGADA PARA UNA IA (27 dic 2026). Si la tienda de una IA objeta lo que mide el reloj fuera del entreno, se escribe su nombre aquí (`CONECTOR_SIN_SALUD=chatgpt`, en los
- * secretos de Supabase; varios con coma) y deja de verlo al momento, sin publicar nada. Las demás IAs y la app siguen igual. Vacío = nadie.
+ * SALUD APAGADA PARA UNA IA (27 dic 2026). Si la tienda de una IA objeta lo que mide el reloj fuera del entreno, se escribe su nombre en `CONECTOR_SIN_SALUD` (los
+ * secretos de Supabase; varios con coma) y deja de verlo al momento, sin publicar nada. Las demás IAs y la app siguen igual. Sin secreto: ChatGPT, porque OpenAI todavía no
+ * acepta datos de salud (Andrés, 27 dic 2026). Para volver a prenderlo: `CONECTOR_SIN_SALUD=nadie`.
  */
-export const IAS_SIN_SALUD = (Deno.env.get('CONECTOR_SIN_SALUD') ?? '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean)
+export const IAS_SIN_SALUD = (Deno.env.get('CONECTOR_SIN_SALUD') || 'chatgpt').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean)
 
 /**
  * Metadatos del recurso protegido (RFC 9728): le dicen a Claude, ChatGPT o
