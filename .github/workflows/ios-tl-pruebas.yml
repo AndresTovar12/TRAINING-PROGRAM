@@ -20,8 +20,10 @@ concurrency:
 
 jobs:
   testflight:
-    runs-on: macos-15
-    timeout-minutes: 60
+    # 28 dic 2026: cuatro intentos sin Mac libre con chip Apple («capacity constraints»). La Mac Intel trae
+    # el mismo macOS 15 y el mismo Xcode 26.3; es más lenta, por eso el límite sube a 90 minutos.
+    runs-on: macos-15-intel
+    timeout-minutes: 90
     env:
       ASC_KEY_ID: ANLLBDRPU8
       ASC_ISSUER_ID: f7faf1b1-4d15-4b90-aa92-678ce284f1b0
