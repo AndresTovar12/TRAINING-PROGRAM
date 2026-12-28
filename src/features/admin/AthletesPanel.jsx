@@ -2,15 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Loader2, Plus, Trash2, X, ChevronRight, ChevronLeft, Pencil,
   CalendarClock, User as UserIcon, Shield, ClipboardList,
-  UserMinus, Power, AlertTriangle, Eye, ChevronDown, ChevronUp, UserPlus,
-  Check, Copy, Share2, CircleCheck, RotateCcw, CalendarPlus, FolderOpen, ListChecks, HeartPulse, MessageCircle, Watch,
+  UserMinus, Power, AlertTriangle, ChevronDown, ChevronUp, UserPlus,
+  Check, Copy, Share2, CircleCheck, RotateCcw, CalendarPlus, FolderOpen, HeartPulse, MessageCircle, Watch,
   Link2, KeyRound, ShoppingBag, QrCode, BarChart3,
 } from 'lucide-react';
 import {
   getProgramas, getSesionesPegadas, deletePlan, getAthleteState, listAthletesOverview, listCoaches, setAthleteCoach, promoteToCoach,
   quitarAtletaDeMiLista, misEliminados, recuperarAtleta, setAtletaActivo, resumenDatosAtleta, eliminarAtletaDefinitivo,
   invitacionesPendientes, ligaDeInvitacion, cambiarAlta, cambiarAltaDeEquipo, nombresDelEquipo,
-  listEquipo, equiposDeMisAtletas, marcarAvisoVisto, primerosPasos, cambiaLoQueIncluye,
+  listEquipo, equiposDeMisAtletas, marcarAvisoVisto, cambiaLoQueIncluye, esAtletaDe,
 } from '@/lib/api';
 import { TEXTO_DE_ORIGEN } from '@/lib/incluye';
 import { olvidaIncluye } from '@/lib/useIncluyeDelAtleta';
@@ -35,6 +35,8 @@ import { useConfirmacion } from '@/components/Confirmacion';
 import AbreMetricas from '@/features/metricas/AbreMetricas';
 import { useEntrenosDeLaFicha } from '@/features/metricas/useEntrenosDeLaFicha';
 import { useIsDesktop } from '@/lib/useViewport';
+import { useRecorridoDePantalla } from '@/lib/useRecorridoDePantalla';
+import { usePedido } from '@/lib/recorridosEstado';
 import { T, FONT, KP, UI, NUM_STYLE } from '@/lib/theme';
 import { Avatar as Iniciales, Buscador, Fila, Grupo, IconoDeFila, Pastilla } from '@/components/ui';
 import { plural, pluralS } from '@/lib/plural';
@@ -411,7 +413,8 @@ function AthletesTable({ rows, coaches, isMaster, selectedId, onPick, ahora, eti
                           <span style={{ fontWeight: 700, fontSize: 14, color: T.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {a.full_name || a.username}
                           </span>
-                          {!a.plan && a.role !== 'admin' && (a.conCompra ? <Pastilla>{t('Plan de la vitrina')}</Pastilla> : <Pastilla tono="malo">{t('Sin plan')}</Pastilla>)}
+                          {a.esYo && <Pastilla>Tú</Pastilla>}
+                          {!a.plan && !a.esYo && (a.conCompra ? <Pastilla>{t('Plan de la vitrina')}</Pastilla> : <Pastilla tono="malo">{t('Sin plan')}</Pastilla>)}
                           {a.is_active === false && <Pausada />}
                           {a.perfil_completo === false && <SinTerminar />}
                         </div>
@@ -763,13 +766,14 @@ function ZonaAdministracion({ athlete, isMaster, soyElCoach, onCambiado, onElimi
 }
 
 /** Una de las acciones grandes de la ficha del atleta. */
-function AccionFicha({ icon: Icon, titulo, detalle, onClick, primaria, abierto, detalleEntero = false }) {
+function AccionFicha({ icon: Icon, titulo, detalle, onClick, primaria, abierto, detalleEntero = false, recorrido }) {
   // Sin `onClick` solo informa («Apple Watch · Conectado»): no es un botón ni lleva flecha.
   const Caja = onClick ? 'button' : 'div';
   return (
     <Caja
       type={onClick ? 'button' : undefined}
       onClick={onClick}
+      data-recorrido={recorrido}
       style={{
         width: '100%', display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left',
         padding: '14px 15px', borderRadius: 14, cursor: onClick ? 'pointer' : 'default', boxSizing: 'border-box', fontFamily: FONT,
@@ -1026,7 +1030,7 @@ function SemanaDeLaFicha({ dias, fueraDe, alAbrir }) {
   );
 }
 
-function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile, onReassigned, onAltaCambiada, onIncluyeCambiado, onEliminado, onVerComoAtleta, tokenInvitacion, onEquipoCambiado, onQuitado, onIrA }) {
+function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile, onReassigned, onAltaCambiada, onIncluyeCambiado, onEliminado, tokenInvitacion, onEquipoCambiado, onQuitado, onIrA }) {
   const esCompu = useIsDesktop();
   const pregunta = useConfirmacion();
   const { avisa } = useAviso();
@@ -1062,6 +1066,8 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
      no administra la cuenta. `athlete.soloNotas`: ya no lo atiende (el atleta lo
      quitó); solo conserva su nombre y sus notas. El master elige de quién es el
      programa que edita. */
+  /* ÉL MISMO (modo atleta, 27 dic 2026): su ficha es la de cualquier atleta, con SU plan principal. No salen mensaje, reloj, equipo ni administrar la cuenta. */
+  const soyYo = !!athlete.esYo;
   const deEquipo = !!athlete.deEquipo;
   const soloNotas = !!athlete.soloNotas;
   const atiendoYoAEstePaciente = salud && (athlete.coach_id === profile?.id || deEquipo);
@@ -1073,7 +1079,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
      en el SUYO (igual que un fisio del equipo). La base lo impone (`plans_escribir`). A los
      coaches no les cambia nada. */
   const planDelCoach = programas.find((p) => (p.profesional_id ?? null) === null) ?? null;
-  const planAjeno = salud && !isMaster && !deEquipo && !!planDelCoach?.created_by && planDelCoach.created_by !== profile?.id;
+  const planAjeno = !soyYo && salud && !isMaster && !deEquipo && !!planDelCoach?.created_by && planDelCoach.created_by !== profile?.id;
   const propio = deEquipo || planAjeno;
   /* PEGAR UNA SESIÓN AL PROGRAMA DEL COACH. Quien trabaja en su propio programa
      (un fisio, un profesional del equipo) puede además agregar sesiones al del
@@ -1314,7 +1320,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
   };
   /* Una sola fila dice si está conectado; sin conectar, tocarla se lo pide (una vez al día). «Apple Watch» si no ha conectado nada: es lo que se le pide. */
   const relojEnLaFicha = soloNotas ? null : filaDelReloj(relojDelAtleta, { puedePedir: !!onIrA });
-  const filaReloj = relojEnLaFicha && { ...relojEnLaFicha, onClick: relojEnLaFicha.pide ? pedirReloj : undefined };
+  const filaReloj = !soyYo && relojEnLaFicha && { ...relojEnLaFicha, onClick: relojEnLaFicha.pide ? pedirReloj : undefined };
 
   /* ENTRENOS Y MÉTRICAS (canvas «Entrenos y métricas · propuesta», tablero «Ficha», 12 dic 2026). Lo que hizo estos días, para los puntos morados de «Esta semana» (lo que
      entrenó fuera de su plan) y para «el último el miércoles». El plan que ya está cargado aquí se le pasa a la página: no se vuelve a pedir. */
@@ -1363,14 +1369,14 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
       ) : <AccionFicha
         icon={planReal ? Pencil : Plus}
         titulo={propio ? (planReal ? 'Editar mi programa' : 'Crear mi programa') : t(planReal ? 'Editar el plan' : 'Crear el plan')}
-        detalle={planReal ? planReal.title : 'Todavía no tiene ninguno'}
-        primaria={!puedePegar}
+        detalle={planReal ? planReal.title : (soyYo ? 'Todavía no tienes ninguno' : 'Todavía no tiene ninguno')}
+        primaria={!puedePegar} recorrido="editar-plan"
         onClick={() => setBuilding(true)}
       />}
       {!soloNotas && (
         <AccionFicha
           icon={FolderOpen}
-          titulo="Asignar de Mis planes"
+          titulo="Asignar de Mis planes" recorrido="asignar"
           detalle="Un programa, una rutina o un workout que ya guardaste"
           onClick={() => setAsignando(true)}
         />
@@ -1378,7 +1384,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
       {programasVisibles.length > 0 && (
         <AccionFicha
           icon={ClipboardList}
-          titulo={t('Ver el plan')}
+          titulo={t('Ver el plan')} recorrido="ver-plan"
           detalle={planReal
             ? (mover ? `Va en ${mover.textoActual}${mover.enPausa ? ' · En pausa' : ''}` : `${tamano} · ${plural(totalSessions, 'sesión', 'sesiones')}`)
             : (programasVisibles.length > 1 ? 'Los programas de su equipo, solo para leer' : 'Solo para leer')}
@@ -1386,17 +1392,9 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
         />
       )}
       {!soloNotas && (
-        <AccionFicha icon={HeartPulse} titulo="Entrenos y métricas" detalle={detalleDeEntrenos} detalleEntero onClick={() => setVerMetricas('ver')} />
+        <AccionFicha icon={HeartPulse} titulo="Entrenos y métricas" recorrido="metricas" detalle={detalleDeEntrenos} detalleEntero onClick={() => setVerMetricas('ver')} />
       )}
       {filaReloj && <AccionFicha icon={Watch} titulo={filaReloj.texto} detalle={filaReloj.detalle} detalleEntero onClick={filaReloj.onClick} />}
-      {onVerComoAtleta && (
-        <AccionFicha
-          icon={Eye}
-          titulo={t('Entrar como el atleta')}
-          detalle="Su app tal cual la ve él. Nada se guarda."
-          onClick={() => onVerComoAtleta(athlete)}
-        />
-      )}
       {atiendoYoAEstePaciente && (
         <AccionFicha
           icon={athlete.alta_en ? RotateCcw : CircleCheck}
@@ -1411,9 +1409,19 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
     </div>
   );
 
+  /* EL RECORRIDO DE LA FICHA (27 dic 2026): con la ficha a la vista y ya cargada. Desde Mi perfil → Recorridos, «Entrenos y métricas» abre las suyas. */
+  const recorrido = useRecorridoDePantalla(['ficha'], { activo: !loading && !falloCarga && !soloNotas && !building && !verPlan && !asignando && !pegando && !verMetricas });
+  const pedido = usePedido();
+  const [atendido, setAtendido] = useState(null);
+  if (pedido && pedido.vez !== atendido && (pedido.id === 'metricas-coach' || pedido.id === 'ficha')) {
+    setAtendido(pedido.vez);
+    setVerMetricas(pedido.id === 'metricas-coach' ? 'ver' : null);
+  }
+
   // Lo que se abre desde las acciones (igual en el teléfono que en la compu).
   const ventanas = (
     <>
+      {recorrido.elemento}
       {asignando && !loading && (
         <AsignarAlAtleta
           atleta={athlete}
@@ -1467,7 +1475,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
       onEliminado={onEliminado}
     />
   );
-  const cuentaYZona = deEquipo ? loPuedoEliminar && (
+  const cuentaYZona = soyYo ? null : deEquipo ? loPuedoEliminar && (
     <SeccionFicha titulo="Administrar cuenta" abierta={seccion === 'cuenta'} onToggle={() => setSeccion((s) => (s === 'cuenta' ? null : 'cuenta'))}>
       {zonaDeAdministracion}
     </SeccionFicha>
@@ -1595,7 +1603,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
       {/* Arriba del todo y sin plegar: cuando un coach acaba de dar de alta a
           alguien, el link es justo lo que viene a buscar. Escondido en una
           sección que hay que abrir, no lo encuentra. */}
-      {tokenInvitacion && <LinkPendiente token={tokenInvitacion} />}
+      {tokenInvitacion && !soyYo && <LinkPendiente token={tokenInvitacion} />}
 
       {/* Lo que cambió en el plan, y el botón de deshacer. Si lo último lo hizo
           una IA, sale un aviso a la vista (ver CambiosDelPlan). */}
@@ -1664,7 +1672,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
       )}
 
       {/* Sumar a alguien al equipo del atleta: lo hace su coach principal (y el master). */}
-      {!deEquipo && (athlete.coach_id === profile?.id || isMaster) && (
+      {!deEquipo && !soyYo && (athlete.coach_id === profile?.id || isMaster) && (
         <AgregarAlEquipo
           atleta={athlete}
           Seccion={SeccionFicha}
@@ -1695,7 +1703,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
     fontFamily: FONT, fontSize: 15, fontWeight: 700, background: primario ? KP.blue : UI.relleno, color: primario ? '#fff' : KP.ink,
     boxShadow: primario ? '0 8px 18px rgba(30,64,224,0.22)' : 'none',
   });
-  const mandarMensaje = onIrA && !soloNotas ? () => onIrA('messages', { atletaId: athlete.id }) : null;
+  const mandarMensaje = onIrA && !soloNotas && !soyYo ? () => onIrA('messages', { atletaId: athlete.id }) : null;
   const paginaCompu = soloNotas ? (
     <div style={{ maxWidth: 640, display: 'flex', flexDirection: 'column', gap: 14 }}>
       <button type="button" onClick={onClose} style={{ ...botonArriba(false), alignSelf: 'flex-start' }}><ChevronLeft size={17} /> {t('Mis atletas')}</button>
@@ -1709,7 +1717,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
         {mandarMensaje && <button type="button" onClick={mandarMensaje} style={botonArriba(false)}>Mensaje</button>}
         {/* Si el plan no cargó, no se ofrece crearlo: ya puede tener uno. */}
         {!falloCarga && (
-          <button type="button" onClick={() => setBuilding(true)} style={botonArriba(true)}>
+          <button type="button" data-recorrido="editar-plan" onClick={() => setBuilding(true)} style={botonArriba(true)}>
             {propio ? (planReal ? 'Editar mi programa' : 'Crear mi programa') : t(planReal ? 'Editar el plan' : 'Crear el plan')}
           </button>
         )}
@@ -1727,7 +1735,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
             </div>
           </div>
 
-          {tokenInvitacion && <LinkPendiente token={tokenInvitacion} />}
+          {tokenInvitacion && !soyYo && <LinkPendiente token={tokenInvitacion} />}
 
           {loading ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: KP.ink2, padding: '12px 0', fontWeight: 600 }}><Loader2 size={16} className="spin" /> Cargando…</div>
@@ -1791,16 +1799,13 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
                 detalle={reglasDe(miFilaPegadas).length ? `Tienes ${plural(reglasDe(miFilaPegadas).length, 'sesión pegada', 'sesiones pegadas')}` : 'Queda pegada a un día de su programa'}
                 onClick={() => setPegando(true)} />
             )}
-            <Fila izquierda={<IconoDeFila><FolderOpen size={18} /></IconoDeFila>} texto="Asignar de Mis planes" detalle="Un programa, una rutina o un workout que ya guardaste" onClick={() => setAsignando(true)} />
+            <Fila izquierda={<IconoDeFila><FolderOpen size={18} /></IconoDeFila>} texto="Asignar de Mis planes" recorrido="asignar" detalle="Un programa, una rutina o un workout que ya guardaste" onClick={() => setAsignando(true)} />
             {programasVisibles.length > 0 && (
-              <Fila izquierda={<IconoDeFila><ClipboardList size={18} /></IconoDeFila>} texto={t('Ver el plan')}
+              <Fila izquierda={<IconoDeFila><ClipboardList size={18} /></IconoDeFila>} texto={t('Ver el plan')} recorrido="ver-plan"
                 detalle={planReal ? (mover ? `Va en ${mover.textoActual}${mover.enPausa ? ' · En pausa' : ''} · mover o pausar` : `${tamano} · ${plural(totalSessions, 'sesión', 'sesiones')}`) : 'Solo para leer'} onClick={() => setVerPlan(true)} />
             )}
-            <Fila izquierda={<IconoDeFila><HeartPulse size={18} /></IconoDeFila>} texto="Entrenos y métricas" detalle={detalleDeEntrenos} onClick={() => setVerMetricas('ver')} />
+            <Fila izquierda={<IconoDeFila><HeartPulse size={18} /></IconoDeFila>} texto="Entrenos y métricas" recorrido="metricas" detalle={detalleDeEntrenos} onClick={() => setVerMetricas('ver')} />
             {filaReloj && <Fila izquierda={<IconoDeFila><Watch size={18} /></IconoDeFila>} texto={filaReloj.texto} detalle={filaReloj.detalle} onClick={filaReloj.onClick} />}
-            {onVerComoAtleta && (
-              <Fila izquierda={<IconoDeFila><Eye size={18} /></IconoDeFila>} texto={t('Entrar como el atleta')} detalle="Su app tal cual la ve. Nada se guarda." onClick={() => onVerComoAtleta(athlete)} />
-            )}
             {mandarMensaje && (
               <Fila izquierda={<IconoDeFila><MessageCircle size={18} /></IconoDeFila>} texto="Mensaje" detalle="Abre su conversación" onClick={mandarMensaje} />
             )}
@@ -1822,7 +1827,7 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
           {atiendoYoAEstePaciente && (
             <NotasDeConsulta atleta={athlete} Seccion={SeccionFicha} abierta={seccion === 'notas'} onToggle={() => setSeccion((x) => (x === 'notas' ? null : 'notas'))} />
           )}
-          {!deEquipo && (athlete.coach_id === profile?.id || isMaster) && (
+          {!deEquipo && !soyYo && (athlete.coach_id === profile?.id || isMaster) && (
             <AgregarAlEquipo atleta={athlete} Seccion={SeccionFicha} abierta={seccion === 'equipo'} onToggle={() => setSeccion((x) => (x === 'equipo' ? null : 'equipo'))} onInvitado={onEquipoCambiado} />
           )}
           {cuentaYZona}
@@ -1874,79 +1879,8 @@ function AthleteDetail({ athlete, onClose, isMaster, coaches = [], masterProfile
 }
 
 /* ------------------------------ Panel raíz ------------------------------ */
-/* «Primeros pasos»: lo que recibe al coach nuevo en su lista vacía (maqueta del inicio, 8 oct 2026). Cuatro cosas; cada
-   una se palomea sola cuando ya la hizo (`primeros_pasos()` en la base) y cada renglón lleva a hacerla. Se quita con
-   «Entendido» y no vuelve, y desaparece sola cuando las cuatro están hechas. `clave` cambia cuando la lista se recarga,
-   para volver a preguntar qué ya está hecho. */
-function PrimerosPasos({ clave, onAgregar, onIrA, onAbrirPerfil, compu }) {
-  const { t } = usePalabras();
-  const { listo, visto, marcar } = useAvisosVistos();
-  const [hecho, setHecho] = useState(null);
-
-  useEffect(() => {
-    let vivo = true;
-    primerosPasos().then((h) => { if (vivo) setHecho(h || {}); }).catch(() => { if (vivo) setHecho({}); });
-    return () => { vivo = false; };
-  }, [clave]);
-
-  if (!listo || visto('primeros-pasos') || !hecho) return null;
-  const pasos = [
-    { id: 'atletas', texto: t('Agrega a tu primer atleta'), accion: onAgregar },
-    { id: 'planes', texto: 'Arma tu primer plan', accion: () => onIrA?.('misplanes') },
-    { id: 'ejercicios', texto: 'Graba o sube un video de ejercicio', accion: () => onIrA?.('exercises') },
-    // En la compu «Conectar con IA» es una pestaña; en el teléfono vive en Mi perfil.
-    { id: 'ia', texto: 'Conecta tu IA (ChatGPT o Claude)', accion: () => (compu ? onIrA?.('ia') : onAbrirPerfil?.('ia')) },
-  ];
-  const hechos = pasos.filter((p) => hecho[p.id]).length;
-  if (hechos === pasos.length) return null;
-
-  return (
-    <section
-      aria-label="Primeros pasos"
-      style={{ background: UI.tarjeta, borderRadius: UI.rTarjeta, padding: '14px 14px 6px', marginBottom: 16, boxShadow: UI.sombraGrupo }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-        <span style={{ width: 34, height: 34, borderRadius: 10, display: 'grid', placeItems: 'center', background: KP.blueSoft, color: KP.blue, flexShrink: 0 }}>
-          <ListChecks size={18} />
-        </span>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 15.5, fontWeight: 800, color: T.text }}>Primeros pasos</div>
-          <div style={{ fontSize: 12.5, fontWeight: 700, color: T.text2 }}>{hechos} de {pasos.length}</div>
-        </div>
-        <BotonEntendido color={KP.blue} onClick={() => marcar('primeros-pasos')} />
-      </div>
-      {pasos.map((p) => {
-        const ok = !!hecho[p.id];
-        return (
-          <button
-            key={p.id}
-            type="button"
-            onClick={p.accion}
-            style={{
-              width: '100%', display: 'flex', alignItems: 'center', gap: 12, minHeight: 50, padding: '0 4px',
-              border: 'none', borderTop: `1px solid ${T.border}`, background: 'transparent', cursor: 'pointer',
-              fontFamily: FONT, textAlign: 'left', touchAction: 'manipulation',
-            }}
-          >
-            <span style={{
-              width: 24, height: 24, borderRadius: '50%', flexShrink: 0, display: 'grid', placeItems: 'center', color: '#fff',
-              border: `2px solid ${ok ? KP.mint : KP.lineHi}`, /* estilo-ok: casilla de paso hecho */ background: ok ? KP.mint : 'transparent',
-            }}>
-              {ok && <Check size={14} strokeWidth={3} />}
-            </span>
-            <span style={{ flex: 1, fontSize: 14.5, fontWeight: 700, color: ok ? T.text3 : T.text, textDecoration: ok ? 'line-through' : 'none' }}>
-              {p.texto}
-            </span>
-            {!ok && <ChevronRight size={17} color={T.text3} />}
-          </button>
-        );
-      })}
-    </section>
-  );
-}
-
-/* «Lleva la app en tu iPhone» (7 dic 2026): una tarjeta APARTE, debajo de los primeros pasos y solo en la compu: el QR al App Store. Su «Entendido» la quita
-   para siempre (aviso `app-iphone`). No toca los cuatro pasos. El QR se hace aquí con `uqr`, como `MostrarQR`: ningún servicio de QR externo. */
+/* «Lleva la app en tu iPhone» (7 dic 2026): una tarjeta arriba de la lista, solo en la compu: el QR al App Store. Su «Entendido» la quita
+   para siempre (aviso `app-iphone`).  El QR se hace aquí con `uqr`, como `MostrarQR`: ningún servicio de QR externo. */
 function AppEnTuIphone() {
   const { listo, visto, marcar } = useAvisosVistos();
   const svg = useMemo(() => renderSVG(URL_APP_STORE, { ecc: 'M', border: 2 }), []);
@@ -1964,7 +1898,14 @@ function AppEnTuIphone() {
   );
 }
 
-export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAbrirPerfil }) {
+// Lo que tapan el botón de la cuenta y la barra de abajo en el teléfono, para acomodar entre ellos lo que señala el recorrido.
+const FRANJA_DE_LA_LISTA = { arriba: 84, abajo: 90 };
+
+/* Quién sale en la lista: los atletas (nunca las cuentas de profesional, salvo una que empezó un plan suyo de Explorar: es como cualquier persona que lo empieza) y, si el
+   dueño entró a ver a un coach, solo los de ese coach. */
+const esDeLaLista = (fila, yo, viendoComo) => (viendoComo ? fila.role !== 'admin' && fila.coach_id === viendoComo.id : esAtletaDe(fila, yo));
+
+export default function AthletesPanel({ viendoComo, onIrA }) {
   const { profile, user } = useAuth();
   const { t, salud } = usePalabras();
   const isMaster = !!profile?.is_owner;
@@ -2038,8 +1979,7 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
              lista y que esta vista puede ver. */
           if (esArranque()) {
             const id = leeLugar(user?.id, 'atletas.abierto');
-            const fila = id && a.find((x) => x.id === id && x.role !== 'admin'
-              && (!viendoComo || x.coach_id === viendoComo.id));
+            const fila = id && a.find((x) => x.id === id && (esDeLaLista(x, yo, viendoComo) || (!viendoComo && x.esYo)));
             if (fila) setSelected(fila);
           }
         }
@@ -2082,17 +2022,31 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
   // Y la altura de la lista, para volver a donde estaba.
   useScrollLugar('atletas', !loading);
 
+  const yoSoy = profile?.id ?? null;
+  /* LOS RECORRIDOS (27 dic 2026): el del Inicio, con la lista a la vista. Si Mi perfil → Recorridos pide el del Inicio, se cierra la ficha; si pide el de la ficha o el de las
+     métricas, se abre la del primer atleta (la suya, si solo está él). */
+  const recorrido = useRecorridoDePantalla(['inicio-coach'], { activo: !loading && !err && !viendoComo && !selected, franja: isDesktop ? undefined : FRANJA_DE_LA_LISTA });
+  const pedido = usePedido();
+  const [atendido, setAtendido] = useState(null);
+  if (pedido && !loading && !viendoComo && pedido.vez !== atendido && ['inicio-coach', 'ficha', 'metricas-coach'].includes(pedido.id)) {
+    setAtendido(pedido.vez);
+    setSelected(pedido.id === 'inicio-coach' ? null : selected ?? athletes.find((a) => esDeLaLista(a, yoSoy, null)) ?? athletes.find((a) => a.esYo) ?? null);
+  }
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    // Solo atletas (oculta cuentas de coach/master de la lista de clientes)
-    // y, si el master entró a ver un coach, solo los de ese coach.
-    const base = athletes.filter((a) => a.role !== 'admin'
-      && (!viendoComo || a.coach_id === viendoComo.id));
+    const base = athletes.filter((a) => esDeLaLista(a, yoSoy, viendoComo));
     if (!q) return base;
     return base.filter(
       (a) => (a.full_name || '').toLowerCase().includes(q) || (a.username || '').toLowerCase().includes(q),
     );
-  }, [athletes, search, viendoComo]);
+  }, [athletes, search, viendoComo, yoSoy]);
+  /* ÉL MISMO, con «Tú», arriba de su lista cuando ya tiene un plan o un entreno (27 dic 2026). Va aparte de `filtered` a propósito: no es su atleta, así que no entra en los
+     totales, ni en el tope, ni en las páginas. */
+  const yoEnLaLista = useMemo(() => {
+    const fila = viendoComo ? null : athletes.find((a) => a.esYo && (a.plan || a.conActividad || a.conCompra));
+    const q = search.trim().toLowerCase();
+    return fila && (!q || `${fila.full_name || ''} ${fila.username || ''} tú`.toLowerCase().includes(q)) ? fila : null;
+  }, [athletes, viendoComo, search]);
 
   /* Un fisio da de alta a sus pacientes: salen de la lista de siempre y quedan
      en un grupo plegado al final («Dados de alta»). Para los demás oficios
@@ -2103,9 +2057,7 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
   // Las tres preguntas que un coach se hace al abrir la lista. Quien ya recibió
   // el alta no cuenta: son los pacientes de ahora.
   const metricas = useMemo(() => {
-    const base = athletes.filter((a) => a.role !== 'admin'
-      && (!viendoComo || a.coach_id === viendoComo.id)
-      && !(salud && a.alta_en));
+    const base = athletes.filter((a) => esDeLaLista(a, yoSoy, viendoComo) && !(salud && a.alta_en));
     const hace7dias = cargadoEn - 7 * 86400000;
     return {
       total: base.length,
@@ -2113,7 +2065,7 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
       enPausa: base.filter((a) => a.enPausa).length,
       activos: base.filter((a) => a.lastSeen && new Date(a.lastSeen).getTime() >= hace7dias).length,
     };
-  }, [athletes, cargadoEn, viendoComo, salud]);
+  }, [athletes, cargadoEn, viendoComo, salud, yoSoy]);
 
   /* EQUIPO. De cada atleta, quién más lo atiende: «con fisio · Juan» para su coach principal,
      «con coach · Beto» para quien está en su equipo, y «Beto + Juan (fisio)» en la columna
@@ -2239,7 +2191,6 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
      el plan (o «Sin plan» en rosa) y, a la derecha, cuándo entró por última vez. */
   const tarjetaDe = (a) => {
     const active = selected?.id === a.id;
-    const isAdmin = a.role === 'admin';
     const visto = haceCorto(a.lastSeen, cargadoEn);
     return (
       <button
@@ -2259,8 +2210,8 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {a.full_name || a.username}
             </span>
-            {isAdmin && <Shield size={13} color={T.accent} style={{ flexShrink: 0 }} />}
-            {!a.plan && !isAdmin && (a.conCompra ? <Pastilla>{t('Plan de la vitrina')}</Pastilla> : <Pastilla tono="malo">{t('Sin plan')}</Pastilla>)}
+            {a.esYo && <Pastilla>Tú</Pastilla>}
+            {!a.plan && !a.esYo && (a.conCompra ? <Pastilla>{t('Plan de la vitrina')}</Pastilla> : <Pastilla tono="malo">{t('Sin plan')}</Pastilla>)}
             {a.is_active === false && <Pausada />}
             {a.perfil_completo === false && <SinTerminar />}
           </div>
@@ -2291,10 +2242,6 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
     <div style={{ display: 'grid', gridTemplateColumns: twoCol ? 'minmax(280px, 1fr) minmax(0, 1.4fr)' : 'minmax(0, 1fr)', gap: 20, alignItems: 'start' }}>
       {showList && (
       <div>
-        {/* «Primeros pasos», lo primero que ve el coach nuevo (inicio nuevo, 30 oct 2026: ya no hay recorrido antes; la bienvenida le dice que aquí lo esperan). */}
-        {!viendoComo && !isMaster && (
-          <PrimerosPasos clave={recarga} onAgregar={abrirAgregar} onIrA={onIrA} onAbrirPerfil={onAbrirPerfil} compu={isDesktop} />
-        )}
         {!viendoComo && !isMaster && isDesktop && <AppEnTuIphone />}
         {/* Alguien se unió al equipo de un atleta suyo: se lo dice su coach principal. */}
         <AvisosDelCoach avisos={avisos} onEntendido={avisoEntendido} />
@@ -2327,7 +2274,7 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
               <Buscador valor={search} onCambio={(v) => { setSearch(v); setPagina(1); }} marcador={t('Buscar atleta')} estilo={{ flex: 1 }} />
               {!viendoComo && (
                 <button
-                  type="button" onClick={abrirAgregar} className="kp-press" aria-label={t('Agregar atleta')}
+                  type="button" data-recorrido="agregar-atleta" onClick={abrirAgregar} className="kp-press" aria-label={t('Agregar atleta')}
                   style={{ width: 48, height: 48, borderRadius: UI.rCampo, border: 'none', background: KP.blue, color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer', flexShrink: 0, boxShadow: '0 8px 18px rgba(30,64,224,0.25)' }}
                 >
                   <Plus size={22} strokeWidth={2.4} />
@@ -2346,7 +2293,7 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
         {modoTabla && !viendoComo && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
           <button
-            type="button"
+            type="button" data-recorrido="agregar-atleta"
             onClick={abrirAgregar}
             className="kp-press"
             style={{
@@ -2383,7 +2330,7 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
         {modoTabla ? (
           <>
             <AthletesTable
-              rows={visibles}
+              rows={yoEnLaLista && paginaActual === 1 ? [yoEnLaLista, ...visibles] : visibles}
               coaches={coaches}
               isMaster={isMaster}
               selectedId={selected?.id}
@@ -2420,6 +2367,7 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
           </>
         ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {yoEnLaLista && tarjetaDe(yoEnLaLista)}
           {enCurso.map(tarjetaDe)}
           {filtered.length === 0 && (
             <div style={{ textAlign: 'center', padding: '40px 16px', color: T.text3 }}>
@@ -2494,7 +2442,6 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
           key={selected.id}
           athlete={selected}
           onIrA={onIrA}
-          onVerComoAtleta={onVerComoAtleta}
           isMaster={isMaster}
           coaches={coaches}
           masterProfile={profile}
@@ -2535,6 +2482,8 @@ export default function AthletesPanel({ viendoComo, onVerComoAtleta, onIrA, onAb
           onClose={() => setSelected(null)}
         />
       )}
+
+      {recorrido.elemento}
 
       {agregando && (
         <AgregarAtleta

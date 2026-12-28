@@ -45,6 +45,21 @@ Andrés las llama «TL Completa» y «Training Lab». Usa **esas mismas palabras
 - Una columna que solo ve el dueño o su profesional NO va en una tabla que otros leen: va en su propia tabla (como `poderes_del_profesional`).
 - Un dato nuevo que haga aparecer un ejercicio en pantalla tiene que quedar en `claves_de_planes`; si no, el ejercicio sale vacío. El detalle está en `docs/seguridad.md`.
 
+## Regla del conector (27 dic 2026, para siempre)
+
+**Todo dato nuevo de un entreno sale también por el conector.** Lo que la app guarde o enseñe de un entreno, la IA lo puede consultar, sin otro encargo.
+
+- Los números de Entrenos y métricas se calculan UNA vez, en `src/lib` (`metricas/entrenoCompleto.js`, `semanasDelPlan.js`, `metricas/resumenDeSemanas.js`, `metricas/fuerza.js`, `metricas/saludDelReloj.js`): los usan la pantalla y el conector (`supabase/functions/mcp/entrenos.ts`). Una cuenta nueva no se escribe dentro de una pantalla.
+- Lo vigilan `scripts/prueba-conector-entreno-completo.mjs` y `scripts/prueba-conector-entrenos.mjs` (en `npm run pruebas`): recorren solas todas las disciplinas y formatos de los catálogos.
+- Todo respeta el «Acceso con inteligencia artificial» del atleta y la Regla de lectura. El recorrido del GPS (los puntos del mapa) no sale: solo se dice que lo hay.
+- El conector no usa palabras de medicina: lo vigila `scripts/prueba-conector-palabras.mjs`.
+
+## Regla de los recorridos (27 dic 2026, para siempre)
+
+**Toda pantalla nueva importante lleva su recorrido y aparece en «Recorridos»** (Mi perfil). Se agrega en `src/lib/recorridos.js` y se marcan sus botones con `data-recorrido`. Cómo hacerlo y qué reglas cumple: `docs/recorridos.md`. Los textos los decide Andrés.
+
+Un profesional también entrena con su cuenta (modo atleta): quien cuente atletas usa `esAtletaDe`, nunca `role !== 'admin'` suelto (`docs/modo-atleta.md`).
+
 ## Regla del servidor compartido (las dos apps usan el MISMO Supabase)
 
 Training Lab (la pública) puede ir semanas atrás de TL Completa, con atletas reales usándola. Por eso, desde el 17 dic 2026:

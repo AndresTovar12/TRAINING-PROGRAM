@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2'
 import { ANON_KEY, SUPABASE_URL } from './config.ts'
-import { esDeSalud } from './app/palabras.js'
+import { sinSalud } from './cuidado.ts'
 
 /**
  * Quién está llamando, y con qué permisos.
@@ -25,10 +25,12 @@ export interface Quien {
   genero: string | null
   /** El oficio de un profesional («Fisioterapeuta», «Coach deportivo»…). Un atleta no tiene. */
   profesion: string | null
-  /** ¿Se le habla con las palabras de un fisio («pacientes», «programa»)? Un profesional, según su oficio; un atleta, según el de su coach. Igual que la app. */
-  salud: boolean
   /** El cliente OAuth (Claude, ChatGPT…) si el token vino de uno. */
   clienteId: string | null
+  /** A esta IA se le apagó Salud (`IAS_SIN_SALUD` en `config.ts`). */
+  sinSalud?: boolean
+  /** ¿Le tocan los cobros? (`cobros_para_mi`). Si no, ninguna herramienta habla de precios. */
+  cobros?: boolean
   token: string
   /** Cliente de la base con el token de la persona: RLS de la persona. */
   db: SupabaseClient
@@ -76,18 +78,13 @@ export async function quienLlama(token: string): Promise<Quien> {
   if (!perfil.is_active) throw new SinPermiso('Tu cuenta de Training Lab está desactivada. Habla con tu coach.')
 
   const rol: Rol = perfil.role === 'admin' ? (perfil.is_owner ? 'master' : 'coach') : 'atleta'
-  const clienteId = reclamos(token).client_id
+  const cliente = reclamos(token).client_id
+  const clienteId = typeof cliente === 'string' ? cliente : null
 
-  /* Las palabras: igual que la app (`PalabrasContext`). Un profesional, las de su
-     oficio; un atleta, las del oficio de su coach principal (la base deja leerlo). */
-  let salud = esDeSalud(perfil.profesion)
-  if (rol === 'atleta') {
-    salud = false
-    if (perfil.coach_id) {
-      const { data: coach } = await db.from('profiles').select('profesion').eq('id', perfil.coach_id).maybeSingle()
-      salud = esDeSalud(coach?.profesion)
-    }
-  }
+  const [saludApagada, cobros] = await Promise.all([
+    sinSalud(clienteId),
+    rol === 'atleta' ? false : db.rpc('cobros_para_mi').then((r: any) => !r.error && r.data === true, () => false),
+  ])
 
   return {
     id: perfil.id,
@@ -98,8 +95,9 @@ export async function quienLlama(token: string): Promise<Quien> {
     unidad: perfil.unidad_peso === 'lb' ? 'lb' : 'kg',
     genero: perfil.genero ?? null,
     profesion: perfil.profesion ?? null,
-    salud,
-    clienteId: typeof clienteId === 'string' ? clienteId : null,
+    clienteId,
+    sinSalud: saludApagada,
+    cobros,
     token,
     db,
   }

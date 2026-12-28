@@ -26,6 +26,13 @@ export const ZONAS = Object.freeze([
 /** Los pulsos que separan las zonas: `[z1→z2, z2→z3, z3→z4, z4→z5]` en latidos por minuto, para un pulso máximo dado. */
 export const limitesDeZonas = (fcMax) => ZONAS.slice(0, 4).map((z) => Math.round(fcMax * z.hasta));
 
+/** De qué pulso a qué pulso va cada zona, como se lee: «< 114», «114–133»…, «> 171». `null` sin pulso máximo. */
+export function rangosDeZonas(fcMax) {
+  if (!fcMax) return null;
+  const l = limitesDeZonas(fcMax);
+  return ZONAS.map((_, i) => (i === 0 ? `< ${l[0]}` : i === 4 ? `> ${l[3]}` : `${l[i - 1]}–${l[i]}`));
+}
+
 /** La zona (1 a 5) de un pulso, o `null` si no es un pulso creíble. */
 export function zonaDe(fc, fcMax) {
   if (!esPulso(fc) || !(fcMax > 0)) return null;

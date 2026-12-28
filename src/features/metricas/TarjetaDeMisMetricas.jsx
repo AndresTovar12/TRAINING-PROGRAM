@@ -12,6 +12,7 @@ import { resumenDeLaSemana } from '@/lib/semanaLibre';
 import { duracionTexto } from '@/lib/metricas/formato';
 import { useRecuperacionReciente } from '@/lib/useRecuperacionReciente';
 import { useUnRM } from '@/lib/unRM';
+import { usePedido } from '@/lib/recorridosEstado';
 import { LEVANTAMIENTOS } from '@/lib/cargaPorcentaje';
 import { desdeKilos, etiquetaUnidad } from '@/lib/unidades';
 import { Fila, Grupo, IconoDeFila, TarjetaHeroe } from '@/components/ui';
@@ -20,7 +21,9 @@ import { Fila, Grupo, IconoDeFila, TarjetaHeroe } from '@/components/ui';
    máximos (1RM), lo que midió su reloj y, abajo, las puertas a sus métricas completas (`MetricasDelAtleta`) y a importar entrenos.
    Solo se monta en la app del atleta, que trae `AppStateProvider` (los 1RM se guardan con `useStorage`). */
 export default function TarjetaDeMisMetricas({ atleta }) {
-  const [abierta, setAbierta] = useState(null); // null | 'ver' | 'importar'
+  // El recorrido «Entrenos y métricas», pedido en Mi perfil → Recorridos, las abre.
+  const pedido = usePedido();
+  const [abierta, setAbierta] = useState(() => (pedido?.id === 'metricas-atleta' ? 'ver' : null)); // null | 'ver' | 'importar'
   // Ir a Mi perfil → Dispositivos desde las métricas: se cierran para que se vea.
   useEffect(() => {
     const cierra = () => setAbierta(null);

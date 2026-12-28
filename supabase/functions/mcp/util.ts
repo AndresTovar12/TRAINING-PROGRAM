@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Quien } from './sesion.ts'
 import { ZONA } from './config.ts'
-import { esDeSalud, traduce } from './app/palabras.js'
+import { esDeSalud } from './app/palabras.js'
 
 /* ------------------------------------------------------------------ */
 /* Respuestas                                                          */
@@ -118,12 +118,10 @@ export const mismoNombre = (a: string, b: string) => {
 /* ------------------------------------------------------------------ */
 
 /**
- * El texto con las palabras de quien habla: a un fisio, «pacientes» y
- * «programa»; a los demás, igual que siempre. Igual que la app (`app/palabras.js`).
- * REGLA de siempre: solo textos FIJOS. Nunca un nombre ni un título que escribió
- * alguien: por eso se traduce la frase y el nombre se pega después.
+ * TODOS LOS PROFESIONALES USAN LAS MISMAS PALABRAS (27 dic 2026): «atleta», «plan», «coach», sea cual sea su oficio. En la app cada oficio tiene las suyas
+ * (`src/lib/palabras.js`); aquí no: OpenAI rechazó el conector porque hablaba de temas médicos. `scripts/prueba-conector-palabras.mjs` cuida que no regresen.
  */
-export const palabrasDe = (quien: Pick<Quien, 'salud'>) => (texto: string) => traduce(texto, quien.salud) as string
+export const palabrasDe = (_quien: unknown) => (texto: string) => texto
 
 /** «2026-09-29T…» → «29 de septiembre». */
 export const fechaLarga = (iso: string) =>
@@ -133,7 +131,7 @@ export const fechaLarga = (iso: string) =>
 export const nombreCorto = (nombreCompleto: string | null | undefined) =>
   String(nombreCompleto ?? '').trim().split(/\s+/)[0] || ''
 
-/** «fisio» si el oficio es de salud; si no, «coach». */
+/** Solo para ENCONTRAR de quién se habla («el de mi fisio»). Nunca se enseña: en las respuestas todos los profesionales son «coach» y su oficio va como cada quien lo escribió. */
 export const rolDeOficio = (oficio: string | null | undefined): 'coach' | 'fisio' => (esDeSalud(oficio) ? 'fisio' : 'coach')
 
 /* ------------------------------------------------------------------ */
@@ -207,7 +205,7 @@ export interface Persona {
   genero: string | null
   created_at: string
   perfil_completo: boolean
-  /** Cuándo le dio de alta su coach principal (si es su paciente). */
+  /** Cuándo terminó su coach principal de mandarle sesiones. */
   alta_en: string | null
 }
 

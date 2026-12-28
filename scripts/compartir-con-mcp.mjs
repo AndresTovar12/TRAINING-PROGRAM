@@ -32,7 +32,9 @@ const ARCHIVOS = ['training-utils.js', 'medidas.js', 'theme.js', 'unidades.js', 
   // Agentes con archivos (23 nov 2026): las mismas ligas de video y el mismo tope por archivo que la app.
   'ligas.js', 'espacio.js',
   // «Cambiar de día» (14 dic 2026): qué sesión toca cada día, con lo que el atleta movió.
-  'cambiosDeDia.js'];
+  'cambiosDeDia.js',
+  // «El entreno completo» (27 dic 2026): las mismas cuentas de Entrenos y métricas, para que la IA diga los mismos números que la pantalla.
+  'entrenosDelPlan.js', 'semanasDelPlan.js', 'paginaDelEntreno.js', 'metricas/porSerie.js', 'metricas/fuerza.js', 'metricas/entrenoCompleto.js', 'metricas/resumenDeSemanas.js', 'metricas/saludDelReloj.js', 'metricas/umbrales.js'];
 const destino = join(raiz, 'supabase/functions/mcp/app');
 const soloRevisar = process.argv.includes('--revisar');
 

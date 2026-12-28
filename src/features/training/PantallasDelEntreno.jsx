@@ -195,7 +195,7 @@ export function BarraDelEntreno({ segmentos, fondo, palabras, tiempo, onLista, c
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           {onLista && (
             <button
-              type="button" onClick={onLista} className="kp-press" aria-label="Ver la lista de tu entreno"
+              type="button" onClick={onLista} data-recorrido="lista-entreno" className="kp-press" aria-label="Ver la lista de tu entreno"
               style={{
                 height: 40, padding: '0 14px 0 11px', borderRadius: 13, border: 'none', background: color, color: '#fff', cursor: 'pointer',
                 display: 'inline-flex', alignItems: 'center', gap: 7, flexShrink: 0, fontFamily: FONT, fontSize: 14.5, fontWeight: 700, touchAction: 'manipulation',
@@ -401,10 +401,10 @@ function CentroDeTerminar({ onTermina, alAvanzar }) {
 }
 
 // Un botón redondo blanco de la barra. `color`: el del ícono (los de acción van del color del tipo; las flechas, en tinta).
-function BotonRedondo({ etiqueta, onClick, disabled = false, color = LT.text, children, marca = null }) {
+function BotonRedondo({ etiqueta, onClick, disabled = false, color = LT.text, children, marca = null, recorrido }) {
   return (
     <button
-      type="button" onClick={onClick} disabled={disabled} aria-label={etiqueta} title={etiqueta} className="kp-press"
+      type="button" onClick={onClick} disabled={disabled} aria-label={etiqueta} title={etiqueta} data-recorrido={recorrido} className="kp-press"
       style={{
         position: 'relative', width: 56, height: 56, borderRadius: '50%', flexShrink: 0, border: 'none', cursor: disabled ? 'default' : 'pointer', display: 'grid', placeItems: 'center',
         background: LT.surface, color: disabled ? LT.text3 : color, boxShadow: disabled ? 'none' : '0 6px 16px rgba(17,19,24,0.08)', opacity: disabled ? 0.55 : 1, touchAction: 'manipulation',
@@ -424,7 +424,7 @@ function TecnicaRedonda({ tecnica, color }) {
   if (!tecnica) return <BotonRedondo etiqueta="Grabar técnica (no disponible aquí)" disabled><Video size={23} /></BotonRedondo>;
   return (
     <BotonRedondo
-      etiqueta={tecnica.enviada ? `${tecnica.etiqueta} (ya mandaste una)` : tecnica.etiqueta} onClick={tecnica.onClick} color={tecnica.enviada ? LT.mint : color}
+      recorrido="tecnica" etiqueta={tecnica.enviada ? `${tecnica.etiqueta} (ya mandaste una)` : tecnica.etiqueta} onClick={tecnica.onClick} color={tecnica.enviada ? LT.mint : color}
       marca={tecnica.enviada ? <span aria-hidden="true" style={{ position: 'absolute', top: 2, right: 2, width: 18, height: 18, borderRadius: '50%', background: LT.mint, color: '#fff', display: 'grid', placeItems: 'center' }}><Check size={11} strokeWidth={3.5} /></span> : null}
     >
       <Video size={23} />
@@ -435,7 +435,7 @@ function TecnicaRedonda({ tecnica, color }) {
 /**
  * El botón grande del centro: «Listo» (✓), «Empezar»/«Seguir» (▶) o «Pausar» (⏸, el descanso). El de terminar es `CentroDeTerminar`.
  */
-function BotonDelCentro({ tipo = 'listo', etiqueta, onClick, color = null }) {
+function BotonDelCentro({ tipo = 'listo', etiqueta, onClick, color = null, recorrido }) {
   const c = color || LT.blue;
   const cara = {
     width: 74, height: 74, borderRadius: '50%', flexShrink: 0, border: 'none', display: 'grid', placeItems: 'center', color: '#fff', cursor: 'pointer', padding: 0,
@@ -444,7 +444,7 @@ function BotonDelCentro({ tipo = 'listo', etiqueta, onClick, color = null }) {
   const icono = tipo === 'empezar' ? <Play size={28} fill="#fff" style={{ marginLeft: 3 }} />
     : tipo === 'pausa' ? <Pause size={28} fill="#fff" />
       : <Check size={34} strokeWidth={3} />;
-  return <button type="button" onClick={onClick} aria-label={etiqueta} title={etiqueta} className="kp-press" style={cara}>{icono}</button>;
+  return <button type="button" onClick={onClick} aria-label={etiqueta} title={etiqueta} data-recorrido={recorrido} className="kp-press" style={cara}>{icono}</button>;
 }
 
 /* ------------------------------------------------------------------ */
@@ -562,9 +562,9 @@ export function PantallaDePaso({
   const barra = (
     <BarraRedonda
       izquierda={<BotonRedondo etiqueta="Anterior" onClick={onAnterior} disabled={!puedeAnterior}><ChevronLeft size={26} /></BotonRedondo>}
-      segundo={<BotonRedondo etiqueta={etiquetaDeCambiar || 'Anotar (no hay nada que anotar aquí)'} onClick={onCambiar} disabled={!etiquetaDeCambiar || !!mirando} color={c}><Pencil size={22} /></BotonRedondo>}
+      segundo={<BotonRedondo recorrido="anotar" etiqueta={etiquetaDeCambiar || 'Anotar (no hay nada que anotar aquí)'} onClick={onCambiar} disabled={!etiquetaDeCambiar || !!mirando} color={c}><Pencil size={22} /></BotonRedondo>}
       // Mientras ves otro ejercicio de la bi-serie, ✓ se vuelve «Volver a A»: así no marcas por accidente el que no es.
-      centro={mirando ? <BotonDeVolver letra={mirando.volverA} onClick={onVolver} color={c} /> : <BotonDelCentro etiqueta="Listo" onClick={onListo} color={color} />}
+      centro={mirando ? <BotonDeVolver letra={mirando.volverA} onClick={onVolver} color={c} /> : <BotonDelCentro recorrido="marcar-serie" etiqueta="Listo" onClick={onListo} color={color} />}
       cuarto={<TecnicaRedonda tecnica={paso.tipo === 'ejercicio' && !mirando ? tecnica : null} color={c} />}
       derecha={<BotonRedondo etiqueta="Saltar" onClick={onSaltar}><ChevronRight size={26} /></BotonRedondo>}
       // En el último paso que queda, la bandera verde se MANTIENE para terminar: terminar es un solo paso, sin pantalla de «terminado».

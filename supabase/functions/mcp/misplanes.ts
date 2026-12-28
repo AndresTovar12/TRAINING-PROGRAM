@@ -291,7 +291,7 @@ async function ponerWorkoutEnElPlan(quien: Quien, persona: any, plan: any, o: { 
 export function herramientasDeMisPlanes(server: McpServer, quien: Quien) {
   const esMaster = quien.rol === 'master'
   const PARAM_DE = esMaster
-    ? { de: z.string().optional().describe('Solo al guardar algo del plan de un atleta: de qué profesional es el programa. Su nombre, "coach" o "fisio". Sin esto, el del coach principal.') }
+    ? { de: z.string().optional().describe('Solo al guardar algo del plan de un atleta: de qué profesional es el programa. Su nombre o "coach". Sin esto, el del coach principal.') }
     : {}
   const CARPETA = z.string().optional().describe('Una carpeta de Mis planes: su nombre o su ruta («Fútbol › Fuerza»). Tiene que existir (crear_carpeta). Sin esto, queda sin carpeta.')
 

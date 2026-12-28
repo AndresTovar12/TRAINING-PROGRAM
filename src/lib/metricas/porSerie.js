@@ -16,12 +16,12 @@
    Todo es puro: recibe datos ya leídos y no importa nada de la app (ni `@/`). Las horas son milisegundos (`Date.now()`), como en el avance del entreno. */
 import { textoDeResultado } from '../formatos.js';
 
-/** Una sesión guiada sin reloj, vestida como un entreno para que la lista y el detalle la traten igual: sin pulso ni gráficas. */
-export function comoEntreno(s) {
+/** Una sesión guiada sin reloj, vestida como un entreno para que la lista y el detalle la traten igual: sin pulso ni gráficas. `desfaseMin`: por omisión, la hora de este aparato. */
+export function comoEntreno(s, desfaseMin) {
   const inicio = new Date(s.inicio);
   return {
     id: `sesion:${s.id}`, origen: 'app', deporte: 'fuerza', titulo: s.nombre || 'Entreno guiado', dispositivo: 'App de entreno', sesionId: s.id,
-    inicio: inicio.toISOString(), desfase_min: -inicio.getTimezoneOffset(), duracion_s: duracionDelTramoS(s),
+    inicio: inicio.toISOString(), desfase_min: desfaseMin ?? -inicio.getTimezoneOffset(), duracion_s: duracionDelTramoS(s),
   };
 }
 

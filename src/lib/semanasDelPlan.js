@@ -9,7 +9,8 @@
      · lo demás NO SE SABE (movió el plan, lo pausó, o empezó a media fase sin marcar nada) y se dice así: nunca se marca una sesión como saltada por adivinar.
 
    Las fechas son `AAAA-MM-DD` y las semanas se nombran por su lunes. Puro: se prueba con `scripts/prueba-semanas-del-plan.mjs`. No importa nada de la app (`@/`). */
-import { cursorAlDia, defaultCursor, esDescanso, expandeMicrociclos, isValidCursor, sessionIdFor, sinDuracion } from './training-utils.js';
+import { cursorAlDia, defaultCursor, esDescanso, expandeMicrociclos, isValidCursor, reparaCursor, sessionIdFor, sinDuracion } from './training-utils.js';
+import { cambiosDeDia } from './cambiosDeDia.js';
 import { lugarDeSesion } from './entrenosDelPlan.js';
 import { avanceSinTerminar, seriesDeLaSesion } from './entreno.js';
 import { diaLocal, diasEntre, lunesDe, sumaDias } from './metricas/forma.js';
@@ -18,17 +19,17 @@ const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const DE_DIA = { Mie: 'Mié', Sab: 'Sáb' };
 const esObjeto = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
-/** El día local de una hora (milisegundos o ISO), en la hora de este aparato. */
-export const diaDe = (cuando) => {
+/** El día local de una hora (milisegundos o ISO), en la hora de este aparato (o en la de `desfaseMin`, minutos contra UTC: la del conector, que corre en otra hora). */
+export const diaDe = (cuando, desfaseMin) => {
   const ms = typeof cuando === 'number' ? cuando : Date.parse(cuando);
-  return Number.isFinite(ms) ? diaLocal(ms, -new Date(ms).getTimezoneOffset()) : null;
+  return Number.isFinite(ms) ? diaLocal(ms, desfaseMin ?? -new Date(ms).getTimezoneOffset()) : null;
 };
 /** Un `AAAA-MM-DD` como `Date` local a mediodía (lejos de los cambios de horario). */
 const aFecha = (dia) => { const [a, m, d] = dia.split('-').map(Number); return new Date(a, m - 1, d, 12); };
 
 /** Cuándo se terminó una sesión cada vez que se hizo: `['AAAA-MM-DD', …]` (la de ahora primero, luego las anteriores). */
-const diasHecha = (registro) => [registro, ...(Array.isArray(registro?.anteriores) ? registro.anteriores : [])]
-  .filter((r) => esObjeto(r) && (r.completed || r.completedAt) && r.completedAt).map((r) => diaDe(r.completedAt)).filter(Boolean);
+const diasHecha = (registro, desfaseMin) => [registro, ...(Array.isArray(registro?.anteriores) ? registro.anteriores : [])]
+  .filter((r) => esObjeto(r) && (r.completed || r.completedAt) && r.completedAt).map((r) => diaDe(r.completedAt, desfaseMin)).filter(Boolean);
 
 /** El lunes de una clave de semana ISO («2026-W50»), o `null`. */
 export function lunesDeSemanaIso(clave) {
@@ -50,7 +51,7 @@ export function lunesDeSemanaIso(clave) {
  *   'hecha' · 'saltada' · 'hoy' · 'viene' · 'pausa' · 'libre' (no le tocaba nada). Con avance sin finalizar (16 dic 2026, `avanceSinTerminar`): un día que ya pasó es
  *   'sinTerminar' y hoy 'enCurso', con `series` (`{ hechas, total }`): nunca 'saltada'.
  */
-export function calendarioDelPlan({ fases, kind = 'periodized', estructura = 'fases', cursor = null, sesiones = {}, hoy, creado = null, cambios = new Map() }) {
+export function calendarioDelPlan({ fases, kind = 'periodized', estructura = 'fases', cursor = null, sesiones = {}, hoy, creado = null, cambios = new Map(), desfaseMin }) {
   const plan = expandeMicrociclos(fases ?? []) ?? [];
   const lista = plan.flatMap((fase, faseIdx) => (fase.weekData ?? []).map((semana, semanaIdx) => ({ fase, faseIdx, semana, semanaIdx })));
   if (!lista.length) return null;
@@ -77,7 +78,7 @@ export function calendarioDelPlan({ fases, kind = 'periodized', estructura = 'fa
     if (!lugar || !!lugar.semanal !== semanal) return;
     const p = semanal ? 0 : posicion({ phaseId: lugar.phaseId, weekNum: lugar.weekNum });
     if (p < 0) return; // de otro plan
-    diasHecha(registro).forEach((d) => {
+    diasHecha(registro, desfaseMin).forEach((d) => {
       const l = lunesDe(d);
       if (l >= lunesDeHoy) return;
       if (!hechasPorSemana.has(l)) hechasPorSemana.set(l, new Map());
@@ -103,7 +104,7 @@ export function calendarioDelPlan({ fases, kind = 'periodized', estructura = 'fa
     for (let k = 1; k < n; k += 1) conocidas.set(sumaDias(desde, 7 * k), semanal ? 0 : acotada(p1 + k));
   });
   const [primerLunes, primeraPos] = enOrden[0];
-  const lunesDeCreado = creado ? lunesDe(diaDe(creado) ?? hoy) : null;
+  const lunesDeCreado = creado ? lunesDe(diaDe(creado, desfaseMin) ?? hoy) : null;
   // ¿En cuántas semanas del calendario cayó cada semana del plan? Si se repitió (la regresaron una semana), cada sesión cuenta solo en la semana en que se hizo.
   const veces = new Map();
   conocidas.forEach((p) => veces.set(p, (veces.get(p) ?? 0) + 1));
@@ -127,7 +128,7 @@ export function calendarioDelPlan({ fases, kind = 'periodized', estructura = 'fa
         .concat([...cambios.values()].filter((c) => c.a === dia).map((c) => ({ day: c.day, id: c.id, era: c.de })))
         .map(({ day, id, era }) => {
           const registro = sesiones?.[id];
-          const cuando = diasHecha(registro);
+          const cuando = diasHecha(registro, desfaseMin);
           const deEstaSemana = cuando.find((d) => lunesDe(d) === lunes) ?? null;
           const hecha = lunes === lunesDeHoy || semanal || (veces.get(pos) ?? 1) < 2 ? !!registro?.completed || cuando.length > 0 : !!deEstaSemana;
           // Lo anotado sin finalizar solo cuenta en la semana en que se hizo (la de hoy, o una rutina que se repite: la misma llave toda la semana).
@@ -164,21 +165,55 @@ export function calendarioDelPlan({ fases, kind = 'periodized', estructura = 'fa
   return { semana: (lunes) => { if (!cache.has(lunes)) cache.set(lunes, arma(lunes)); return cache.get(lunes); } };
 }
 
+/** Dónde viven las sesiones de un programa: `wr:sessions` (el del coach principal) o `wr:sessions@<clave>`. */
+export const almacenDelPrograma = (clave) => (clave ? `wr:sessions@${clave}` : 'wr:sessions');
+
+/**
+ * El calendario de UN programa con lo que el atleta tiene guardado (`estado`: `user_app_state.data`). Lo usan Entrenos y métricas y el conector de IA.
+ * `programa`: `{ clave, phases, kind, estructura, creado, vistaDeRegistros? }`.
+ */
+export function calendarioDelPrograma(programa, estado, { hoy, desfaseMin } = {}) {
+  if (!programa || !estado) return null;
+  const { clave } = programa;
+  // Lo pegado al programa del coach no tiene puntero propio: sigue al del coach.
+  const cursor = estado[clave && !String(clave).endsWith(':sobre') ? `wr:cursor@${clave}` : 'wr:cursor'] ?? null;
+  // Lo que el atleta pasó a otro día («Cambiar de día», 14 dic 2026): cuenta en su día nuevo y en el viejo no sale como saltada.
+  const guardados = estado[clave ? `wr:dias@${clave}` : 'wr:dias'];
+  const cambios = cambiosDeDia({ phases: programa.phases, kind: programa.kind, cursor: reparaCursor(programa.phases, cursor).cursor }, programa.vistaDeRegistros ? programa.vistaDeRegistros(guardados) : guardados);
+  return calendarioDelPlan({
+    fases: programa.phases, kind: programa.kind, estructura: programa.estructura, creado: programa.creado, hoy, sesiones: estado[almacenDelPrograma(clave)] ?? {}, cursor, cambios, desfaseMin,
+  });
+}
+
 /**
  * LOS ENTRENOS HECHOS, por día: `Map('AAAA-MM-DD' → [{ clave, ms, a, sesion, delPlan }])`, cada día por hora. `a`: el entreno del reloj (o la sesión guiada vestida de entreno,
  * `comoEntreno`). `almacen`: dónde viven las sesiones del plan que se mira (`wr:sessions`, o `wr:sessions@x`): solo esas son «de su plan»; las de su fisio, otro
  * profesional o un plan comprado van aparte, como lo que hace por su cuenta. `sinSesiones`: no se pudieron leer sus sesiones; entonces `delPlan` es `null` (no se sabe).
  */
-export function entrenosPorDia({ actividades = [], sesionDe = new Map(), sueltas = [], almacen = 'wr:sessions', comoEntreno, sinSesiones = false }) {
+export function entrenosPorDia({ actividades = [], sesionDe = new Map(), sueltas = [], almacen = 'wr:sessions', comoEntreno, sinSesiones = false, desfaseMin }) {
   const dias = new Map();
   const mete = (dia, x) => { if (!dia) return; if (!dias.has(dia)) dias.set(dia, []); dias.get(dia).push(x); };
   actividades.forEach((a) => {
     const sesion = sesionDe.get(a.id) ?? null;
     mete(diaLocal(a.inicio, a.desfase_min), { clave: `a:${a.id}`, ms: Date.parse(a.inicio), a, sesion, delPlan: sinSesiones ? null : sesion?.almacen === almacen });
   });
-  sueltas.forEach((s) => mete(diaDe(s.inicio), { clave: `s:${s.almacen}:${s.id}`, ms: s.inicio, a: comoEntreno(s), sesion: s, delPlan: s.almacen === almacen }));
+  sueltas.forEach((s) => mete(diaDe(s.inicio, desfaseMin), { clave: `s:${s.almacen}:${s.id}`, ms: s.inicio, a: comoEntreno(s, desfaseMin), sesion: s, delPlan: s.almacen === almacen }));
   dias.forEach((lista) => lista.sort((x, y) => x.ms - y.ms));
   return dias;
+}
+
+/** Cómo se dice el estado de un día o de una sesión. */
+export const NOMBRE_DEL_ESTADO = { hecha: 'hecha', saltada: 'saltada', hoy: 'toca hoy', viene: 'por hacer', pausa: 'plan en pausa', sinTerminar: 'sin terminar', enCurso: 'en curso' };
+// «Sin terminar · 7 de 18 series» / «En curso · …» (16 dic 2026): lo anotado sin finalizar. Nunca «Saltada».
+export const textoAMedias = (s) => `${s.estado === 'enCurso' ? 'En curso' : 'Sin terminar'}${s.series?.total ? ` · ${s.series.hechas} de ${s.series.total} series` : ''}`;
+/** Cuántas sesiones tenía una semana del plan y cómo le fue: `{ total, hechas, saltadas, sinTerminar, porHacer, texto }` («6 de 8, 1 saltada»). `null` si no se sabe qué semana era. */
+export function cuentaDeLaSemana(semana) {
+  if (!semana || ['sinDato', 'antes', 'despues'].includes(semana.estado)) return null;
+  const s = semana.dias.flatMap((d) => d.sesiones);
+  const de = (...estados) => s.filter((x) => estados.includes(x.estado)).length;
+  const n = { total: s.length, hechas: de('hecha'), saltadas: de('saltada'), sinTerminar: de('sinTerminar', 'enCurso'), porHacer: de('hoy', 'viene', 'pausa') };
+  const texto = [`${n.hechas} de ${n.total}`, n.saltadas && `${n.saltadas} ${n.saltadas === 1 ? 'saltada' : 'saltadas'}`, n.sinTerminar && `${n.sinTerminar} sin terminar`, n.porHacer && `${n.porHacer} por hacer`].filter(Boolean).join(', ');
+  return { ...n, texto: n.total ? texto : 'sin sesiones' };
 }
 
 /** El último día de la semana que tiene algo (una sesión hecha o un entreno). Sin nada: hoy si es esta semana; si no, el lunes. */

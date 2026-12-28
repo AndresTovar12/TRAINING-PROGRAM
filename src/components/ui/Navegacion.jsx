@@ -74,12 +74,12 @@ export function BarraInferior({ secciones, activa, onCambio, variante = 'atleta'
         paddingBottom: 'max(6px, var(--zona-abajo))', paddingTop: 6,
       }}
     >
-      {secciones.map(({ id, texto, Icono, aviso }) => {
+      {secciones.map(({ id, texto, Icono, aviso, recorrido = `nav-${id}` }) => {
         const puesta = id === activa;
         const color = coach ? (puesta ? KP.ink : 'rgba(255,255,255,0.88)') : (puesta ? KP.blue : KP.ink3);
         return (
           <button
-            key={id} type="button" onClick={() => onCambio?.(id)} aria-current={puesta ? 'page' : undefined}
+            key={id} type="button" data-recorrido={recorrido} onClick={() => onCambio?.(id)} aria-current={puesta ? 'page' : undefined}
             style={{
               flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: coach ? '9px 2px 8px' : '6px 2px',
               border: 'none', borderRadius: 20, cursor: 'pointer', fontFamily: FONT, color, touchAction: 'manipulation',
@@ -114,11 +114,11 @@ export function BarraLateral({ marca = 'Training Lab', subtitulo, secciones, act
         <div style={{ fontSize: 18, fontWeight: 800 }}>{marca}</div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {secciones.map(({ id, texto, Icono, aviso }) => {
+        {secciones.map(({ id, texto, Icono, aviso, recorrido = `nav-${id}` }) => {
           const puesta = id === activa;
           return (
             <button
-              key={id} type="button"
+              key={id} type="button" data-recorrido={recorrido}
               // Tocar la barra con Mi perfil abierto (que se abre dentro del marco) lo cierra y lleva a esa sección.
               onClick={() => { window.dispatchEvent(new Event('tl:cerrar-perfil')); onCambio?.(id); }}
               aria-current={puesta ? 'page' : undefined}

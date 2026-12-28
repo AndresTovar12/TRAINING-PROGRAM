@@ -8,6 +8,11 @@ import { coachesParaMostrar, deporteFavorito, deportesDelCoach, deportesQueSalen
 import { Avatar, BotonElegir, Buscador, Fila, Grupo, Segmentado } from '@/components/ui';
 import { enLaApp } from '@/lib/nativo';
 import { empezarGratis } from '@/lib/tiendaApi';
+import { miPlanParaMi } from '@/lib/misPlanes';
+import { useAuth } from '@/contexts/AuthContext';
+import { useModo } from '@/contexts/ModoContext';
+import { usePlan } from '@/contexts/PlanContext';
+import AsignarAlAtleta from '@/features/misplanes/AsignarAlAtleta';
 import PaginaDelCoach from '@/features/tienda/PaginaDelCoach';
 import PaginaDelPlan from '@/features/tienda/PaginaDelPlan';
 import CuandoEmpiezas from '@/features/tienda/CuandoEmpiezas';
@@ -58,6 +63,10 @@ function CapaDeLaPagina({ children }) {
 function PaginaEnLaApp({ abierto, setAbierto, alBloquear }) {
   const [empezando, setEmpezando] = useState(false);
   const [error, setError] = useState(null);
+  const { profile } = useAuth();
+  const { cambia } = useModo();
+  const { refresca } = usePlan();
+  const [mio, setMio] = useState(null); // su propio plan (un profesional en modo atleta): se lo asigna directo
   const [empezado, setEmpezado] = useState(null); // { id } · con precio (versión 2): { id, titulo, coach, precio }
   if (empezado) {
     return (
@@ -74,7 +83,10 @@ function PaginaEnLaApp({ abierto, setAbierto, alBloquear }) {
   const empieza = async () => {
     setEmpezando(true);
     setError(null);
-    try { setEmpezado({ id: await empezarGratis(abierto.usuario, abierto.slug) }); } catch (e) { setError(e.message); }
+    try {
+      if (profile && abierto.usuario === profile.username) setMio(await miPlanParaMi(profile.id, abierto.slug));
+      else setEmpezado({ id: await empezarGratis(abierto.usuario, abierto.slug) });
+    } catch (e) { setError(e.message); }
     setEmpezando(false);
   };
   return (
@@ -83,6 +95,7 @@ function PaginaEnLaApp({ abierto, setAbierto, alBloquear }) {
         usuario={abierto.usuario} slug={abierto.slug} enLaApp empezando={empezando} error={error} alEmpezar={empieza} alComprada={setEmpezado}
         alVerCoach={() => setAbierto({ tipo: 'coach', usuario: abierto.usuario })} alVolver={() => setAbierto(abierto.desdeCoach ? { tipo: 'coach', usuario: abierto.usuario } : null)}
       />
+      {mio && <AsignarAlAtleta atleta={profile} inicial={mio} onCerrar={() => setMio(null)} onAsignado={() => { refresca?.(); cambia('atleta', { tab: 'home' }); }} />}
     </CapaDeLaPagina>
   );
 }

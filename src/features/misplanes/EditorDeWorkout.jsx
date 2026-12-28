@@ -17,13 +17,19 @@ import { EVENTO_ETIQUETA, reetiqueta } from '@/lib/etiquetas';
 import { actualizarItem, borrarItem, guardarItem } from '@/lib/misPlanes';
 import { sesionesDeWorkout, workoutDeSesiones } from '@/lib/misPlanesDatos';
 import { esClase as traeClase, sesionDeClase } from '@/lib/clases';
+import { BotonAsignar, FranjaAsignar } from '@/features/misplanes/BotonAsignar';
 import DialogoGuardar from '@/features/misplanes/DialogoGuardar';
 import { campo, etiquetaChica } from '@/features/misplanes/estilos';
 import { T, FONT, KP, UI } from '@/lib/theme';
-import { useRecorridoDelEditor } from '@/lib/useRecorridoDelEditor';
+import { familiaDelDia } from '@/lib/fichaDelEjercicio';
+import { editorDeFamilia, esDeLista } from '@/lib/editorDeLaSesion';
+import { pideElDelEditor } from '@/lib/recorridosEstado';
+import { useRecorridoDePantalla } from '@/lib/useRecorridoDePantalla';
 import PantallaCompleta, { ZonaDeLaHora } from '@/components/PantallaCompleta';
 
 const clone = (o) => structuredClone(o);
+// Lo que tapa la barra de arriba (título, Guardar): el recorrido acomoda las piezas debajo.
+const FRANJA_DEL_RECORRIDO = { arriba: 72, abajo: 16 };
 const sesionNueva = () => ({ day: 'Lun', name: 'Sesión', cat: 'gym', exercises: [] });
 
 /**
@@ -38,7 +44,7 @@ const sesionNueva = () => ({ day: 'Lun', name: 'Sesión', cat: 'gym', exercises:
  * UNA CLASE (`catalogo.esClase`, o un item que ya lo es) se arma aquí mismo: es un workout cuya primera sesión trae el video de la clase (ver `lib/clases.js`).
  * Mientras no tiene video, la primera sesión enseña las acciones a la vista —subir, pegar liga— porque es lo único que hay que hacer; sin video no se guarda.
  */
-export default function EditorDeWorkout({ catalogo, onClose, onSaved, onDeleted }) {
+export default function EditorDeWorkout({ catalogo, onClose, onSaved, onDeleted, onAsignar }) {
   const { user } = useAuth();
   const { t } = usePalabras();
   const esAncha = useIsWide();
@@ -53,7 +59,7 @@ export default function EditorDeWorkout({ catalogo, onClose, onSaved, onDeleted 
   // El día de la semana no se guarda en un workout: aquí es solo un relleno que el editor del día pide.
   const [sesiones, setSesiones] = useState(() => (catalogo.data
     ? sesionesDeWorkout(catalogo.data).map((s) => ({ ...clone(s), day: 'Lun' }))
-    : [esClase ? sesionDeClase() : sesionNueva()]));
+    : [esClase ? sesionDeClase() : { ...sesionNueva(), ...(catalogo.disciplina ? { disciplina: catalogo.disciplina } : null) }]));
   // EDITAR UNA ETIQUETA (3 dic 2026): las sesiones abiertas reciben la copia nueva, igual que las guardadas (ver `lib/etiquetas.js`).
   useEffect(() => {
     const alEditar = (e) => { if (e.detail) setSesiones((ss) => reetiqueta(ss, e.detail)); };
@@ -66,14 +72,18 @@ export default function EditorDeWorkout({ catalogo, onClose, onSaved, onDeleted 
   const [haGuardado, setHaGuardado] = useState(false);
   const [error, setError] = useState('');
   const [dialogo, setDialogo] = useState(false);
-  /* EL RECORRIDO DE ESTA PANTALLA (10 nov 2026; ver `lib/useRecorridoDelEditor.jsx`): el del workout (o el de la clase) la primera vez que se abre, y
-     el de los ejercicios la primera vez que hay un Set. Se vuelve a ver con la brújula de arriba. */
-  const recorrido = useRecorridoDelEditor({
-    pantalla: 'workout', variante: esClase ? 'clase' : undefined, activo: true,
-    hayEjercicios: sesiones.some((s) => (s.exercises ?? []).length > 0),
-    contexto: { enCatalogo: true, esClase, comoVolver: 'toca la brújula de arriba' },
-    franja: { arriba: 72, abajo: 16 },
-  });
+  /* LOS RECORRIDOS DE ESTA PANTALLA (10 nov 2026; rehechos el 27 dic: `lib/recorridos.js`): el del editor al crear un workout o una clase; «Sets y ejercicios» con el primer
+     set; el de cardio al elegir una disciplina de cardio. Se vuelven a ver con la brújula de arriba. */
+  const conSets = sesiones.some((s) => (s.exercises ?? []).length > 0);
+  const conCardio = sesiones.some((s) => esDeLista(editorDeFamilia(familiaDelDia(s))));
+  const recorrido = useRecorridoDePantalla(
+    [...(catalogo.item ? [] : ['editor-workout']), ...(conSets ? ['sets'] : []), ...(conCardio ? ['editor-cardio'] : [])],
+    {
+      pedibles: ['editor-workout', 'sets', 'editor-cardio'], sinPrisa: ['sets', 'editor-cardio'], enVentana: true,
+      comoEditor: conCardio ? 'editor-cardio' : conSets ? 'sets' : 'editor-workout',
+      contexto: { enCatalogo: true, esClase }, franja: FRANJA_DEL_RECORRIDO,
+    },
+  );
 
   /* El historial (Ctrl/⌘+Z) y «¿hay algo sin guardar?», como en el editor del plan (ver `useHistorial`). */
   const raizRef = useRef(null);
@@ -86,6 +96,7 @@ export default function EditorDeWorkout({ catalogo, onClose, onSaved, onDeleted 
     alCambiar: (que) => avisa(que === 'deshacer' ? 'Cambio deshecho' : 'Cambio rehecho'),
   });
   const dirty = hist.sucio;
+  const conAsignar = !!onAsignar && !!fila && haGuardado && !dirty && !guardando; // «Asignar» junto a «Guardado» (27 dic 2026)
   const ctxHistorial = useMemo(() => ({ deshacer: hist.deshacer }), [hist.deshacer]);
   // La pregunta de guardar (ver PlanBuilder): un workout que YA existe pregunta si se actualiza o se guarda otro: { ancla, … }.
   const [preguntaGuardar, setPreguntaGuardar] = useState(null);
@@ -223,11 +234,12 @@ export default function EditorDeWorkout({ catalogo, onClose, onSaved, onDeleted 
           onDeshacer={hist.deshacer} onRehacer={hist.rehacer}
         />
         <button
-          type="button" onClick={() => recorrido.pide()} aria-label="Ver el recorrido" title="Ver el recorrido"
+          type="button" onClick={pideElDelEditor} aria-label="Ver el recorrido" title="Ver el recorrido"
           style={{ width: 36, height: 36, borderRadius: 11, border: 'none', cursor: 'pointer', background: UI.relleno, color: T.text2, display: 'grid', placeItems: 'center', flexShrink: 0 }}
         >
           <Compass size={17} />
         </button>
+        {conAsignar && esAncha && <BotonAsignar onClick={() => onAsignar(fila)} />}
         <button
           ref={botonGuardarRef} type="button" data-recorrido="guardar" onClick={(ev) => pideGuardar(ev.currentTarget)} disabled={guardando || (!dirty && !!fila)}
           style={{
@@ -248,6 +260,7 @@ export default function EditorDeWorkout({ catalogo, onClose, onSaved, onDeleted 
           <X size={17} />
         </button>
       </header>
+      {conAsignar && !esAncha && <FranjaAsignar onClick={() => onAsignar(fila)} />}
 
       {error && (
         <div style={{ maxWidth: anchoDelWorkout, margin: '14px auto 0', width: 'calc(100% - 36px)', background: 'rgba(220,38,38,0.08)', color: T.danger, borderRadius: 12, padding: '11px 15px', fontWeight: 700, fontSize: 13.5 }}>

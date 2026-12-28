@@ -39,14 +39,14 @@ export function alTocarUnAviso(haz) {
 }
 
 /** Deja este iPhone listo para recibir avisos de la cuenta que entró. Callado: si algo falla, se intenta la próxima vez que abra la app. */
-export function preparaAvisos() {
+export function preparaAvisos({ pide = true } = {}) {
   if (!enLaApp()) return Promise.resolve();
   if (enCurso) return enCurso;
   enCurso = (async () => {
     try {
       const { PushNotifications } = await import('@capacitor/push-notifications');
       let permiso = (await conTiempoLimite(PushNotifications.checkPermissions(), 5000))?.receive;
-      if (permiso === 'prompt' || permiso === 'prompt-with-rationale') {
+      if (pide && (permiso === 'prompt' || permiso === 'prompt-with-rationale')) {
         permiso = (await PushNotifications.requestPermissions())?.receive; // sin tope: espera a que la persona conteste
       }
       if (permiso !== 'granted') return;

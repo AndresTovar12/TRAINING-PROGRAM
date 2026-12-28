@@ -16,8 +16,8 @@ import EditorHibrido from '@/features/admin/EditorHibrido';
 import EditorDeClase from '@/features/admin/EditorDeClase';
 import EditorDeDeporte from '@/features/admin/EditorDeDeporte';
 import CalentamientoDeGym from '@/features/admin/CalentamientoDeGym';
-import { pideElRecorridoDelEditor } from '@/lib/recorridoDelEditor';
-import { useRecorridoDelEditor } from '@/lib/useRecorridoDelEditor';
+import { pideElDelEditor } from '@/lib/recorridosEstado';
+import { useRecorridoDePantalla } from '@/lib/useRecorridoDePantalla';
 import LapsosDelEjercicio, { PorLadoDelEjercicio } from '@/features/admin/LapsosDelEjercicio';
 import DescansoEntreSets from '@/features/admin/DescansoEntreSets';
 import DestinoDelDescanso, { NumeroEnElSet } from '@/components/DestinoDelDescanso';
@@ -81,6 +81,7 @@ import InterruptorVista from '@/components/InterruptorVista';
 import { useVistaEjercicios } from '@/lib/useVistaEjercicios';
 import { useRepertorioDelEditor } from '@/features/admin/useRepertorioDelEditor';
 import DialogoGuardar from '@/features/misplanes/DialogoGuardar';
+import { BotonAsignar, FranjaAsignar } from '@/features/misplanes/BotonAsignar';
 import SelectorDeMisPlanes from '@/features/misplanes/SelectorDeMisPlanes';
 import { abrirItem, guardarItem, actualizarItem, borrarItem } from '@/lib/misPlanes';
 import {
@@ -388,7 +389,7 @@ function ExerciseCard({
  * tiene a qué colgarle un video.
  */
 function BotonVideoAtleta({ idEjercicio, atleta, onAbrir }) {
-  if (!idEjercicio || !atleta?.id) return null;
+  if (!idEjercicio || !atleta?.id || atleta.esYo) return null; // en su propio plan (modo atleta) el video es el de su repertorio
   return (
     <button
       type="button"
@@ -1394,7 +1395,7 @@ function SessionEditorInterno({
   const [agregandoClase, setAgregandoClase] = useState(false);
   // «Su video» de los cuadros (Híbrido, Técnica, Deporte…) abre la misma ventana que en Gym. Ver `lib/videoDelAtleta.js`.
   const [mediaHibrido, setMediaHibrido] = useState(null);
-  const videoDelAtleta = useMemo(() => ({ atleta, abrir: atleta?.id && !soloLectura ? setMediaHibrido : null }), [atleta, soloLectura]);
+  const videoDelAtleta = useMemo(() => ({ atleta, abrir: atleta?.id && !atleta.esYo && !soloLectura ? setMediaHibrido : null }), [atleta, soloLectura]);
   const blocks = useMemo(() => parseBlocks(day.exercises), [day.exercises]);
   // La familia de la sesión (la del tipo): ordena las cargas y decide con qué arranca lo que la ficha no dice.
   const familia = familiaDelDia(day);
@@ -1922,7 +1923,7 @@ function DayHeader({
     ...(onCopy ? [{ icon: Copy, texto: 'Copiar', onClick: onCopy }] : []),
     ...(onClear ? [{ icon: Eraser, texto: 'Vaciar', onClick: onClear }] : []),
     ...(onTurno ? opcionesDeTurno(turno, onTurno) : []),
-    { icon: Compass, texto: 'Ver el recorrido', onClick: pideElRecorridoDelEditor },
+    { icon: Compass, texto: 'Ver el recorrido', onClick: pideElDelEditor },
     ...(onDelete ? [{ icon: Trash2, texto: 'Eliminar sesión', onClick: onDelete, peligro: true }] : []),
   ];
   const menus = (
@@ -2085,7 +2086,7 @@ function TiraDeDias({ dias, elegido, onElegir }) {
 // Lo que tapa la barra de arriba del editor (título, Guardar): el recorrido acomoda las piezas debajo.
 const FRANJA_DEL_EDITOR = { arriba: 84, abajo: 16 };
 
-export default function PlanBuilder({ athlete, planRow, onClose, onSaved, onDeleted, profesionalId = null, catalogo = null, abrirEn = null, mover = null }) {
+export default function PlanBuilder({ athlete, planRow, onClose, onSaved, onDeleted, profesionalId = null, catalogo = null, abrirEn = null, mover = null, onAsignar = null }) {
   const esCompu = useIsDesktop();
   const pregunta = useConfirmacion();
   const { avisa, trabajando } = useAviso();
@@ -2316,31 +2317,35 @@ export default function PlanBuilder({ athlete, planRow, onClose, onSaved, onDele
     scrollPendiente.current = scrollHoja.current;
     setEditandoDiaTel(false);
   };
-  /* LOS RECORRIDOS DEL EDITOR (9-10 nov 2026; cuándo salen: `lib/useRecorridoDelEditor.jsx`; sus pasos: `lib/recorridoDelEditor.js`). Aquí hay dos
-     pantallas: «Varias semanas que avanzan» antes de crear la estructura (`wizard`) y el editor del plan (`plan`, uno por forma: rutina, semanas o
-     fases). Para enseñar los Sets se PREPARA la pantalla: se abre el primer día de la semana con ejercicios y su sesión se despliega (en el teléfono,
-     se entra a ese día). Andrés, 9 nov 2026: en una pantalla angosta el editor abre en la lista de días y el recorrido no encontraba los Sets. */
+  /* LOS RECORRIDOS DEL EDITOR (9 nov 2026; rehechos el 27 dic: `lib/recorridos.js`). Aquí hay dos pantallas: la estructura («Varias semanas que avanzan», antes de crearla) y
+     el editor del plan. Con el primer set sale «Sets y ejercicios», y con una sesión de cardio, el suyo. Para enseñar los sets a mano se PREPARA la pantalla: se abre el
+     primer día con ejercicios y su sesión se despliega (en el teléfono, se entra a ese día). */
   const faseDelRecorrido = nav.level === 'phase' ? phases[nav.pi] : null;
   const semanaDelRecorrido = faseDelRecorrido?.weekData?.[Math.min(weekIdx, (faseDelRecorrido?.weekData?.length ?? 1) - 1)];
-  const pantallaDelRecorrido = nav.level === 'wizard' ? 'wizard' : nav.level === 'phase' ? 'plan' : null;
-  const recorridoDelEditor = useRecorridoDelEditor({
-    pantalla: pantallaDelRecorrido,
-    variante: pantallaDelRecorrido === 'plan' ? estructura : undefined,
-    activo: !!pantallaDelRecorrido,
-    hayEjercicios: (semanaDelRecorrido?.days ?? []).some(sesionTieneContenido),
-    prepara: () => {
-      const di = (semanaDelRecorrido?.days ?? []).findIndex(sesionTieneContenido);
-      if (di < 0) return;
-      setActiveWeekday(semanaDelRecorrido.days[di].day);
-      plegadas.abre([`${faseDelRecorrido.id}:${semanaDelRecorrido.num}:${di}`]);
-      if (!esCompu) abreEditorTel();
+  const diasDelRecorrido = semanaDelRecorrido?.days ?? [];
+  const conSets = (d) => sesionTieneContenido(d) && editorDeFamilia(familiaDelDia(d)) === 'sets';
+  const enSets = diasDelRecorrido.some((d) => conSets(d) && (esCompu || editandoDiaTel) && d.day === activeWeekday);
+  const recorridoDelEditor = useRecorridoDePantalla(
+    nav.level === 'wizard' ? ['estructura'] : [
+      'editor-plan',
+      ...(diasDelRecorrido.some(conSets) ? ['sets'] : []),
+      ...(diasDelRecorrido.some((d) => esDeLista(editorDeFamilia(familiaDelDia(d)))) ? ['editor-cardio'] : []),
+    ],
+    {
+      activo: nav.level === 'wizard' || nav.level === 'phase' ? nav.level : false,
+      pedibles: nav.level === 'wizard' ? ['estructura'] : ['editor-plan', 'sets', 'editor-cardio'],
+      sinPrisa: ['sets', 'editor-cardio'], comoEditor: nav.level === 'wizard' ? 'estructura' : enSets ? 'sets' : 'editor-plan', enVentana: true,
+      prepara: (id) => {
+        const di = id === 'sets' ? diasDelRecorrido.findIndex(conSets) : -1;
+        if (di < 0) return;
+        setActiveWeekday(diasDelRecorrido[di].day);
+        plegadas.abre([`${faseDelRecorrido.id}:${semanaDelRecorrido.num}:${di}`]);
+        if (!esCompu) abreEditorTel();
+      },
+      contexto: { enCatalogo: !!catalogo },
+      franja: FRANJA_DEL_EDITOR,
     },
-    contexto: {
-      enCatalogo: !!catalogo, estructura,
-      comoVolver: esCompu ? '«Más» → «Ver el recorrido»' : '«Opciones» de la sesión → «Ver el recorrido»',
-    },
-    franja: FRANJA_DEL_EDITOR,
-  });
+  );
 
   // Dónde está el coach en este plan, para volver ahí al refrescar (ver
   // `lugar.js`). Solo con un plan que ya existe y con una fase abierta.
@@ -2941,7 +2946,11 @@ export default function PlanBuilder({ athlete, planRow, onClose, onSaved, onDele
 
   /* LO DEL PROGRAMA ENTERO. La barra de arriba (compu) y el bloque de arriba de la guía (celular) —`EditorBarra` y
      `BloqueDelPrograma`— reciben lo mismo, ya resuelto aquí. */
+  // «Asignar» junto a «Guardado», solo si el editor se abrió desde Mis planes (27 dic 2026).
+  const conAsignar = enCatalogo && !!onAsignar && !!filaCatalogo && haGuardado && !dirty && !saving;
   const botonGuardar = nav.level !== 'start' && nav.level !== 'wizard' && (
+    <>
+    {conAsignar && esCompu && <BotonAsignar onClick={() => onAsignar(filaCatalogo)} />}
     <button
       ref={botonGuardarRef} type="button" data-recorrido="guardar" onClick={(ev) => pideGuardarPrincipal(ev.currentTarget)} disabled={saving || !dirty}
       style={{
@@ -2956,6 +2965,7 @@ export default function PlanBuilder({ athlete, planRow, onClose, onSaved, onDele
       {saving ? <Loader2 size={15} className="spin" /> : <Check size={15} />}
       {!dirty && haGuardado ? 'Guardado' : 'Guardar'}
     </button>
+    </>
   );
   const barraNueva = esCompu && nav.level === 'phase';
   // En el celular, dentro de un día, la barra dice dónde estás: «Sem 2 · Fuerza base».
@@ -3391,6 +3401,7 @@ export default function PlanBuilder({ athlete, planRow, onClose, onSaved, onDele
       </header>
       )}
 
+      {conAsignar && !esCompu && nav.level !== 'start' && nav.level !== 'wizard' && <FranjaAsignar onClick={() => onAsignar(filaCatalogo)} />}
       {otroLado && (
         <div role="status" style={{
           flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 16px',
@@ -3433,7 +3444,7 @@ export default function PlanBuilder({ athlete, planRow, onClose, onSaved, onDele
           titulo={isWeekly ? 'Rutina' : 'Programa'} ancla={menu.ancla} onClose={() => setMenu(null)}
           acciones={[
             { icon: ImagePlus, texto: 'Foto del plan', onClick: () => setModal({ type: 'foto-plan' }) },
-            { icon: Compass, texto: 'Ver el recorrido', onClick: () => recorridoDelEditor.pide() },
+            { icon: Compass, texto: 'Ver el recorrido', onClick: pideElDelEditor },
             ...(puedeEliminar ? [{ icon: Trash2, texto: textoEliminar, onClick: () => eliminarPrograma(), peligro: true }] : []),
           ]}
         />

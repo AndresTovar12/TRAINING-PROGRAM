@@ -69,6 +69,24 @@ export async function listarMisPlanes(userId) {
   return { carpetas: carpetas.data ?? [], items };
 }
 
+/** De qué cosa de Mis planes salió un plan de SU vitrina (`slug`), para dárselo a sí mismo desde Explorar. `null`: ya no existe o es una biblioteca de clases. */
+export async function itemDeMiVitrina(userId, slug) {
+  const { data: plan, error } = await supabase.from('vitrina_planes').select('programa_guardado_id, plantilla_id').eq('coach_id', userId).eq('slug', slug).maybeSingle();
+  if (error) throw error;
+  const [tabla, id] = plan?.programa_guardado_id ? ['programas_guardados', plan.programa_guardado_id] : ['routine_templates', plan?.plantilla_id];
+  if (!id) return null;
+  const { data: fila, error: fallo } = await supabase.from(tabla).select(columnasDe(tabla)).eq('id', id).maybeSingle();
+  if (fallo) throw fallo;
+  return fila ? comoItem(fila, tabla) : null;
+}
+
+/** Lo mismo, listo para asignárselo; si no se puede, dice por qué. */
+export async function miPlanParaMi(userId, slug) {
+  const item = await itemDeMiVitrina(userId, slug);
+  if (!item) throw new Error('Este plan es tuyo y no se puede asignar desde aquí. Ábrelo en Mis planes.');
+  return item;
+}
+
 /** Lo guardado en sí: un workout, los días de una rutina o las fases de un programa. */
 export async function abrirItem(item) {
   const { data, error } = await supabase.from(item.tabla).select('data').eq('id', item.id).single();

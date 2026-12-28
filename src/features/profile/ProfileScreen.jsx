@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import TuCodigo from '@/features/admin/TuCodigo';
 import { AVISO_ABRE_PERFIL } from '@/lib/abrePerfil';
-import { pideElRecorrido, useRecorridoDisponible } from '@/lib/recorridoDelHome';
 import {
   X, Loader2, User as UserIcon, Users, Sparkles, Library, ChevronLeft, ChevronRight, HeartPulse, KeyRound, ShoppingBag, Wallet, Watch, Bell, Compass, FileText, ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useComoAtleta } from '@/contexts/ModoContext';
 import { useConCobros } from '@/lib/etapa';
 import { usePalabras } from '@/contexts/PalabrasContext';
 import { uploadAvatar } from '@/lib/api';
@@ -29,6 +29,7 @@ import MisCompras from '@/features/profile/MisCompras';
 import MisCobros from '@/features/profile/MisCobros';
 import MisDispositivos from '@/features/profile/MisDispositivos';
 import MisAvisos from '@/features/profile/MisAvisos';
+import Recorridos from '@/features/profile/Recorridos';
 import TarjetaDeMisMetricas from '@/features/metricas/TarjetaDeMisMetricas';
 import SelectorOficio from '@/components/SelectorOficio';
 import SelectorDisciplinas from '@/components/SelectorDisciplinas';
@@ -45,11 +46,14 @@ function initialsFrom(name) {
 }
 
 /* Lo mismo que se contesta en el inicio se cambia aquí (Andrés, 8 oct 2026: ninguna respuesta del inicio es definitiva).
-   El coach: a qué se dedica, qué entrena y si trabaja en equipo. El atleta: su fecha de nacimiento. (El recorrido del inicio ya no existe desde el
-   inicio nuevo, 30 oct 2026: el coach empieza en «Primeros pasos» y el atleta en su Home; el 2 nov 2026 volvió, otro, como «Ver el recorrido», solo para quien no tiene plan.) */
+   El coach: a qué se dedica, qué entrena y si trabaja en equipo. El atleta: su fecha de nacimiento. */
 export default function ProfileScreen({ onClose, enfoque = null }) {
   const { profile, user, isAdmin, updateProfile } = useAuth();
   const isMaster = !!profile?.is_owner;
+  /* Un profesional ve las secciones del modo en que está (27 dic 2026): en modo coach, las de su oficio; en modo atleta, lo que entrena («Mis planes», «Mis métricas» y su
+     reloj). «Mi equipo» es solo de los atletas: a él nadie más lo atiende. */
+  const enAtleta = useComoAtleta();
+  const enPanel = isAdmin && !enAtleta;
   const conCobros = useConCobros(); // «Mis ganancias»: solo en la web y a quien le tocan los cobros (versión 1, todo gratis)
   /* «Mi perfil» va por secciones, no todo junto (Andrés, 6 oct 2026): tus datos, tu equipo (solo el
      atleta decide quién más lo atiende), tus ejercicios (solo el coach) y la inteligencia artificial.
@@ -58,14 +62,16 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
     { id: 'perfil', texto: 'Perfil', Icono: UserIcon },
     { id: 'cuenta', texto: 'Cuenta', Icono: KeyRound },
     // Sus planes (atleta) o lo que cobra (profesional; el dueño no: vende al 0 %).
-    ...(!isAdmin ? [{ id: 'compras', texto: 'Mis planes', Icono: ShoppingBag }] : []),
-    ...(!__SIN_COBROS__ && conCobros && isAdmin && !isMaster ? [{ id: 'cobros', texto: 'Mis ganancias', Icono: Wallet }] : []),
+    ...(enAtleta ? [{ id: 'compras', texto: 'Mis planes', Icono: ShoppingBag }] : []),
+    ...(!__SIN_COBROS__ && conCobros && enPanel && !isMaster ? [{ id: 'cobros', texto: 'Mis ganancias', Icono: Wallet }] : []),
     { id: 'dispositivos', texto: 'Dispositivos', Icono: Watch },
     { id: 'avisos', texto: 'Avisos', Icono: Bell },
-    ...(!isAdmin ? [{ id: 'equipo', texto: 'Mi equipo', Icono: Users }, { id: 'metricas', texto: 'Mis métricas', Icono: HeartPulse }] : []),
+    ...(!isAdmin ? [{ id: 'equipo', texto: 'Mi equipo', Icono: Users }] : []),
+    ...(enAtleta ? [{ id: 'metricas', texto: 'Mis métricas', Icono: HeartPulse }] : []),
     // El master no: los ejercicios de Training Lab SON los suyos.
-    ...(isAdmin && !isMaster ? [{ id: 'ejercicios', texto: 'Mis ejercicios', Icono: Library }] : []),
+    ...(enPanel && !isMaster ? [{ id: 'ejercicios', texto: 'Mis ejercicios', Icono: Library }] : []),
     { id: 'ia', texto: 'Inteligencia artificial', Icono: Sparkles },
+    { id: 'recorridos', texto: 'Recorridos', Icono: Compass },
   ];
   /* EN EL TELÉFONO, UNA LISTA (Andrés, 15 oct 2026: las pestañas de arriba «se deslizan hacia la derecha… está medio confuso»; eligió la lista
      de secciones, como Ajustes del iPhone). `null` = la lista; tocar una entra y la flecha regresa. En la compu no hay lista: el menú de la
@@ -164,13 +170,6 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
       Cerrar sesión
     </button>
   );
-  /* «Ver el recorrido» (2 nov 2026): lleva a Home y vuelve a empezar el recorrido de la primera vez desde el paso 1. Solo sale si hay un Home sin plan donde enseñarlo. */
-  const hayRecorrido = useRecorridoDisponible();
-  const verElRecorrido = hayRecorrido && (
-    <Grupo>
-      <Fila izquierda={<IconoDeFila><Compass size={18} /></IconoDeFila>} texto="Ver el recorrido" onClick={() => { onClose?.(); pideElRecorrido(); }} />
-    </Grupo>
-  );
   const documentos = (
     <Grupo>
       <Fila izquierda={<IconoDeFila><ShieldCheck size={18} /></IconoDeFila>} texto="Política de privacidad" onClick={() => setDocumento('privacidad')} />
@@ -210,7 +209,8 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
       <Grupo>{['cuenta', 'compras', 'cobros', 'dispositivos', 'avisos'].map(filaDe)}</Grupo>
       <Grupo>{['equipo', 'metricas', 'ejercicios', 'ia'].map(filaDe)}</Grupo>
       {documentos}
-      {verElRecorrido}
+      {/* Los recorridos (27 dic 2026), al final y discretos: volver a ver cómo funciona cada pantalla. */}
+      <Grupo>{filaDe('recorridos')}</Grupo>
       {cerrarSesion}
     </>
   );
@@ -237,8 +237,8 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
       <Grupo>
         <Fila texto="Usuario" valor={`@${origUser}`} onClick={() => setHoja('usuario')} />
         <Fila texto="Correo" valor={correoVisible} valorTono={correoVisible === 'Sin correo' ? 'neutro' : 'azul'} onClick={() => setSeccion('cuenta')} />
-        {isAdmin && <Fila texto="Oficio" valor={oficioCorto(profesion) || 'Elegir'} valorTono={profesion ? 'azul' : 'neutro'} onClick={() => setHoja('oficio')} />}
-        {isAdmin && <Fila texto="Disciplinas" valor={disciplinas.length ? disciplinas.join(', ') : 'Elegir'} valorTono={disciplinas.length ? 'azul' : 'neutro'} onClick={() => setHoja('disciplinas')} />}
+        {enPanel && <Fila texto="Oficio" valor={oficioCorto(profesion) || 'Elegir'} valorTono={profesion ? 'azul' : 'neutro'} onClick={() => setHoja('oficio')} />}
+        {enPanel && <Fila texto="Disciplinas" valor={disciplinas.length ? disciplinas.join(', ') : 'Elegir'} valorTono={disciplinas.length ? 'azul' : 'neutro'} onClick={() => setHoja('disciplinas')} />}
         <FilaElegir
           texto="Unidad de peso" titulo="Peso en" valor={unidad}
           opciones={[{ valor: 'kg', texto: 'kg', detalle: 'Kilos' }, { valor: 'lb', texto: 'lb', detalle: 'Libras' }]}
@@ -252,7 +252,7 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
           onCambio={(v) => { setGenero(v); guarda({ genero: v || null }); }}
         />
         {/* Fecha de nacimiento del atleta: para sus zonas de esfuerzo y para que su entrenador sepa su edad. */}
-        {!isAdmin && (
+        {enAtleta && (
           <Fila
             texto="Fecha de nacimiento"
             derecha={(
@@ -268,7 +268,7 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
             )}
           />
         )}
-        {isAdmin && (
+        {enPanel && (
           <Fila texto="Trabajo con más profesionales" derecha={<Interruptor activo={equipo} etiqueta="Trabajo con más profesionales" onCambio={(v) => { setEquipo(v); guarda({ trabaja_en_equipo: v }); }} />} />
         )}
       </Grupo>
@@ -277,7 +277,7 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
       {!isAdmin && nombreCoach && (
         <TarjetaHeroe etiqueta={tr('Tu coach')} titulo={nombreCoach} accion={<BotonEnAzul onClick={() => setSeccion('equipo')}>Mi equipo</BotonEnAzul>} />
       )}
-      {isAdmin && profile?.codigo_coach && (
+      {enPanel && profile?.codigo_coach && (
         <TarjetaHeroe
           etiqueta={tr('Tu código de coach')} titulo={profile.codigo_coach}
           accion={<BotonEnAzul onClick={() => setVerCodigo(true)}>Editar</BotonEnAzul>}
@@ -285,9 +285,8 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
       )}
       {verCodigo && <TuCodigo onCerrar={() => setVerCodigo(false)} />}
 
-      {/* En el teléfono «Ver el recorrido» y «Cerrar sesión» van al final de la lista de secciones; aquí, solo en la compu. */}
+      {/* En el teléfono van al final de la lista de secciones; aquí, solo en la compu. */}
       {esCompu && documentos}
-      {esCompu && verElRecorrido}
       {esCompu && cerrarSesion}
     </>
   );
@@ -306,23 +305,26 @@ export default function ProfileScreen({ onClose, enfoque = null }) {
         </>
       )}
 
-      {actual === 'compras' && !isAdmin && <MisCompras />}
-      {actual === 'cobros' && conCobros && isAdmin && !isMaster && <MisCobros />}
-      {actual === 'dispositivos' && <MisDispositivos onIrAMetricas={!isAdmin ? () => setSeccion('metricas') : null} />}
+      {actual === 'compras' && enAtleta && <MisCompras />}
+      {actual === 'cobros' && conCobros && enPanel && !isMaster && <MisCobros />}
+      {actual === 'dispositivos' && <MisDispositivos onIrAMetricas={enAtleta ? () => setSeccion('metricas') : null} />}
       {actual === 'avisos' && <MisAvisos />}
 
       {/* Un atleta decide quién más lo atiende (fisio…). Los profesionales no lo tienen. */}
       {actual === 'equipo' && !isAdmin && <MiEquipo />}
 
       {/* Las métricas de su reloj: pulso, ritmo, carga y recuperación. Las ve él y quien lo atiende. */}
-      {actual === 'metricas' && !isAdmin && <TarjetaDeMisMetricas atleta={{ id: user.id, full_name: profile?.full_name, username: profile?.username, unidad_peso: profile?.unidad_peso }} />}
+      {actual === 'metricas' && enAtleta && <TarjetaDeMisMetricas atleta={{ id: user.id, full_name: profile?.full_name, username: profile?.username, unidad_peso: profile?.unidad_peso }} />}
 
       {/* El coach: los ejercicios de Training Lab prendidos o apagados, volver al original, borrar todo lo suyo. */}
-      {actual === 'ejercicios' && isAdmin && !isMaster && <MisEjercicios />}
+      {actual === 'ejercicios' && enPanel && !isMaster && <MisEjercicios />}
 
       {/* En el teléfono es el ÚNICO sitio de esto: no va en la navegación (decisión de Andrés). En la compu el coach también lo tiene
           en el menú lateral; el atleta, solo aquí. */}
       {actual === 'ia' && <ConectarIA enPerfil />}
+
+      {/* Tocar un recorrido lleva a su pantalla: Mi perfil se cierra, salvo el de «Mis métricas», que vive aquí. */}
+      {actual === 'recorridos' && <Recorridos modo={enPanel ? 'coach' : 'atleta'} alVer={(id) => (id === 'metricas-atleta' ? setSeccion('metricas') : onClose?.())} />}
     </>
   );
 

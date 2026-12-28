@@ -7,6 +7,7 @@ import { ErrorDeLimite, comoErrorDeLimite } from '@/lib/limiteDeAtletas';
 import { COLUMNAS_PERFIL } from '@/lib/perfilColumnas';
 import { escapaLike } from '@/lib/escapaLike';
 import { anotaLoQueEscribi } from '@/lib/planesEscritos';
+import { BORRAR } from '@/lib/estadoPorPartes';
 import { incluyeDe } from '@/lib/incluye';
 
 const AVATAR_BUCKET = 'avatars';
@@ -570,6 +571,23 @@ export async function estadoResumido(ids) {
   return data ?? [];
 }
 
+/** ¿Esta fila es un atleta de `coachId`? Un profesional solo cuenta si sigue uno de sus planes de Explorar; él mismo, nunca (va aparte, con «Tú»). */
+export const esAtletaDe = (fila, coachId) => !fila.esYo && (fila.role !== 'admin' || (fila.sigueA ?? []).includes(coachId));
+
+/** ¿Tiene por lo menos un atleta? (Mi perfil → Recorridos). Una sola consulta chica: no trae la lista del panel. */
+export async function tieneAtletas(yo) {
+  const { data, error } = await supabase.from('profiles').select('id').eq('role', 'user').neq('id', yo).limit(1);
+  if (error) throw error;
+  return (data ?? []).length > 0;
+}
+
+async function tengoEntrenos(yo) {
+  try {
+    const { count } = await supabase.from('actividades').select('id', { count: 'exact', head: true }).eq('atleta_id', yo);
+    return (count ?? 0) > 0;
+  } catch { return false; }
+}
+
 // Lista para la tabla del panel: cada atleta con su plan activo y su última
 // actividad. Tres consultas en lote (no una por atleta) que RLS ya acota a lo
 // que el coach puede ver.
@@ -592,16 +610,11 @@ export async function listAthletesOverview(opciones = {}) {
   const planPorClave = new Map();
   (plansRes.data ?? []).forEach((p) => planPorClave.set(`${p.user_id}|${p.profesional_id ?? ''}`, p));
   const planDeFila = (p) => {
-    const delEquipo = opciones.yo && !opciones.esMaster && p.coach_id !== opciones.yo;
+    const delEquipo = opciones.yo && !opciones.esMaster && p.id !== opciones.yo && p.coach_id !== opciones.yo; // él mismo (modo atleta): su plan principal
     return planPorClave.get(`${p.id}|${delEquipo ? opciones.yo : ''}`) ?? null;
   };
   const seenByUser = new Map();
   (stateRes.data ?? []).forEach((s) => seenByUser.set(s.user_id, s.updated_at));
-
-  /* Dónde va cada uno (su puntero) sale de `estado_resumido`, que ya sabe de quién es el programa que mira cada profesional. Va aparte y sin
-     tumbar la carga: si falla, la lista se enseña igual, sin «Va en». */
-  const estados = await estadoResumido((profilesRes.data ?? []).filter((p) => p.role !== 'admin').map((p) => p.id)).catch(() => []);
-  const estadoDe = new Map(estados.map((e) => [e.user_id, e]));
 
   // Los que COMPRARON un programa (y la compra sigue viva) no son «Sin plan»: su programa es el comprado, que no cuelga del plan del coach (auditoría p55). Va aparte y sin
   // tumbar la carga: si no se puede leer, la lista sale igual.
@@ -612,6 +625,14 @@ export async function listAthletesOverview(opciones = {}) {
     comprasVivas = compras ?? [];
     comprasVivas.forEach((c) => { if (c.atleta_id) compradores.add(c.atleta_id); });
   } catch { /* sin eso, «Sin plan» como antes */ }
+  /* Dónde va cada uno (su puntero) sale de `estado_resumido`, que ya sabe de quién es el programa que mira cada profesional. Va aparte y sin
+     tumbar la carga: si falla, la lista se enseña igual, sin «Va en». */
+  const estados = await estadoResumido((profilesRes.data ?? []).filter((p) => p.role !== 'admin' || p.id === opciones.yo || compradores.has(p.id)).map((p) => p.id)).catch(() => []);
+  const estadoDe = new Map(estados.map((e) => [e.user_id, e]));
+
+  // ¿Él mismo ya entrenó algo? (para salir en su propia lista aunque no tenga plan)
+  const yoSoy = (profilesRes.data ?? []).find((p) => p.id === opciones.yo && p.role === 'admin');
+  const conActividad = !!yoSoy && ((estadoDe.get(yoSoy.id)?.hechas ?? []).length > 0 || await tengoEntrenos(yoSoy.id));
   /* Lo que incluye cada uno (7 dic 2026, `lib/incluye.js`): cómo llegó y si tiene chat y técnica con quien mira. Va aparte y sin tumbar la carga. */
   let filasIncluye = [];
   try {
@@ -627,7 +648,7 @@ export async function listAthletesOverview(opciones = {}) {
       && !phases.some((ph) => (ph.weekData ?? []).some((w) => (w.days ?? []).some((d) => d?.cat !== 'off')));
     const puntero = estadoDe.get(p.id)?.puntero ?? null;
     // El master ve atletas de otros coaches: `estado_resumido` le da el puntero de SU programa, no el de ellos. Ahí no se afirma nada.
-    const punteroDeEsteAtleta = !opciones.esMaster || p.coach_id === opciones.yo;
+    const punteroDeEsteAtleta = !opciones.esMaster || p.coach_id === opciones.yo || p.id === opciones.yo;
     const hayPlan = !!plan && !fantasma;
     return {
       ...p,
@@ -644,9 +665,14 @@ export async function listAthletesOverview(opciones = {}) {
       enPausa: hayPlan && punteroDeEsteAtleta && !!puntero?.pausa,
       lastSeen: seenByUser.get(p.id) ?? null,
       conCompra: compradores.has(p.id),
+      /* PROFESIONALES EN LA LISTA (27 dic 2026). `esYo`: él mismo, con «Tú» (`conActividad`: ya entrenó algo). `sigueA`: los coaches de quienes sigue un plan de Explorar:
+         para ellos es como cualquier persona que lo empezó. Un profesional que no es ninguna de las dos no es atleta de nadie (`esAtletaDe`). */
+      esYo: !!opciones.yo && p.id === opciones.yo,
+      conActividad: p.id === opciones.yo ? conActividad : undefined,
+      sigueA: comprasVivas.filter((c) => c.atleta_id === p.id).map((c) => c.coach_id),
       // Los planes gratis de la vitrina de quien mira: «Eliminar de mis atletas» también se los cierra.
       deMiVitrina: comprasVivas.filter((c) => c.atleta_id === p.id && c.coach_id === opciones.yo && Number(c.precio_mxn) === 0).map((c) => c.vitrina_planes?.titulo).filter(Boolean),
-      incluye: p.role === 'admin' ? null : incluyeDe({
+      incluye: p.id === opciones.yo || (p.role === 'admin' && !compradores.has(p.id)) ? null : incluyeDe({
         atletaId: p.id,
         profesionalId: opciones.yo && !opciones.esMaster && p.coach_id !== opciones.yo ? opciones.yo : p.coach_id,
         filas: filasIncluye, compras: comprasVivas,
@@ -975,6 +1001,18 @@ export async function promoteToCoach(userId) {
  * tu plan» viaja dentro (`aviso`) y el atleta lo acepta con «Entendido».
  */
 export async function moverPlanDeAtleta(atletaId, clave, cursor) {
+  /* El suyo (modo atleta, 27 dic 2026): la función de la base es para el plan de OTRA persona; el propio va por la puerta de siempre, solo con su puntero. Lo que el puntero
+     nuevo ya no trae se borra (se mezcla llave por llave). */
+  const { data: sesion } = await supabase.auth.getSession();
+  if (sesion?.session?.user?.id === atletaId) {
+    const llave = clave ? `wr:cursor@${clave}` : 'wr:cursor';
+    const antes = (await getAthleteState(atletaId))?.data?.[llave] ?? {};
+    const { aviso: _aviso, ...suyo } = cursor; // sin «Tu coach movió tu plan»: el cambio lo hizo él
+    const quitadas = Object.fromEntries(Object.keys(antes).filter((k) => !(k in suyo)).map((k) => [k, BORRAR]));
+    const { error: fallo } = await supabase.rpc('mezclar_mi_estado', { p_usuario: atletaId, p_cambios: { [llave]: { ...quitadas, ...suyo } } });
+    if (fallo) throw fallo;
+    return;
+  }
   const { error } = await supabase.rpc('mover_plan_de_atleta', { p_atleta: atletaId, p_clave: clave, p_cursor: cursor });
   if (error) throw error;
 }
@@ -1368,13 +1406,6 @@ export async function borrarMiRepertorio() {
     const { error } = await paso;
     if (error) throw error;
   }
-}
-
-/** Qué ya hizo el coach nuevo: `{ atletas, planes, ejercicios, ia }`, cada uno true/false. Para la tarjeta «Primeros pasos». */
-export async function primerosPasos() {
-  const { data, error } = await supabase.rpc('primeros_pasos');
-  if (error) throw error;
-  return data ?? {};
 }
 
 /**

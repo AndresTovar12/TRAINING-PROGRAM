@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { LT, FONT, NUM_STYLE, UI } from '@/lib/theme';
-import { desdeKilos, etiquetaUnidad } from '@/lib/unidades';
+import { etiquetaUnidad } from '@/lib/unidades';
 import { facilMedioDuro } from '@/lib/metricas/derivados';
-import { diaCorto, distanciaTexto, duracionTexto, rangoDeSemana, variacionTexto } from '@/lib/metricas/formato';
-import { cambioEnPorCiento, diaLocal, porSemana, sumaDias } from '@/lib/metricas/forma';
+import { diaCorto, duracionTexto, rangoDeSemana, variacionTexto } from '@/lib/metricas/formato';
 import { analisisDeFuerza } from '@/lib/metricas/fuerza';
+import { PERIODOS_DE_SEMANAS, kilosEnteros, semanaContraLaPasada, semanasDelPeriodo } from '@/lib/metricas/resumenDeSemanas';
 import { ZONAS } from '@/lib/metricas/calculos';
 import { BarrasApiladas, BarraDeZonas } from './Graficas';
 import { COLORES_DE_ZONA } from './graficasUtil';
@@ -16,7 +16,6 @@ import { Dato, Seccion, Tarjeta } from './Piezas';
    Canvas «Entrenos y métricas · propuesta» (11 dic 2026). Lo que NO hay: cuántas sesiones tenía planeadas la semana (el plan no se cuenta por semana), así que
    no se dice «3 de 4 planeadas»: solo cuántos entrenos van. */
 
-const PERIODOS = [{ id: 8, titulo: '8 semanas' }, { id: 12, titulo: '12 semanas' }, { id: 26, titulo: '6 meses' }];
 const METRICAS = [
   { id: 'tiempo', titulo: 'Tiempo' }, { id: 'carga', titulo: 'Carga' }, { id: 'kilos', titulo: 'Kilos' }, { id: 'distancia', titulo: 'Distancia' },
 ];
@@ -26,21 +25,6 @@ const pastilla = (activa, tamano = 36) => ({
   minHeight: tamano, padding: '0 13px', borderRadius: 999, cursor: 'pointer', fontFamily: FONT, fontSize: 13.5, fontWeight: 800, touchAction: 'manipulation',
   border: 'none', background: activa ? LT.blue : UI.relleno, color: activa ? '#fff' : LT.text,
 });
-
-/** Lo de una semana de lunes a `hasta`: entrenos (del reloj y workouts del plan sin reloj), tiempo, carga y distancia. */
-function sumasDe(lista, sinReloj, { lunes, hasta }) {
-  let entrenos = 0; let duracion_s = 0; let carga = 0; let distancia_m = 0;
-  (lista ?? []).forEach((a) => {
-    const dia = diaLocal(a.inicio, a.desfase_min);
-    if (!dia || dia < lunes || dia > hasta) return;
-    entrenos += 1; duracion_s += a.duracion_s ?? 0; carga += a.carga ?? 0; distancia_m += a.distancia_m ?? 0;
-  });
-  (sinReloj ?? []).forEach((s) => {
-    const dia = diaLocal(s.inicio, -new Date(s.inicio).getTimezoneOffset());
-    if (dia && dia >= lunes && dia <= hasta) entrenos += 1;
-  });
-  return { entrenos, duracion_s, carga: Math.round(carga), distancia_m };
-}
 
 /** Una fila de «esta semana contra la pasada»: la cifra de esta semana, la de la pasada a esta altura y cuánto cambió. */
 function Fila({ nombre, ahora, antes, cambio, primero = false }) {
@@ -56,15 +40,8 @@ function Fila({ nombre, ahora, antes, cambio, primero = false }) {
 }
 
 function EstaSemana({ d, sinReloj, fuerza, unidadPeso, hoy }) {
-  const u = etiquetaUnidad(unidadPeso);
-  const aUnidad = (kg) => (unidadPeso === 'lb' ? Math.round(desdeKilos(kg, 'lb')) : Math.round(kg));
-  const lunes = d.estaSemana.lunes;
-  const lunesPasado = sumaDias(lunes, -7);
-  const hastaPasada = sumaDias(hoy, -7);
-  const ahora = useMemo(() => sumasDe(d.lista, sinReloj, { lunes, hasta: hoy }), [d.lista, sinReloj, lunes, hoy]);
-  const antes = useMemo(() => sumasDe(d.lista, sinReloj, { lunes: lunesPasado, hasta: hastaPasada }), [d.lista, sinReloj, lunesPasado, hastaPasada]);
-  const f = fuerza.hay ? fuerza.semana : null;
-  const hayDistancia = ahora.distancia_m >= 100 || antes.distancia_m >= 100;
+  const { lunes } = d.estaSemana;
+  const filas = useMemo(() => semanaContraLaPasada({ lista: d.lista, sinReloj, fuerza, hoy, lunes, unidadPeso }), [d.lista, sinReloj, fuerza, hoy, lunes, unidadPeso]);
   return (
     <Tarjeta>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
@@ -75,12 +52,7 @@ function EstaSemana({ d, sinReloj, fuerza, unidadPeso, hoy }) {
       <div style={{ display: 'grid', gridTemplateColumns: '64px minmax(0, 1fr) minmax(0, 1fr) 52px', gap: 8, fontSize: 11.5, fontWeight: 800, color: LT.text3 }}>
         <span /><span>Esta</span><span>Pasada</span><span style={{ visibility: 'hidden' }}>↓ 00 %</span>
       </div>
-      <Fila primero nombre="Entrenos" ahora={ahora.entrenos} antes={antes.entrenos} cambio={cambioEnPorCiento(ahora.entrenos, antes.entrenos)} />
-      <Fila nombre="Tiempo" ahora={duracionTexto(ahora.duracion_s)} antes={duracionTexto(antes.duracion_s)} cambio={cambioEnPorCiento(ahora.duracion_s, antes.duracion_s)} />
-      <Fila nombre="Carga" ahora={ahora.carga} antes={antes.carga} cambio={cambioEnPorCiento(ahora.carga, antes.carga)} />
-      {hayDistancia && <Fila nombre="Distancia" ahora={distanciaTexto(ahora.distancia_m)} antes={distanciaTexto(antes.distancia_m)} cambio={cambioEnPorCiento(ahora.distancia_m, antes.distancia_m)} />}
-      {f && <Fila nombre="Kilos" ahora={`${miles(aUnidad(f.kilos))} ${u}`} antes={`${miles(aUnidad(f.anterior.kilos))} ${u}`} cambio={f.cambio} />}
-      {f && <Fila nombre="Series" ahora={f.series} antes={f.anterior.series} cambio={cambioEnPorCiento(f.series, f.anterior.series)} />}
+      {filas.map(({ id, ...x }, i) => <Fila key={id} primero={i === 0} {...x} />)}
     </Tarjeta>
   );
 }
@@ -88,10 +60,8 @@ function EstaSemana({ d, sinReloj, fuerza, unidadPeso, hoy }) {
 function UltimasSemanas({ d, guiadas, hoy, semanas, unidadPeso }) {
   const [metrica, setMetrica] = useState('tiempo');
   const u = etiquetaUnidad(unidadPeso);
-  const aUnidad = (kg) => (unidadPeso === 'lb' ? Math.round(desdeKilos(kg, 'lb')) : Math.round(kg));
-  const lista = useMemo(() => porSemana(d.lista, { semanas, hoy }), [d.lista, semanas, hoy]);
-  const fuerza = useMemo(() => analisisDeFuerza(guiadas, { hoy, semanas }), [guiadas, hoy, semanas]);
-  const metricas = fuerza.hay ? METRICAS : METRICAS.filter((m) => m.id !== 'kilos');
+  const { semanas: lista, hayKilos } = useMemo(() => semanasDelPeriodo({ lista: d.lista, guiadas, hoy, semanas }), [d.lista, guiadas, hoy, semanas]);
+  const metricas = hayKilos ? METRICAS : METRICAS.filter((m) => m.id !== 'kilos');
   const actual = metricas.some((m) => m.id === metrica) ? metrica : 'tiempo';
   const barras = useMemo(() => lista.map((s, i) => {
     let partes;
@@ -99,10 +69,10 @@ function UltimasSemanas({ d, guiadas, hoy, semanas, unidadPeso }) {
       const conPulso = s.zonas_s.reduce((a, v) => a + v, 0);
       partes = [...s.zonas_s.map((v, k) => ({ valor: v, color: COLORES_DE_ZONA[k], nombre: `Z${k + 1} ${ZONAS[k].nombre}` })), { valor: Math.max(0, s.duracion_s - conPulso), color: '#D5D9E2', nombre: 'Sin pulso' }];
     } else if (actual === 'carga') partes = [{ valor: s.carga, color: LT.blue, nombre: 'Carga' }];
-    else if (actual === 'kilos') partes = [{ valor: aUnidad(fuerza.semanas[i]?.kilos ?? 0), color: LT.blue, nombre: 'Kilos levantados' }];
+    else if (actual === 'kilos') partes = [{ valor: kilosEnteros(s.kilos, unidadPeso), color: LT.blue, nombre: 'Kilos levantados' }];
     else partes = [{ valor: s.distancia_m / 1000, color: '#00B3C7', nombre: 'Distancia' }];
     return { clave: s.lunes, etiqueta: diaCorto(s.lunes), partes, marca: i === lista.length - 1 };
-  }), [lista, actual, fuerza.semanas, unidadPeso]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [lista, actual, unidadPeso]);
   const formato = actual === 'tiempo' ? (v, eje) => (eje ? `${Math.round(v / 3600)} h` : duracionTexto(v))
     : actual === 'carga' ? (v) => String(Math.round(v))
       : actual === 'kilos' ? (v, eje) => (eje && v >= 1000 ? `${Math.round(v / 100) / 10}k` : `${miles(v)} ${u}`)
@@ -166,7 +136,7 @@ export default function Semanas({ d, umbrales, guiadas, sinReloj, hoy, unidadPes
       <EstaSemana d={d} sinReloj={sinReloj} fuerza={fuerza} unidadPeso={unidadPeso} hoy={hoy} />
 
       <div role="group" aria-label="Periodo" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 18 }}>
-        {PERIODOS.map((x) => <button key={x.id} type="button" aria-pressed={semanas === x.id} onClick={() => setSemanas(x.id)} style={pastilla(semanas === x.id)}>{x.titulo}</button>)}
+        {PERIODOS_DE_SEMANAS.map((x) => <button key={x.id} type="button" aria-pressed={semanas === x.id} onClick={() => setSemanas(x.id)} style={pastilla(semanas === x.id)}>{x.titulo}</button>)}
       </div>
 
       <Seccion titulo={`Últimas ${semanas} semanas`} ayuda="Cada barra es una semana (lunes a domingo); la de esta semana va marcada. En «Tiempo» los colores dicen cuánto de ese tiempo fue fácil, medio o duro según su pulso. «Carga» suma lo que costó cada entreno: una hora justo en su umbral vale 100 puntos. «Kilos» es peso × repeticiones de las series que anotó en el entreno guiado.">

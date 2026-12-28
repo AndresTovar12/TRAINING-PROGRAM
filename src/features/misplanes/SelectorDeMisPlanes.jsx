@@ -15,9 +15,10 @@ import { campo } from '@/features/misplanes/estilos';
  * `tipos`: qué clases de cosas enseña. `onElegir(item)` recibe la fila (sin su contenido: se abre
  * con `abrirItem`).
  * `primera` (7 dic 2026, «Plan asignado» al invitar): una fila antes de la lista, `{ texto, detalle, elegida, onElegir }` («Sin plan por ahora»).
+ * `pie`: botones fijos abajo («Explorar planes», «Crear un plan» en modo atleta).
  * `elegido`: la clave (`claveDeItem`) de lo ya elegido, que lleva una palomita azul.
  */
-export default function SelectorDeMisPlanes({ tipos, titulo = 'Usar uno guardado', subtitulo, onElegir, onCerrar, primera = null, elegido = null }) {
+export default function SelectorDeMisPlanes({ tipos, titulo = 'Usar uno guardado', subtitulo, onElegir, onCerrar, primera = null, elegido = null, pie }) {
   const { cargando, error, carpetas, items } = useMisPlanes();
   const [nivel, setNivel] = useState(null);
   const [buscar, setBuscar] = useState('');
@@ -25,7 +26,7 @@ export default function SelectorDeMisPlanes({ tipos, titulo = 'Usar uno guardado
   const tiposVistos = filtro ? [filtro] : tipos;
 
   return (
-    <Ventana titulo={titulo} subtitulo={subtitulo} onCerrar={onCerrar} ancho={520}>
+    <Ventana titulo={titulo} subtitulo={subtitulo} onCerrar={onCerrar} ancho={520} pie={pie}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>

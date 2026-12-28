@@ -139,11 +139,11 @@ export function FranjaDeSalud({ dolor, reloj, salud = false, onAbrir }) {
 }
 
 /** Un cuadrito: el ícono y la palabra adentro. `aviso`: el punto rojo de arriba, solo cuando el atajo tiene algo nuevo para ti. */
-export function Cuadrito({ tono = 'azul', Icono, texto, onClick, aviso = false, etiquetaAccesible }) {
+export function Cuadrito({ tono = 'azul', Icono, texto, onClick, aviso = false, etiquetaAccesible, recorrido }) {
   const t = TONOS[tono] ?? TONOS.azul;
   return (
     <button
-      type="button" onClick={onClick} className="kp-press" aria-label={etiquetaAccesible ?? texto}
+      type="button" onClick={onClick} data-recorrido={recorrido} className="kp-press" aria-label={etiquetaAccesible ?? texto}
       style={{
         position: 'relative', aspectRatio: '1', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6,
         padding: 6, border: 'none', borderRadius: 18, background: t.fondo, boxShadow: `0 8px 18px ${t.sombra}`, color: '#fff', cursor: 'pointer',

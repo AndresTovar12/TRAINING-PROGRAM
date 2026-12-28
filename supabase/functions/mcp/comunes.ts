@@ -1,4 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
+import './neutro.ts'
 import type { McpServer } from './tipos.ts'
 import { z } from 'npm:zod@^4.2.0'
 import type { Quien } from './sesion.ts'
@@ -17,7 +18,7 @@ export function disciplinaDesdeTexto(texto: string): string | null {
   const t = sinAcentos(String(texto ?? '').trim())
   if (!t) return null
   for (const [id, f] of Object.entries(FAMILIAS as Record<string, { nombre: string }>)) {
-    if (sinAcentos(id) === t || sinAcentos(f.nombre) === t) return id
+    if (sinAcentos(id) === t || sinAcentos(f.nombre) === t || (id === 'movilidad' && t.startsWith('movilidad'))) return id
   }
   const viejo = (disciplinasVigentes([t]) ?? [])[0]
   return viejo ?? null
@@ -117,7 +118,7 @@ export const tieneVideo = (e: any, medios?: Map<string, string>) => !!(e.video_l
 export function herramientasComunes(server: McpServer, quien: Quien) {
   server.registerTool('quien_soy', {
     title: 'Quién soy en Training Lab',
-    description: 'Dice con qué cuenta de Training Lab estás conectado: nombre, usuario, si eres atleta, coach o administrador, tu oficio (si eres profesional), tu coach y los otros profesionales de tu equipo de profesionales, como un fisio (si eres atleta), la unidad de peso que usas y qué día es hoy para la app. Sirve al empezar, para saber con quién se habla.',
+    description: 'Dice con qué cuenta de Training Lab estás conectado: nombre, usuario, si eres atleta, coach o administrador, tu oficio (si eres profesional), tu coach y los otros profesionales de tu equipo de profesionales (si eres atleta), la unidad de peso que usas y qué día es hoy para la app. Sirve al empezar, para saber con quién se habla.',
     inputSchema: {},
     annotations: SOLO_LEER,
   }, seguro(async () => {
@@ -131,9 +132,10 @@ export function herramientasComunes(server: McpServer, quien: Quien) {
       ? (await equipoDe(quien, quien.id)).filter((m) => !m.esPrincipal).map((m) => ({
         nombre: m.nombre,
         usuario: m.usuario,
-        rol: m.rol,
+        rol: 'coach',
+        ...(m.oficio ? { oficio: m.oficio } : {}),
         ...(m.estado === 'pendiente' ? { estado: 'invitación pendiente: aún no la aceptas' } : {}),
-        ...(m.altaEn ? { dado_de_alta_el: fechaLarga(m.altaEn) } : {}),
+        ...(m.altaEn ? { programa_terminado_el: fechaLarga(m.altaEn) } : {}),
       }))
       : []
     const hoy = fechaDelAtleta()

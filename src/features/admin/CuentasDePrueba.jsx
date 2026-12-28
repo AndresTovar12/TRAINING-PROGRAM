@@ -12,7 +12,7 @@ import { useEnBanda } from '@/components/ui';
 
    Andrés: «para comprobar varias cosas necesito hacer cuentas de prueba, las borro, me olvido de la contraseña… que en mi panel yo pueda ver las contraseñas».
    Las contraseñas de PERSONAS REALES no se pueden leer (la base las guarda cifradas en un solo sentido) y no deben poder: quien entrara a la cuenta del dueño vería la de todos.
-   Aquí viven las cuentas de PRUEBA (usuario `zz_…`): se crean con un clic, enseñan su contraseña, se copian y se borran. «Ver como» entra a verlas sin escribir nada.
+   Aquí viven las cuentas de PRUEBA (usuario `zz_…`): se crean con un clic, enseñan su contraseña, se copian y se borran. «Ver como» entra al panel de las de coach sin escribir nada; a las de atleta se entra con su usuario y su contraseña (27 dic 2026).
    Fase 7 (29 oct 2026): el usuario y la contraseña los escoge él («siempre están bien complicados»). El usuario se escribe sin el `zz_` (se pone solo); con un campo vacío, se genera
    solo como antes. «Contraseña nueva» también deja escribir la suya (la función `restablecer-contrasena` solo lo acepta en cuentas `zz_`). */
 
@@ -104,7 +104,7 @@ function Fila({ cuenta, nueva, ocupado, escribiendo, onVerComo, onNuevaClave, on
       </Dato>
       {escribiendo && <EscribeClave ocupado={ocupado} alPoner={(t) => onPonerClave(cuenta, t)} alCancelar={() => onCancelarClave(cuenta)} />}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" onClick={() => onVerComo(cuenta)} disabled={ocupado} style={{ ...botonBlanco(true, ocupado), minHeight: 40 }}><Eye size={15} /> Ver como</button>
+        {cuenta.tipo !== 'atleta' && <button type="button" onClick={() => onVerComo(cuenta)} disabled={ocupado} style={{ ...botonBlanco(true, ocupado), minHeight: 40 }}><Eye size={15} /> Ver como</button>}
         <button type="button" onClick={() => onNuevaClave(cuenta)} disabled={ocupado} style={{ ...botonBlanco(false, ocupado), minHeight: 40 }}>
           {ocupado === 'clave' && !escribiendo ? <Loader2 size={15} className="spin" /> : <KeyRound size={15} />} Contraseña nueva
         </button>
@@ -119,7 +119,7 @@ function Fila({ cuenta, nueva, ocupado, escribiendo, onVerComo, onNuevaClave, on
   );
 }
 
-export default function CuentasDePrueba({ onVerComoCoach, onVerComoAtleta }) {
+export default function CuentasDePrueba({ onVerComoCoach }) {
   const enBanda = useEnBanda();
   const pregunta = useConfirmacion();
   const [cuentas, setCuentas] = useState(null);
@@ -166,7 +166,7 @@ export default function CuentasDePrueba({ onVerComoCoach, onVerComoAtleta }) {
     }
   };
 
-  const verComo = (c) => (c.tipo === 'atleta' ? onVerComoAtleta?.(c) : onVerComoCoach?.(c));
+  const verComo = (c) => onVerComoCoach?.(c);
 
   // «Contraseña nueva» abre el campo de la cuenta (o lo cierra); «Ponerla» la manda: escrita por él, o generada si la dejó vacía.
   const nuevaClave = (c) => setEscribiendo((id) => (id === c.id ? null : c.id));

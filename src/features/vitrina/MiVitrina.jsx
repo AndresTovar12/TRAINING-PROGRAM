@@ -17,6 +17,7 @@ import FichaDelPlanEnVenta from '@/features/vitrina/FichaDelPlanEnVenta';
 import TuPagina from '@/features/vitrina/TuPagina';
 import { useConCobros } from '@/lib/etapa';
 import { enLaApp } from '@/lib/nativo';
+import { useRecorridoDePantalla } from '@/lib/useRecorridoDePantalla';
 import { ETIQUETA_DE_CONTENIDO, borraBorrador, ligaPublica, listaMiVitrina, retiraPlan } from '@/lib/vitrinaApi';
 
 /* MI VITRINA: los planes que un coach publica (nombre que decidió Andrés, 10 oct 2026; antes se llamaba «menú»). La tiene cualquier profesional.
@@ -153,13 +154,14 @@ export default function MiVitrina() {
   };
   // En la app la página se ve aquí mismo, sin salir al navegador.
   const verPagina = (plan) => { if (enLaApp()) setViendo(plan); else window.open(ligaPublica(usuario, plan.slug), '_blank', 'noreferrer'); };
+  const recorrido = useRecorridoDePantalla(['vitrina'], { activo: planes !== null });
   const delMenu = (hacer) => () => { const plan = mas; setMas(null); hacer(plan); };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontFamily: FONT }}>
       {!enBanda && <div style={{ fontSize: 22, fontWeight: 800, color: T.text, letterSpacing: -0.4 }}>Mi vitrina</div>}
-      <button type="button" onClick={() => setEditando(null)} style={{ ...botonPrincipal(false), width: '100%', minHeight: 52, fontSize: 16 }}><Plus size={18} /> Publicar un plan</button>
-      <button type="button" onClick={() => setTuPagina(true)} className="kp-press" style={{ display: 'flex', alignItems: 'center', gap: 14, background: UI.tarjeta, borderRadius: 20, boxShadow: UI.sombraGrupo, border: 'none', padding: '12px 16px', textAlign: 'left', cursor: 'pointer', fontFamily: FONT }}>
+      <button type="button" data-recorrido="publicar-plan" onClick={() => setEditando(null)} style={{ ...botonPrincipal(false), width: '100%', minHeight: 52, fontSize: 16 }}><Plus size={18} /> Publicar un plan</button>
+      <button type="button" data-recorrido="tu-pagina" onClick={() => setTuPagina(true)} className="kp-press" style={{ display: 'flex', alignItems: 'center', gap: 14, background: UI.tarjeta, borderRadius: 20, boxShadow: UI.sombraGrupo, border: 'none', padding: '12px 16px', textAlign: 'left', cursor: 'pointer', fontFamily: FONT }}>
         <Avatar nombre={profile?.full_name} foto={profile?.portada_url || profile?.avatar_url} tamano={46} />
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: 'block', fontSize: 16.5, fontWeight: 700, color: KP.ink }}>Tu página</span>
@@ -182,6 +184,7 @@ export default function MiVitrina() {
           {planes.map((p) => <Tarjeta key={p.id} plan={p} conCobros={conCobros} alEditar={setEditando} alCompartir={setCompartiendo} alMas={setMas} />)}
         </div>
       )}
+      {recorrido.elemento}
       {tuPagina && <TuPagina alCerrar={() => setTuPagina(false)} />}
       {compartiendo && <HojaDeCompartir plan={compartiendo} usuario={usuario} alCerrar={() => setCompartiendo(null)} alVerQR={() => { setQr(compartiendo); setCompartiendo(null); }} />}
       {qr && <MostrarQR liga={ligaPublica(usuario, qr.slug)} nombre={qr.titulo} onCerrar={() => setQr(null)} />}

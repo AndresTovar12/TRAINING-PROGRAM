@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Dumbbell, Trophy } from 'lucide-react';
 import { LT, KP, FONT, NUM_STYLE, UI } from '@/lib/theme';
-import { desdeKilos, etiquetaUnidad } from '@/lib/unidades';
+import { etiquetaUnidad } from '@/lib/unidades';
 import { diaCorto, variacionTexto } from '@/lib/metricas/formato';
-import { progresoPorEjercicio } from '@/lib/metricas/fuerza';
+import { MEDIDAS_DE_PROGRESO, PERIODOS_DE_PROGRESO, estadoDelProgreso, pesoDelProgreso, pesoDelRecord, progresoPorEjercicio } from '@/lib/metricas/fuerza';
 import { sumaDias, lunesDe } from '@/lib/metricas/forma';
 import { GraficaDeLinea } from './Graficas';
 import { marcasNumericas } from './graficasUtil';
@@ -15,8 +15,6 @@ import { EstadoVacio, Insignia, Seccion, Tarjeta } from './Piezas';
    quedan los récords; los kilos por semana pasaron a «Semanas».
    Canvas «Entrenos y métricas · propuesta» (11 dic 2026). */
 
-const PERIODOS = [{ id: 4, titulo: '4 semanas' }, { id: 13, titulo: '3 meses' }, { id: 26, titulo: '6 meses' }];
-const MEDIDAS = [{ id: 'peso', titulo: 'Peso más alto' }, { id: 'e1rm', titulo: 'Máximo estimado' }];
 const VISIBLES = 5;
 
 const AYUDA = (
@@ -34,15 +32,13 @@ const pastilla = (activa) => ({
 });
 
 function Estado({ e }) {
-  if (e.estado === 'sube') return <Insignia tono="verde">Subiendo</Insignia>;
-  if (e.estado === 'baja') return <Insignia tono="ambar">Bajó</Insignia>;
-  if (e.estado === 'igual') return <Insignia tono="neutro">{e.semanasIgual >= 2 ? `Igual hace ${e.semanasIgual} semanas` : 'Igual'}</Insignia>;
-  return <Insignia tono="neutro">Sin base para comparar</Insignia>;
+  const { texto, tono } = estadoDelProgreso(e);
+  return <Insignia tono={tono}>{texto}</Insignia>;
 }
 
 function TarjetaDeEjercicio({ e, periodo, hoy, unidadPeso }) {
   const u = etiquetaUnidad(unidadPeso);
-  const aUnidad = (kg) => (unidadPeso === 'lb' ? Math.round(desdeKilos(kg, 'lb')) : Math.round(kg * 10) / 10);
+  const aUnidad = (kg) => pesoDelProgreso(kg, unidadPeso);
   const lunesHoy = lunesDe(hoy);
   const desde = sumaDias(lunesHoy, -7 * (periodo - 1));
   const indice = (lunes) => Math.round((Date.parse(`${lunes}T00:00:00Z`) - Date.parse(`${desde}T00:00:00Z`)) / (7 * 86400000));
@@ -96,7 +92,7 @@ export default function Progreso({ fuerza, guiadas, hoy, unidadPeso = 'kg' }) {
   const [medir, setMedir] = useState('peso');
   const [todos, setTodos] = useState(false);
   const u = etiquetaUnidad(unidadPeso);
-  const aUnidad = (kg) => (unidadPeso === 'lb' ? Math.round(desdeKilos(kg, 'lb')) : Math.round(kg));
+  const aUnidad = (kg) => pesoDelRecord(kg, unidadPeso);
   const ejercicios = useMemo(() => progresoPorEjercicio(guiadas, { hoy, semanas: periodo, medir }), [guiadas, hoy, periodo, medir]);
 
   if (!fuerza.hay) {
@@ -112,11 +108,11 @@ export default function Progreso({ fuerza, guiadas, hoy, unidadPeso = 'kg' }) {
   return (
     <div>
       <div role="group" aria-label="Periodo" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        {PERIODOS.map((x) => <button key={x.id} type="button" aria-pressed={periodo === x.id} onClick={() => setPeriodo(x.id)} style={pastilla(periodo === x.id)}>{x.titulo}</button>)}
+        {PERIODOS_DE_PROGRESO.map((x) => <button key={x.id} type="button" aria-pressed={periodo === x.id} onClick={() => setPeriodo(x.id)} style={pastilla(periodo === x.id)}>{x.titulo}</button>)}
       </div>
       <div role="group" aria-label="Medir por" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
         <span style={{ fontSize: 13, fontWeight: 700, color: LT.text2, marginRight: 2 }}>Medir por</span>
-        {MEDIDAS.map((x) => <button key={x.id} type="button" aria-pressed={medir === x.id} onClick={() => setMedir(x.id)} style={pastilla(medir === x.id)}>{x.titulo}</button>)}
+        {MEDIDAS_DE_PROGRESO.map((x) => <button key={x.id} type="button" aria-pressed={medir === x.id} onClick={() => setMedir(x.id)} style={pastilla(medir === x.id)}>{x.titulo}</button>)}
       </div>
 
       {fuerza.records.length > 0 && (

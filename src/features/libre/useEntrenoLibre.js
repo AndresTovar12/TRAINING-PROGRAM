@@ -1,3 +1,4 @@
+import { ponCorriendo } from '@/lib/recorridosEstado';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { agregaPunto, fuenteDeUbicacion } from '@/lib/ubicacion';
 import { LLAVE_ULTIMA_UBICACION } from '@/lib/mapaNativo';
@@ -120,6 +121,9 @@ export function useCronometroLibre(userId) {
   }, [corre]);
 
   const cambia = useCallback((c) => { setCronometro(c); if (userId) escribe(userId, c); setAhora(Date.now()); }, [userId]);
+  // Con un entreno libre en curso no sale ningún recorrido (`lib/recorridosEstado.js`).
+  const hayUno = !!cronometro;
+  useEffect(() => { ponCorriendo('libre', hayUno); }, [hayUno]);
   const reflejo = useRef(cronometro);
   useEffect(() => { reflejo.current = cronometro; });
   const cambiaReflejo = useRef(cambia);

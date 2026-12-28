@@ -93,7 +93,7 @@ export function Pestanas({ items, valor, onChange, etiqueta }) {
       <div role="tablist" aria-label={etiqueta} onKeyDown={alTeclear} style={{ position: 'relative', ...columnas, background: KP.surface, borderRadius: UI.rGrupo, boxShadow: UI.sombraGrupo }}>
         {items.map((it) => (
           <button
-            key={it.id} type="button" role="tab" aria-selected={it.id === valor} aria-label={it.titulo} tabIndex={it.id === valor ? 0 : -1} onClick={() => onChange(it.id)}
+            key={it.id} type="button" role="tab" data-recorrido={`met-${it.id}`} aria-selected={it.id === valor} aria-label={it.titulo} tabIndex={it.id === valor ? 0 : -1} onClick={() => onChange(it.id)}
             style={{ position: 'relative', zIndex: DENTRO.medio, minHeight: 58, border: 'none', background: 'transparent', borderRadius: UI.rGrupo, cursor: 'pointer', touchAction: 'manipulation' }}
           />
         ))}

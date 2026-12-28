@@ -13,6 +13,9 @@ import { Boton } from '@/components/ui';
 import { Aviso, Marco } from './PiezasDeTienda';
 import Descarga, { Encabezado, Tarjeta, conQueEntraA } from './Descarga';
 import CuandoEmpiezas from './CuandoEmpiezas';
+import AsignarAlAtleta from '@/features/misplanes/AsignarAlAtleta';
+import { miPlanParaMi } from '@/lib/misPlanes';
+import { guardaModo } from '@/lib/modo';
 
 /* «EMPEZAR GRATIS» EN LA WEB (21 dic 2026, tablero «Entra con el link del coach»): la cuenta → ¿cuándo empiezas? → descarga la app. Sin ningún paso de pago.
    Con sesión se empieza de una vez. Sin sesión: Apple, Google, usuario y contraseña (el registro de siempre) o «Ya tengo cuenta»; el plan se anota antes, porque Apple y
@@ -27,6 +30,8 @@ export default function EmpezarGratis({ usuario, slug, alVolver }) {
   const [compraId, setCompraId] = useState(null);
   const [entrada, setEntrada] = useState(null);
   const [error, setError] = useState(null);
+  const [mio, setMio] = useState(null);
+  const asignado = useRef(false); // ya va camino a la app: cerrar la ventana no regresa a la página del plan
   const pedido = useRef(null); // la cuenta para la que ya se pidió: la sesión se avisa varias veces y solo se pide una
 
   useEffect(() => {
@@ -37,12 +42,15 @@ export default function EmpezarGratis({ usuario, slug, alVolver }) {
 
   const uid = user?.id ?? null;
   useEffect(() => {
-    if (loading || !uid || pedido.current === uid) return;
+    if (loading || !uid || !profile || pedido.current === uid) return;
     pedido.current = uid;
     (async () => {
       try {
+        /* Un profesional (27 dic 2026): si el plan es suyo se lo asigna directo; si es de otro coach, lo empieza como cualquier persona. Al entrar a la app, modo atleta. */
+        if (profile.role === 'admin' && profile.username === usuario) { const item = await miPlanParaMi(uid, slug); yaEmpezo(); setMio(item); return; }
         const id = await empezarGratis(usuario, slug);
         yaEmpezo();
+        if (profile.role === 'admin') guardaModo(uid, 'atleta');
         // Quien ya había elegido cuándo empieza va directo a la app.
         const d = await datosDeEntrada(id).catch(() => null);
         setCompraId(id);
@@ -50,12 +58,20 @@ export default function EmpezarGratis({ usuario, slug, alVolver }) {
         setPaso(d?.elegida ? 'descarga' : 'cuando');
       } catch (e) { yaEmpezo(); setError(e.message); }
     })();
-  }, [uid, loading, usuario, slug]);
+  }, [uid, profile, loading, usuario, slug]);
 
   const antes = () => guardaPlanPorEmpezar(usuario, slug);
   if (!uid && paso === 'usuario') return <Inicio modo="nuevo" soloAtleta onVolver={() => setPaso('cuenta')} />;
   if (!uid && paso === 'entrar') return <AuthScreen onVolver={() => setPaso('cuenta')} aviso={plan?.titulo ? `${plan.titulo} se guarda en la cuenta con la que entres.` : null} />;
   if (plan === null || plan?.con_precio) return <Aviso titulo="Este plan ya no está disponible" boton="Ir a Training Lab" alTocar={() => window.location.assign('/')} />;
+
+  if (mio) {
+    return (
+      <Marco ancho={560} alVolver={alVolver}>
+        <AsignarAlAtleta atleta={profile} inicial={mio} onCerrar={() => { if (!asignado.current) alVolver(); }} onAsignado={() => { asignado.current = true; guardaModo(uid, 'atleta'); window.location.assign('/'); }} />
+      </Marco>
+    );
+  }
 
   let contenido;
   if (error) {

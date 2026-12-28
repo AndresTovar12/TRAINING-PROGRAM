@@ -112,7 +112,7 @@ const falla = async (p: Promise<any>) => { const r = await p; cierto(r.isError |
   const { tools } = armar()
   const r = sc(await tools.ver_recuperacion_de_atleta({ atleta: 'zz_atleta' }))
   igual([r.dias_con_datos, r.dias[0].dia], [14, HOY], 'los últimos 14 días, el más nuevo primero')
-  igual(r.dias[0], { dia: HOY, pulso_en_reposo: 58, hrv_ms: 62, sueno: '7 h 30 min', sueno_profundo: '1 h 30 min', sueno_rem: '1 h 40 min', pasos: 9000, vo2max: 48.2, peso_kg: 72.4 }, 'pulso, HRV, sueño, pasos, VO2 y peso de un día')
+  igual(r.dias[0], { dia: HOY, pulso_en_reposo: 58, hrv_ms: 62, sueno: '7 h 30 min', sueno_profundo: '1 h 30 min', sueno_rem: '1 h 40 min', sueno_ligero: '4 h 20 min', pasos: 9000, vo2max: 48.2, peso_kg: 72.4 }, 'pulso, HRV, sueño, pasos, VO2 y peso de un día')
   igual(sc(await tools.ver_recuperacion_de_atleta({ atleta: 'zz_atleta', dias: 5 })).dias_con_datos, 5, 'con «dias»')
   igual(sc(await tools.ver_recuperacion_de_atleta({ atleta: 'zz_atleta', dias: 400 })).dias_con_datos, 30, 'el máximo es 90 (aquí hay 30)')
   igual(sc(await tools.ver_recuperacion_de_atleta({ atleta: 'zz_dos' })).nota, 'Sin datos de recuperación en esos días.', 'sin datos, lo dice')

@@ -32,7 +32,7 @@ import { FAMILIAS } from '@/lib/fichaDelEjercicio';
  *   · «Lapsos personalizados» (8 oct 2026) es el último de la lista y NO lleva reloj de Set: cada ejercicio abre sus
  *     lapsos (cuánto · carga · descanso) dentro de su propia tarjeta. Reemplaza al viejo «Personalizado» de tramos, que ya
  *     no se puede crear; uno que ya existía en un plan se sigue viendo y editando (su ventana de tramos).
- *   · Ya no hay aviso de una vez: lo explica el recorrido del editor (lib/recorridoDelEditor.js, 9 nov 2026).
+ *   · Ya no hay aviso de una vez: lo explica el recorrido «Sets y ejercicios» (lib/recorridos.js).
  *
  * LAS SERIES DE UN SET (Andrés, 6 oct 2026): el número de «Se repite N veces» se puede teclear —«12», o un rango como
  * «4-6»— y la lista trae «Sin series» para lo que no se repite (un calentamiento, unos drills). Es lo que su plan trae

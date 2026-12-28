@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Info } from 'lucide-react';
 import { LT, KP, FONT, NUM_STYLE, eyebrow, UI } from '@/lib/theme';
 import { diaCorto } from '@/lib/metricas/formato';
+import { rampaTexto } from '@/lib/metricas/derivados';
 import { diasEntre, sumaDias } from '@/lib/metricas/forma';
 import { GraficaDeLinea } from './Graficas';
 import { marcasNumericas } from './graficasUtil';
@@ -20,13 +21,6 @@ const COLOR_CONDICION = '#1E40E0';
 const COLOR_FATIGA = '#E8590C';
 
 const con = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(Math.round(n));
-
-/** Cuánto cambió la condición en la última semana, en una frase («subió 3 puntos»). */
-function rampaTexto(r) {
-  const n = Math.abs(Math.round(r));
-  if (n === 0) return 'La condición se mantuvo esta semana.';
-  return `La condición ${r > 0 ? 'subió' : 'bajó'} ${n} ${n === 1 ? 'punto' : 'puntos'} esta semana${r > 8 ? ' (sube rápido: cuidado)' : ''}.`;
-}
 
 /** Marcas del eje de fechas: cada semana, cada dos o cada mes según el rango (siempre en lunes o día 1, para que se lean). */
 function marcasDeFechas(primerDia, ultimoDia) {

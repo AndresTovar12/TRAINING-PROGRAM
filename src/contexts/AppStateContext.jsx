@@ -411,7 +411,12 @@ export function AppStateProvider({ children }) {
 
   // `confirmado`: el estado ya se comparó con la base desde que se abrió (no es solo la copia del teléfono). Lo que la app hace SOLA espera a esto.
   // (Desde el 2 nov 2026 también exige el estado cargado: ver «`confirmado` QUIERE DECIR» arriba.)
-  const value = useMemo(() => ({ store, setStore, loaded, confirmado: loaded && !deLaCopia }), [store, setStore, loaded, deLaCopia]);
+  // `relee()`: sube lo pendiente y trae lo de la base ya, sin esperar a salir y volver (un profesional que cambia de modo, 27 dic 2026).
+  const relee = useCallback(() => encola(async () => {
+    const leida = await releer();
+    if (!soloLectura && (leida || desdeLaCopia.current)) await guardar();
+  }), [encola, releer, guardar, soloLectura]);
+  const value = useMemo(() => ({ store, setStore, loaded, confirmado: loaded && !deLaCopia, relee }), [store, setStore, loaded, deLaCopia, relee]);
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
 }
@@ -421,6 +426,9 @@ export function useAppState() {
   if (!ctx) throw new Error('useAppState debe usarse dentro de <AppStateProvider>');
   return ctx;
 }
+
+/** Lo mismo, o `null` fuera de `<AppStateProvider>` (el panel de un profesional). */
+export const useAppStateOpcional = () => useContext(AppStateContext);
 
 /**
  * Drop-in replacement for the original useStorage(key, def) → [value, setValue].

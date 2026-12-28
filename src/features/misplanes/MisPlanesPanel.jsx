@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ChevronLeft, Copy, FolderInput, FolderOutput, FolderPlus, Loader2, MoreHorizontal, Pencil, Play, Plus, Search, Send, SquareCheck,
   TextCursorInput, Trash2,
@@ -13,9 +13,13 @@ import {
 } from '@/lib/misPlanes';
 import { useMisPlanes } from '@/lib/useMisPlanes';
 import { useIsWide } from '@/lib/useViewport';
+import { useRecorridoDePantalla } from '@/lib/useRecorridoDePantalla';
+import { tomaElPedido, usePedido } from '@/lib/recorridosEstado';
+import { editorDeFamilia } from '@/lib/editorDeLaSesion';
+import { familiaDelDia } from '@/lib/fichaDelEjercicio';
 import {
   TIPOS, cabeCarpetaEn, carpetasDeAbajoPrimero, esDeUnDia, carpetasQueSePuedenTraer, claveDeCarpeta, claveDeItem, coincide, hijasDe,
-  nombreDeCopia, planDeRutina, rutaDeCarpeta, textoDeRuta,
+  nombreDeCopia, planDeRutina, rutaDeCarpeta, sesionesDeWorkout, textoDeRuta,
 } from '@/lib/misPlanesDatos';
 import ListaDeMisPlanes from '@/features/misplanes/ListaDeMisPlanes';
 import DialogoGuardar from '@/features/misplanes/DialogoGuardar';
@@ -45,11 +49,12 @@ const textoVacio = (texto) => (
  * varias cosas y carpetas para moverlas o borrarlas juntas; y dentro de una carpeta, «+ Agregar» crea algo nuevo
  * o TRAE lo que ya existe. Una carpeta puede tener carpetas adentro: se nota en «Nueva subcarpeta» y en el árbol.
  */
-export default function MisPlanesPanel() {
+/** `crearAlAbrir`: cambia de valor cuando se llegó con «Crear un plan» (modo atleta sin plan): abre «Crear» solo. */
+export default function MisPlanesPanel({ crearAlAbrir = null }) {
   const enBanda = useEnBanda();
   const pregunta = useConfirmacion();
   const { t } = usePalabras();
-  const { trabajando } = useAviso();
+  const { avisa, trabajando } = useAviso();
   const esAncha = useIsWide();
   const { cargando, error, carpetas, items, userId, recargar } = useMisPlanes();
   const { profile } = useAuth();
@@ -58,7 +63,9 @@ export default function MisPlanesPanel() {
   const [nivelElegido, setNivel] = useState(null);
   const [buscar, setBuscar] = useState('');
   const [filtro, setFiltro] = useState(null);
-  const [creando, setCreando] = useState(false); // el Centro de creación
+  const [creando, setCreando] = useState(!!crearAlAbrir); // el Centro de creación
+  const [creoAlAbrir, setCreoAlAbrir] = useState(crearAlAbrir);
+  if (crearAlAbrir && crearAlAbrir !== creoAlAbrir) { setCreoAlAbrir(crearAlAbrir); setCreando(true); }
   const [agregando, setAgregando] = useState(false); // «+ Agregar», dentro de una carpeta
   const [editor, setEditor] = useState(null);
   const [menu, setMenu] = useState(null);
@@ -152,6 +159,39 @@ export default function MisPlanesPanel() {
       ? { tipo: 'workout', carpetaId: nivel, ...(forma === 'clase' ? { esClase: true } : null) }
       : { tipo: 'plan', catalogo: { forma, carpetaId: nivel } });
   }
+
+  /* LOS RECORRIDOS (27 dic 2026): el de esta pestaña, y los de los editores cuando se piden desde Mi perfil → Recorridos: se abre el editor que les toca y ahí empiezan. Lo que se
+     abre para enseñar está vacío y sin guardar: cerrarlo no deja nada. */
+  const recorrido = useRecorridoDePantalla(['mis-planes'], { activo: !cargando && !error && !editor && !creando && !agregando && !dialogo && !menu && !seleccionando && !enCarpeta });
+  const pedido = usePedido();
+  const [atendido, setAtendido] = useState(null);
+  const abreParaEnsenar = async (id) => {
+    if (id === 'mis-planes') { setEditor(null); setNivel(null); return; }
+    if (id === 'estructura') { crear('semanas'); return; }
+    if (id === 'editor-workout') { crear('workout'); return; }
+    if (id === 'editor-cardio') { setEditor({ tipo: 'workout', disciplina: 'correr' }); return; }
+    if (id === 'editor-plan') {
+      const plan = items.find((x) => x.tipo === 'programa');
+      if (plan) await abrir(plan); else crear('fases');
+      return;
+    }
+    // «Sets y ejercicios»: el primer workout guardado que tenga sets.
+    for (const item of items.filter((x) => x.tipo === 'workout').slice(0, 12)) {
+      const data = await abrirItem(item).catch(() => null);
+      if (data && sesionesDeWorkout(data).some((s) => (s.exercises ?? []).length > 0 && editorDeFamilia(familiaDelDia(s)) === 'sets')) { setEditor({ tipo: 'workout', item, data }); return; }
+    }
+    tomaElPedido();
+    avisa('Guarda un workout con ejercicios para ver este recorrido');
+  };
+  const hazlo = useRef(abreParaEnsenar);
+  useEffect(() => { hazlo.current = abreParaEnsenar; });
+  const porAtender = pedido && !cargando && pedido.vez !== atendido && ['mis-planes', 'estructura', 'editor-plan', 'sets', 'editor-workout', 'editor-cardio'].includes(pedido.id) ? pedido : null;
+  useEffect(() => {
+    if (!porAtender) return;
+    setAtendido(porAtender.vez);
+    setCreando(false);
+    hazlo.current(porAtender.id);
+  }, [porAtender]);
 
   // Lo que tarda un par de segundos (la base y volver a leer la lista) avisa que está trabajando y, al terminar, que ya.
   // «Demo workout»: lo que cualquier persona con cuenta puede hacer desde Entrenar para ver cómo se inicia un workout.
@@ -328,7 +368,7 @@ export default function MisPlanesPanel() {
             {enCarpeta ? carpetaActual.nombre : (enBanda ? '' : 'Mis planes')}
           </div>
           <button
-            type="button" onClick={() => setDialogo({ tipo: 'carpeta-nueva' })} disabled={!carpetaOk}
+            type="button" data-recorrido="carpetas" onClick={() => setDialogo({ tipo: 'carpeta-nueva' })} disabled={!carpetaOk}
             aria-label={enCarpeta ? 'Nueva subcarpeta' : 'Nueva carpeta'} title={enCarpeta ? 'Nueva subcarpeta' : 'Nueva carpeta'}
             style={{ ...botonBlanco(true, !carpetaOk), ...(esAncha ? null : { width: 42, padding: 0 }) }}
           >
@@ -339,14 +379,14 @@ export default function MisPlanesPanel() {
               <Plus size={17} /> Agregar
             </button>
           ) : (
-            <button type="button" onClick={() => setCreando(true)} style={botonPrincipal(false)}>
+            <button type="button" data-recorrido="crear-plan" onClick={() => setCreando(true)} style={botonPrincipal(false)}>
               <Plus size={17} /> Crear
             </button>
           )}
         </div>
       )}
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div data-recorrido="buscar-planes" style={{ display: 'flex', alignItems: 'center', gap: 10, borderRadius: 14 }}>
         <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
           <Search size={16} color={T.text3} style={{ position: 'absolute', left: 12, top: 13 }} />
           <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar en Mis planes" style={{ ...campo, paddingLeft: 36 }} />
@@ -385,11 +425,13 @@ export default function MisPlanesPanel() {
         />
       )}
 
+      {recorrido.elemento}
       {editor?.tipo === 'workout' && (
         <EditorDeWorkout
-          catalogo={{ item: editor.item, data: editor.data, carpetaId: editor.carpetaId, esClase: editor.esClase }}
+          catalogo={{ item: editor.item, data: editor.data, carpetaId: editor.carpetaId, esClase: editor.esClase, disciplina: editor.disciplina }}
           onClose={() => { setEditor(null); recargar(); }}
           onSaved={() => recargar()}
+          onAsignar={(item) => setDialogo({ tipo: 'asignar', item })}
           onDeleted={() => { setEditor(null); recargar(); }}
         />
       )}
@@ -398,6 +440,7 @@ export default function MisPlanesPanel() {
           catalogo={editor.catalogo}
           onClose={() => { setEditor(null); recargar(); }}
           onSaved={() => recargar()}
+          onAsignar={(item) => setDialogo({ tipo: 'asignar', item })}
           onDeleted={() => { setEditor(null); recargar(); }}
         />
       )}

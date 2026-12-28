@@ -20,7 +20,9 @@ const guardaCache = (id, datos) => {
   try { localStorage.setItem(CLAVE(id), JSON.stringify(datos)); } catch { /* sin almacenamiento: no pasa nada */ }
 };
 
-export function PalabrasProvider({ perfil, children }) {
+/* `comoAtleta` (27 dic 2026): un profesional en modo atleta. Las palabras siguen siendo las de su oficio (un fisio ve «paciente» y «programa»), pero no es su propio coach:
+   `coach` es null, así que nada dice «Tu coach: tú» ni «te está armando tu plan». */
+export function PalabrasProvider({ perfil, comoAtleta = false, children }) {
   const esPro = perfil?.role === 'admin';
   const idDelCoach = esPro ? null : (perfil?.coach_id ?? null);
   // id de coach -> { profesion, full_name } ya leído en esta sesión
@@ -45,8 +47,8 @@ export function PalabrasProvider({ perfil, children }) {
     const salud = esDeSalud(coach?.profesion);
     const instructor = esInstructor(coach?.profesion);
     const modo = modoDePalabras(coach?.profesion);
-    return { salud, instructor, coach, t: (x) => traduce(x, modo) };
-  }, [esPro, perfil?.profesion, perfil?.full_name, perfil?.avatar_url, idDelCoach, leidos]);
+    return { salud, instructor, coach: esPro && comoAtleta ? null : coach, t: (x) => traduce(x, modo) };
+  }, [esPro, comoAtleta, perfil?.profesion, perfil?.full_name, perfil?.avatar_url, idDelCoach, leidos]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

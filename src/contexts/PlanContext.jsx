@@ -152,8 +152,9 @@ export function PlanProvider({ children }) {
   const [activoId, setActivoId] = useState(null);      // id del plan activo; null = el de por defecto
 
   // El coach principal de la persona cuya app se dibuja (o ella misma si es
-  // profesional y abre su propia app de entrenamiento).
-  const principalId = perfil?.role === 'admin' ? (perfil?.id ?? null) : (perfil?.coach_id ?? null);
+  // profesional y está en modo atleta: su plan principal lo hace ella).
+  const esSuPropioCoach = perfil?.role === 'admin';
+  const principalId = esSuPropioCoach ? (perfil?.id ?? null) : (perfil?.coach_id ?? null);
 
   // La copia del teléfono (ver `deLaBaseOLaCopia`): solo en la app y solo en la app propia.
   const conCopia = conCopiaEnElTelefono() && !soloLectura && !!userId;
@@ -187,13 +188,15 @@ export function PlanProvider({ children }) {
     let espera = null;
     const pide = () => { if (haySenalAhora()) setVuelta((n) => n + 1); };
     const dejaDeEscuchar = escuchaPlanes(`user_id=eq.${userId}`, (cambio) => {
-      if (cambio?.new?.id && loEscribiYo(cambio.new)) return;
+      // Lo que este aparato escribió no hace falta volver a pedirlo… salvo a un profesional: su plan se lo cambia él mismo desde su panel, que es otra pantalla.
+      if (!esSuPropioCoach && cambio?.new?.id && loEscribiYo(cambio.new)) return;
       clearTimeout(espera);
       espera = setTimeout(pide, ESPERA_EN_VIVO_MS);
     });
     const dejaDeVigilar = alVolverALaApp((msFuera) => { if (msFuera > FUERA_MINIMO_MS) pide(); });
     return () => { clearTimeout(espera); dejaDeEscuchar(); dejaDeVigilar(); };
-  }, [userId]);
+  }, [userId, esSuPropioCoach]);
+  const refresca = useCallback(() => { if (haySenalAhora()) setVuelta((n) => n + 1); }, []);
 
   // Otra persona: el programa elegido vuelve al de por defecto (al volver la señal NO: se queda en el que estaba).
   useEffect(() => { setActivoId(null); }, [userId]);
@@ -283,17 +286,21 @@ export function PlanProvider({ children }) {
   useEffect(() => {
     let cancelled = false;
     if (!principalId && !userId) { setOverridesTodas([]); return undefined; }
-    const propia = perfil?.role === 'admin';
-    const pide = () => (propia
-      ? listExerciseOverrides(perfil.id)
-      : versionesDelEquipo(userId).catch((e) => {
-        if (esFaltaDeSenal(e)) throw e; // sin señal, mejor la copia que la lista vacía de abajo
-        return principalId ? listExerciseOverrides(principalId) : [];
-      }));
+    // Un profesional en modo atleta: las suyas (su plan) y las de los coaches de los planes que siga (`versiones_del_equipo` no trae las propias).
+    const pide = async () => {
+      const [suyas, delEquipo] = await Promise.all([
+        esSuPropioCoach ? listExerciseOverrides(principalId) : [],
+        versionesDelEquipo(userId).catch((e) => {
+          if (esFaltaDeSenal(e)) throw e; // sin señal, mejor la copia que la lista vacía de abajo
+          return principalId && !esSuPropioCoach ? listExerciseOverrides(principalId) : [];
+        }),
+      ]);
+      return [...suyas, ...(delEquipo ?? []).filter((o) => !suyas.some((x) => x.id === o.id))];
+    };
     deLaBaseOLaCopia({ conCopia, clave: llaveDeCopia('versiones'), alUsarCopia: marcaCopia, copiaPrimero, pide })
       .then((rows) => { if (!cancelled) setOverridesTodas(rows ?? []); }).catch(() => {});
     return () => { cancelled = true; };
-  }, [userId, principalId, perfil?.role, perfil?.id, conCopia, llaveDeCopia, marcaCopia, vuelta, copiaPrimero]);
+  }, [userId, principalId, esSuPropioCoach, conCopia, llaveDeCopia, marcaCopia, vuelta, copiaPrimero]);
 
   // Videos extra: ángulos, versiones por género y videos puestos a mano para
   // un atleta. Se piden todos de una vez porque son pocas filas y así el
@@ -346,6 +353,8 @@ export function PlanProvider({ children }) {
     const profesionalDe = (miembro) => (miembro
       ? { id: miembro.profesional_id, full_name: miembro.full_name, username: miembro.username, profesion: miembro.profesion, avatar_url: miembro.avatar_url }
       : null);
+    // Él mismo, como quien armó su plan principal (sin equipo la base no manda nombres).
+    const yoMismo = esSuPropioCoach ? { id: perfil.id, full_name: perfil.full_name, username: perfil.username, profesion: perfil.profesion, avatar_url: perfil.avatar_url } : null;
     const armar = (row) => {
       const esPrincipal = !row.profesional_id;
       const duenoId = row.profesional_id ?? principalId;
@@ -358,7 +367,8 @@ export function PlanProvider({ children }) {
         clave: row.profesional_id ?? null,        // sufijo de los registros; null = el principal
         esPrincipal,
         profesionalId: duenoId ?? null,
-        profesional: profesionalDe(miembro),
+        profesional: profesionalDe(miembro) ?? (esPrincipal ? yoMismo : null),
+        propio: esPrincipal && !!yoMismo,         // se lo armó él mismo: no hay coach que nombrar ni a quién mandarle técnica
         altaEn: miembro?.alta_en ?? null,
         title: row.title,
         creado: row.created_at ?? null,
@@ -478,7 +488,8 @@ export function PlanProvider({ children }) {
     const autores = [];
     todos.forEach((p) => { if (!autores.includes(p.profesionalId)) autores.push(p.profesionalId); });
     return todos.map((p) => ({ ...p, color: colorDePrograma(autores.indexOf(p.profesionalId)) }));
-  }, [filas, filasPegadas, comprados, demo, miembros, exercisesBase, overridesTodas, mediasTodas, masterId, userId, principalId]);
+  }, [filas, filasPegadas, comprados, demo, miembros, exercisesBase, overridesTodas, mediasTodas, masterId, userId, principalId,
+    esSuPropioCoach, perfil?.id, perfil?.full_name, perfil?.username, perfil?.profesion, perfil?.avatar_url]);
   /* GUARDADOS (13 dic 2026, Mis planes → «Guardar»): un plan comprado que el atleta quitó de su semana no está en `programas`, así que no sale en ninguna parte. `conGuardados`
      los trae a todos, solo para el historial: lo que entrenó con él conserva su nombre y su página. */
   const programas = useMemo(() => conGuardados.filter((p) => !p.guardado), [conGuardados]);
@@ -532,8 +543,9 @@ export function PlanProvider({ children }) {
       programaActivo: activo,
       elegirPrograma,
       claveDe,
+      refresca,
     }),
-    [activo, programas, conGuardados, bibliotecas, comprasPorAtender, comprasFallo, reintentaCompras, demo, planLoading, planDeLaBase, exercisesBase, elegirPrograma, claveDe],
+    [activo, programas, conGuardados, bibliotecas, comprasPorAtender, comprasFallo, reintentaCompras, demo, planLoading, planDeLaBase, exercisesBase, elegirPrograma, claveDe, refresca],
   );
 
   return <PlanContext.Provider value={value}>{children}</PlanContext.Provider>;
