@@ -290,6 +290,37 @@ prueba('lo pegado de un fisio o un programa de equipo se escribe en SU almacén'
   assert.ok(nuevo['wr:sessions@fisio-1']['p:abc:2026-W44:Sáb'].completed);
   assert.deepEqual(nuevo['wr:sessions'], {});
 });
+const UUID_PLAN = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+prueba('un plan de la vitrina y lo pegado al programa del coach también llegan (28 dic 2026)', () => {
+  [`wr:sessions@${UUID_PLAN}`, `wr:sessions@${UUID_PLAN}:sobre`, `wr:sessions@compra:${UUID_PLAN}`].forEach((almacen) => {
+    const mandada = sesionParaElReloj({ almacen, llave: 'f1-w2-d5', nombre: fuerza.name, dia: fuerza });
+    const r = leeResultado(JSON.stringify({ ...delReloj(), sesion: { ...delReloj().sesion, almacen: mandada.almacen, llave: mandada.llave } }));
+    const nuevo = aplicaSesionDelReloj({ 'wr:sessions': {} }, r);
+    assert.equal(nuevo[almacen]['f1-w2-d5'].completed, true, almacen);
+    assert.deepEqual(nuevo['wr:sessions'], {});
+  });
+  ['wr:sessions@', 'wr:sessions@compra:', 'wr:sessions@otra:cosa', 'wr:sessions@a:sobre:b', 'wr:cursor@compra:x', 'wr:sessions@compra:x/y', 'wr:sessions\n'].forEach((almacen) => {
+    assert.equal(leeResultado({ ...delReloj(), sesion: { ...delReloj().sesion, almacen } }), null, almacen);
+  });
+});
+prueba('uno que esperó en el iPhone y llega tarde es una vez anterior: no tapa la de ahora ni le pone palomita al plan que volvió a empezar', () => {
+  const r = leeResultado(delReloj());
+  const luego = r.fin + 86400000;
+  const deAhora = { completed: true, completedAt: new Date(luego + 3600000).toISOString(), entreno: { v: 1, inicio: luego, fin: luego + 3600000, hechos: { '0.1.0': { t: luego + 1, n: 'Back Squat' } }, saltados: {} }, exercises: { 0: { weight: '90' } } };
+  const reg = aplicaSesionDelReloj({ 'wr:sessions': { 'f1-w2-d5': deAhora } }, r)['wr:sessions']['f1-w2-d5'];
+  assert.deepEqual({ ...reg, anteriores: undefined }, { ...deAhora, anteriores: undefined });
+  assert.equal(reg.anteriores.length, 1);
+  assert.equal(reg.anteriores[0].delReloj.id, r.id);
+  assert.ok(reg.anteriores[0].exercises[0]);
+  assert.equal(aplicaSesionDelReloj({ 'wr:sessions': { 'f1-w2-d5': reg } }, r)['wr:sessions']['f1-w2-d5'], reg, 'repetirla no la duplica');
+  const enBlanco = { completed: false, completedAt: null, anteriores: [{ completedAt: new Date(luego).toISOString(), exercises: {} }] };
+  const otro = aplicaSesionDelReloj({ 'wr:sessions': { 'f1-w2-d5': enBlanco } }, r)['wr:sessions']['f1-w2-d5'];
+  assert.equal(otro.completed, false);
+  assert.deepEqual(otro.anteriores.map((a) => a.delReloj?.id ?? null), [r.id, null], 'en su fecha');
+  // Una palomita puesta a mano después (porque no llegaba): lo del reloj es la vez buena.
+  const aMano = aplicaSesionDelReloj({ 'wr:sessions': { 'f1-w2-d5': { completed: true, completedAt: new Date(luego).toISOString() } } }, r)['wr:sessions']['f1-w2-d5'];
+  assert.equal(aMano.delReloj.id, r.id);
+});
 
 prueba('su pulso va a `actividades` como el entreno que Salud habría traído: con el id del reloj y «Lo midió tu Apple Watch»', () => {
   const r = leeResultado(delReloj());
