@@ -1,0 +1,9 @@
+largo APPLE_P8_TEXTO=257 · largo SUPABASE_ACCESS_TOKEN=44
+Supabase contestó: 200
+Apple sigue encendido; Client IDs: com.traininglabapp.web,com.traininglabapp.app,com.traininglabapp.pruebas
+TODO BIEN
+APPLE_SECRETO_APP: Apple contestó invalid_grant
+APPLE_SECRETO_COMPLETA: Apple contestó invalid_grant
+APPLE_SECRETO_WEB: Apple contestó invalid_grant
+Guardar 3 claves en las funciones: 201
+CLAVES DE REVOCAR: BIEN
